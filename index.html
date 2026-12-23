@@ -7024,10 +7024,12 @@
           <div style="display:flex;flex-direction:column;gap:4px;">
             <strong style="font-size:0.78rem;">📷 Foto do Militar (opcional)</strong>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-xs btn-info" onclick="document.getElementById('adestPersonPhotoInput').click()">📷 Escolher / Tirar Foto</button>
+              <label for="adestPersonPhotoCamInput" class="btn btn-xs btn-info" style="cursor:pointer;display:inline-flex;align-items:center;">📷 Câmera</label>
+              <label for="adestPersonPhotoInput" class="btn btn-xs btn-success" style="cursor:pointer;display:inline-flex;align-items:center;">🖼️ Galeria</label>
               <button type="button" class="btn btn-xs btn-ghost" onclick="removerFotoPessoaModal()">🗑️ Remover</button>
             </div>
-            <input id="adestPersonPhotoInput" type="file" accept="image/*" style="display:none" onchange="selecionarFotoPessoaModal(this)" />
+            <input id="adestPersonPhotoCamInput" type="file" accept="image/*" capture="user" style="position:fixed;left:-9999px;opacity:0;width:1px;height:1px;" onchange="selecionarFotoPessoaModal(this)" />
+            <input id="adestPersonPhotoInput" type="file" accept="image/*" style="position:fixed;left:-9999px;opacity:0;width:1px;height:1px;" onchange="selecionarFotoPessoaModal(this)" />
             <span style="font-size:0.68rem;color:var(--text-muted);">Também é preenchida automaticamente quando o militar envia a foto pelo link do celular.</span>
           </div>
         </div>
@@ -7371,7 +7373,7 @@
   </div>
 
   <!-- MODAL: EDITOR VISUAL DE ENQUADRAMENTO / ZOOM DA FOTO -->
-  <div id="smmPhotoCropBackdrop" class="modal-backdrop" style="z-index:9850;" role="dialog" aria-modal="true">
+  <div id="smmPhotoCropBackdrop" class="modal-backdrop" style="z-index:10060;" role="dialog" aria-modal="true">
     <div class="std-modal" style="max-width:460px;">
       <div class="std-modal-head">
         <h3>📷 Enquadrar Foto do Militar</h3>
@@ -7392,29 +7394,6 @@
       <div class="std-modal-foot">
         <button class="btn" onclick="fecharModal('smmPhotoCropBackdrop')">Cancelar</button>
         <button class="btn btn-success" style="font-weight:800;" onclick="confirmarCropFoto()">✅ Usar Foto Enquadrada</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL: SELECIONAR ENDEREÇO NO MAPA (OPENSTREETMAP / LEAFLET + GPS) -->
-  <div id="smmAddressMapBackdrop" class="modal-backdrop" style="z-index:9840;" role="dialog" aria-modal="true">
-    <div class="std-modal" style="max-width:920px;">
-      <div class="std-modal-head">
-        <h3>📍 Definir Endereço pelo Mapa (OpenStreetMap / GPS)</h3>
-        <button class="btn btn-xs" onclick="fecharModal('smmAddressMapBackdrop')">✕</button>
-      </div>
-      <div class="std-modal-body" style="display:flex;flex-direction:column;gap:8px;">
-        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-          <input id="smmMapSearchInp" class="inline-input" style="flex:1;min-width:200px;" placeholder="Buscar rua, bairro ou CEP (ex.: Ponta da Armação, Niterói)..." onkeydown="if(event.key==='Enter')buscarTextoNoMapaEndereco()" />
-          <button type="button" class="btn btn-xs btn-info" onclick="buscarTextoNoMapaEndereco()">🔎 Buscar</button>
-          <button type="button" class="btn btn-xs btn-success" onclick="usarMinhaLocalizacaoMapa()">🎯 Usar Minha Localização (GPS)</button>
-        </div>
-        <div id="smmAddressMapCanvas" style="width:100%;height:380px;border-radius:9px;border:1px solid var(--border);background:#0b1c2c;"></div>
-        <div id="smmMapPickedPreview" style="font-size:0.78rem;background:var(--bg-subtle);border:1px solid var(--border);border-radius:7px;padding:7px 10px;color:var(--text-muted);">Toque/clique no mapa ou arraste o pino para preencher Rua, Número, Bairro, Cidade, UF e CEP automaticamente.</div>
-      </div>
-      <div class="std-modal-foot">
-        <button class="btn" onclick="fecharModal('smmAddressMapBackdrop')">Cancelar</button>
-        <button id="btnConfirmAddressMap" class="btn btn-primary" style="font-weight:800;" onclick="confirmarEnderecoDoMapa()">✅ Aplicar este Endereço</button>
       </div>
     </div>
   </div>
@@ -14886,7 +14865,7 @@ const CNPA_CRESTS_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAA
           fecharVinhetaSMM();
           fecharBriefingTurno();
           fecharChatEquipe();
-          ['startShiftBackdrop', 'bpmeBackdrop', 'bizuBackdrop', 'configBackdrop', 'newTaskBackdrop', 'reportBackdrop', 'cnpaModalBackdrop', 'cnpaArchiveBackdrop', 'meteoSupportBackdrop', 'cloudSyncBackdrop', 'delayReasonBackdrop', 'inlineInputBackdrop', 'confirmModalBackdrop', 'confirmUploadDestBackdrop', 'handoverSummaryBackdrop', 'historyModalBackdrop', 'serviceUploadBackdrop', 'sectionLoginBackdrop', 'sectionWorkspaceBackdrop', 'muralBackdrop', 'adestPersonBackdrop', 'adestReviewBackdrop', 'adestOsBackdrop', 'smmTrashBackdrop', 'meteoDangerBackdrop', 'sgqLabelEditBackdrop', 'cnpaImportHistBackdrop', 'secCryptoSetupBackdrop', 'secOfficerPinBackdrop', 'secCustomFieldsBackdrop', 'smmPhotoCropBackdrop', 'smmAddressMapBackdrop', 'sitrepAlertBackdrop'].forEach(fecharModal);
+          ['startShiftBackdrop', 'bpmeBackdrop', 'bizuBackdrop', 'configBackdrop', 'newTaskBackdrop', 'reportBackdrop', 'cnpaModalBackdrop', 'cnpaArchiveBackdrop', 'meteoSupportBackdrop', 'cloudSyncBackdrop', 'delayReasonBackdrop', 'inlineInputBackdrop', 'confirmModalBackdrop', 'confirmUploadDestBackdrop', 'handoverSummaryBackdrop', 'historyModalBackdrop', 'serviceUploadBackdrop', 'sectionLoginBackdrop', 'sectionWorkspaceBackdrop', 'muralBackdrop', 'adestPersonBackdrop', 'adestReviewBackdrop', 'adestOsBackdrop', 'smmTrashBackdrop', 'meteoDangerBackdrop', 'sgqLabelEditBackdrop', 'cnpaImportHistBackdrop', 'secCryptoSetupBackdrop', 'secOfficerPinBackdrop', 'secCustomFieldsBackdrop', 'smmPhotoCropBackdrop', 'sitrepAlertBackdrop'].forEach(fecharModal);
           if (typeof cancelarConfirmacaoUpload === 'function' && pendingUploadBatch) cancelarConfirmacaoUpload();
           fecharModalPdf();
         }
@@ -23753,13 +23732,13 @@ const CNPA_CRESTS_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAA
 
     async function selecionarFotoPessoaModal(inputEl) {
       const f = inputEl?.files?.[0];
-      if (inputEl) inputEl.value = '';
       if (!f) return;
       abrirEditorCropFoto(f, dataUrl => {
         adestModalPhotoDataUrl = dataUrl;
         atualizarPreviewFotoPessoaModal();
         mostrarToast('📷 Foto enquadrada e carregada (salve o cadastro para confirmar).');
       });
+      setTimeout(() => { try { if (inputEl) inputEl.value = ''; } catch (e) {} }, 250);
     }
 
     function removerFotoPessoaModal() {
@@ -25989,12 +25968,12 @@ const CNPA_CRESTS_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAA
                 <span style="font-size:0.78rem;color:#94a3b8;">Tire uma foto ou escolha da galeria do celular para anexar à sua Ficha de Capacitação.</span>
                 ${locked ? '' : `
                   <div style="display:flex;gap:7px;flex-wrap:wrap;">
-                    <button type="button" class="adest-pub-btn" style="background:#0284c7;color:#fff;font-size:0.82rem;padding:7px 12px;" onclick="document.getElementById('adestPubPhotoCamInput').click()">📷 Câmera</button>
-                    <button type="button" class="adest-pub-btn" style="background:#0f766e;color:#fff;font-size:0.82rem;padding:7px 12px;" onclick="document.getElementById('adestPubPhotoGalInput').click()">🖼️ Galeria</button>
+                    <label for="adestPubPhotoCamInput" class="adest-pub-btn" style="background:#0284c7;color:#fff;font-size:0.82rem;padding:7px 12px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;">📷 Câmera</label>
+                    <label for="adestPubPhotoGalInput" class="adest-pub-btn" style="background:#0f766e;color:#fff;font-size:0.82rem;padding:7px 12px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;">🖼️ Galeria</label>
                     ${sh.photoDataUrl ? `<button type="button" class="adest-pub-btn" style="background:#334155;color:#e2e8f0;font-size:0.78rem;padding:7px 10px;" onclick="removerFotoPublica()">Remover</button>` : ''}
                   </div>
-                  <input id="adestPubPhotoCamInput" type="file" accept="image/*" capture="user" style="display:none" onchange="selecionarFotoPublica(this)" />
-                  <input id="adestPubPhotoGalInput" type="file" accept="image/*" style="display:none" onchange="selecionarFotoPublica(this)" />
+                  <input id="adestPubPhotoCamInput" type="file" accept="image/*" capture="user" style="position:fixed;left:-9999px;opacity:0;width:1px;height:1px;" onchange="selecionarFotoPublica(this)" />
+                  <input id="adestPubPhotoGalInput" type="file" accept="image/*" style="position:fixed;left:-9999px;opacity:0;width:1px;height:1px;" onchange="selecionarFotoPublica(this)" />
                 `}
               </div>
             </div>
@@ -26024,7 +26003,6 @@ const CNPA_CRESTS_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAA
 
     async function selecionarFotoPublica(inputEl) {
       const f = inputEl?.files?.[0];
-      if (inputEl) inputEl.value = '';
       if (!f || !adestPublicSheet) return;
       abrirEditorCropFoto(f, async dataUrl => {
         adestPublicSheet.photoDataUrl = dataUrl;
@@ -26033,6 +26011,7 @@ const CNPA_CRESTS_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAA
         await salvarPapeletaPublicaAgora(false);
         mostrarToast('📷 Foto enquadrada e salva na sua Ficha de Capacitação!');
       });
+      setTimeout(() => { try { if (inputEl) inputEl.value = ''; } catch (e) {} }, 250);
     }
 
     async function removerFotoPublica() {
@@ -26703,7 +26682,11 @@ const CNPA_CRESTS_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAA
         ${memberTabsHtml}
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:var(--bg-subtle);border:1px solid var(--border);border-radius:9px;padding:9px 12px;">
           <div style="display:flex;align-items:center;gap:10px;">
-            ${htmlAvatarMilitar(p.photoDataUrl, p.nomeGuerra, true)}
+            <div style="display:flex;flex-direction:column;align-items:center;gap:4px;">
+              ${htmlAvatarMilitar(p.photoDataUrl, p.nomeGuerra, true)}
+              <label for="sfDirectPhotoInp" class="btn btn-xs" style="font-size:0.65rem;padding:2px 6px;cursor:pointer;display:inline-flex;align-items:center;">📷 Foto</label>
+              <input id="sfDirectPhotoInp" type="file" accept="image/*" style="position:fixed;left:-9999px;opacity:0;width:1px;height:1px;" onchange="alterarFotoDiretoFichaSecao('${p.id}',this)" />
+            </div>
             <div>
               <strong style="font-size:0.98rem;">${escapeHtml(p.rank)} ${escapeHtml(p.nomeGuerra)}</strong>
               <div style="font-size:0.73rem;color:var(--text-muted);">${escapeHtml(p.circle)}${p.nomeCompleto ? ` • ${escapeHtml(p.nomeCompleto)}` : ''}</div>
@@ -27230,11 +27213,11 @@ const CNPA_CRESTS_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAA
                 <strong style="font-size:0.9rem;color:#f8fafc;">📷 Minha Foto (com Enquadramento &amp; Zoom)</strong>
                 <span style="font-size:0.78rem;color:#94a3b8;">Tire na hora ou escolha da galeria do celular — você poderá ajustar o recorte e o zoom antes de salvar.</span>
                 <div style="display:flex;gap:7px;flex-wrap:wrap;">
-                  <button type="button" class="adest-pub-btn" style="background:#0284c7;color:#fff;font-size:0.82rem;padding:7px 12px;" onclick="document.getElementById('secPubPhotoCamInput').click()">📷 Câmera</button>
-                  <button type="button" class="adest-pub-btn" style="background:#0f766e;color:#fff;font-size:0.82rem;padding:7px 12px;" onclick="document.getElementById('secPubPhotoGalInput').click()">🖼️ Galeria</button>
+                  <label for="secPubPhotoCamInput" class="adest-pub-btn" style="background:#0284c7;color:#fff;font-size:0.82rem;padding:7px 12px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;">📷 Câmera</label>
+                  <label for="secPubPhotoGalInput" class="adest-pub-btn" style="background:#0f766e;color:#fff;font-size:0.82rem;padding:7px 12px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;">🖼️ Galeria</label>
                 </div>
-                <input id="secPubPhotoCamInput" type="file" accept="image/*" capture="user" style="display:none" onchange="selecionarFotoFichaPublica(this)" />
-                <input id="secPubPhotoGalInput" type="file" accept="image/*" style="display:none" onchange="selecionarFotoFichaPublica(this)" />
+                <input id="secPubPhotoCamInput" type="file" accept="image/*" capture="user" style="position:fixed;left:-9999px;opacity:0;width:1px;height:1px;" onchange="selecionarFotoFichaPublica(this)" />
+                <input id="secPubPhotoGalInput" type="file" accept="image/*" style="position:fixed;left:-9999px;opacity:0;width:1px;height:1px;" onchange="selecionarFotoFichaPublica(this)" />
               </div>
             </div>
           </div>
@@ -27255,12 +27238,9 @@ const CNPA_CRESTS_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAA
               <div><label style="display:block;font-size:0.74rem;color:#94a3b8;margin-bottom:3px;font-weight:700;">📧 E-mail Pessoal</label><input class="adest-pub-input" type="email" value="${escapeHtml(pr.emailPessoal || '')}" placeholder="seuemail@gmail.com" oninput="atualizarCampoFichaPublica('emailPessoal',this.value,true)" /></div>
             </div>
 
-            <!-- ENDEREÇO SEPARADO + CEP + MAPA -->
+            <!-- ENDEREÇO SEPARADO + CEP -->
             <div style="background:rgba(15,23,42,0.55);border:1px solid rgba(56,189,248,0.25);border-radius:8px;padding:9px;display:flex;flex-direction:column;gap:8px;">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-                <strong style="font-size:0.78rem;color:#7dd3fc;">🏠 Endereço (CEP automático ou Mapa)</strong>
-                <button type="button" class="adest-pub-btn" style="background:#0369a1;color:#fff;padding:5px 10px;font-size:0.74rem;" onclick="abrirMapaEnderecoInterativo('pub')">🗺️ Definir pelo Mapa / GPS</button>
-              </div>
+              <strong style="font-size:0.78rem;color:#7dd3fc;">🏠 Endereço (preenchimento automático pelo CEP)</strong>
               <div class="adest-pub-item-fields">
                 <div><label style="display:block;font-size:0.72rem;color:#94a3b8;margin-bottom:2px;">CEP (preenche automático)</label><input id="pubAddrCep" class="adest-pub-input mono" inputmode="numeric" maxlength="9" value="${escapeHtml(pr.addrCep || '')}" placeholder="24000-000" oninput="this.value=formatarMascaraCep(this.value);atualizarCampoFichaPublica('addrCep',this.value,true)" onchange="sincronizarEnderecoFichaPublicaDeInputs()" onblur="buscarCepViaCepGenerico(this.value,'pub')" /></div>
                 <div><label style="display:block;font-size:0.72rem;color:#94a3b8;margin-bottom:2px;">Rua / Logradouro</label><input id="pubAddrStreet" class="adest-pub-input" type="text" value="${escapeHtml(pr.addrStreet || '')}" placeholder="Rua / Av." oninput="atualizarEnderecoFichaPublica('addrStreet',this.value)" onchange="sincronizarEnderecoFichaPublicaDeInputs()" /></div>
@@ -27943,7 +27923,8 @@ function baixarJson(){
             ${crest}
             <div>
               <div style="font-weight:700;font-size:11pt;">MARINHA DO BRASIL — CENTRO DE HIDROGRAFIA DA MARINHA</div>
-              <div style="font-weight:700;font-size:10pt;">CONTROLE DE BUSCA &amp; EFETIVO — SEÇÃO CH-12.2 (Emitido em ${new Date().toLocaleDateString('pt-BR')})</div>
+              <div style="font-weight:900;font-size:11.5pt;color:#0369a1;">CH12.2 SEÇÃO DE SERVIÇO</div>
+              <div style="font-weight:700;font-size:9.5pt;">CONTROLE DE BUSCA &amp; EFETIVO (Emitido em ${new Date().toLocaleDateString('pt-BR')})</div>
               ${lockedOff ? `<div style="font-size:8pt;color:#92400e;">🔒 ${lockedOff} Oficial(is) omitido(s) — área dos Oficiais bloqueada.</div>` : ''}
             </div>
           </div>
@@ -27973,7 +27954,7 @@ function baixarJson(){
       document.getElementById('printArea').innerHTML = `
         <div style="font-family:Arial,sans-serif;color:#000;font-size:9.5pt;line-height:1.4;">
           <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:12px;">
-            <div style="display:flex;align-items:center;gap:10px;">${crest}<div><div style="font-weight:700;font-size:11pt;">FICHA INDIVIDUAL — SEÇÃO CH-12.2 (CHM)</div><div>${escapeHtml(p.rank)} ${escapeHtml(p.nomeGuerra)} — ${escapeHtml(p.nomeCompleto || '')}${p.nip ? ` • NIP ${escapeHtml(formatarMascaraNip(p.nip))}` : ''}</div></div></div>
+            <div style="display:flex;align-items:center;gap:10px;">${crest}<div><div style="font-weight:800;font-size:10pt;color:#0369a1;">CH12.2 SEÇÃO DE SERVIÇO — CHM</div><div style="font-weight:700;font-size:11pt;">FICHA INDIVIDUAL DO MILITAR</div><div>${escapeHtml(p.rank)} ${escapeHtml(p.nomeGuerra)} — ${escapeHtml(p.nomeCompleto || '')}${p.nip ? ` • NIP ${escapeHtml(formatarMascaraNip(p.nip))}` : ''}</div></div></div>
             ${photo}
           </div>
           <h4 style="margin:8px 0 4px;border-bottom:1px solid #999;">1. Controle de Busca &amp; Dados Pessoais</h4>
@@ -29874,30 +29855,45 @@ function baixarJson(){
     };
 
     const CLUBES_BRASIL_META = [
-      { name: 'Flamengo', sig: 'CRF', c1: '#c8102e', c2: '#111111', pat: 'h', tc: '#ffffff' },
-      { name: 'Fluminense', sig: 'FFC', c1: '#8b1e3f', c2: '#006341', c3: '#ffffff', pat: 'v3', tc: '#ffffff' },
-      { name: 'Vasco da Gama', sig: 'CRVG', c1: '#111111', c2: '#ffffff', c3: '#c8102e', pat: 'diag', tc: '#c8102e' },
-      { name: 'Botafogo', sig: 'BFR', c1: '#111111', c2: '#ffffff', pat: 'star', tc: '#ffffff' },
-      { name: 'Corinthians', sig: 'SCCP', c1: '#111111', c2: '#ffffff', c3: '#c8102e', pat: 'v', tc: '#c8102e' },
-      { name: 'Palmeiras', sig: 'SEP', c1: '#006437', c2: '#ffffff', pat: 'solid', tc: '#ffffff' },
-      { name: 'São Paulo', sig: 'SPFC', c1: '#ffffff', c2: '#c8102e', c3: '#111111', pat: 'h3', tc: '#ffffff' },
-      { name: 'Santos', sig: 'SFC', c1: '#ffffff', c2: '#111111', pat: 'v', tc: '#d4af37' },
-      { name: 'Atlético-MG', sig: 'CAM', c1: '#111111', c2: '#ffffff', pat: 'v', tc: '#facc15' },
-      { name: 'Cruzeiro', sig: 'CEC', c1: '#003da5', c2: '#ffffff', pat: 'star', tc: '#ffffff' },
-      { name: 'Grêmio', sig: 'GFPA', c1: '#0d80bf', c2: '#111111', c3: '#ffffff', pat: 'v3', tc: '#ffffff' },
-      { name: 'Internacional', sig: 'SCI', c1: '#d50032', c2: '#ffffff', pat: 'solid', tc: '#ffffff' },
-      { name: 'Bahia', sig: 'ECB', c1: '#003da5', c2: '#d50032', c3: '#ffffff', pat: 'h3', tc: '#ffffff' },
-      { name: 'Fortaleza', sig: 'FEC', c1: '#003da5', c2: '#d50032', c3: '#ffffff', pat: 'h3', tc: '#ffffff' },
-      { name: 'Athletico-PR', sig: 'CAP', c1: '#c8102e', c2: '#111111', pat: 'diag', tc: '#ffffff' },
-      { name: 'Sport', sig: 'SCR', c1: '#c8102e', c2: '#111111', pat: 'h', tc: '#facc15' },
-      { name: 'Vitória', sig: 'ECV', c1: '#c8102e', c2: '#111111', pat: 'h', tc: '#ffffff' },
-      { name: 'Ceará', sig: 'CSC', c1: '#111111', c2: '#ffffff', pat: 'v', tc: '#ffffff' },
-      { name: 'Coritiba', sig: 'CFC', c1: '#006437', c2: '#ffffff', pat: 'h', tc: '#006437' },
-      { name: 'Goiás', sig: 'GEC', c1: '#007a3d', c2: '#ffffff', pat: 'solid', tc: '#ffffff' },
-      { name: 'América-MG', sig: 'AFC', c1: '#006437', c2: '#111111', pat: 'v', tc: '#ffffff' },
-      { name: 'RB Bragantino', sig: 'RBB', c1: '#ffffff', c2: '#d50032', pat: 'h', tc: '#d50032' },
-      { name: 'Bangu', sig: 'BAC', c1: '#c8102e', c2: '#ffffff', pat: 'v', tc: '#111111' },
-      { name: 'Seleção Brasileira', sig: 'BRA', c1: '#ffdf00', c2: '#009c3b', c3: '#002776', pat: 'solid', tc: '#002776' }
+      { name: 'Flamengo', sig: 'CRF', espnId: 819 },
+      { name: 'Fluminense', sig: 'FFC', espnId: 3445 },
+      { name: 'Vasco da Gama', sig: 'CRVG', espnId: 3454 },
+      { name: 'Botafogo', sig: 'BFR', espnId: 6086 },
+      { name: 'Corinthians', sig: 'SCCP', espnId: 874 },
+      { name: 'Palmeiras', sig: 'SEP', espnId: 2029 },
+      { name: 'São Paulo', sig: 'SPFC', espnId: 2026 },
+      { name: 'Santos', sig: 'SFC', espnId: 2674 },
+      { name: 'Atlético-MG', sig: 'CAM', espnId: 7632 },
+      { name: 'Cruzeiro', sig: 'CEC', espnId: 2022 },
+      { name: 'Grêmio', sig: 'GFPA', espnId: 6273 },
+      { name: 'Internacional', sig: 'SCI', espnId: 1936 },
+      { name: 'Bahia', sig: 'ECB', espnId: 9967 },
+      { name: 'Fortaleza', sig: 'FEC', espnId: 6272 },
+      { name: 'Athletico-PR', sig: 'CAP', espnId: 3458 },
+      { name: 'Sport', sig: 'SCR', espnId: 7635 },
+      { name: 'Vitória', sig: 'ECV', espnId: 3457 },
+      { name: 'Ceará', sig: 'CSC', espnId: 9969 },
+      { name: 'Coritiba', sig: 'CFC', espnId: 3456 },
+      { name: 'Goiás', sig: 'GEC', espnId: 3395 },
+      { name: 'América-MG', sig: 'AFC', espnId: 6154 },
+      { name: 'RB Bragantino', sig: 'RBB', espnId: 6079 },
+      { name: 'Remo', sig: 'REM', espnId: 4936 },
+      { name: 'Náutico', sig: 'CNC', espnId: 7633 },
+      { name: 'Avaí', sig: 'AVA', espnId: 9966 },
+      { name: 'Chapecoense', sig: 'ACF', espnId: 9318 },
+      { name: 'Criciúma', sig: 'CEC', espnId: 9971 },
+      { name: 'Cuiabá', sig: 'CUI', espnId: 17313 },
+      { name: 'Juventude', sig: 'ECJ', espnId: 6270 },
+      { name: 'Ponte Preta', sig: 'AAPP', espnId: 3459 },
+      { name: 'Vila Nova', sig: 'VNF', espnId: 9973 },
+      { name: 'CRB', sig: 'CRB', espnId: 9970 },
+      { name: 'Atlético-GO', sig: 'ACG', espnId: 10357 },
+      { name: 'Mirassol', sig: 'MIR', espnId: 9169 },
+      { name: 'Novorizontino', sig: 'NOV', espnId: 18127 },
+      { name: 'Londrina', sig: 'LEC', espnId: 17333 },
+      { name: 'Operário-PR', sig: 'OFEC', espnId: 18187 },
+      { name: 'Botafogo-SP', sig: 'BFC', espnId: 10281 },
+      { name: 'Seleção Brasileira', sig: 'BRA', espnId: 205 }
     ];
 
     function encontrarClubeMeta(teamName) {
@@ -29906,29 +29902,17 @@ function baixarJson(){
       return CLUBES_BRASIL_META.find(c => {
         const cn = normTxtSemAcento(c.name).toLowerCase();
         return cn === q || cn.includes(q) || q.includes(cn) || c.sig.toLowerCase() === q;
-      }) || { name: teamName, sig: String(teamName).slice(0, 3).toUpperCase(), c1: '#1e3a8a', c2: '#38bdf8', pat: 'solid', tc: '#ffffff' };
+      }) || { name: teamName, sig: String(teamName).slice(0, 3).toUpperCase(), espnId: 0 };
     }
 
-    function renderEscudoTimeSvg(teamName, size = 20) {
+    function renderEscudoTimeSvg(teamName, size = 24) {
       const c = encontrarClubeMeta(teamName);
       if (!c) return '';
-      const cid = 'clb_' + Math.random().toString(36).slice(2, 8);
-      let inner = `<rect width="28" height="32" fill="${c.c1}"/>`;
-      if (c.pat === 'h') {
-        inner += `<rect y="7" width="28" height="5" fill="${c.c2}"/><rect y="17" width="28" height="5" fill="${c.c2}"/>`;
-      } else if (c.pat === 'v') {
-        inner += `<rect x="5" width="5" height="32" fill="${c.c2}"/><rect x="17" width="5" height="32" fill="${c.c2}"/>`;
-      } else if (c.pat === 'v3') {
-        inner += `<rect x="9" width="10" height="32" fill="${c.c2}"/><rect x="19" width="9" height="32" fill="${c.c3 || c.c1}"/>`;
-      } else if (c.pat === 'h3') {
-        inner += `<rect y="11" width="28" height="9" fill="${c.c2}"/><rect y="20" width="28" height="12" fill="${c.c3 || c.c1}"/>`;
-      } else if (c.pat === 'diag') {
-        inner += `<polygon points="0,0 7,0 28,26 28,32 21,32 0,6" fill="${c.c2}"/>`;
-      } else if (c.pat === 'star') {
-        inner += `<polygon points="14,6 16.2,11.5 22,12 17.5,15.8 18.9,21.5 14,18.4 9.1,21.5 10.5,15.8 6,12 11.8,11.5" fill="${c.c2}"/>`;
+      if (c.espnId) {
+        const url = `https://a.espncdn.com/i/teamlogos/soccer/500/${c.espnId}.png`;
+        return `<img src="${url}" alt="Escudo ${escapeHtml(c.name)}" title="${escapeHtml(c.name)}" width="${size}" height="${size}" style="width:${size}px;height:${size}px;object-fit:contain;vertical-align:middle;flex-shrink:0;filter:drop-shadow(0 1px 2px rgba(0,0,0,0.45));" onerror="this.style.display='none'" />`;
       }
-      const labelEl = c.pat === 'star' ? '' : `<rect x="2" y="10" width="24" height="10" rx="2" fill="rgba(0,0,0,0.48)"/><text x="14" y="17.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="6.8" font-weight="900" fill="${c.tc}">${escapeXmlText(c.sig.slice(0, 4))}</text>`;
-      return `<svg width="${size}" height="${Math.round(size * 1.12)}" viewBox="0 0 28 32" xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle;flex-shrink:0;" role="img" aria-label="Escudo ${escapeHtml(c.name)}"><defs><clipPath id="${cid}"><path d="M2,2 L26,2 L26,16 C26,23.5 19.5,28.5 14,30.5 C8.5,28.5 2,23.5 2,16 Z"/></clipPath></defs><g clip-path="url(#${cid})">${inner}${labelEl}</g><path d="M2,2 L26,2 L26,16 C26,23.5 19.5,28.5 14,30.5 C8.5,28.5 2,23.5 2,16 Z" fill="none" stroke="#e2e8f0" stroke-width="1.6"/></svg>`;
+      return `<span style="display:inline-flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:50%;background:rgba(56,189,248,0.18);border:1px solid rgba(56,189,248,0.45);font-size:${Math.max(9, Math.round(size * 0.4))}px;font-weight:900;color:#e2e8f0;flex-shrink:0;">⚽</span>`;
     }
 
     function renderTeamChipHtml(teamName) {
@@ -30013,14 +29997,18 @@ function baixarJson(){
     let cropState = { img: null, zoom: 1, x: 0, y: 0, rot: 0, dragging: false, sx: 0, sy: 0, onDone: null };
 
     function abrirEditorCropFoto(file, onDone) {
-      if (!file || !String(file.type || '').startsWith('image/')) {
+      if (!file) return;
+      const mime = String(file.type || '').toLowerCase();
+      const fname = String(file.name || '').toLowerCase();
+      const pareceImg = !mime || mime.startsWith('image/') || /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i.test(fname);
+      if (!pareceImg) {
         mostrarToast('⚠️ Selecione uma imagem válida (JPG, PNG ou WebP).');
         return;
       }
-      const reader = new FileReader();
-      reader.onload = ev => {
+      const carregarSrc = (srcUrl, revokeOnDone = false) => {
         const img = new Image();
         img.onload = () => {
+          if (revokeOnDone) { try { URL.revokeObjectURL(srcUrl); } catch (e) {} }
           cropState = { img, zoom: 1, x: 0, y: 0, rot: 0, dragging: false, sx: 0, sy: 0, onDone };
           const zEl = document.getElementById('smmCropZoom');
           if (zEl) zEl.value = '1';
@@ -30028,10 +30016,27 @@ function baixarJson(){
           desenharPreviewCropFoto();
           document.getElementById('smmPhotoCropBackdrop')?.classList.add('open');
         };
-        img.onerror = () => mostrarToast('⚠️ Não foi possível abrir esta imagem.');
-        img.src = ev.target.result;
+        img.onerror = () => {
+          if (revokeOnDone) {
+            try { URL.revokeObjectURL(srcUrl); } catch (e) {}
+            const reader = new FileReader();
+            reader.onload = ev => carregarSrc(ev.target.result, false);
+            reader.onerror = () => mostrarToast('⚠️ Não foi possível abrir esta foto. Tente outra imagem (JPG/PNG).');
+            reader.readAsDataURL(file);
+          } else {
+            mostrarToast('⚠️ Não foi possível abrir esta imagem (se for HEIC no iPhone, converta/exporte em JPG).');
+          }
+        };
+        img.src = srcUrl;
       };
-      reader.readAsDataURL(file);
+      try {
+        const objUrl = URL.createObjectURL(file);
+        carregarSrc(objUrl, true);
+      } catch (e) {
+        const reader = new FileReader();
+        reader.onload = ev => carregarSrc(ev.target.result, false);
+        reader.readAsDataURL(file);
+      }
     }
 
     let cropEventsBound = false;
@@ -30097,126 +30102,6 @@ function baixarJson(){
       const dataUrl = out.toDataURL('image/jpeg', 0.84);
       fecharModal('smmPhotoCropBackdrop');
       if (typeof cropState.onDone === 'function') cropState.onDone(dataUrl);
-    }
-
-    // --- MAPA INTERATIVO DE ENDEREÇO (LEAFLET / OPENSTREETMAP + GPS + NOMINATIM) ---
-    let smmAddrMapObj = null;
-    let smmAddrMarker = null;
-    let smmAddrMapTargetPrefix = 'sf';
-    let smmAddrMapPicked = null;
-
-    async function garantirLeafletMapa() {
-      if (!document.getElementById('leafletCssDyn')) {
-        const lk = document.createElement('link');
-        lk.id = 'leafletCssDyn';
-        lk.rel = 'stylesheet';
-        lk.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
-        document.head.appendChild(lk);
-      }
-      if (!window.L) {
-        await carregarScriptDinamico('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js');
-      }
-      return window.L;
-    }
-
-    async function abrirMapaEnderecoInterativo(prefix = 'sf') {
-      smmAddrMapTargetPrefix = prefix;
-      smmAddrMapPicked = null;
-      document.getElementById('smmAddressMapBackdrop')?.classList.add('open');
-      const prevEl = document.getElementById('smmMapPickedPreview');
-      if (prevEl) prevEl.textContent = '⏳ Carregando mapa interativo (OpenStreetMap)...';
-      try {
-        const L = await garantirLeafletMapa();
-        if (!smmAddrMapObj) {
-          smmAddrMapObj = L.map('smmAddressMapCanvas').setView([-22.885, -43.115], 13);
-          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(smmAddrMapObj);
-          smmAddrMarker = L.marker([-22.885, -43.115], { draggable: true }).addTo(smmAddrMapObj);
-          smmAddrMapObj.on('click', ev => selecionarPontoNoMapa(ev.latlng.lat, ev.latlng.lng));
-          smmAddrMarker.on('dragend', () => {
-            const pos = smmAddrMarker.getLatLng();
-            selecionarPontoNoMapa(pos.lat, pos.lng);
-          });
-        }
-        setTimeout(() => smmAddrMapObj?.invalidateSize(), 220);
-        if (prevEl) prevEl.textContent = '📍 Toque/clique no mapa ou use "🎯 Usar Minha Localização (GPS)" para preencher o endereço automaticamente.';
-      } catch (e) {
-        if (prevEl) prevEl.textContent = '⚠️ Não foi possível carregar o mapa agora (verifique conexão). Você pode preencher pelo CEP automaticamente.';
-      }
-    }
-
-    async function selecionarPontoNoMapa(lat, lng) {
-      if (smmAddrMarker) smmAddrMarker.setLatLng([lat, lng]);
-      if (smmAddrMapObj) smmAddrMapObj.panTo([lat, lng]);
-      const prevEl = document.getElementById('smmMapPickedPreview');
-      if (prevEl) prevEl.textContent = `⏳ Identificando endereço nas coordenadas (${lat.toFixed(5)}, ${lng.toFixed(5)})...`;
-      try {
-        const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&addressdetails=1&accept-language=pt-BR`);
-        const j = await r.json();
-        const a = j.address || {};
-        const ufMap = { 'Rio de Janeiro':'RJ','São Paulo':'SP','Minas Gerais':'MG','Espírito Santo':'ES','Bahia':'BA','Rio Grande do Sul':'RS','Paraná':'PR','Santa Catarina':'SC','Pernambuco':'PE','Ceará':'CE','Distrito Federal':'DF','Goiás':'GO','Pará':'PA','Amazonas':'AM' };
-        const stRaw = a.state_code || a['ISO3166-2-lvl4']?.split('-')[1] || ufMap[a.state] || 'RJ';
-        smmAddrMapPicked = {
-          street: a.road || a.pedestrian || a.residential || '',
-          number: a.house_number || '',
-          neighborhood: a.suburb || a.neighbourhood || a.quarter || a.city_district || '',
-          city: a.city || a.town || a.municipality || a.village || '',
-          uf: String(stRaw).toUpperCase().slice(0, 2),
-          cep: formatarMascaraCep(a.postcode || ''),
-          lat, lng
-        };
-        if (prevEl) {
-          prevEl.innerHTML = `<strong style="color:var(--success);">✅ Endereço identificado:</strong> ${escapeHtml(smmAddrMapPicked.street || 'Rua')}${smmAddrMapPicked.number ? ', ' + escapeHtml(smmAddrMapPicked.number) : ''} — ${escapeHtml(smmAddrMapPicked.neighborhood || '')} — ${escapeHtml(smmAddrMapPicked.city || '')}/${escapeHtml(smmAddrMapPicked.uf)} ${smmAddrMapPicked.cep ? `• CEP ${escapeHtml(smmAddrMapPicked.cep)}` : ''}`;
-        }
-      } catch (e) {
-        smmAddrMapPicked = { street: '', number: '', neighborhood: '', city: '', uf: 'RJ', cep: '', lat, lng };
-        if (prevEl) prevEl.textContent = `📍 Ponto marcado (${lat.toFixed(5)}, ${lng.toFixed(5)}). Complete o nome da rua se necessário.`;
-      }
-    }
-
-    async function buscarTextoNoMapaEndereco() {
-      const q = (document.getElementById('smmMapSearchInp')?.value || '').trim();
-      if (!q) return;
-      try {
-        const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&q=${encodeURIComponent(q)}`);
-        const arr = await r.json();
-        if (arr?.[0]) {
-          const lat = Number(arr[0].lat), lng = Number(arr[0].lon);
-          smmAddrMapObj?.setView([lat, lng], 16);
-          selecionarPontoNoMapa(lat, lng);
-        } else {
-          mostrarToast('⚠️ Local não encontrado no mapa.');
-        }
-      } catch (e) {}
-    }
-
-    function usarMinhaLocalizacaoMapa() {
-      if (!navigator.geolocation) { mostrarToast('⚠️ GPS indisponível neste navegador.'); return; }
-      mostrarToast('🎯 Obtendo sua localização GPS...');
-      navigator.geolocation.getCurrentPosition(pos => {
-        const lat = pos.coords.latitude, lng = pos.coords.longitude;
-        smmAddrMapObj?.setView([lat, lng], 16);
-        selecionarPontoNoMapa(lat, lng);
-      }, () => mostrarToast('⚠️ Permissão de GPS negada ou indisponível.'), { enableHighAccuracy: true, timeout: 10000 });
-    }
-
-    function confirmarEnderecoDoMapa() {
-      if (!smmAddrMapPicked) { mostrarToast('⚠️ Clique no mapa ou use o GPS primeiro.'); return; }
-      const pfx = smmAddrMapTargetPrefix;
-      const setV = (suf, val) => {
-        const el = document.getElementById(pfx + suf);
-        if (el && val !== undefined && val !== null) {
-          el.value = val;
-          el.dispatchEvent(new Event('change'));
-        }
-      };
-      if (smmAddrMapPicked.cep) setV('AddrCep', smmAddrMapPicked.cep);
-      if (smmAddrMapPicked.street) setV('AddrStreet', smmAddrMapPicked.street);
-      if (smmAddrMapPicked.number) setV('AddrNumber', smmAddrMapPicked.number);
-      if (smmAddrMapPicked.neighborhood) setV('AddrNeighborhood', smmAddrMapPicked.neighborhood);
-      if (smmAddrMapPicked.city) setV('AddrCity', smmAddrMapPicked.city);
-      if (smmAddrMapPicked.uf) setV('AddrUf', smmAddrMapPicked.uf);
-      fecharModal('smmAddressMapBackdrop');
-      mostrarToast('📍 Endereço preenchido automaticamente pelo mapa!');
     }
 
     // --- INSPEÇÃO DE SAÚDE (3 ANOS AUTOMÁTICO + ESCALONAMENTO 4m/3m/2m/10d + CÓPIAS) ---
@@ -31038,7 +30923,11 @@ function baixarJson(){
         ${memberTabsHtml}
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:var(--bg-subtle);border:1px solid var(--border);border-radius:9px;padding:9px 12px;">
           <div style="display:flex;align-items:center;gap:10px;">
-            ${htmlAvatarMilitar(p.photoDataUrl, p.nomeGuerra, true)}
+            <div style="display:flex;flex-direction:column;align-items:center;gap:4px;">
+              ${htmlAvatarMilitar(p.photoDataUrl, p.nomeGuerra, true)}
+              <label for="sfDirectPhotoInp" class="btn btn-xs" style="font-size:0.65rem;padding:2px 6px;cursor:pointer;display:inline-flex;align-items:center;">📷 Foto</label>
+              <input id="sfDirectPhotoInp" type="file" accept="image/*" style="position:fixed;left:-9999px;opacity:0;width:1px;height:1px;" onchange="alterarFotoDiretoFichaSecao('${p.id}',this)" />
+            </div>
             <div>
               <strong style="font-size:0.98rem;">${escapeHtml(p.rank)} ${escapeHtml(p.nomeGuerra)}</strong>
               <div style="font-size:0.73rem;color:var(--text-muted);">${escapeHtml(p.circle)}${p.nip ? ` • NIP ${escapeHtml(p.nip)}` : ''}${p.nomeCompleto ? ` • ${escapeHtml(p.nomeCompleto)}` : ''}</div>
@@ -31086,12 +30975,9 @@ function baixarJson(){
             </div>
             <div class="field"><label for="sfEmailPessoal">📧 E-mail Pessoal</label><input id="sfEmailPessoal" type="email" value="${escapeHtml(prof.emailPessoal || '')}" placeholder="nome@gmail.com" /></div>
           </div>
-          <!-- ENDEREÇO SEPARADO + CEP + MAPA -->
+          <!-- ENDEREÇO SEPARADO + CEP -->
           <div style="background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:7px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-              <strong style="font-size:0.76rem;color:var(--accent);">🏠 Endereço Residencial (Controle de Busca)</strong>
-              <button type="button" class="btn btn-xs btn-info" style="font-weight:800;" onclick="abrirMapaEnderecoInterativo('sf')">📍 Definir pelo Mapa / GPS</button>
-            </div>
+            <strong style="font-size:0.76rem;color:var(--accent);">🏠 Endereço Residencial (Controle de Busca — CEP automático)</strong>
             <div style="display:grid;grid-template-columns:125px 2fr 95px 1.1fr;gap:7px;">
               <div class="field"><label for="sfAddrCep">CEP (auto)</label><input id="sfAddrCep" class="mono" type="text" maxlength="9" value="${escapeHtml(prof.addrCep || '')}" placeholder="24048-900" oninput="this.value=formatarMascaraCep(this.value);if(this.value.replace(/\\D/g,'').length===8)buscarCepViaCepGenerico(this.value,'sf')" /></div>
               <div class="field"><label for="sfAddrStreet">Rua / Logradouro</label><input id="sfAddrStreet" type="text" value="${escapeHtml(prof.addrStreet || (!prof.addrCity && prof.address ? prof.address : ''))}" placeholder="Rua, Avenida..." /></div>
@@ -31120,15 +31006,13 @@ function baixarJson(){
           </div>
           <div style="display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr;gap:8px;align-items:end;">
             <div class="field">
-              <label for="sfTeam">⚽ Time do Coração (exibe escudo)</label>
-              <div style="display:flex;gap:5px;align-items:center;">
-                <span id="sfTeamCrestPreview">${renderEscudoTimeSvg(prof.favoriteTeam, 24)}</span>
-                <select id="sfTeam" style="flex:1;" onchange="document.getElementById('sfTeamCrestPreview').innerHTML=renderEscudoTimeSvg(this.value==='__OUTRO__'?'':this.value,24);document.getElementById('sfTeamCustomWrap').style.display=this.value==='__OUTRO__'?'flex':'none';">
-                  <option value="">— Nenhum / Não informado —</option>
-                  ${CLUBES_BRASIL_META.map(c => `<option value="${escapeHtml(c.name)}" ${teamSelectVal === c.name ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
-                  <option value="__OUTRO__" ${teamSelectVal === '__OUTRO__' ? 'selected' : ''}>Outro clube...</option>
-                </select>
-              </div>
+              <label for="sfTeam">⚽ Time do Coração (escudo oficial)</label>
+              <select id="sfTeam" onchange="const v=this.value==='__OUTRO__'?'':this.value;document.getElementById('sfTeamCrestPreview').innerHTML=v?('<div style=&quot;display:inline-flex;align-items:center;gap:8px;margin-top:6px;padding:4px 10px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border);&quot;>'+renderEscudoTimeSvg(v,34)+'<strong style=&quot;font-size:0.80rem;&quot;>'+escapeHtml(v)+'</strong></div>'):'';document.getElementById('sfTeamCustomWrap').style.display=this.value==='__OUTRO__'?'flex':'none';">
+                <option value="">— Nenhum / Não informado —</option>
+                ${CLUBES_BRASIL_META.map(c => `<option value="${escapeHtml(c.name)}" ${teamSelectVal === c.name ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
+                <option value="__OUTRO__" ${teamSelectVal === '__OUTRO__' ? 'selected' : ''}>Outro clube...</option>
+              </select>
+              <div id="sfTeamCrestPreview">${prof.favoriteTeam ? `<div style="display:inline-flex;align-items:center;gap:8px;margin-top:6px;padding:4px 10px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border);">${renderEscudoTimeSvg(prof.favoriteTeam, 34)}<strong style="font-size:0.80rem;">${escapeHtml(prof.favoriteTeam)}</strong></div>` : ''}</div>
               <div id="sfTeamCustomWrap" style="display:${teamSelectVal === '__OUTRO__' ? 'flex' : 'none'};margin-top:4px;">
                 <input id="sfTeamCustom" class="inline-input" type="text" value="${escapeHtml(!teamKnown ? prof.favoriteTeam : '')}" placeholder="Nome do clube..." />
               </div>
@@ -31413,11 +31297,34 @@ function baixarJson(){
         <div style="border:1px solid var(--border);border-radius:8px;overflow:auto;"><table class="data-table"><thead><tr>${cols.map(c => `<th>${escapeHtml(c.label)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
     }
 
+    function alterarFotoDiretoFichaSecao(personId, inputEl) {
+      const f = inputEl?.files?.[0];
+      const p = (adestData.people || []).find(x => x.id === personId);
+      if (!f || !p) return;
+      abrirEditorCropFoto(f, async dataUrl => {
+        p.photoDataUrl = dataUrl;
+        p.updatedAt = new Date().toISOString();
+        await salvarAdestNuvem();
+        renderizarModalFichaSecao();
+        renderizarPainelAdestSecao();
+        mostrarToast('📷 Foto enquadrada e salva na ficha!');
+      });
+      setTimeout(() => { try { if (inputEl) inputEl.value = ''; } catch (e) {} }, 250);
+    }
+
     function exportarConsultaSecaoHTML(printNow = false) {
       const { people, cols } = coletarResultadoConsultaSecao();
+      const crest = (typeof BRASAO_CH122_DATA_URL === 'string' && BRASAO_CH122_DATA_URL)
+        ? `<img src="${BRASAO_CH122_DATA_URL}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;" />` : '';
       const tableHtml = `<div style="font-family:Arial,sans-serif;color:#0f172a;font-size:11px;">
-        <h2 style="margin:0 0 4px;">Consulta Efetivo — Seção CH-12.2 (CHM)</h2>
-        <div style="margin-bottom:10px;color:#475569;">Gerado em ${new Date().toLocaleString('pt-BR')} • ${people.length} militar(es)</div>
+        <div style="display:flex;align-items:center;gap:12px;border-bottom:2px solid #0f172a;padding-bottom:8px;margin-bottom:10px;">
+          ${crest}
+          <div>
+            <div style="font-weight:800;font-size:13px;">MARINHA DO BRASIL — CENTRO DE HIDROGRAFIA DA MARINHA</div>
+            <div style="font-weight:900;font-size:14px;color:#0369a1;">CH12.2 SEÇÃO DE SERVIÇO</div>
+            <div style="color:#475569;font-size:11px;">Consulta de Informações da Seção • Gerado em ${new Date().toLocaleString('pt-BR')} • ${people.length} militar(es)</div>
+          </div>
+        </div>
         <table style="width:100%;border-collapse:collapse;" border="1" cellpadding="5">
           <thead><tr style="background:#1b365d;color:#ffffff;">${cols.map(c => `<th style="text-align:left;">${escapeHtml(c.label)}</th>`).join('')}</tr></thead>
           <tbody>${people.map(p => `<tr>${cols.map(c => `<td>${escapeHtml(extrairValorColunaConsulta(p, c.key))}</td>`).join('')}</tr>`).join('')}</tbody>
@@ -31426,19 +31333,23 @@ function baixarJson(){
         document.getElementById('printArea').innerHTML = tableHtml;
         window.print();
       } else {
-        baixarArquivo(`Consulta_CH122_${formatDateISO(new Date())}.html`, `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Consulta CH-12.2</title></head><body style="padding:20px;">${tableHtml}</body></html>`, 'text/html;charset=utf-8');
-        mostrarToast('🌐 Planilha HTML da consulta baixada!');
+        baixarArquivo(`Consulta_CH122_${formatDateISO(new Date())}.html`, `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>CH12.2 SEÇÃO DE SERVIÇO — Consulta</title></head><body style="padding:20px;">${tableHtml}</body></html>`, 'text/html;charset=utf-8');
+        mostrarToast('🌐 Planilha HTML com cabeçalho CH12.2 SEÇÃO DE SERVIÇO baixada!');
       }
     }
 
     function exportarConsultaSecaoXlsx() {
       const { people, cols } = coletarResultadoConsultaSecao();
       const rows = [
+        ['MARINHA DO BRASIL — CENTRO DE HIDROGRAFIA DA MARINHA'],
+        ['CH12.2 SEÇÃO DE SERVIÇO'],
+        [`CONSULTA DE INFORMAÇÕES DA SEÇÃO — Emitido em ${new Date().toLocaleString('pt-BR')} (${people.length} militar(es))`],
+        [],
         cols.map(c => c.label),
         ...people.map(p => cols.map(c => extrairValorColunaConsulta(p, c.key)))
       ];
-      baixarPlanilhaXlsxNativo(`Consulta_Efetivo_CH122_${formatDateISO(new Date())}.xlsx`, [{ name: 'Efetivo CH-12.2', rows }]);
-      mostrarToast('📊 Planilha .XLSX da consulta baixada!');
+      baixarPlanilhaXlsxNativo(`Consulta_Efetivo_CH122_${formatDateISO(new Date())}.xlsx`, [{ name: 'CH12.2 Secao', rows }]);
+      mostrarToast('📊 Planilha .XLSX com cabeçalho CH12.2 SEÇÃO DE SERVIÇO baixada!');
     }
 
     // =========================================================================
@@ -31954,7 +31865,6 @@ function baixarJson(){
 
     function selecionarFotoPortalPublico(inputEl) {
       const f = inputEl?.files?.[0];
-      if (inputEl) inputEl.value = '';
       if (!f) return;
       abrirEditorCropFoto(f, dataUrl => {
         portalPubState.photoDataUrl = dataUrl;
@@ -31962,6 +31872,7 @@ function baixarJson(){
         if (prev) prev.innerHTML = htmlAvatarMilitar(dataUrl, 'EU', true);
         mostrarToast('📷 Foto enquadrada pronta para envio!');
       });
+      setTimeout(() => { try { if (inputEl) inputEl.value = ''; } catch (e) {} }, 250);
     }
 
     async function anexarDocPortalPublico(inputEl) {
@@ -32073,10 +31984,10 @@ function baixarJson(){
             <div class="adest-pub-photo-wrap">
               <div id="portalPhotoPrev">${htmlAvatarMilitar(portalPubState.photoDataUrl, 'EU', true)}</div>
               <div style="display:flex;gap:7px;flex-wrap:wrap;">
-                <button type="button" class="adest-pub-btn" style="background:#0284c7;color:#fff;font-size:0.80rem;padding:7px 11px;" onclick="document.getElementById('portalCamInp').click()">📷 Câmera</button>
-                <button type="button" class="adest-pub-btn" style="background:#0f766e;color:#fff;font-size:0.80rem;padding:7px 11px;" onclick="document.getElementById('portalGalInp').click()">🖼️ Galeria</button>
-                <input id="portalCamInp" type="file" accept="image/*" capture="user" style="display:none" onchange="selecionarFotoPortalPublico(this)" />
-                <input id="portalGalInp" type="file" accept="image/*" style="display:none" onchange="selecionarFotoPortalPublico(this)" />
+                <label for="portalCamInp" class="adest-pub-btn" style="background:#0284c7;color:#fff;font-size:0.80rem;padding:7px 11px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;">📷 Câmera</label>
+                <label for="portalGalInp" class="adest-pub-btn" style="background:#0f766e;color:#fff;font-size:0.80rem;padding:7px 11px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;">🖼️ Galeria</label>
+                <input id="portalCamInp" type="file" accept="image/*" capture="user" style="position:fixed;left:-9999px;opacity:0;width:1px;height:1px;" onchange="selecionarFotoPortalPublico(this)" />
+                <input id="portalGalInp" type="file" accept="image/*" style="position:fixed;left:-9999px;opacity:0;width:1px;height:1px;" onchange="selecionarFotoPortalPublico(this)" />
               </div>
             </div>
             <div class="adest-pub-item-fields">
@@ -32110,10 +32021,10 @@ function baixarJson(){
           <div class="adest-pub-photo-wrap">
             <div id="portalPhotoPrev">${htmlAvatarMilitar(portalPubState.photoDataUrl, 'EU', true)}</div>
             <div style="display:flex;gap:7px;flex-wrap:wrap;">
-              <button type="button" class="adest-pub-btn" style="background:#0284c7;color:#fff;font-size:0.80rem;padding:7px 11px;" onclick="document.getElementById('portalCamInp').click()">📷 Câmera</button>
-              <button type="button" class="adest-pub-btn" style="background:#0f766e;color:#fff;font-size:0.80rem;padding:7px 11px;" onclick="document.getElementById('portalGalInp').click()">🖼️ Galeria</button>
-              <input id="portalCamInp" type="file" accept="image/*" capture="user" style="display:none" onchange="selecionarFotoPortalPublico(this)" />
-              <input id="portalGalInp" type="file" accept="image/*" style="display:none" onchange="selecionarFotoPortalPublico(this)" />
+              <label for="portalCamInp" class="adest-pub-btn" style="background:#0284c7;color:#fff;font-size:0.80rem;padding:7px 11px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;">📷 Câmera</label>
+              <label for="portalGalInp" class="adest-pub-btn" style="background:#0f766e;color:#fff;font-size:0.80rem;padding:7px 11px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;">🖼️ Galeria</label>
+              <input id="portalCamInp" type="file" accept="image/*" capture="user" style="position:fixed;left:-9999px;opacity:0;width:1px;height:1px;" onchange="selecionarFotoPortalPublico(this)" />
+              <input id="portalGalInp" type="file" accept="image/*" style="position:fixed;left:-9999px;opacity:0;width:1px;height:1px;" onchange="selecionarFotoPortalPublico(this)" />
             </div>
           </div>
           <div class="adest-pub-item-fields">
@@ -32137,12 +32048,9 @@ function baixarJson(){
           </div>
         </div>
 
-        <!-- ENDEREÇO SEPARADO + CEP + MAPA -->
+        <!-- ENDEREÇO SEPARADO + CEP -->
         <div class="adest-pub-card" style="display:flex;flex-direction:column;gap:8px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-            <strong style="font-size:0.84rem;color:#38bdf8;">🏠 Endereço Residencial (Controle de Busca)</strong>
-            <button type="button" class="adest-pub-btn" style="background:#0284c7;color:#fff;font-size:0.76rem;padding:6px 10px;" onclick="abrirMapaEnderecoInterativo('pf')">📍 Definir pelo Mapa / GPS</button>
-          </div>
+          <strong style="font-size:0.84rem;color:#38bdf8;">🏠 Endereço Residencial (Controle de Busca — CEP automático)</strong>
           <div class="adest-pub-item-fields">
             <div><label style="font-size:0.72rem;color:#94a3b8;display:block;">CEP (preenche sozinho)</label><input id="pfAddrCep" class="adest-pub-input mono" inputmode="numeric" maxlength="9" placeholder="24048-900" oninput="this.value=formatarMascaraCep(this.value);if(this.value.replace(/\\D/g,'').length===8)buscarCepViaCepGenerico(this.value,'pf')" /></div>
             <div><label style="font-size:0.72rem;color:#94a3b8;display:block;">Rua / Logradouro</label><input id="pfAddrStreet" class="adest-pub-input" /></div>
@@ -32342,7 +32250,6 @@ function baixarJson(){
     // --- ATUALIZAÇÃO DA FICHA INDIVIDUAL MOBILE (?ficha=TOKEN) + PROTEÇÃO OFICIAIS EM CURSOS/BUSCA A4 ---
     async function selecionarFotoFichaPublica(inputEl) {
       const f = inputEl?.files?.[0];
-      if (inputEl) inputEl.value = '';
       if (!f || !secFichaPublicState) return;
       abrirEditorCropFoto(f, async dataUrl => {
         secFichaPublicState.photoDataUrl = dataUrl;
@@ -32351,6 +32258,7 @@ function baixarJson(){
         await salvarFichaPublicaAgora(false, false);
         mostrarToast('📷 Foto enquadrada e atualizada na sua ficha!');
       });
+      setTimeout(() => { try { if (inputEl) inputEl.value = ''; } catch (e) {} }, 250);
     }
 
     function renderizarModalMatrizCursosSecao() {
@@ -32406,14 +32314,20 @@ function baixarJson(){
 
     function exportarCursosSecaoXlsx() {
       const secPeople = obterPessoasOrdenadasAdest().filter(p => p.isSectionMember && !militarEstaBloqueadoOficial(p));
-      const rows = [['Militar', 'Círculo', 'Curso / Qualificação', 'Categoria', 'OM / Instituição', 'Ano', 'CH (h)']];
+      const rows = [
+        ['MARINHA DO BRASIL — CENTRO DE HIDROGRAFIA DA MARINHA'],
+        ['CH12.2 SEÇÃO DE SERVIÇO'],
+        [`RELAÇÃO DE CURSOS E QUALIFICAÇÕES — Emitido em ${new Date().toLocaleString('pt-BR')}`],
+        [],
+        ['Militar', 'Círculo', 'Curso / Qualificação', 'Categoria', 'OM / Instituição', 'Ano', 'CH (h)']
+      ];
       secPeople.forEach(p => {
         const crs = garantirPerfilSecaoMilitar(p).courses || [];
         if (!crs.length) rows.push([`${p.rank} ${p.nomeGuerra}`, p.circle, '—', '—', '—', '—', '—']);
         else crs.forEach(c => rows.push([`${p.rank} ${p.nomeGuerra}`, p.circle, c.name || '', c.category || '', c.institution || '', c.year || '', c.hours || '']));
       });
-      baixarPlanilhaXlsxNativo(`Cursos_Secao_CH122_${formatDateISO(new Date())}.xlsx`, [{ name: 'Cursos CH-12.2', rows }]);
-      mostrarToast('📊 Planilha .XLSX de cursos da Seção baixada!');
+      baixarPlanilhaXlsxNativo(`Cursos_Secao_CH122_${formatDateISO(new Date())}.xlsx`, [{ name: 'Cursos CH12.2', rows }]);
+      mostrarToast('📊 Planilha .XLSX de cursos com cabeçalho CH12.2 SEÇÃO DE SERVIÇO baixada!');
     }
 
     // =========================================================================
@@ -32968,15 +32882,23 @@ function baixarJson(){
 
     function exportarPlanilhaOnlineSitrepHtml() {
       const list = coletarRegistrosOnlineSitrep();
+      const crest = (typeof BRASAO_CH122_DATA_URL === 'string' && BRASAO_CH122_DATA_URL)
+        ? `<img src="${BRASAO_CH122_DATA_URL}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;" />` : '';
       const trs = list.map((r, i) => `<tr><td style="text-align:center;">${i + 1}</td><td>${escapeHtml(formatarDataBRCurta(r.dateIso))} (${escapeHtml(r.dayName)})</td><td>${escapeHtml(r.timeStr)}</td><td><b>${escapeHtml(r.militar)}</b></td><td>${escapeHtml(r.status)}${r.detail ? ' ' + escapeHtml(r.detail) : ''}</td><td>${r.returnDate ? escapeHtml(formatarDataBRCurta(r.returnDate)) : '—'}</td><td>${r.source === 'celular' ? 'Celular (?sitrep=1)' : escapeHtml(r.source)}</td></tr>`).join('');
-      const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Planilha Online SITREP — CH-12.2</title><style>body{font-family:Arial,sans-serif;margin:20px;color:#0f172a;}table{width:100%;border-collapse:collapse;font-size:12px;}th,td{border:1px solid #cbd5e1;padding:6px 8px;}th{background:#0f172a;color:#fff;}</style></head><body><h2>REGISTROS ONLINE DE SITREP — SEÇÃO CH-12.2 (Emitido em ${new Date().toLocaleString('pt-BR')})</h2><table><thead><tr><th>#</th><th>Data</th><th>Hora</th><th>Militar</th><th>Situação</th><th>Retorno</th><th>Origem</th></tr></thead><tbody>${trs}</tbody></table></body></html>`;
+      const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>CH12.2 SEÇÃO DE SERVIÇO — Registros SITREP</title><style>body{font-family:Arial,sans-serif;margin:20px;color:#0f172a;}table{width:100%;border-collapse:collapse;font-size:12px;}th,td{border:1px solid #cbd5e1;padding:6px 8px;}th{background:#0f172a;color:#fff;}</style></head><body><div style="display:flex;align-items:center;gap:12px;border-bottom:2px solid #0f172a;padding-bottom:10px;margin-bottom:14px;">${crest}<div><div style="font-weight:800;font-size:14px;">MARINHA DO BRASIL — CENTRO DE HIDROGRAFIA DA MARINHA</div><div style="font-weight:900;font-size:15px;color:#0369a1;">CH12.2 SEÇÃO DE SERVIÇO</div><div style="font-size:12px;color:#475569;">REGISTROS ONLINE DE SITREP • Emitido em ${new Date().toLocaleString('pt-BR')}</div></div></div><table><thead><tr><th>#</th><th>Data</th><th>Hora</th><th>Militar</th><th>Situação</th><th>Retorno</th><th>Origem</th></tr></thead><tbody>${trs}</tbody></table></body></html>`;
       baixarArquivo(`Registros_Online_SITREP_CH122_${formatDateISO(new Date())}.html`, html, 'text/html;charset=utf-8');
       mostrarToast('🌐 Planilha HTML de registros online do SITREP baixada!');
     }
 
     function exportarPlanilhaOnlineSitrepXlsx() {
       const list = coletarRegistrosOnlineSitrep();
-      const rows = [['Data', 'Dia da Semana', 'Hora Registro', 'Militar', 'Círculo', 'Situação', 'Local / Detalhe', 'Data Retorno', 'Origem']];
+      const rows = [
+        ['MARINHA DO BRASIL — CENTRO DE HIDROGRAFIA DA MARINHA'],
+        ['CH12.2 SEÇÃO DE SERVIÇO'],
+        [`REGISTROS ONLINE DE SITREP — Emitido em ${new Date().toLocaleString('pt-BR')}`],
+        [],
+        ['Data', 'Dia da Semana', 'Hora Registro', 'Militar', 'Círculo', 'Situação', 'Local / Detalhe', 'Data Retorno', 'Origem']
+      ];
       list.forEach(r => rows.push([formatarDataBRCurta(r.dateIso), r.dayName, r.timeStr, r.militar, r.circle, r.status, r.detail, r.returnDate ? formatarDataBRCurta(r.returnDate) : '', r.source === 'celular' ? 'Celular (?sitrep=1)' : r.source]));
       baixarPlanilhaXlsxNativo(`Registros_Online_SITREP_CH122_${formatDateISO(new Date())}.xlsx`, [{ name: 'Registros SITREP', rows }]);
       mostrarToast('📊 Planilha .XLSX de registros online do SITREP baixada!');
@@ -33274,8 +33196,9 @@ function baixarJson(){
         <div style="display:flex;align-items:center;gap:12px;border-bottom:2px solid #0f172a;padding-bottom:10px;margin-bottom:14px;">
           ${crest}
           <div>
-            <div style="font-weight:800;font-size:15px;">MARINHA DO BRASIL — CENTRO DE HIDROGRAFIA DA MARINHA (SEÇÃO CH-12.2)</div>
-            <div style="font-weight:700;font-size:13px;color:#0369a1;">PLANILHA ANUAL DE PRESENÇA, SERVIÇOS, RECESSO E AUSÊNCIAS (${res.year} • ${escapeHtml(res.periodLabel)})</div>
+            <div style="font-weight:800;font-size:14px;">MARINHA DO BRASIL — CENTRO DE HIDROGRAFIA DA MARINHA</div>
+            <div style="font-weight:900;font-size:15px;color:#0369a1;">CH12.2 SEÇÃO DE SERVIÇO</div>
+            <div style="font-weight:700;font-size:12px;color:#0f172a;">PLANILHA ANUAL DE PRESENÇA, SERVIÇOS, RECESSO E AUSÊNCIAS (${res.year} • ${escapeHtml(res.periodLabel)})</div>
             <div style="font-size:11px;color:#475569;">Emitido em ${new Date().toLocaleString('pt-BR')} • Fins de semana = Folga (exceto Svc SMM) • Recesso em coluna própria.</div>
           </div>
         </div>
@@ -33302,11 +33225,23 @@ function baixarJson(){
 
     function exportarPlanilhaAnualSitrepXlsx() {
       const res = calcularPlanilhaAnualSitrep(sitrepAnnualYear, sitrepAnnualMonth, sitrepAnnualIncludeFuture);
-      const rowsResumo = [['Militar', 'Círculo', 'A Bordo', 'Svc SMM', 'Recesso', 'Lic SMM', 'Férias', 'Dispensa', 'DST', 'Licenças (Aut/Mat/Pat)', 'LTS', 'Curso/Comissão', 'Total Ausências', 'Folga/FDS', '% Presença']];
+      const rowsResumo = [
+        ['MARINHA DO BRASIL — CENTRO DE HIDROGRAFIA DA MARINHA'],
+        ['CH12.2 SEÇÃO DE SERVIÇO'],
+        [`PLANILHA ANUAL DE PRESENÇA, SERVIÇOS, RECESSO E AUSÊNCIAS (${res.year} • ${res.periodLabel}) — Emitido em ${new Date().toLocaleString('pt-BR')}`],
+        [],
+        ['Militar', 'Círculo', 'A Bordo', 'Svc SMM', 'Recesso', 'Lic SMM', 'Férias', 'Dispensa', 'DST', 'Licenças (Aut/Mat/Pat)', 'LTS', 'Curso/Comissão', 'Total Ausências', 'Folga/FDS', '% Presença']
+      ];
       res.summary.forEach(r => {
         rowsResumo.push([r.militar, r.circle, r.aBordo, r.svcSmm, r.recesso, r.licSmm, r.ferias, r.dispensa, r.dst, r.licOutras, r.lts, r.cursoCom, r.totalAusencias, r.folgaFds, `${r.pctPresenca}%`]);
       });
-      const rowsDiario = [['Data', 'Dia da Semana', ...res.summary.map(r => r.militar)]];
+      const rowsDiario = [
+        ['MARINHA DO BRASIL — CENTRO DE HIDROGRAFIA DA MARINHA'],
+        ['CH12.2 SEÇÃO DE SERVIÇO'],
+        [`CONTROLE DIÁRIO DE SITREP (${res.year} • ${res.periodLabel})`],
+        [],
+        ['Data', 'Dia da Semana', ...res.summary.map(r => r.militar)]
+      ];
       res.allDates.forEach(iso => {
         const line = [formatarDataBRCurta(iso), nomeDiaSemanaPt(iso)];
         res.summary.forEach(r => {
@@ -33319,7 +33254,7 @@ function baixarJson(){
         { name: `Resumo ${res.year}`, rows: rowsResumo },
         { name: 'Diario Detalhado', rows: rowsDiario }
       ]);
-      mostrarToast(`📊 Planilha .XLSX anual (${res.year}) com 2 abas baixada!`);
+      mostrarToast(`📊 Planilha .XLSX anual (${res.year}) com cabeçalho CH12.2 SEÇÃO DE SERVIÇO baixada!`);
     }
 
     // --- ALARME AUTOMÁTICO DAS 09:30 (MODO HÍBRIDO WHATSAPP 1 CLIQUE) ---
