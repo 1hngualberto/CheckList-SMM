@@ -4441,6 +4441,7 @@
       </div>
 
       <div class="nav-tabs" role="tablist">
+        <button id="btnMainNavBack" type="button" class="nav-tab" style="display:none;background:rgba(56,189,248,0.16);border-color:rgba(56,189,248,0.55);color:#7dd3fc;font-weight:800;" onclick="navegarVoltarHistorico()" title="Voltar para a tela anterior (Alt + ←)">⬅️ Voltar</button>
         <button id="navTabChecklist" class="nav-tab active" onclick="trocarAbaPrincipal('checklist')">
           ✅ Checklist <span id="badgeTabChecklist" class="badge badge-info">0%</span>
         </button>
@@ -6383,6 +6384,7 @@
           <span id="sectionWsSyncBadge" class="badge badge-success">☁️ Conectado</span>
         </div>
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <button id="btnSecNavBack" type="button" class="btn btn-xs btn-info" style="font-weight:800;opacity:0.45;" disabled onclick="navegarVoltarHistorico()" title="Voltar para a tela anterior (Alt + ←)">⬅️ Voltar</button>
           <button class="btn btn-xs btn-warn" onclick="abrirModalLixeiraSMM()" title="Itens excluídos recentemente — permite restaurar caso tenha apagado por engano">🗑️ Lixeira <span id="secTrashCountBadge" class="badge badge-muted">0</span></button>
           <button class="btn btn-xs btn-info" onclick="carregarDadosSecaoNuvem(true)">🔄 Recarregar da Nuvem</button>
           <button class="btn btn-xs btn-success" onclick="minimizarAreaSecao()" title="Volta para a Área Comum mantendo sua sessão ativa sem precisar redigitar a senha">↩️ Área Comum</button>
@@ -6431,6 +6433,7 @@
               <input id="secFilesSearch" class="inline-input" style="width:205px;" type="text" placeholder="🔍 Buscar arquivo, lote ou pasta..." oninput="renderizarArquivosSecao()" />
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="reanalisarAvisosExistentesSecao()" title="Lê o texto interno de todos os avisos salvos (PDF/DOC/ODT), identifica nº, tipo e área, renomeia os arquivos e remove modelos em branco da Auditoria">🔎 Ler/Corrigir Avisos S/N</button>
               <button type="button" class="btn btn-xs btn-info" style="font-weight:800;" onclick="abrirConfigPastasPC()" title="Vincular pastas fixas do computador do trabalho para puxar arquivos e comparar automaticamente">🖥️ Pastas do PC <span id="secPcFoldersBadge" class="badge badge-muted" style="margin-left:2px;">0/5</span></button>
               <button type="button" class="btn btn-xs btn-success" style="font-weight:800;" onclick="document.getElementById('secFilesFolderImport').click()" title="Importar uma pasta inteira do PC (ex.: Navios/SHIP, Avisos, Meteoromarinha, Detalhes de Serviço) direto para o banco interno Supabase">📁 Importar Pasta do PC</button>
               <input id="secFilesFolderImport" type="file" webkitdirectory multiple style="display:none" onchange="enviarAnexosServico('auto', this, true, { modoAcervo: true })" />
@@ -6582,6 +6585,7 @@
               <input id="secAuditSearch" class="inline-input" style="width:185px;" type="text" placeholder="🔍 Aviso, data, causa, fonte..." oninput="secAuditShowAll=false;renderizarAuditoriaIncorretos()" />
             </div>
             <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              <button class="btn btn-xs btn-warn" style="font-weight:800;" onclick="reanalisarAvisosExistentesSecao()" title="Lê o texto interno dos avisos S/N salvos, identifica nº oficial, tipo e área, renomeia e limpa modelos em branco">🔎 Ler/Corrigir Avisos S/N</button>
               <button class="btn btn-xs btn-success" onclick="exportarRevisoesTecnicasXLS('AVISOS')">📊 REVISOES_TECNICAS Avisos (.XLS)</button>
               <button class="btn btn-xs btn-success" onclick="exportarRevisoesTecnicasXLS('METEOROMARINHA')">📊 REVISOES_TECNICAS Meteoro (.XLS)</button>
               <button class="btn btn-xs btn-info" onclick="exportarRelatorioGeralIncorretosHTML()">📋 Relatório Incorretos (.HTML)</button>
@@ -8065,7 +8069,8 @@ const CNPA_CRESTS_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAA
     /* -------------------------------------------------------------------------
        5. NAVEGAÇÃO (4 ABAS), TEMA, MODO TV E MODAL GENÉRICO PERSONALIZADO
        ------------------------------------------------------------------------- */
-    function trocarAbaPrincipal(aba) {
+    function trocarAbaPrincipal(aba, _skipHist = false) {
+      if (!_skipHist && typeof registrarPassoNavegacao === 'function') registrarPassoNavegacao();
       document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
       document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
       const map = {
@@ -8084,6 +8089,7 @@ const CNPA_CRESTS_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAA
       if (aba === 'passagem') renderizarPassagem();
       if (aba === 'ramais') renderizarAbaRamais();
       if (aba === 'limpeza') renderizarAbaLimpeza();
+      if (typeof atualizarBotoesVoltarUI === 'function') atualizarBotoesVoltarUI();
     }
 
     function trocarSubAbaPassagem(sub, btn) {
@@ -14909,6 +14915,13 @@ const CNPA_CRESTS_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAA
         });
       }
       document.addEventListener('keydown', e => {
+        if (e.altKey && e.key === 'ArrowLeft') {
+          if (typeof navegarVoltarHistorico === 'function' && smmNavHistory.length) {
+            e.preventDefault();
+            navegarVoltarHistorico();
+          }
+          return;
+        }
         if (e.key === 'Escape') {
           fecharVinhetaSMM();
           fecharBriefingTurno();
@@ -15361,18 +15374,89 @@ const CNPA_CRESTS_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAA
         .slice(0, maxLen);
     }
 
-    function extrairTextoLegivelBinarioDoc(ab, maxLen = 6000) {
-      const raw = new TextDecoder('iso-8859-1').decode(new Uint8Array(ab));
-      const blocos = raw.match(/[A-Za-zÀ-ÿ0-9°ºª/.,:;()\-–+=\s]{6,}/g) || [];
-      const bons = [];
-      for (const b of blocos) {
-        const limpo = b.replace(/\s+/g, ' ').trim();
-        if (limpo.length < 6) continue;
-        if ((limpo.match(/[A-Za-zÀ-ÿ0-9]/g) || []).length < 4) continue;
-        if (/Root Entry|Word\.Document|CompObj|Times New Roman|Calibri|Normal\.dot|Microsoft Office/i.test(limpo)) continue;
-        bons.push(limpo);
+    function extrairTextoLegivelBinarioDoc(ab, maxLen = 10000) {
+      const u8 = new Uint8Array(ab);
+      // 1) Extração UTF-16LE (texto real em português do Microsoft Word 97-2003 .doc)
+      const utf16Blocos = [];
+      let cur = '';
+      const ehCharBom = (cp) =>
+        cp === 9 || cp === 10 || cp === 13 ||
+        (cp >= 32 && cp <= 126) ||
+        (cp >= 160 && cp <= 254 && cp !== 173) || // exclui 0xFF (ÿ)
+        cp === 0x2013 || cp === 0x2014 || cp === 0x2022;
+      for (let i = 0; i + 1 < u8.length; i += 2) {
+        const cp = u8[i] | (u8[i + 1] << 8);
+        if (ehCharBom(cp)) {
+          cur += cp === 13 ? '\n' : String.fromCharCode(cp);
+        } else {
+          const limpo = cur.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n').trim();
+          if (limpo.length >= 6 && (limpo.match(/[A-Za-zÀ-Þà-þ0-9]/g) || []).length >= 4 &&
+            !/Root Entry|Word\.Document|CompObj|Times New Roman|Calibri|Normal\.dot|Microsoft Office|SummaryInformation|MSWordDoc|Heading \d|Default Paragraph/i.test(limpo)) {
+            utf16Blocos.push(limpo);
+          }
+          cur = '';
+        }
       }
-      return sanitizarTextoJsonb(bons.join(' '), maxLen);
+      if (cur.trim().length >= 6) utf16Blocos.push(cur.replace(/[ \t]+/g, ' ').trim());
+
+      // 2) Extração Latin-1 / Windows-1252 EXCLUINDO 0xFF (ÿ) que polui cabeçalhos OLE2
+      const raw = new TextDecoder('iso-8859-1').decode(u8);
+      const blocos = raw.match(/[A-Za-zÀ-Þà-þ0-9°ºª·/.,:;()\-–+=\r\n\t ]{6,}/g) || [];
+      const latinBlocos = [];
+      for (const b of blocos) {
+        const limpo = b.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n').trim();
+        if (limpo.length < 6) continue;
+        if ((limpo.match(/[A-Za-zÀ-Þà-þ0-9]/g) || []).length < 4) continue;
+        if (/Root Entry|Word\.Document|CompObj|Times New Roman|Calibri|Normal\.dot|Microsoft Office|SummaryInformation|MSWordDoc|Table|1Table|0Table|bjbj/i.test(limpo)) continue;
+        latinBlocos.push(limpo);
+      }
+
+      const txtU16 = utf16Blocos.join('\n').trim();
+      const txtLat = latinBlocos.join('\n').trim();
+      const temSinalAviso = s => /AVISO|MARINHA|HIDROGRAFIA|METAREA|VENTO|RESSACA|MAR\s+GROSSO|TEMPESTADE|NEVOEIRO|CANCELAMENTO|BOLETIM/i.test(s);
+      if (temSinalAviso(txtU16) && txtU16.length >= 40) {
+        return sanitizarTextoJsonb(txtU16, maxLen);
+      }
+      if (temSinalAviso(txtLat) && txtLat.length >= 40) {
+        return sanitizarTextoJsonb(txtLat, maxLen);
+      }
+      const combinado = [txtU16, txtLat].filter(Boolean).join('\n').trim();
+      return sanitizarTextoJsonb(combinado, maxLen);
+    }
+
+    async function extrairTextoPdfComPdfJs(ab) {
+      if (typeof garantirPdfJs !== 'function') return '';
+      try {
+        const lib = await garantirPdfJs();
+        const task = lib.getDocument({ data: new Uint8Array(ab.slice(0)), disableWorker: !lib.__smmWorkerOk });
+        const pdf = await task.promise;
+        const paginas = [];
+        const maxPages = Math.min(pdf.numPages || 1, 8);
+        for (let p = 1; p <= maxPages; p++) {
+          const page = await pdf.getPage(p);
+          const tc = await page.getTextContent();
+          const lines = [];
+          let lastY = null;
+          let curLine = [];
+          for (const item of (tc.items || [])) {
+            const str = String(item.str || '');
+            if (!str.trim()) continue;
+            const y = Math.round((item.transform && item.transform[5]) || 0);
+            if (lastY !== null && Math.abs(y - lastY) > 4) {
+              if (curLine.length) lines.push(curLine.join(' ').replace(/\s+/g, ' ').trim());
+              curLine = [];
+            }
+            curLine.push(str);
+            lastY = y;
+          }
+          if (curLine.length) lines.push(curLine.join(' ').replace(/\s+/g, ' ').trim());
+          const pTxt = lines.join('\n').trim();
+          if (pTxt) paginas.push(pTxt);
+        }
+        return paginas.join('\n\n').trim();
+      } catch (e) {
+        return '';
+      }
     }
 
     async function extrairTextoDeArquivoAnexado(file) {
@@ -15384,10 +15468,12 @@ const CNPA_CRESTS_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAA
           const u8 = new Uint8Array(ab);
           if (u8[0] === 0x50 && u8[1] === 0x4B) {
             const xml = await extrairEntradaZip(ab, 'content.xml');
-            return sanitizarTextoJsonb(limparTagsXmlParaTexto(xml));
+            if (xml) return sanitizarTextoJsonb(limparTagsXmlParaTexto(xml));
+            const xmlDocx = await extrairEntradaZip(ab, 'word/document.xml');
+            if (xmlDocx) return sanitizarTextoJsonb(limparTagsXmlParaTexto(xmlDocx));
           }
           if (u8[0] === 0xD0 && u8[1] === 0xCF && u8[2] === 0x11 && u8[3] === 0xE0) {
-            const txtDoc = extrairTextoLegivelBinarioDoc(ab, 6000);
+            const txtDoc = extrairTextoLegivelBinarioDoc(ab, 10000);
             if (txtDoc.length >= 20) return txtDoc;
           }
           return sanitizarTextoJsonb(`[Documento ODT salvo na nuvem: ${file.name} (${kb} KB)]`);
@@ -15417,7 +15503,12 @@ const CNPA_CRESTS_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAA
         }
         if (['doc'].includes(ext)) {
           const ab = await file.arrayBuffer();
-          const txtDoc = extrairTextoLegivelBinarioDoc(ab, 6000);
+          const u8 = new Uint8Array(ab);
+          if (u8[0] === 0x50 && u8[1] === 0x4B) {
+            const xmlDocx = await extrairEntradaZip(ab, 'word/document.xml') || await extrairEntradaZip(ab, 'content.xml');
+            if (xmlDocx) return sanitizarTextoJsonb(limparTagsXmlParaTexto(xmlDocx));
+          }
+          const txtDoc = extrairTextoLegivelBinarioDoc(ab, 10000);
           if (txtDoc.length >= 20) return txtDoc;
           return sanitizarTextoJsonb(`[Documento DOC salvo na nuvem: ${file.name} (${kb} KB)]`);
         }
@@ -15441,6 +15532,8 @@ const CNPA_CRESTS_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAA
         }
         if (['pdf'].includes(ext)) {
           const ab = await file.arrayBuffer();
+          const pdfJsTxt = await extrairTextoPdfComPdfJs(ab);
+          if (pdfJsTxt && pdfJsTxt.replace(/\s+/g, '').length >= 20) return sanitizarTextoJsonb(pdfJsTxt);
           const pdfTxt = await extrairTextoPdfNativo(ab);
           if (pdfTxt && pdfTxt.replace(/\s+/g, '').length >= 20) return sanitizarTextoJsonb(pdfTxt);
           return sanitizarTextoJsonb(`[Arquivo PDF salvo na nuvem: ${file.name} (${kb} KB) — PDF sem texto selecionável (imagem/escaneado) ou compressão não suportada.]`);
@@ -15615,46 +15708,33 @@ const CNPA_CRESTS_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAA
         const tem48 = /48\s*H/.test(txtNorm);
         detectedMeta = `Boletim ${dd}/${mesNum}/${ano}${tem24 && tem48 ? ' • 24H/48H' : tem24 ? ' • 24H' : ''}`;
       } else if (cat === 'avisos') {
-        const mNumTxt = txtNorm.match(/(?:AVISO\s*(?:DE\s+MAU\s+TEMPO\s*)?(?:NR|N[ºO.]|NUMERO)?\s*[:.]?|·\s*NR)\s*(\d{1,4})\s*\/\s*(\d{2,4})/)
-          || txtNorm.match(/\bNR\s+(\d{1,4})\s*\/\s*(\d{2,4})\b/);
-        const mNumOrigFull = origName.match(/^(\d{1,4})[\s_\-]+(\d{2,4})\b/);
-        const mNumOrigShort = origName.match(/^(\d{1,4})\s+[A-Za-z]/);
-        let numInt = null, anoAv = parseInt(ano, 10);
-        if (mNumTxt) {
-          numInt = parseInt(mNumTxt[1], 10);
-          anoAv = parseInt(mNumTxt[2], 10); if (anoAv < 100) anoAv += 2000;
-        } else if (mNumOrigFull && parseInt(mNumOrigFull[2], 10) >= 20 && parseInt(mNumOrigFull[2], 10) <= 2100) {
-          numInt = parseInt(mNumOrigFull[1], 10);
-          anoAv = parseInt(mNumOrigFull[2], 10); if (anoAv < 100) anoAv += 2000;
-        } else if (mNumOrigShort) {
-          numInt = parseInt(mNumOrigShort[1], 10);
-        }
-
-        const combNorm = txtNorm + ' ' + nameNorm;
-        let tipoCanon = 'AVISO';
-        if (/CANCELAMENTO|CANCELA\s+O\s+AVISO/.test(txtNorm)) tipoCanon = 'CANCELAMENTO';
-        else if (/VENTO\s+FORTE\s*[\/_]\s*MUITO\s+FORTE/.test(combNorm)) tipoCanon = 'VENTO_FORTE_MUITO_FORTE';
-        else if (/VENTO\s+MUITO\s+FORTE|VENTO\s+DURO/.test(combNorm)) tipoCanon = 'VENTO_MUITO_FORTE';
-        else if (/TEMPESTADE|GALE/.test(combNorm)) tipoCanon = 'TEMPESTADE';
-        else if (/MAR\s+MUITO\s+GROSSO\s*[\/_]\s*ALTO/.test(combNorm)) tipoCanon = 'MAR_MUITO_GROSSO_ALTO';
-        else if (/MAR\s+GROSSO\s*[\/_]\s*MUITO\s+GROSSO/.test(combNorm)) tipoCanon = 'MAR_GROSSO_MUITO_GROSSO';
-        else if (/MAR\s+MUITO\s+GROSSO/.test(combNorm)) tipoCanon = 'MAR_MUITO_GROSSO';
-        else if (/RESSACA/.test(combNorm)) tipoCanon = 'RESSACA';
-        else if (/MAR\s+GROSSO/.test(combNorm)) tipoCanon = 'MAR_GROSSO';
-        else if (/NEVOEIRO|BAIXA\s+VISIBILIDADE/.test(combNorm)) tipoCanon = 'NEVOEIRO';
-        else if (/VENTO\s+FORTE/.test(combNorm)) tipoCanon = 'VENTO_FORTE';
-
-        if (numInt != null && !isNaN(numInt)) {
-          numAvisoPadrao = `${numInt}/${anoAv}`;
-          fileName = `${numInt}_${anoAv}_${tipoCanon}.${ext}`;
-          detectedMeta = `Aviso ${numAvisoPadrao} • ${tipoCanon.replace(/_/g, ' ')}`;
+        const avInfo = extrairMetadadosAvisoCompletos(textoExtraido, origName, refDate);
+        const areaSlug = (avInfo.areasDetectadas || [])
+          .map(a => normTxtSemAcento(a).replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, ''))
+          .filter(Boolean)
+          .join('_')
+          .slice(0, 36);
+        areasDet = avInfo.areasDetectadas || [];
+        if (avInfo.isTemplate) {
+          fileName = `MODELO_${avInfo.tipoCanon}.${ext}`;
+          detectedMeta = `📄 Modelo em branco (não entra na auditoria) • ${avInfo.tipoLabel}`;
+        } else if (avInfo.numInt != null && !isNaN(avInfo.numInt)) {
+          numAvisoPadrao = `${avInfo.numInt}/${avInfo.anoAv}`;
+          fileName = areaSlug
+            ? `${avInfo.numInt}_${avInfo.anoAv}_${avInfo.tipoCanon}_${areaSlug}.${ext}`
+            : `${avInfo.numInt}_${avInfo.anoAv}_${avInfo.tipoCanon}.${ext}`;
+          detectedMeta = `Aviso ${numAvisoPadrao} • ${avInfo.tipoLabel}${areasDet.length ? ` • ${areasDet.join(', ')}` : ''}`;
         } else {
-          fileName = `SN_${ano}${mesNum}${dd}_${tipoCanon}.${ext}`;
-          detectedMeta = `Aviso S/N (${dd}/${mesNum}) • ${tipoCanon.replace(/_/g, ' ')}`;
+          fileName = areaSlug
+            ? `SN_${ano}${mesNum}${dd}_${avInfo.tipoCanon}_${areaSlug}.${ext}`
+            : `SN_${ano}${mesNum}${dd}_${avInfo.tipoCanon}.${ext}`;
+          detectedMeta = `Aviso S/N (${dd}/${mesNum}) • ${avInfo.tipoLabel}${areasDet.length ? ` • ${areasDet.join(', ')}` : ''}`;
         }
-        areasDet = identificarAreasNoTexto(txtNorm);
-        if (areasDet.length) detectedMeta += ` • ${areasDet.join(', ')}`;
         targetFolder = `comparacao_avisos/avisos/${ano}/${pastaMes}/`;
+        return {
+          category: cat, refDate, fileName, originalName: origName, targetFolder, detectedMeta,
+          numAviso: numAvisoPadrao, tipoAviso: avInfo.tipoLabel, areasDetectadas: areasDet, isTemplate: avInfo.isTemplate
+        };
       } else if (cat === 'ship') {
         fileName = `SHIP_${refDate}.${ext}`;
         targetFolder = `comparacao_avisos/navios/${ano}/${pastaMes}/`;
@@ -15912,7 +15992,9 @@ const CNPA_CRESTS_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAA
           targetFolder: info.targetFolder,
           detectedMeta: info.detectedMeta,
           numAviso: info.numAviso || '',
+          tipoAviso: info.tipoAviso || '',
           areasDetectadas: info.areasDetectadas || [],
+          isTemplate: Boolean(info.isTemplate),
           mimeType: file.type || 'application/octet-stream',
           size: file.size || 0,
           text: sanitizarTextoJsonb(texto || '', info.category === 'carta_sinotica' ? 600 : 16000),
@@ -16062,7 +16144,8 @@ const CNPA_CRESTS_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAA
 
     let secMeteoroShowAll = false;
 
-    function abrirWorkspaceSecao() {
+    function abrirWorkspaceSecao(_skipHist = false) {
+      if (!_skipHist && typeof registrarPassoNavegacao === 'function') registrarPassoNavegacao();
       const mesAtual = (state.serviceDate || formatDateISO(new Date())).slice(0, 7);
       const avP = document.getElementById('secAvisosPeriod'); if (avP && !avP.value) avP.value = mesAtual;
       const mtP = document.getElementById('secMeteoroPeriod'); if (mtP && !mtP.value) mtP.value = mesAtual;
@@ -16078,11 +16161,14 @@ const CNPA_CRESTS_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAA
       renderizarWorkspaceSecao();
       if (currentAvisosRun) renderizarResultadoAvisos(currentAvisosRun);
       if (currentMeteoroRun) renderizarResultadoMeteoro(currentMeteoroRun);
+      if (typeof atualizarBotoesVoltarUI === 'function') atualizarBotoesVoltarUI();
     }
 
-    function minimizarAreaSecao() {
+    function minimizarAreaSecao(_skipHist = false) {
+      if (!_skipHist && typeof registrarPassoNavegacao === 'function') registrarPassoNavegacao();
       fecharModal('sectionWorkspaceBackdrop');
       atualizarBotaoSecaoUI();
+      if (typeof atualizarBotoesVoltarUI === 'function') atualizarBotoesVoltarUI();
       mostrarToast('↩️ Área Comum aberta — sessão da Seção segue ativa. Clique em "🔓 Seção (Ativa)" para retornar.');
     }
 
@@ -16098,7 +16184,8 @@ const CNPA_CRESTS_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAA
       mostrarToast('🔒 Sessão encerrada — Área da Seção e fichas dos Oficiais bloqueadas.');
     }
 
-    function trocarSubAbaSecao(aba) {
+    function trocarSubAbaSecao(aba, _skipHist = false) {
+      if (!_skipHist && typeof registrarPassoNavegacao === 'function') registrarPassoNavegacao();
       const map = {
         arquivos: ['secSubArquivos', 'secTabArquivos'],
         avisos: ['secSubAvisos', 'secTabAvisos'],
@@ -16134,6 +16221,7 @@ const CNPA_CRESTS_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAA
       if (aba === 'secao122' && typeof abrirSubAbaSecaoCH122 === 'function') abrirSubAbaSecaoCH122();
       if (aba === 'adestramento' && typeof abrirSubAbaAdestramento === 'function') abrirSubAbaAdestramento();
       if (aba === 'usuarios' && typeof abrirSubAbaUsuariosSecao === 'function') abrirSubAbaUsuariosSecao();
+      if (typeof atualizarBotoesVoltarUI === 'function') atualizarBotoesVoltarUI();
     }
 
     function renderizarWorkspaceSecao() {
@@ -16595,13 +16683,108 @@ const CNPA_CRESTS_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAA
         }
       }
 
-      // 4. Último recurso: nome de área avulso no texto
+      // 4. Último recurso: nome de área avulso no texto ou menção "ÁREA OCEÂNICA"
       const soltas = [];
       METAREA_V_ORDEM.forEach(a => {
         const aNorm = normTxtSemAcento(a);
         if (new RegExp(`\\b${aNorm}\\b`).test(txtNorm)) soltas.push(a);
       });
-      return soltas.length ? soltas : ['CHARLIE'];
+      if (soltas.length) return soltas;
+      if (/\bAREA\s+OCEANICA\b|\bOCEANICA\b/.test(txtNorm)) {
+        return /\bNORTE\b/.test(txtNorm) ? ['NORTE OCEÂNICA'] : ['SUL OCEÂNICA'];
+      }
+      return [];
+    }
+
+    function ehTextoCorrompidoOuSemExtracao(txt) {
+      const s = String(txt || '').trim();
+      if (!s || s.length < 15) return true;
+      if (/^\[(?:Arquivo|Documento|Planilha|Não foi possível)/i.test(s)) return true;
+      const yCount = (s.match(/ÿ/g) || []).length;
+      if (yCount > 12 && yCount / s.length > 0.25) return true;
+      return false;
+    }
+
+    function ehModeloAvisoEmBranco(txtNorm, origName = '') {
+      const s = String(txtNorm || '');
+      if (/AVISO\s+(?:DE\s+[A-Z\s\/]{2,32})?(?:NR|N[º°O.])?\s*(?:_{2,}|X{2,})\s*\/\s*(?:A{2,4}|X{2,4}|20\d{2}|20XX)/i.test(s)) return true;
+      if (/ESTE\s+AVISO\s+SUBSTITUI\s+O\s+AVISO\s+NR\s*_{2,}/i.test(s)) return true;
+      if (/\bDDHHMM\s*Z\b|\bHHMM\s*Z\s*-\s*DDD\b/i.test(s)) return true;
+      if (/AT[EÉ]\s+50MN\s+DA\s+COSTA[\s\S]{0,60}UP\s+TO\s+50NM\s+OFFSHORE/i.test(s) && !/\b\d{1,4}\s*\/\s*20\d{2}\b/.test(s)) return true;
+      if (/\bMODELO\b|\bTEMPLATE\b|\bFRASEOLOGIA\b/i.test(normTxtSemAcento(origName))) return true;
+      return false;
+    }
+
+    function extrairMetadadosAvisoCompletos(txtRaw, origName = '', refDateFallback = '') {
+      const raw = String(txtRaw || '');
+      const fullNorm = normTxtSemAcento(raw);
+      const cutEng = fullNorm.search(/METAREA\s+V\s+WARNING|GALE\s+WARNING|SEVERE\s+WEATHER|SEA\s+WARNING|ROUGH\s+SEA|HIGH\s+SEAS/);
+      const ptTxt = cutEng > 60 ? fullNorm.slice(0, cutEng) : fullNorm;
+      const nameNorm = normTxtSemAcento(origName);
+      const anoBase = parseInt(String(refDateFallback || '').slice(0, 4), 10) || new Date().getFullYear();
+
+      // 1) Número oficial dentro do texto do aviso (prioridade máxima)
+      const mNumTxt =
+        ptTxt.match(/(?:AVISO(?:\s+DE\s+[A-Z\s\/]{2,38})?)\s*(?:[·•\-–—,:]\s*)?(?:NR|N[º°O.]|NUMERO)\s*[:.\-]?\s*(\d{1,4})\s*\/\s*(\d{2,4})/) ||
+        ptTxt.match(/\bAVISO\s+(?:DE\s+MAU\s+TEMPO\s+)?(?:NR|N[º°O.])?\s*[:.\-]?\s*(\d{1,4})\s*\/\s*(\d{2,4})\b/) ||
+        fullNorm.match(/\b(?:NR|N[º°O.]|WARNING\s+NR)\s*[:.\-]?\s*(\d{1,4})\s*\/\s*(\d{2,4})\b/) ||
+        ptTxt.match(/\bAVISO\s*(?:NR|N[º°O.])?\s*(\d{1,4})\s*[-_]\s*(\d{2,4})\b/);
+
+      // Fallback no nome original (inclusive colado sem espaço: "856VENTO FORTE (AREA OCEÂNICA).pdf")
+      const cleanOrig = String(origName || '').replace(/^SN_\d{8}_/i, '');
+      const mNumOrigFull = cleanOrig.match(/^(\d{1,4})[\s_\-\/]+(\d{2,4})\b/);
+      const mNumOrigShort = cleanOrig.match(/^(\d{1,4})[\s_\-]*(?=[A-Za-zÀ-ÿ])/);
+
+      let numInt = null;
+      let anoAv = anoBase;
+      if (mNumTxt) {
+        numInt = parseInt(mNumTxt[1], 10);
+        anoAv = parseInt(mNumTxt[2], 10); if (anoAv < 100) anoAv += 2000;
+      } else if (mNumOrigFull && parseInt(mNumOrigFull[2], 10) >= 20 && parseInt(mNumOrigFull[2], 10) <= 2100) {
+        numInt = parseInt(mNumOrigFull[1], 10);
+        anoAv = parseInt(mNumOrigFull[2], 10); if (anoAv < 100) anoAv += 2000;
+      } else if (mNumOrigShort) {
+        numInt = parseInt(mNumOrigShort[1], 10);
+      }
+
+      // 2) Modelo em branco? (se não tiver número real e bater padrão de modelo)
+      const isTemplate = (numInt == null) && ehModeloAvisoEmBranco(fullNorm, origName);
+
+      // 3) Tipo / Fenômeno (prioriza texto interno, depois nome do arquivo)
+      const detTipo = (src) => {
+        if (/CANCELAMENTO|CANCELA\s+O\s+AVISO/.test(src)) return ['CANCELAMENTO', 'CANCELAMENTO'];
+        if (/VENTO\s+FORTE\s*[\/_]\s*MUITO\s+FORTE/.test(src)) return ['VENTO_FORTE_MUITO_FORTE', 'VENTO FORTE/MUITO FORTE'];
+        if (/VENTO\s+MUITO\s+FORTE|VENTO\s+DURO/.test(src)) return ['VENTO_MUITO_FORTE', 'VENTO MUITO FORTE'];
+        if (/TEMPESTADE|\bGALE\b/.test(src)) return ['TEMPESTADE', 'TEMPESTADE'];
+        if (/MAR\s+MUITO\s+GROSSO\s*[\/_]\s*ALTO/.test(src)) return ['MAR_MUITO_GROSSO_ALTO', 'MAR MUITO GROSSO/ALTO'];
+        if (/MAR\s+GROSSO\s*[\/_]\s*MUITO\s+GROSSO/.test(src)) return ['MAR_GROSSO_MUITO_GROSSO', 'MAR GROSSO/MUITO GROSSO'];
+        if (/MAR\s+MUITO\s+GROSSO/.test(src)) return ['MAR_MUITO_GROSSO', 'MAR MUITO GROSSO'];
+        if (/RESSACA/.test(src)) return ['RESSACA', 'RESSACA'];
+        if (/MAR\s+GROSSO/.test(src)) return ['MAR_GROSSO', 'MAR GROSSO'];
+        if (/NEVOEIRO|BAIXA\s+VISIBILIDADE/.test(src)) return ['NEVOEIRO', 'NEVOEIRO'];
+        if (/VENTO\s+FORTE/.test(src)) return ['VENTO_FORTE', 'VENTO FORTE'];
+        return null;
+      };
+      const [tipoCanon, tipoLabel] = (!ehTextoCorrompidoOuSemExtracao(raw) && detTipo(ptTxt)) || detTipo(nameNorm) || ['AVISO', 'AVISO'];
+
+      // 4) Área(s) correspondente(s) (prioriza texto interno, depois nome do arquivo)
+      let areasDetectadas = !ehTextoCorrompidoOuSemExtracao(raw) ? identificarAreasNoTexto(ptTxt) : [];
+      if (!areasDetectadas.length && !ehTextoCorrompidoOuSemExtracao(raw)) {
+        areasDetectadas = identificarAreasNoTexto(fullNorm);
+      }
+      if (!areasDetectadas.length) {
+        areasDetectadas = identificarAreasNoTexto(nameNorm);
+      }
+
+      return {
+        numInt,
+        anoAv,
+        numAviso: (numInt != null && !isNaN(numInt)) ? `${numInt}/${anoAv}` : '',
+        tipoCanon,
+        tipoLabel,
+        areasDetectadas,
+        isTemplate
+      };
     }
 
     function extrairDataNavalUtc(txtNorm, anoPadrao) {
@@ -16623,23 +16806,19 @@ const CNPA_CRESTS_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAA
       const fullNorm = normTxtSemAcento(raw);
       const cutEng = fullNorm.search(/METAREA\s+V\s+WARNING|GALE\s+WARNING|SEVERE\s+WEATHER|SEA\s+WARNING|ROUGH\s+SEA|HIGH\s+SEAS/);
       const ptTxt = cutEng > 80 ? fullNorm.slice(0, cutEng) : fullNorm;
+      const meta = extrairMetadadosAvisoCompletos(raw, fileObj.originalName || fileObj.fileName || '', fileObj.refDate || '');
 
-      const mNum = ptTxt.match(/(?:AVISO\s*(?:NR|N[ºO.]*)?\s*|·\s*NR\s*)(\d{1,4}\/\d{2,4})/) || fileObj.fileName.match(/(\d{1,4})[-_](\d{2,4})/);
-      const numAviso = mNum ? (mNum[2] ? `${parseInt(mNum[1], 10)}/${mNum[2]}` : mNum[1].replace('_', '/')) : (fileObj.numAviso || fileObj.fileName.replace(/\.[^.]+$/, ''));
+      // Ignora modelos em branco (ex.: "AVISO NR ___/AAAA") e textos corrompidos sem número para não gerar falsos incorretos
+      if (fileObj.isTemplate || meta.isTemplate) return [];
+      if (ehTextoCorrompidoOuSemExtracao(raw) && !meta.numAviso && !fileObj.numAviso) return [];
 
-      let tipo = 'VENTO FORTE';
-      if (/CANCELAMENTO|CANCELA\s+O\s+AVISO/.test(ptTxt)) tipo = 'CANCELAMENTO';
-      else if (/VENTO\s+FORTE\s*\/\s*MUITO\s+FORTE/.test(ptTxt)) tipo = 'VENTO FORTE/MUITO FORTE';
-      else if (/MUITO\s+FORTE|DURO/.test(ptTxt)) tipo = 'VENTO MUITO FORTE';
-      else if (/TEMPESTADE|GALE/.test(ptTxt)) tipo = 'TEMPESTADE';
-      else if (/MAR\s+MUITO\s+GROSSO\s*\/\s*ALTO/.test(ptTxt)) tipo = 'MAR MUITO GROSSO/ALTO';
-      else if (/MAR\s+GROSSO\s*\/\s*MUITO\s+GROSSO/.test(ptTxt)) tipo = 'MAR GROSSO/MUITO GROSSO';
-      else if (/MAR\s+MUITO\s+GROSSO/.test(ptTxt)) tipo = 'MAR MUITO GROSSO';
-      else if (/RESSACA/.test(ptTxt)) tipo = 'RESSACA';
-      else if (/MAR\s+GROSSO/.test(ptTxt)) tipo = 'MAR GROSSO';
-      else if (/NEVOEIRO|BAIXA\s+VISIBILIDADE/.test(ptTxt)) tipo = 'NEVOEIRO';
+      const numAviso = meta.numAviso || fileObj.numAviso || fileObj.fileName.replace(/\.[^.]+$/, '');
+      const tipo = (meta.tipoLabel && meta.tipoLabel !== 'AVISO') ? meta.tipoLabel : (fileObj.tipoAviso || 'VENTO FORTE');
+      if (tipo === 'CANCELAMENTO') return [];
 
-      const areas = identificarAreasNoTexto(ptTxt);
+      const areas = meta.areasDetectadas.length
+        ? meta.areasDetectadas
+        : (Array.isArray(fileObj.areasDetectadas) && fileObj.areasDetectadas.length ? fileObj.areasDetectadas : ['CHARLIE']);
       const refIso = fileObj.refDate || formatDateISO(new Date());
       const anoRef = parseInt(refIso.slice(0, 4), 10) || new Date().getFullYear();
       const mesRef0 = (parseInt(refIso.slice(5, 7), 10) || 1) - 1;
@@ -21455,7 +21634,8 @@ const CNPA_CRESTS_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAA
       }
     }
 
-    function trocarSubPainelComando(tab) {
+    function trocarSubPainelComando(tab, _skipHist = false) {
+      if (!_skipHist && tab !== secCmdInnerTab && typeof registrarPassoNavegacao === 'function') registrarPassoNavegacao();
       secCmdInnerTab = tab || 'executivo';
       document.querySelectorAll('#secCmdInnerTabs .sec-inner-tab').forEach(b => {
         b.classList.toggle('active', b.dataset.cpanel === secCmdInnerTab);
@@ -21872,7 +22052,8 @@ const CNPA_CRESTS_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAA
       if (opts.save && typeof salvarDadosSecaoNuvem === 'function') salvarDadosSecaoNuvem();
     }
 
-    function trocarSubPainelTarefas(tab) {
+    function trocarSubPainelTarefas(tab, _skipHist = false) {
+      if (!_skipHist && tab !== secTarefasInnerTab && typeof registrarPassoNavegacao === 'function') registrarPassoNavegacao();
       secTarefasInnerTab = tab || 'geral';
       document.querySelectorAll('#secTarefasInnerTabs .sec-inner-tab').forEach(b => {
         b.classList.toggle('active', b.dataset.tpanel === secTarefasInnerTab);
@@ -22573,6 +22754,11 @@ const CNPA_CRESTS_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAA
         return { ok: false, skipped: true, reason: chkPos.reason, cloudSaved: false, errMsg: '' };
       }
       const info = classificarERenomearArquivoInteligente(file, texto, slotKey, refBase, { modoAcervo: slotKey === 'carta_sinotica' });
+      if (info.category === 'avisos' && info.isTemplate) {
+        cfg.seenFiles[sk] = '__SKIPPED__';
+        adicionarLogPastasPC(`Ignorado automaticamente (modelo em branco / fraseologia de aviso): ${relPath}`, 'warn');
+        return { ok: false, skipped: true, reason: 'modelo em branco de aviso', cloudSaved: false, errMsg: '' };
+      }
       if (!PC_SLOT_EXTS[info.category]) {
         cfg.seenFiles[sk] = '__SKIPPED__';
         adicionarLogPastasPC(`Bloqueado localmente (classificado como "${info.category}", fora dos 4 tipos oficiais): ${relPath}`, 'warn');
@@ -22618,7 +22804,9 @@ const CNPA_CRESTS_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAA
         refDate: info.refDate, category: info.category, fileName: info.fileName,
         originalName: info.originalName, targetFolder: info.targetFolder,
         detectedMeta: info.detectedMeta, numAviso: info.numAviso || '',
+        tipoAviso: info.tipoAviso || '',
         areasDetectadas: info.areasDetectadas || [],
+        isTemplate: Boolean(info.isTemplate),
         mimeType: file.type || 'application/octet-stream',
         size: file.size || 0, text: sanitizarTextoJsonb(texto || '', info.category === 'carta_sinotica' ? 600 : 16000),
         cloudSaved, uploadedBy: `${autor} (${opts.modoRede ? 'Rede' : 'Pasta PC'})`, uploadedAt: new Date().toISOString()
@@ -23710,11 +23898,12 @@ const CNPA_CRESTS_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAA
       renderizarPainelAdestramento();
     }
 
-    function trocarSubPainelAdestramento(panel) {
+    function trocarSubPainelAdestramento(panel, _skipHist = false) {
       if (panel === 'secao') {
         trocarSubAbaSecao('secao122');
         return;
       }
+      if (!_skipHist && panel !== adestInnerTab && typeof registrarPassoNavegacao === 'function') registrarPassoNavegacao();
       adestInnerTab = panel || 'smm';
       document.querySelectorAll('#secAdestInnerTabs .sec-inner-tab').forEach(b => {
         b.classList.toggle('active', b.getAttribute('data-apanel') === adestInnerTab);
@@ -28720,7 +28909,8 @@ function baixarJson(){
     // --- 26.3 ESTATÍSTICAS DA CENTRAL DE ATENDIMENTO AO CLIENTE (CH-12.2) ---
     let secCliInnerTab = 'busca';
 
-    function trocarSubPainelAtendimento(tab) {
+    function trocarSubPainelAtendimento(tab, _skipHist = false) {
+      if (!_skipHist && tab !== secCliInnerTab && typeof registrarPassoNavegacao === 'function') registrarPassoNavegacao();
       secCliInnerTab = tab || 'busca';
       document.querySelectorAll('#secCliInnerTabs .sec-inner-tab').forEach(b => b.classList.toggle('active', b.getAttribute('data-cpanel') === secCliInnerTab));
       const pBusca = document.getElementById('secCliPanelBusca');
@@ -29833,7 +30023,8 @@ function baixarJson(){
       sincronizarAdestramentoNuvem(false);
     }
 
-    function trocarSubPainelSecao122(panel) {
+    function trocarSubPainelSecao122(panel, _skipHist = false) {
+      if (!_skipHist && panel !== sec122ActivePanel && typeof registrarPassoNavegacao === 'function') registrarPassoNavegacao();
       sec122ActivePanel = panel || 'efetivo';
       document.querySelectorAll('#sec122InnerTabs .sec-inner-tab').forEach(b => {
         b.classList.toggle('active', b.getAttribute('data-s122panel') === sec122ActivePanel);
@@ -34314,6 +34505,309 @@ function baixarJson(){
             </div>
           </div>
         </div>`;
+    }
+
+    // =========================================================================
+    // MÓDULO 33: BOTÃO VOLTAR (HISTÓRICO DE NAVEGAÇÃO) + REANÁLISE DE AVISOS S/N
+    // =========================================================================
+    const smmNavHistory = [];
+    let smmNavRestoring = false;
+
+    const SMM_NAV_MAIN_LABELS = {
+      checklist: 'Checklist',
+      transmissoes: 'Transmissões',
+      bandeiras: 'Bandeiras',
+      passagem: 'Passagem',
+      ramais: 'Ramais',
+      limpeza: 'Limpeza'
+    };
+    const SMM_NAV_SEC_LABELS = {
+      arquivos: 'Arquivos',
+      avisos: 'Avisos',
+      meteoro: 'Meteoro.',
+      cnpa: 'Alertas CNPA',
+      auditoria: 'Auditoria',
+      graficos: 'Gráficos SGQ',
+      comando: 'Painel Comando',
+      atendimento: 'Atendimento',
+      historico: 'Histórico',
+      tarefas: 'Tarefas',
+      secao122: 'Seção CH-12.2',
+      adestramento: 'Capacitação & SMM',
+      usuarios: 'Usuários'
+    };
+    const SMM_NAV_INNER_LABELS = {
+      efetivo: 'Efetivo', sitrep: 'SITREP', inbox: 'Recebidos', consultas: 'Consultas', config: 'Segurança',
+      smm: 'Efetivo SMM', papeletas: 'Capacitação', os: 'OS', modelos: 'Modelos',
+      geral: 'Geral', pastas: 'Pastas PC', regras: 'Regras', backup: 'Backup',
+      executivo: 'Executivo', aprovacoes: 'Aprovações', produtividade: 'Produtividade', licoes: 'Lições',
+      busca: 'Busca', stats: 'Estatísticas'
+    };
+
+    function capturarEstadoNavegacaoAtual() {
+      const wsOpen = Boolean(document.getElementById('sectionWorkspaceBackdrop')?.classList.contains('open'));
+      const activeMain = (document.querySelector('.view-section.active')?.id || 'viewChecklist').replace(/^view/, '').toLowerCase();
+      if (!wsOpen) {
+        return {
+          scope: 'common',
+          mainTab: SMM_NAV_MAIN_LABELS[activeMain] ? activeMain : 'checklist',
+          secTab: '',
+          secInner: '',
+          label: SMM_NAV_MAIN_LABELS[activeMain] || 'Checklist'
+        };
+      }
+      const secMapRev = {
+        secSubArquivos: 'arquivos', secSubAvisos: 'avisos', secSubMeteoro: 'meteoro', secSubCnpa: 'cnpa',
+        secSubAuditoria: 'auditoria', secSubGraficos: 'graficos', secSubComando: 'comando', secSubAtendimento: 'atendimento',
+        secSubHistorico: 'historico', secSubTarefas: 'tarefas', secSubSecao122: 'secao122',
+        secSubAdestramento: 'adestramento', secSubUsuarios: 'usuarios'
+      };
+      const activeSecId = document.querySelector('.section-subview.active')?.id || 'secSubArquivos';
+      const secTab = secMapRev[activeSecId] || 'arquivos';
+      let secInner = '';
+      if (secTab === 'secao122' && typeof sec122ActivePanel !== 'undefined') secInner = sec122ActivePanel || 'efetivo';
+      else if (secTab === 'adestramento' && typeof adestInnerTab !== 'undefined') secInner = adestInnerTab || 'smm';
+      else if (secTab === 'tarefas' && typeof secTarefasInnerTab !== 'undefined') secInner = secTarefasInnerTab || 'geral';
+      else if (secTab === 'comando' && typeof secCmdInnerTab !== 'undefined') secInner = secCmdInnerTab || 'executivo';
+      else if (secTab === 'atendimento' && typeof secCliInnerTab !== 'undefined') secInner = secCliInnerTab || 'busca';
+      const baseLbl = SMM_NAV_SEC_LABELS[secTab] || 'Área Exclusiva';
+      const subLbl = secInner && SMM_NAV_INNER_LABELS[secInner] ? ` › ${SMM_NAV_INNER_LABELS[secInner]}` : '';
+      return { scope: 'section', mainTab: activeMain, secTab, secInner, label: `${baseLbl}${subLbl}` };
+    }
+
+    function chaveNavegacaoEstado(st) {
+      return `${st.scope}|${st.mainTab}|${st.secTab}|${st.secInner}`;
+    }
+
+    function registrarPassoNavegacao() {
+      if (smmNavRestoring) return;
+      const cur = capturarEstadoNavegacaoAtual();
+      const prev = smmNavHistory[smmNavHistory.length - 1];
+      if (prev && chaveNavegacaoEstado(prev) === chaveNavegacaoEstado(cur)) return;
+      smmNavHistory.push(cur);
+      if (smmNavHistory.length > 40) smmNavHistory.shift();
+      atualizarBotoesVoltarUI();
+    }
+
+    function atualizarBotoesVoltarUI() {
+      const top = smmNavHistory[smmNavHistory.length - 1];
+      const curKey = chaveNavegacaoEstado(capturarEstadoNavegacaoAtual());
+      const validTop = (top && chaveNavegacaoEstado(top) !== curKey) ? top : smmNavHistory[smmNavHistory.length - 2];
+
+      const btnSec = document.getElementById('btnSecNavBack');
+      if (btnSec) {
+        if (validTop) {
+          btnSec.disabled = false;
+          btnSec.style.opacity = '1';
+          btnSec.textContent = `⬅️ Voltar (${validTop.label.slice(0, 22)})`;
+          btnSec.title = `Voltar para: ${validTop.label} (Alt + ←)`;
+        } else {
+          btnSec.disabled = true;
+          btnSec.style.opacity = '0.45';
+          btnSec.textContent = '⬅️ Voltar';
+          btnSec.title = 'Sem página anterior no histórico';
+        }
+      }
+
+      const btnMain = document.getElementById('btnMainNavBack');
+      if (btnMain) {
+        if (validTop) {
+          btnMain.style.display = 'inline-flex';
+          btnMain.textContent = `⬅️ ${validTop.label.slice(0, 16)}`;
+          btnMain.title = `Voltar para: ${validTop.label} (Alt + ←)`;
+        } else {
+          btnMain.style.display = 'none';
+        }
+      }
+    }
+
+    function navegarVoltarHistorico() {
+      const curKey = chaveNavegacaoEstado(capturarEstadoNavegacaoAtual());
+      let target = null;
+      while (smmNavHistory.length) {
+        const cand = smmNavHistory.pop();
+        if (chaveNavegacaoEstado(cand) !== curKey) {
+          target = cand;
+          break;
+        }
+      }
+      if (!target) {
+        atualizarBotoesVoltarUI();
+        mostrarToast('Você já está no início do histórico de navegação.');
+        return;
+      }
+      smmNavRestoring = true;
+      try {
+        if (target.scope === 'common') {
+          if (document.getElementById('sectionWorkspaceBackdrop')?.classList.contains('open')) {
+            fecharModal('sectionWorkspaceBackdrop');
+            atualizarBotaoSecaoUI();
+          }
+          trocarAbaPrincipal(target.mainTab || 'checklist', true);
+        } else {
+          if (!sectionUnlocked && !smmAuthSession?.isSupervisor) {
+            mostrarToast('🔒 A Área Exclusiva está bloqueada. Entre novamente para acessá-la.');
+            return;
+          }
+          if (!document.getElementById('sectionWorkspaceBackdrop')?.classList.contains('open')) {
+            abrirWorkspaceSecao(true);
+          }
+          trocarSubAbaSecao(target.secTab || 'arquivos', true);
+          if (target.secInner) {
+            if (target.secTab === 'secao122') trocarSubPainelSecao122(target.secInner, true);
+            else if (target.secTab === 'adestramento') trocarSubPainelAdestramento(target.secInner, true);
+            else if (target.secTab === 'tarefas') trocarSubPainelTarefas(target.secInner, true);
+            else if (target.secTab === 'comando') trocarSubPainelComando(target.secInner, true);
+            else if (target.secTab === 'atendimento') trocarSubPainelAtendimento(target.secInner, true);
+          }
+        }
+      } finally {
+        smmNavRestoring = false;
+        atualizarBotoesVoltarUI();
+      }
+    }
+
+    let reanalisandoAvisosEmCurso = false;
+
+    async function reanalisarAvisosExistentesSecao() {
+      if (reanalisandoAvisosEmCurso) return;
+      const avisos = (sectionData?.files || []).filter(f => f.category === 'avisos');
+      if (!avisos.length) {
+        mostrarToast('⚠️ Nenhum arquivo de Aviso de Mau Tempo salvo na Seção.');
+        return;
+      }
+      const candidatos = avisos.filter(f =>
+        /^SN_/i.test(String(f.fileName || '')) ||
+        !f.numAviso ||
+        ehTextoCorrompidoOuSemExtracao(f.text) ||
+        !Array.isArray(f.areasDetectadas) || !f.areasDetectadas.length ||
+        !f.tipoAviso ||
+        !/^(\d+)_(\d{4})_[A-Z0-9_]+_[A-Z0-9_]+\./.test(String(f.fileName || ''))
+      );
+      if (!candidatos.length) {
+        mostrarToast('✅ Todos os avisos salvos já estão lidos, numerados, com tipo e área identificados!');
+        return;
+      }
+
+      reanalisandoAvisosEmCurso = true;
+      mostrarToast(`🔎 Reanalisando ${candidatos.length} aviso(s) — baixando originais e lendo texto interno...`);
+      let corrigidos = 0;
+      let templatesMarcados = 0;
+      let aindaSemNum = 0;
+      const mapaAntigoParaNovo = new Map();
+      const idsModelos = new Set();
+
+      try {
+        for (let i = 0; i < candidatos.length; i++) {
+          const f = candidatos[i];
+          const oldFileName = String(f.fileName || '');
+          const oldNumKey = oldFileName.replace(/\.[^.]+$/, '');
+          let textoAtual = String(f.text || '');
+
+          // Se o texto salvo estiver corrompido (ÿÿÿ) ou sem extração de PDF, baixa o binário original de smm_shared_docs
+          if (ehTextoCorrompidoOuSemExtracao(textoAtual) && f.docKey && cloudSyncCfg?.url && cloudSyncCfg?.anonKey) {
+            try {
+              const r = await fetch(`${cloudSyncCfg.url}/rest/v1/smm_shared_docs?doc_key=eq.${encodeURIComponent(f.docKey)}&select=data_base64,mime_type,file_name`, {
+                headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Accept': 'application/json' })
+              });
+              if (r.ok) {
+                const rows = await r.json();
+                const b64 = rows?.[0]?.data_base64;
+                if (b64) {
+                  const binStr = atob(b64);
+                  const bytes = new Uint8Array(binStr.length);
+                  for (let k = 0; k < binStr.length; k++) bytes[k] = binStr.charCodeAt(k);
+                  const fakeName = f.originalName || f.fileName || 'aviso.pdf';
+                  const fakeFile = new File([bytes], fakeName, { type: f.mimeType || rows?.[0]?.mime_type || 'application/octet-stream' });
+                  const novoTxt = await extrairTextoDeArquivoAnexado(fakeFile);
+                  if (novoTxt && !ehTextoCorrompidoOuSemExtracao(novoTxt)) {
+                    textoAtual = novoTxt;
+                    f.text = sanitizarTextoJsonb(novoTxt, 16000);
+                  }
+                }
+              }
+            } catch (e) {}
+          }
+
+          const origRef = f.originalName || f.fileName || 'aviso.pdf';
+          const fakeMetaFile = { name: origRef, size: f.size || 0, lastModified: f.uploadedAt ? new Date(f.uploadedAt).getTime() : Date.now() };
+          const info = classificarERenomearArquivoInteligente(fakeMetaFile, textoAtual, 'avisos', f.refDate || formatDateISO(new Date()), { modoAcervo: true });
+
+          f.fileName = info.fileName;
+          f.refDate = info.refDate || f.refDate;
+          f.targetFolder = info.targetFolder || f.targetFolder;
+          f.detectedMeta = info.detectedMeta;
+          f.numAviso = info.numAviso || '';
+          f.tipoAviso = info.tipoAviso || '';
+          f.areasDetectadas = info.areasDetectadas || [];
+          f.isTemplate = Boolean(info.isTemplate);
+
+          if (f.isTemplate) {
+            templatesMarcados++;
+            idsModelos.add(oldNumKey.toUpperCase());
+          } else if (f.numAviso) {
+            corrigidos++;
+            mapaAntigoParaNovo.set(oldNumKey.toUpperCase(), {
+              numAviso: f.numAviso,
+              tipo: f.tipoAviso || 'VENTO FORTE',
+              area: (f.areasDetectadas || [])[0] || ''
+            });
+          } else {
+            aindaSemNum++;
+            if (ehTextoCorrompidoOuSemExtracao(textoAtual)) idsModelos.add(oldNumKey.toUpperCase());
+          }
+
+          // Atualiza o nome do arquivo em smm_shared_docs se mudou
+          if (f.docKey && f.fileName !== oldFileName && cloudSyncCfg?.url && cloudSyncCfg?.anonKey) {
+            fetch(`${cloudSyncCfg.url}/rest/v1/smm_shared_docs?doc_key=eq.${encodeURIComponent(f.docKey)}`, {
+              method: 'PATCH',
+              headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }),
+              body: JSON.stringify({ file_name: f.fileName })
+            }).catch(() => {});
+          }
+        }
+
+        // Atualiza/limpa auditoriaIncorretos e runs com as informações reais extraídas
+        if (Array.isArray(sectionData.auditoriaIncorretos)) {
+          sectionData.auditoriaIncorretos = sectionData.auditoriaIncorretos.filter(it => {
+            if (it.modulo !== 'AVISOS') return true;
+            const k = String(it.numAviso || '').toUpperCase();
+            if (idsModelos.has(k)) return false;
+            if (mapaAntigoParaNovo.has(k)) {
+              const nv = mapaAntigoParaNovo.get(k);
+              it.numAviso = nv.numAviso;
+              if (nv.tipo && nv.tipo !== 'AVISO') it.tipo = nv.tipo;
+              if (nv.area) it.area = nv.area;
+              it.auditKey = `AV|${it.periodo}|${normNumAvisoCurto(it.numAviso)}|${normTxtSemAcento(it.area)}`;
+            }
+            return true;
+          });
+        }
+        if (Array.isArray(sectionData.runs)) {
+          sectionData.runs.forEach(run => {
+            if (run.tipo !== 'AVISOS' || !Array.isArray(run.rows)) return;
+            run.rows = run.rows.filter(rw => {
+              const k = String(rw.numAviso || '').toUpperCase();
+              if (idsModelos.has(k)) return false;
+              if (mapaAntigoParaNovo.has(k)) {
+                const nv = mapaAntigoParaNovo.get(k);
+                rw.numAviso = nv.numAviso;
+                if (nv.tipo && nv.tipo !== 'AVISO') rw.tipo = nv.tipo;
+                if (nv.area) rw.area = nv.area;
+              }
+              return true;
+            });
+          });
+        }
+
+        await salvarDadosSecaoNuvem();
+        renderizarArquivosSecao();
+        if (typeof renderizarAuditoriaIncorretos === 'function') renderizarAuditoriaIncorretos();
+        if (typeof atualizarBadgeAuditoriaIncorretos === 'function') atualizarBadgeAuditoriaIncorretos();
+        mostrarToast(`✅ Reanálise concluída! ${corrigidos} aviso(s) identificados/renomeados com nº, tipo e área • ${templatesMarcados} modelo(s) em branco removidos da Auditoria${aindaSemNum ? ` • ${aindaSemNum} ainda S/N (arquivo imagem/sem texto)` : ''}.`);
+      } finally {
+        reanalisandoAvisosEmCurso = false;
+      }
     }
 
     iniciarAplicacao();
