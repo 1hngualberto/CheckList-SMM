@@ -33373,41 +33373,69 @@ function baixarJson(){
       let confirmados = 0;
       st.roster.forEach(m => { if (st.entries[m.id] || (isToday && m.autoAway)) confirmados++; });
 
-      const head = `<div class="adest-pub-card" style="display:flex;align-items:center;gap:12px;">
-        ${crest}
+      const head = `<div class="adest-pub-card" style="display:flex;align-items:center;gap:10px;padding:9px 11px;margin-bottom:7px;">
+        ${crest ? crest.replace('width:52px;height:52px;', 'width:40px;height:40px;') : ''}
         <div style="flex:1;min-width:0;">
-          <div style="font-size:0.68rem;font-weight:800;color:#38bdf8;letter-spacing:0.06em;text-transform:uppercase;">SEÇÃO CH-12.2 • SITREP DIÁRIO (ATÉ 09:30)</div>
-          <div style="font-size:1.10rem;font-weight:900;color:#fff;">${escapeHtml(nomeDiaSemanaPt(st.dateIso))}, ${escapeHtml(formatarDataBRCurta(st.dateIso))}</div>
-          <div style="font-size:0.78rem;color:#93c5fd;">${confirmados} de ${st.roster.length} informado(s) • Sem senha, toque no seu nome</div>
+          <div style="font-size:0.65rem;font-weight:800;color:#38bdf8;letter-spacing:0.05em;text-transform:uppercase;">CH12.2 SEÇÃO DE SERVIÇO • SITREP DIÁRIO (ATÉ 09:30)</div>
+          <div style="font-size:1.0rem;font-weight:900;color:#fff;">${escapeHtml(nomeDiaSemanaPt(st.dateIso))}, ${escapeHtml(formatarDataBRCurta(st.dateIso))}</div>
+          <div style="font-size:0.74rem;color:#93c5fd;">${confirmados} de ${st.roster.length} informado(s) • Toque no seu nome</div>
         </div>
       </div>
-      <div style="display:flex;gap:6px;margin-bottom:8px;">
-        <button type="button" class="adest-pub-btn" style="flex:1;padding:8px;font-size:0.80rem;background:${isToday ? '#0284c7' : '#1e293b'};color:#fff;" onclick="sitrepPubState.pickedId='';carregarDadosSitrepPublico('${todayIso}')">📅 Hoje (${formatarDataBRCurta(todayIso)})</button>
-        <button type="button" class="adest-pub-btn" style="flex:1;padding:8px;font-size:0.80rem;background:${!isToday ? '#0284c7' : '#1e293b'};color:#fff;" onclick="sitrepPubState.pickedId='';carregarDadosSitrepPublico('${tomorrowIso}')">⏭️ Amanhã (${formatarDataBRCurta(tomorrowIso)})</button>
+      <div style="display:flex;gap:6px;margin-bottom:7px;">
+        <button type="button" class="adest-pub-btn" style="flex:1;min-height:36px;padding:6px 8px;font-size:0.78rem;background:${isToday ? '#0284c7' : '#1e293b'};color:#fff;" onclick="sitrepPubState.pickedId='';carregarDadosSitrepPublico('${todayIso}')">📅 Hoje (${formatarDataBRCurta(todayIso)})</button>
+        <button type="button" class="adest-pub-btn" style="flex:1;min-height:36px;padding:6px 8px;font-size:0.78rem;background:${!isToday ? '#0284c7' : '#1e293b'};color:#fff;" onclick="sitrepPubState.pickedId='';carregarDadosSitrepPublico('${tomorrowIso}')">⏭️ Amanhã (${formatarDataBRCurta(tomorrowIso)})</button>
       </div>`;
 
       if (st.pickedId) {
         const mil = st.roster.find(m => m.id === st.pickedId);
         if (mil) {
           const cur = st.entries[mil.id] || (isToday && mil.autoAway ? { status: mil.autoAway.label.split(' ')[0], detail: '', returnDate: mil.autoAway.endDate ? somarDiasIso(mil.autoAway.endDate, 1) : '' } : { status: isFds ? 'folga' : 'a bordo', detail: '', returnDate: '' });
+          const shortLabels = {
+            'a bordo': 'A bordo', 'recesso': 'Recesso', 'svc diurno': 'Svc Diurno',
+            'svc noturno': 'Svc Noturno', 'lic SMM': 'Lic SMM', 'férias': 'Férias',
+            'DST': 'DST', 'lic autorizada': 'Lic Autoriz.', 'dispensa': 'Dispensa',
+            'lic maternidade': 'Lic Matern.', 'lic paternidade': 'Lic Patern.',
+            'LTS': 'LTS Saúde', 'curso': 'Curso', 'comissão': 'Comissão', 'folga': 'Folga/FDS'
+          };
+          const curOpt = SITREP_STATUS_OPTS.find(o => o.code === (cur.status || 'a bordo')) || SITREP_STATUS_OPTS[0];
+          const showDetail = Boolean(curOpt.askDetail || cur.detail);
+          const showReturn = Boolean(curOpt.askReturn || cur.returnDate);
           const btns = SITREP_STATUS_OPTS.map(o => {
-            const sel = cur.status === o.code;
-            return `<button type="button" class="adest-pub-btn sitrep-pub-opt" data-code="${escapeHtml(o.code)}" style="padding:11px 10px;font-size:0.84rem;text-align:left;background:${sel ? '#10b981' : '#0f172a'};color:${sel ? '#042f2e' : '#e2e8f0'};border:1px solid ${sel ? '#34d399' : '#334155'};" onclick="selecionarOpcaoSitrepPublico('${escapeHtml(o.code)}')">${o.icon} ${escapeHtml(o.label)}</button>`;
+            const sel = curOpt.code === o.code;
+            const sLbl = shortLabels[o.code] || o.label;
+            return `<button type="button" class="adest-pub-btn sitrep-pub-opt" data-code="${escapeHtml(o.code)}" style="min-height:38px;padding:6px 5px;font-size:0.76rem;line-height:1.15;gap:4px;justify-content:flex-start;text-align:left;background:${sel ? '#10b981' : '#0f172a'};color:${sel ? '#042f2e' : '#e2e8f0'};border:1.5px solid ${sel ? '#34d399' : '#334155'};" onclick="selecionarOpcaoSitrepPublico('${escapeHtml(o.code)}')"><span style="font-size:0.92rem;flex-shrink:0;">${o.icon}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(sLbl)}</span></button>`;
           }).join('');
-          host.innerHTML = `<div class="adest-pub-shell">${head}
-            <div class="adest-pub-card" style="display:flex;flex-direction:column;gap:11px;">
-              <div style="display:flex;justify-content:space-between;align-items:center;">
-                <strong style="font-size:1rem;color:#fff;">👤 ${escapeHtml(mil.rank)} ${escapeHtml(mil.nomeGuerra)}</strong>
-                <button type="button" class="adest-pub-btn" style="background:#334155;color:#e2e8f0;padding:5px 10px;font-size:0.75rem;" onclick="sitrepPubState.pickedId='';renderizarSitrepPublicoMobile()">← Voltar</button>
+          host.scrollTop = 0;
+          host.innerHTML = `<div class="adest-pub-shell" style="padding-bottom:76px;">
+            <div class="adest-pub-card" style="padding:9px 11px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+                ${crest ? crest.replace('width:52px;height:52px;', 'width:34px;height:34px;') : ''}
+                <div style="min-width:0;">
+                  <div style="font-size:0.92rem;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">👤 ${escapeHtml(mil.rank)} ${escapeHtml(mil.nomeGuerra)}</div>
+                  <div style="font-size:0.70rem;color:#7dd3fc;">SITREP • ${isToday ? 'Hoje' : 'Amanhã'} (${escapeHtml(formatarDataBRCurta(st.dateIso))})</div>
+                </div>
               </div>
-              <div style="font-size:0.80rem;color:#94a3b8;">Toque na sua situação de ${isToday ? 'hoje' : 'amanhã'}:</div>
-              <input type="hidden" id="sitrepPubPickedStatus" value="${escapeHtml(cur.status || 'a bordo')}" />
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">${btns}</div>
-              <div id="sitrepPubExtraBox" style="display:flex;flex-direction:column;gap:8px;">
-                <div><label style="font-size:0.74rem;color:#94a3b8;display:block;font-weight:700;">📍 Local / Detalhe (ex.: CIASA se for DST, ou curso)</label><input id="sitrepPubDetail" class="adest-pub-input" type="text" value="${escapeHtml(cur.detail || '')}" placeholder="Opcional (ex.: CIASA)" /></div>
-                <div><label style="font-size:0.74rem;color:#94a3b8;display:block;font-weight:700;">📅 Data prevista de retorno (se afastado por mais de 1 dia)</label><input id="sitrepPubReturn" class="adest-pub-input" type="date" value="${escapeHtml(cur.returnDate || '')}" /></div>
+              <button type="button" class="adest-pub-btn" style="min-height:32px;background:#334155;color:#e2e8f0;padding:4px 9px;font-size:0.74rem;flex-shrink:0;" onclick="sitrepPubState.pickedId='';renderizarSitrepPublicoMobile()">← Voltar</button>
+            </div>
+            <div class="adest-pub-card" style="padding:10px;display:flex;flex-direction:column;gap:8px;">
+              <div style="font-size:0.75rem;color:#94a3b8;font-weight:700;">Toque na sua situação e aperte Confirmar abaixo:</div>
+              <input type="hidden" id="sitrepPubPickedStatus" value="${escapeHtml(curOpt.code)}" />
+              <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;">${btns}</div>
+              <div id="sitrepPubExtraBox" style="display:${(showDetail || showReturn) ? 'grid' : 'none'};grid-template-columns:${(showDetail && showReturn) ? '1fr 1fr' : '1fr'};gap:7px;padding-top:2px;">
+                <div id="sitrepPubDetailWrap" style="display:${showDetail ? 'block' : 'none'};">
+                  <label style="font-size:0.70rem;color:#94a3b8;display:block;font-weight:700;margin-bottom:2px;">📍 Local / Detalhe (opc.)</label>
+                  <input id="sitrepPubDetail" class="adest-pub-input" style="min-height:38px;padding:6px 8px;font-size:15px;" type="text" value="${escapeHtml(cur.detail || '')}" placeholder="Ex.: CIASA" />
+                </div>
+                <div id="sitrepPubReturnWrap" style="display:${showReturn ? 'block' : 'none'};">
+                  <label style="font-size:0.70rem;color:#94a3b8;display:block;font-weight:700;margin-bottom:2px;">📅 Retorno previsto (opc.)</label>
+                  <input id="sitrepPubReturn" class="adest-pub-input" style="min-height:38px;padding:6px 8px;font-size:15px;" type="date" value="${escapeHtml(cur.returnDate || '')}" />
+                </div>
               </div>
-              <button type="button" class="adest-pub-btn" style="background:#10b981;color:#042f2e;padding:13px;font-size:0.95rem;" onclick="confirmarSitrepPublicoMobile()">✅ Confirmar Minha Situação</button>
+            </div>
+          </div>
+          <div class="adest-pub-sticky-bar">
+            <div class="adest-pub-sticky-inner">
+              <button id="sitrepPubConfirmBtn" type="button" class="adest-pub-btn" style="width:100%;background:#10b981;color:#042f2e;padding:12px;font-size:0.96rem;min-height:48px;box-shadow:0 4px 16px rgba(16,185,129,0.35);" onclick="confirmarSitrepPublicoMobile()">✅ Confirmar: ${curOpt.icon} ${escapeHtml(curOpt.label)}</button>
             </div>
           </div>`;
           return;
@@ -33448,6 +33476,20 @@ function baixarJson(){
         b.style.color = sel ? '#042f2e' : '#e2e8f0';
         b.style.borderColor = sel ? '#34d399' : '#334155';
       });
+      const opt = SITREP_STATUS_OPTS.find(o => o.code === code) || SITREP_STATUS_OPTS[0];
+      const extraBox = document.getElementById('sitrepPubExtraBox');
+      const detWrap = document.getElementById('sitrepPubDetailWrap');
+      const retWrap = document.getElementById('sitrepPubReturnWrap');
+      const showD = Boolean(opt?.askDetail);
+      const showR = Boolean(opt?.askReturn);
+      if (detWrap) detWrap.style.display = showD ? 'block' : 'none';
+      if (retWrap) retWrap.style.display = showR ? 'block' : 'none';
+      if (extraBox) {
+        extraBox.style.display = (showD || showR) ? 'grid' : 'none';
+        extraBox.style.gridTemplateColumns = (showD && showR) ? '1fr 1fr' : '1fr';
+      }
+      const btn = document.getElementById('sitrepPubConfirmBtn');
+      if (btn && opt) btn.textContent = `✅ Confirmar: ${opt.icon} ${opt.label}`;
     }
 
     async function confirmarSitrepPublicoMobile() {
