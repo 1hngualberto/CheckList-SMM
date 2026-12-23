@@ -14679,7 +14679,18 @@ const CNPA_CRESTS_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAA
       cloudSyncCfg = carregarConfigCloudSync();
       carregarSessaoSupabaseAuthLocal();
       if (smmAuthSession?.access_token) {
-        renovarTokenSupabaseAuthSePreciso();
+        renovarTokenSupabaseAuthSePreciso().then(async () => {
+          const rpcSup = await chamarRpcSupabase('smm_is_supervisor', {});
+          if (rpcSup.ok && typeof rpcSup.data === 'boolean') {
+            smmAuthSession.isSupervisor = rpcSup.data;
+            salvarSessaoSupabaseAuthLocal(smmAuthSession, Boolean(localStorage.getItem(SMM_AUTH_SESSION_KEY)));
+            if (rpcSup.data) {
+              sectionUnlocked = true;
+              try { sessionStorage.setItem(SECTION_UNLOCKED_SESSION_KEY, '1'); } catch (e) {}
+              atualizarBotaoSecaoUI();
+            }
+          }
+        });
         if (smmAuthSession.isSupervisor) {
           sectionUnlocked = true;
           try { sessionStorage.setItem(SECTION_UNLOCKED_SESSION_KEY, '1'); } catch (e) {}
@@ -14717,7 +14728,7 @@ const CNPA_CRESTS_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAA
           if (errEl) errEl.textContent = j.error_description || j.msg || 'E-mail ou senha incorretos.';
           return;
         }
-        const isSup = ehEmailSupervisorAuth(j.user?.email || email, j.user?.app_metadata);
+        let isSup = ehEmailSupervisorAuth(j.user?.email || email, j.user?.app_metadata);
         salvarSessaoSupabaseAuthLocal({
           access_token: j.access_token,
           refresh_token: j.refresh_token || '',
@@ -14725,6 +14736,13 @@ const CNPA_CRESTS_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAA
           email: j.user?.email || email,
           isSupervisor: isSup
         }, keep);
+        // Consulta também o servidor (RPC smm_is_supervisor) para reconhecer qualquer e-mail promovido no SQL!
+        const rpcSup = await chamarRpcSupabase('smm_is_supervisor', {});
+        if (rpcSup.ok && typeof rpcSup.data === 'boolean') {
+          isSup = rpcSup.data;
+          smmAuthSession.isSupervisor = isSup;
+          salvarSessaoSupabaseAuthLocal(smmAuthSession, keep);
+        }
         try { sessionStorage.removeItem(SMM_TRANSITION_BYPASS_KEY); } catch (e) {}
         if (isSup) {
           sectionUnlocked = true;
@@ -15977,7 +15995,7 @@ const CNPA_CRESTS_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAA
 
     function abrirLoginSecao() {
       if (smmAuthSession?.access_token && !smmAuthSession.isSupervisor) {
-        mostrarToast('🔒 Área Exclusiva restrita à conta de Supervisor / Chefe CH-12.2. Troque de conta em ⚙️ Configurações.');
+        mostrarToast(`🔒 Logado como "${smmAuthSession.email}" (Equipe de Serviço). A Área Exclusiva exige a conta de Supervisor (supervisor@ch122.smm ou e-mail promovido no Supabase). Troque em ⚙️ Configurações.`);
         return;
       }
       if (sectionUnlocked || smmAuthSession?.isSupervisor) {
