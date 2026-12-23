@@ -1,0 +1,8 @@
+# Bloqueia TUDO por padrão para impedir vazamento de documentos internos (.odt, .pdf, .xls, etc.)
+*
+
+# Permite apenas os arquivos públicos do painel web
+!.gitignore
+!.nojekyll
+!README.md
+!index.html
