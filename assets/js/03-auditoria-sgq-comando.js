@@ -4261,7 +4261,8 @@
         executivo: 'secCmdPanelExecutivo',
         aprovacoes: 'secCmdPanelAprovacoes',
         produtividade: 'secCmdPanelProdutividade',
-        licoes: 'secCmdPanelLicoes'
+        licoes: 'secCmdPanelLicoes',
+        apresentacao: 'secCmdPanelApresentacao'
       };
       Object.entries(map).forEach(([k, id]) => {
         document.getElementById(id)?.classList.toggle('active', k === secCmdInnerTab);
@@ -4274,7 +4275,125 @@
       if (secCmdInnerTab === 'aprovacoes') renderizarAprovacoesComando();
       else if (secCmdInnerTab === 'produtividade') renderizarProdutividadeComando();
       else if (secCmdInnerTab === 'licoes') renderizarLicoesAprendidas();
+      else if (secCmdInnerTab === 'apresentacao') renderizarApresentacaoTrimestralComando();
       else renderizarPainelComando();
+    }
+
+    // --- 22.4B ESPAÇO RESERVADO & LEMBRETE: APRESENTAÇÃO TRIMESTRAL AO COMANDANTE ---
+    const CMD_APRES_REMINDER_DISMISSED_KEY = 'smm_cmd_apres_reminder_dismissed_v1';
+    let cmdApresReminderSnoozedSession = false;
+
+    function lembreteApresentacaoEstaAtivo() {
+      if (cmdApresReminderSnoozedSession) return false;
+      try { return localStorage.getItem(CMD_APRES_REMINDER_DISMISSED_KEY) !== '1'; } catch (e) { return true; }
+    }
+
+    function verificarLembreteApresentacaoComando() {
+      const ativo = lembreteApresentacaoEstaAtivo();
+      const bdg = document.getElementById('secCmdApresBadge');
+      if (bdg) {
+        bdg.textContent = ativo ? 'Lembrete' : 'Reservado';
+        bdg.className = ativo ? 'badge badge-warn' : 'badge badge-info';
+      }
+      const banner = document.getElementById('secCmdApresReminderBanner');
+      if (!banner) return;
+      if (!ativo) {
+        banner.style.display = 'none';
+        return;
+      }
+      banner.style.display = 'flex';
+      banner.innerHTML = `
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span>🔔 <b>Lembrete (Painel Comando):</b> conferir o modelo da <b>Apresentação Trimestral que o Chefe faz ao Comandante</b> (comparações, gráficos SGQ e metas) para montarmos fielmente na sub-aba reservada.</span>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="abrirLembreteApresentacaoComando()">📽️ Abrir no Painel Comando</button>
+          <button type="button" class="btn btn-xs btn-ghost" onclick="dispensarLembreteApresentacaoComando(false)">⏰ Lembrar depois</button>
+          <button type="button" class="btn btn-xs btn-success" onclick="dispensarLembreteApresentacaoComando(true)">✅ Já conferi (silenciar)</button>
+        </div>`;
+    }
+
+    function abrirLembreteApresentacaoComando() {
+      if (!document.getElementById('sectionWorkspaceBackdrop')?.classList.contains('open')) {
+        abrirWorkspaceSecao();
+      }
+      trocarSubAbaSecao('comando');
+      trocarSubPainelComando('apresentacao');
+    }
+
+    function dispensarLembreteApresentacaoComando(permanente = false) {
+      if (permanente) {
+        try { localStorage.setItem(CMD_APRES_REMINDER_DISMISSED_KEY, '1'); } catch (e) {}
+        mostrarToast('✅ Lembrete silenciado. Você pode reativar quando quiser em Painel Comando → Apresentação Trimestral.');
+      } else {
+        cmdApresReminderSnoozedSession = true;
+        mostrarToast('⏰ Combinado! O lembrete voltará na próxima vez que abrir a Área Exclusiva.');
+      }
+      verificarLembreteApresentacaoComando();
+      if (secCmdInnerTab === 'apresentacao') renderizarApresentacaoTrimestralComando();
+    }
+
+    function reativarLembreteApresentacaoComando() {
+      cmdApresReminderSnoozedSession = false;
+      try { localStorage.removeItem(CMD_APRES_REMINDER_DISMISSED_KEY); } catch (e) {}
+      verificarLembreteApresentacaoComando();
+      renderizarApresentacaoTrimestralComando();
+      mostrarToast('🔔 Lembrete da Apresentação Trimestral reativado!');
+    }
+
+    async function salvarNotasApresentacaoComando() {
+      const ta = document.getElementById('cmdApresNotesInput');
+      if (!ta) return;
+      sectionData.cmdApresentacaoNotes = String(ta.value || '');
+      await salvarDadosSecaoNuvem();
+      mostrarToast('💾 Anotações do modelo da Apresentação Trimestral salvas na nuvem!');
+    }
+
+    function renderizarApresentacaoTrimestralComando() {
+      const box = document.getElementById('secCmdPanelApresentacao');
+      if (!box) return;
+      const dismissed = (() => { try { return localStorage.getItem(CMD_APRES_REMINDER_DISMISSED_KEY) === '1'; } catch (e) { return false; } })();
+      const notes = String(sectionData?.cmdApresentacaoNotes || '');
+      box.innerHTML = `
+        <div class="gov-card" style="border-color:rgba(245,158,11,0.55);background:linear-gradient(145deg,rgba(245,158,11,0.10),rgba(15,23,42,0.28));display:flex;flex-direction:column;gap:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
+            <div>
+              <h4 style="margin:0;color:#fbbf24;font-size:0.98rem;">📽️ Apresentação Trimestral ao Comandante — Espaço Reservado</h4>
+              <div style="font-size:0.78rem;color:var(--text-muted);margin-top:3px;line-height:1.45;">
+                Este painel está reservado dentro do <b>Painel Comando</b> para gerar automaticamente a apresentação trimestral que o Chefe da Seção CH-12.2 apresenta ao Comandante, assim que você conferir o modelo oficial utilizado por ele.
+              </div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${dismissed
+                ? `<button type="button" class="btn btn-xs btn-warn" onclick="reativarLembreteApresentacaoComando()">🔔 Reativar Lembrete</button>`
+                : `<button type="button" class="btn btn-xs btn-success" onclick="dispensarLembreteApresentacaoComando(true)">✅ Já conferi o modelo (silenciar lembrete)</button>`}
+              <button type="button" class="btn btn-xs btn-info" onclick="trocarSubAbaSecao('graficos')">📊 Abrir Gráficos SGQ</button>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;">
+            <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:7px;">
+              <strong style="font-size:0.84rem;color:var(--accent);">📋 Roteiro rápido do que observar na apresentação do Chefe</strong>
+              <ol style="margin:0;padding-left:18px;font-size:0.77rem;line-height:1.65;color:var(--text);">
+                <li><b>Capa e ordem dos slides:</b> quais seções aparecem e em que sequência.</li>
+                <li><b>Gráficos SGQ e metas:</b> quais gráficos do sistema ele extrai (Avisos IAAMT — meta 85%, Meteoromarinha 24H/48H — meta 95%, área/fenômeno, CNPA).</li>
+                <li><b>Comparações históricas:</b> se compara trimestre atual com o anterior ou com o mesmo trimestre do ano passado.</li>
+                <li><b>Justificativas e destaques:</b> se leva resumo dos incorretos auditados, principais causas e plano de ação.</li>
+                <li><b>Formato de exibição:</b> apresentação em tela cheia 16:9 no próprio sistema, exportação para PowerPoint/PDF ou impressão.</li>
+              </ol>
+            </div>
+
+            <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;">
+              <div class="field" style="margin:0;">
+                <label for="cmdApresNotesInput">📝 Anotações sobre o modelo da apresentação do Chefe (salvo na nuvem)</label>
+                <textarea id="cmdApresNotesInput" class="notes-compact" rows="6" placeholder="Ex.: Slide 1 capa CH-12.2; Slide 2 IAAMT trimestral vs meta 85%; Slide 3 Meteoromarinha 24h/48h; Slide 4 Avisos por área e fenômeno; Slide 5 CNPA e destaques...">${escapeHtml(notes)}</textarea>
+              </div>
+              <div style="display:flex;justify-content:flex-end;gap:6px;">
+                <button type="button" class="btn btn-sm btn-primary" style="font-weight:800;" onclick="salvarNotasApresentacaoComando()">💾 Salvar Anotações do Modelo</button>
+              </div>
+            </div>
+          </div>
+        </div>`;
     }
 
     // --- 22.5 FLUXO DE APROVAÇÃO RÁPIDA PARA O COMANDANTE ---
@@ -5054,8 +5173,9 @@
       const nums = yearsFound.map(x => parseInt(x.replace(/\D/g, ''), 10)).filter(n => n >= 1950 && n <= 2035);
       if (!nums.length) return true;
       const yrAtual = new Date().getFullYear();
-      if (yearScope === '2026' || yearScope === 'CUR') return nums.some(n => n === yrAtual || n === 2026);
-      if (yearScope === 'RECENT_2Y') return nums.some(n => n >= yrAtual - 1);
+      // Aceita 2026 em diante automaticamente (2026, 2027, 2028...) sem travar na virada do ano
+      if (yearScope === '2026' || yearScope === 'CUR' || yearScope === 'AUTO_2026_PLUS') return nums.some(n => n >= 2026 || n >= yrAtual);
+      if (yearScope === 'RECENT_2Y') return nums.some(n => n >= Math.min(2025, yrAtual - 1));
       return true;
     }
 
@@ -5372,7 +5492,11 @@
         adicionarLogPastasPC(`Bloqueado localmente (${chkPos.reason}): ${relPath}`, 'warn');
         return { ok: false, skipped: true, reason: chkPos.reason, cloudSaved: false, errMsg: '' };
       }
-      const info = classificarERenomearArquivoInteligente(file, texto, slotKey, refBase, { modoAcervo: slotKey === 'carta_sinotica' });
+      const info = classificarERenomearArquivoInteligente(file, texto, slotKey, refBase, {
+        modoAcervo: slotKey === 'carta_sinotica',
+        relPath,
+        fromFolderImport: true
+      });
       if (info.category === 'avisos' && info.isTemplate) {
         cfg.seenFiles[sk] = '__SKIPPED__';
         adicionarLogPastasPC(`Ignorado automaticamente (modelo em branco / fraseologia de aviso): ${relPath}`, 'warn');
@@ -5959,9 +6083,9 @@
             <div class="field">
               <label for="pcCfgYearScope">Escopo de varredura (velocidade)</label>
               <select id="pcCfgYearScope" onchange="salvarConfigPastasPC()">
-                <option value="2026" ${cfg.yearScope === '2026' ? 'selected' : ''}>Somente 2026 (Rápido p/ rede)</option>
-                <option value="RECENT_2Y" ${cfg.yearScope === 'RECENT_2Y' ? 'selected' : ''}>Últimos 2 anos (2025 e 2026)</option>
-                <option value="ALL" ${cfg.yearScope === 'ALL' ? 'selected' : ''}>Todos os anos (mais lento)</option>
+                <option value="2026" ${cfg.yearScope === '2026' || cfg.yearScope === 'AUTO_2026_PLUS' ? 'selected' : ''}>2026 em diante — Novos anos automáticos (Rápido p/ rede)</option>
+                <option value="RECENT_2Y" ${cfg.yearScope === 'RECENT_2Y' ? 'selected' : ''}>Últimos anos (2025 em diante)</option>
+                <option value="ALL" ${cfg.yearScope === 'ALL' ? 'selected' : ''}>Todos os anos (histórico completo)</option>
               </select>
             </div>
             <div class="field">

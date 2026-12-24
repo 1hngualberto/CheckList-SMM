@@ -1541,12 +1541,13 @@
               pcFoldersRemoteMeta: (p.pcFoldersRemoteMeta && typeof p.pcFoldersRemoteMeta === 'object') ? p.pcFoldersRemoteMeta : {},
               clientStats: Array.isArray(p.clientStats) ? p.clientStats : [],
               sgqLabelOverrides: (p.sgqLabelOverrides && typeof p.sgqLabelOverrides === 'object') ? p.sgqLabelOverrides : {},
+              cmdApresentacaoNotes: typeof p.cmdApresentacaoNotes === 'string' ? p.cmdApresentacaoNotes : '',
               updatedAt: p.updatedAt || ''
             };
           }
         }
       } catch (e) {}
-      return { pinHash: DEFAULT_SECTION_PIN_HASH, files: [], runs: [], tasks: [], auditoriaIncorretos: [], manualSgq: { avisos: {}, meteoro: {} }, aprovacoesComando: [], licoesAprendidas: [], historicoRegras: [], pcFoldersRemoteLog: [], pcFoldersRemoteMeta: {}, clientStats: [], sgqLabelOverrides: {}, updatedAt: '' };
+      return { pinHash: DEFAULT_SECTION_PIN_HASH, files: [], runs: [], tasks: [], auditoriaIncorretos: [], manualSgq: { avisos: {}, meteoro: {} }, aprovacoesComando: [], licoesAprendidas: [], historicoRegras: [], pcFoldersRemoteLog: [], pcFoldersRemoteMeta: {}, clientStats: [], sgqLabelOverrides: {}, cmdApresentacaoNotes: '', updatedAt: '' };
     }
 
     function salvarDadosSecaoLocal() {
@@ -1600,6 +1601,7 @@
             pcFoldersRemoteMeta: (remote.pcFoldersRemoteMeta && typeof remote.pcFoldersRemoteMeta === 'object') ? remote.pcFoldersRemoteMeta : {},
             clientStats: Array.isArray(remote.clientStats) ? remote.clientStats : [],
             sgqLabelOverrides: (remote.sgqLabelOverrides && typeof remote.sgqLabelOverrides === 'object') ? remote.sgqLabelOverrides : {},
+            cmdApresentacaoNotes: typeof remote.cmdApresentacaoNotes === 'string' ? remote.cmdApresentacaoNotes : '',
             updatedAt: rows[0].updated_at || new Date().toISOString()
           };
           salvarDadosSecaoLocal();
@@ -2100,19 +2102,23 @@
 
     function classificarERenomearArquivoInteligente(file, textoExtraido, categoriaSugerida, refDateFallback, opts = {}) {
       const origName = String(file?.name || 'arquivo.txt');
+      const relPath = String(opts?.relPath || file?.webkitRelativePath || '');
       const extMatch = origName.match(/\.([a-z0-9]{2,5})$/i);
       const ext = extMatch ? extMatch[1].toLowerCase() : 'txt';
       const txtNorm = normTxtSemAcento(textoExtraido || '');
       const nameNorm = normTxtSemAcento(origName);
+      const relNorm = normTxtSemAcento(relPath);
 
       // 1. Auto-detecção da categoria pelo conteúdo (prioritária mesmo se enviado em campo genérico)
       let cat = categoriaSugerida && categoriaSugerida !== 'auto' ? categoriaSugerida : 'avisos';
       const ehImg = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'tif', 'tiff', 'bmp'].includes(ext);
-      const ehCarta = /CARTA[\s_\-]*SINOT|^CS[\s_\-]*\d{6}|SINOTICA/.test(nameNorm) || (ehImg && !/AVISO|METEOROMARINHA|ESCALA|DETALHE/.test(nameNorm));
+      const ehCarta = /CARTA[\s_\-]*SINOT|^CS[\s_\-]*\d{6}|SINOTICA|^C[\._\-]?(?:19|20)\d{2}[\._\-]?[01]\d[\._\-]?[0-3]\d/.test(nameNorm)
+        || (ehImg && !/AVISO|METEOROMARINHA|ESCALA|DETALHE/.test(nameNorm));
       const ehShip = /\b99\d{3}\s+[1357]\d{4}\b|\bBBXX\b/.test(txtNorm) || /\bSHIP\b|\bNAVIOS\b/.test(nameNorm);
       const ehMeteoro = /PARTE\s+UM|PARTE\s+TRES|METEOROMARINHA|PREVISAO\s+DO\s+TEMPO\s+VALIDA\s+DE|PREVISAO\s+24\s+HORAS/.test(txtNorm) || /^M\d{6}(?:00|06|12|18)\./i.test(origName) || /METEOROMARINHA/.test(nameNorm);
       const ehAviso = /AVISO\s+(?:DE\s+MAU\s+TEMPO|NR|N[ºO.]|\d{1,4}\/\d{2,4})|WARNING\s+NR|GALE\s+WARNING|VENTO\s+FORTE|VENTO\s+MUITO\s+FORTE|MAR\s+GROSSO|RESSACA|CANCELAMENTO|CANCELA\s+O\s+AVISO/.test(txtNorm);
       const ehDetalhe = /DETALHE\s+MENSAL|ESCALA\s+DE\s+SERVICO/.test(txtNorm) || (/PREVISOR/.test(txtNorm) && /ANALISTA/.test(txtNorm)) || /DETALHE|ESCALA/.test(nameNorm);
+      const catDetected = Boolean((categoriaSugerida && categoriaSugerida !== 'auto') || ehCarta || ehShip || ehMeteoro || ehAviso || ehDetalhe);
 
       if (categoriaSugerida === 'auto' || !categoriaSugerida) {
         if (ehCarta) cat = 'carta_sinotica';
@@ -2127,13 +2133,14 @@
         else if (ehAviso && !ehMeteoro && cat !== 'avisos') cat = 'avisos';
       }
 
-      // 2. Auto-detecção da data de referência (YYYY-MM-DD) — ampliada para acervo histórico
+      // 2. Auto-detecção da data de referência (YYYY-MM-DD) — ampliada para novos anos (2027, 2028...) e caminho de pastas
       let refDate = refDateFallback || state.serviceDate || formatDateISO(new Date());
       let dateDetected = false;
       const validYmd = (y, m, d) => {
         const yi = parseInt(y, 10), mi = parseInt(m, 10), di = parseInt(d, 10);
         return yi >= 1957 && yi <= 2035 && mi >= 1 && mi <= 12 && di >= 1 && di <= 31;
       };
+      const mCartaC = (origName + ' ' + relPath).match(/(?:^|[\\\/_\-\s])C[\._\-]?(19\d{2}|20\d{2})[\._\-]?([01]\d)[\._\-]?([0-3]\d)(?:[^\d]|$)/i);
       const mIsoName = origName.match(/(?:^|[^\d])(19\d{2}|20\d{2})[\-_]?([01]\d)[\-_]?([0-3]\d)(?:[^\d]|$)/);
       const mBrName = origName.match(/(?:^|[^\d])([0-3]\d)[\-_\/]([01]\d)[\-_\/](19\d{2}|20\d{2})(?:[^\d]|$)/);
       const mDdMmYyyyName = origName.match(/(?:^|[^\d])([0-3]\d)([01]\d)(19\d{2}|20\d{2})(?:[^\d]|$)/);
@@ -2143,9 +2150,12 @@
       const mEm1 = txtNorm.match(/EMITIDO\s+AS\s+\d{4}\s*Z\s*[-–]\s*[A-Z]{3}\s*[-–]\s*(\d{2})\s*\/\s*(JAN|FEV|FEB|MAR|ABR|APR|MAI|MAY|JUN|JUL|AGO|AUG|SET|SEP|OUT|OCT|NOV|DEZ|DEC)\s*\/\s*(\d{4})/);
       const mEm2 = txtNorm.match(/EMITIDO\s+AS\s+(\d{2})\d{4}\s*UTC\s*(JAN|FEV|FEB|MAR|ABR|APR|MAI|MAY|JUN|JUL|AGO|AUG|SET|SEP|OUT|OCT|NOV|DEZ|DEC)\s*(\d{4})/);
       const mNav = txtNorm.match(/\b(\d{2})(\d{2})(\d{2})\s*Z\s*[\/\-\s]?\s*(JAN|FEV|FEB|MAR|ABR|APR|MAI|MAY|JUN|JUL|AGO|AUG|SET|SEP|OUT|OCT|NOV|DEZ|DEC)(?:\s*[\/\-\s]?\s*(\d{2,4}))?\b/);
+      const mAvAno = (txtNorm + ' ' + nameNorm).match(/(?:AVISO\s*(?:DE\s+MAU\s+TEMPO\s*)?(?:NR|N[ºO.]?)?\s*\d{1,4}\s*\/\s*(19\d{2}|20[0-3]\d))|(?:(?:^|[\s\\\/_])\d{1,4}[\s_\-\/](19\d{2}|20[0-3]\d)\b)/);
       const mBr = txtNorm.match(/\b(\d{2})\/(\d{2})\/(\d{4})\b/);
 
-      if (mMetName && validYmd('20' + mMetName[1], mMetName[2], mMetName[3])) {
+      if (mCartaC && validYmd(mCartaC[1], mCartaC[2], mCartaC[3])) {
+        refDate = `${mCartaC[1]}-${mCartaC[2]}-${mCartaC[3]}`; dateDetected = true;
+      } else if (mMetName && validYmd('20' + mMetName[1], mMetName[2], mMetName[3])) {
         refDate = `20${mMetName[1]}-${mMetName[2]}-${mMetName[3]}`; dateDetected = true;
       } else if (mIsoName && validYmd(mIsoName[1], mIsoName[2], mIsoName[3])) {
         refDate = `${mIsoName[1]}-${mIsoName[2]}-${mIsoName[3]}`; dateDetected = true;
@@ -2161,10 +2171,12 @@
         const mm = String(MESES_NAVAL_MAP[em[2]] + 1).padStart(2, '0');
         refDate = `${em[3]}-${mm}-${em[1]}`; dateDetected = true;
       } else if (mNav && MESES_NAVAL_MAP[mNav[4]] !== undefined) {
-        let yy = mNav[5] ? parseInt(mNav[5], 10) : parseInt(refDate.slice(0, 4), 10);
+        let yy = mNav[5]
+          ? parseInt(mNav[5], 10)
+          : (mAvAno ? parseInt(mAvAno[1] || mAvAno[2], 10) : parseInt(refDate.slice(0, 4), 10));
         if (yy < 100) yy += 2000;
         const mm = String(MESES_NAVAL_MAP[mNav[4]] + 1).padStart(2, '0');
-        refDate = `${yy}-${mm}-${mNav[1]}`; dateDetected = true;
+        if (validYmd(yy, mm, mNav[1])) { refDate = `${yy}-${mm}-${mNav[1]}`; dateDetected = true; }
       } else if (mTxtMes && MESES_NAVAL_MAP[mTxtMes[2]] !== undefined) {
         let yy = parseInt(mTxtMes[3], 10);
         if (yy < 100) yy += yy > 50 ? 1900 : 2000;
@@ -2172,7 +2184,38 @@
         if (validYmd(yy, mm, mTxtMes[1])) { refDate = `${yy}-${mm}-${mTxtMes[1]}`; dateDetected = true; }
       } else if (mBr && validYmd(mBr[3], mBr[2], mBr[1])) {
         refDate = `${mBr[3]}-${mBr[2]}-${mBr[1]}`; dateDetected = true;
-      } else if (opts?.modoAcervo && file?.lastModified) {
+      }
+
+      // Fallback inteligente pelo caminho da pasta (ex.: 2027/01_JANEIRO/arquivo.odt ou 2028/MARCO/...)
+      if (!dateDetected && relNorm) {
+        const mAnoRel = relNorm.match(/(?:^|[\\\/_\-\s])(19\d{2}|20[0-3]\d)(?:$|[\\\/_\-\s])/);
+        const mMesNumRel = relNorm.match(/(?:^|[\\\/_\-\s])(0[1-9]|1[0-2])(?:_[A-Z]+)?(?:$|[\\\/_\-\s])/);
+        const MES_EXT_MAP = {
+          JANEIRO: '01', FEVEREIRO: '02', MARCO: '03', ABRIL: '04', MAIO: '05', JUNHO: '06',
+          JULHO: '07', AGOSTO: '08', SETEMBRO: '09', OUTUBRO: '10', NOVEMBRO: '11', DEZEMBRO: '12',
+          JAN: '01', FEV: '02', FEB: '02', MAR: '03', ABR: '04', APR: '04', MAI: '05', MAY: '05',
+          JUN: '06', JUL: '07', AGO: '08', AUG: '08', SET: '09', SEP: '09', OUT: '10', OCT: '10',
+          NOV: '11', DEZ: '12', DEC: '12'
+        };
+        const mMesTxtRel = relNorm.match(/(?:^|[\\\/_\-\s0-9])(JANEIRO|FEVEREIRO|MARCO|ABRIL|MAIO|JUNHO|JULHO|AGOSTO|SETEMBRO|OUTUBRO|NOVEMBRO|DEZEMBRO|JAN|FEV|FEB|MAR|ABR|APR|MAI|MAY|JUN|JUL|AGO|AUG|SET|SEP|OUT|OCT|NOV|DEZ|DEC)(?:$|[\\\/_\-\s])/);
+        const anoRel = mAnoRel ? mAnoRel[1] : '';
+        const mesRel = mMesNumRel ? mMesNumRel[1] : (mMesTxtRel ? MES_EXT_MAP[mMesTxtRel[1]] : '');
+        if (anoRel && mesRel) {
+          let diaRel = '01';
+          if (file?.lastModified) {
+            const dLm = new Date(file.lastModified);
+            if (!isNaN(dLm.getTime()) && String(dLm.getFullYear()) === anoRel && String(dLm.getMonth() + 1).padStart(2, '0') === mesRel) {
+              diaRel = String(dLm.getDate()).padStart(2, '0');
+            }
+          }
+          if (validYmd(anoRel, mesRel, diaRel)) {
+            refDate = `${anoRel}-${mesRel}-${diaRel}`;
+            dateDetected = true;
+          }
+        }
+      }
+
+      if (!dateDetected && (opts?.modoAcervo || opts?.fromFolderImport) && file?.lastModified) {
         const dLm = new Date(file.lastModified);
         if (!isNaN(dLm.getTime()) && dLm.getFullYear() >= 1990) {
           refDate = formatDateISO(dLm);
@@ -2225,7 +2268,8 @@
         targetFolder = `comparacao_avisos/avisos/${ano}/${pastaMes}/`;
         return {
           category: cat, refDate, fileName, originalName: origName, targetFolder, detectedMeta,
-          numAviso: numAvisoPadrao, tipoAviso: avInfo.tipoLabel, areasDetectadas: areasDet, isTemplate: avInfo.isTemplate
+          numAviso: numAvisoPadrao, tipoAviso: avInfo.tipoLabel, areasDetectadas: areasDet, isTemplate: avInfo.isTemplate,
+          dateDetected: Boolean(dateDetected), catDetected: Boolean(catDetected)
         };
       } else if (cat === 'ship') {
         fileName = `SHIP_${refDate}.${ext}`;
@@ -2233,7 +2277,7 @@
         const qtdShip = (txtNorm.match(/\b99\d{3}\s+[1357]\d{4}\b/g) || []).length;
         detectedMeta = `${qtdShip} obs. SHIP detectada(s)`;
       } else if (cat === 'carta_sinotica') {
-        const mHora = nameNorm.match(/\b(00|06|12|18)Z\b/) || nameNorm.match(/(?:20\d{2}|19\d{2})[\-_]?[01]\d[\-_]?[0-3]\d[\-_T]?(00|06|12|18)/);
+        const mHora = nameNorm.match(/\b(00|06|12|18)Z\b/) || nameNorm.match(/(?:20\d{2}|19\d{2})[\._\-]?[01]\d[\._\-]?[0-3]\d[\._\-T]?(00|06|12|18)/);
         const horaTag = mHora ? `${mHora[1]}Z` : '';
         const baseClean = origName.replace(/\.[^.]+$/, '').replace(/[^\w\-]/g, '_').slice(0, 28);
         fileName = horaTag ? `CS_${ano}${mesNum}${dd}_${horaTag}.${ext}` : `CS_${ano}${mesNum}${dd}_${baseClean}.${ext}`;
@@ -2241,11 +2285,15 @@
         detectedMeta = `Carta Sinótica ${dd}/${mesNum}/${ano}${horaTag ? ' ' + horaTag : ''}`;
       } else {
         fileName = `Detalhe_Mensal_SMM_${nomeMesCurto}_${ano}.${ext}`;
-        targetFolder = `validacao_chm/DETALHES_SERVICO/`;
+        targetFolder = `validacao_chm/DETALHES_SERVICO/${ano}/${pastaMes}/`;
         detectedMeta = `Escala / Detalhe ${nomeMesCurto}/${ano}`;
       }
 
-      return { category: cat, refDate, fileName, originalName: origName, targetFolder, detectedMeta, numAviso: numAvisoPadrao, areasDetectadas: areasDet };
+      return {
+        category: cat, refDate, fileName, originalName: origName, targetFolder, detectedMeta,
+        numAviso: numAvisoPadrao, areasDetectadas: areasDet,
+        dateDetected: Boolean(dateDetected), catDetected: Boolean(catDetected)
+      };
     }
 
     function renderizarListaUploadsServico() {
@@ -2310,13 +2358,23 @@
           prog.textContent = `⏳ Analisando (${idxF}/${files.length}): ${file.name}...`;
         }
         const texto = await extrairTextoDeArquivoAnexado(file);
-        const info = classificarERenomearArquivoInteligente(file, texto, category, refDateBase, { modoAcervo });
+        const info = classificarERenomearArquivoInteligente(file, texto, category, refDateBase, {
+          modoAcervo,
+          fromFolderImport: Boolean(opts?.fromFolderImport),
+          relPath: file.webkitRelativePath || ''
+        });
         items.push({ file, texto, categorySugerida: category, info });
       }
       if (inputEl) inputEl.value = '';
-      if (prog) prog.textContent = '⏸️ Aguardando sua confirmação do destino dos arquivos...';
 
-      pendingUploadBatch = { items, chamadoDeDentroDaSecao, origCategory: category, refDateBase, modoAcervo };
+      const todosIdentificadosComSeguranca = items.length > 0 && items.every(it => it.info && it.info.dateDetected && it.info.catDetected);
+      pendingUploadBatch = { items, chamadoDeDentroDaSecao, origCategory: category, refDateBase, modoAcervo, autoSaved: todosIdentificadosComSeguranca };
+      if (todosIdentificadosComSeguranca && !opts?.forceConfirmModal) {
+        if (prog) prog.textContent = `📁 Ano e mês identificados automaticamente — salvando ${items.length} arquivo(s) nas pastas corretas...`;
+        await confirmarEnvioAnexosDestino();
+        return;
+      }
+      if (prog) prog.textContent = '⏸️ Alguns arquivos precisaram de conferência manual de data/tipo...';
       renderizarTabelaConfirmUpload();
       document.getElementById('confirmUploadDestBackdrop').classList.add('open');
     }
@@ -2409,16 +2467,17 @@
       if (btn) { btn.disabled = true; btn.textContent = '⏳ Salvando...'; }
       fecharModal('confirmUploadDestBackdrop');
 
-      const { items, chamadoDeDentroDaSecao, origCategory, modoAcervo } = batch;
+      const { items, chamadoDeDentroDaSecao, origCategory, modoAcervo, autoSaved } = batch;
       const prog = document.getElementById('svcUpProgress');
       if (prog && !chamadoDeDentroDaSecao) {
         prog.classList.add('visible');
-        prog.textContent = `⏳ Enviando ${items.length} arquivo(s) confirmado(s) para a nuvem...`;
+        prog.textContent = `⏳ Enviando ${items.length} arquivo(s) para as pastas Ano/Mês na nuvem...`;
       }
       const autor = (typeof carregarPerfilChat === 'function' ? carregarPerfilChat()?.nome : '') || cloudSyncCfg?.terminal || 'Equipe de Serviço';
       let okCount = 0;
       let substituicoes = 0;
       const resumoNomes = [];
+      const pastasDestinoSet = new Set();
       const novosAvisosInfo = [];
       let dispararAvisos = false;
       let dispararMeteoro = false;
@@ -2508,6 +2567,9 @@
           sectionData.files.unshift(novoObj);
         }
         resumoNomes.push(info.fileName);
+        const anoP = String(info.refDate || '').slice(0, 4);
+        const mesP = String(info.refDate || '').slice(5, 7);
+        if (anoP && mesP) pastasDestinoSet.add(`${anoP}/${PASTAS_MESES_OFICIAIS[mesP] || mesP}`);
         okCount++;
       }
 
@@ -2552,16 +2614,22 @@
         }
       }
 
+      const pastasList = Array.from(pastasDestinoSet);
+      const pastasTxt = pastasList.length
+        ? `${pastasList.slice(0, 3).join(', ')}${pastasList.length > 3 ? ` (+${pastasList.length - 3})` : ''}`
+        : 'pasta oficial';
       const msgDup = substituicoes ? ` (${substituicoes} atualizado(s) sem duplicar)` : '';
       const msgDrive = !modoAcervo && avisosJaNoDrive && !autoStatus.includes('Avisos')
         ? ` • ℹ️ Todos já constam na rodada oficial do Drive (${mesesJaNoDrive.map(m => m.split('-').reverse().join('/')).join(', ')}); clique em "▶️ Rodar Comparação" se quiser reprocessar.`
         : '';
       const msgAcervo = modoAcervo ? ' • 📦 Modo acervo histórico: arquivado para busca rápida/.ZIP sem reprocessar comparações.' : '';
       if (prog && !chamadoDeDentroDaSecao) {
-        prog.textContent = `✅ ${okCount} arquivo(s) confirmado(s) e arquivado(s)${msgDup}: ${resumoNomes.join(', ')}${autoStatus.length ? ` • ⚡ Processando automaticamente: ${autoStatus.join(' + ')}!` : ''}${msgDrive}${msgAcervo}`;
+        prog.textContent = `✅ ${okCount} arquivo(s) arquivado(s) em ${pastasTxt}${msgDup}: ${resumoNomes.join(', ')}${autoStatus.length ? ` • ⚡ Processando automaticamente: ${autoStatus.join(' + ')}!` : ''}${msgDrive}${msgAcervo}`;
       }
-      registrarLog(`${okCount} anexo(s) confirmado(s), padronizado(s)${msgDup} e arquivado(s)${modoAcervo ? ' (acervo histórico)' : ''}: ${resumoNomes.join(', ')}.`);
-      mostrarToast(`✅ ${okCount} arquivo(s) arquivado(s)${modoAcervo ? ' no acervo histórico' : ' no destino confirmado'}${msgDup}!`);
+      registrarLog(`${okCount} anexo(s) ${autoSaved ? 'arquivado(s) automaticamente' : 'confirmado(s)'} em ${pastasTxt}${msgDup}: ${resumoNomes.join(', ')}.`);
+      mostrarToast(autoSaved
+        ? `📁 ${okCount} arquivo(s) arquivado(s) automaticamente em ${pastasTxt}${msgDup}!`
+        : `✅ ${okCount} arquivo(s) arquivado(s) em ${pastasTxt}${msgDup}!`);
     }
 
     async function vincularEscalaAtualComoDetalhe() {
@@ -2661,6 +2729,7 @@
       if (currentAvisosRun) renderizarResultadoAvisos(currentAvisosRun);
       if (currentMeteoroRun) renderizarResultadoMeteoro(currentMeteoroRun);
       if (typeof atualizarBotoesVoltarUI === 'function') atualizarBotoesVoltarUI();
+      if (typeof verificarLembreteApresentacaoComando === 'function') verificarLembreteApresentacaoComando();
     }
 
     function minimizarAreaSecao(_skipHist = false) {
@@ -2753,6 +2822,16 @@
       if (triSel) triSel.value = 'ALL';
       const mSel = document.getElementById('secFilterMonth');
       if (mSel) mSel.value = 'ALL';
+      renderizarArquivosSecao();
+    }
+
+    function selecionarPastaMesArquivosSecao(ymVal) {
+      const mSel = document.getElementById('secFilterMonth');
+      if (mSel) mSel.value = ymVal || 'ALL';
+      if (ymVal && ymVal !== 'ALL') {
+        const triSel = document.getElementById('secFilterTri');
+        if (triSel) triSel.value = 'ALL';
+      }
       renderizarArquivosSecao();
     }
 
@@ -2862,46 +2941,72 @@
       const badge = document.getElementById('secFilesCountBadge');
       if (badge) badge.textContent = String(files.length + driveRuns.length);
 
-      // Nível 1: Abas de Anos (Ciclo SGQ)
+      // Nível 1: Pastas automáticas por Ano Civil (2026, 2027, 2028... criadas sozinhas conforme chegam documentos)
       const anosMap = {};
-      unified.forEach(u => { anosMap[u.ciclo] = (anosMap[u.ciclo] || 0) + 1; });
+      unified.forEach(u => { anosMap[u.anoCal] = (anosMap[u.anoCal] || 0) + 1; });
       const anosOrd = Object.keys(anosMap).sort((a, b) => Number(b) - Number(a));
       if (secFilesSelectedYear !== 'ALL' && !anosMap[secFilesSelectedYear]) secFilesSelectedYear = 'ALL';
       const yearTabsEl = document.getElementById('secFilesYearTabs');
       if (yearTabsEl) {
-        yearTabsEl.innerHTML = `<span style="font-size:0.72rem;font-weight:800;color:var(--text-muted);margin-right:2px;">📅 ANO (Ciclo SGQ):</span>`
+        yearTabsEl.innerHTML = `<span style="font-size:0.72rem;font-weight:800;color:var(--text-muted);margin-right:2px;">📅 PASTAS POR ANO:</span>`
           + `<button type="button" class="files-year-btn ${secFilesSelectedYear === 'ALL' ? 'active' : ''}" onclick="selecionarAnoArquivosSecao('ALL')">Todos (${unified.length})</button>`
           + anosOrd.map(yr => `<button type="button" class="files-year-btn ${secFilesSelectedYear === yr ? 'active' : ''}" onclick="selecionarAnoArquivosSecao('${yr}')">📁 ${yr} <span class="badge badge-muted" style="font-size:0.65rem;">${anosMap[yr]}</span></button>`).join('');
       }
 
-      // Base já filtrada pelo ano selecionado
-      const byYear = secFilesSelectedYear === 'ALL' ? unified : unified.filter(u => u.ciclo === secFilesSelectedYear);
+      // Base filtrada pelo Ano Civil selecionado
+      const byYear = secFilesSelectedYear === 'ALL' ? unified : unified.filter(u => u.anoCal === secFilesSelectedYear);
 
-      // Atualiza seletor de meses com base no ano clicado
+      // Atualiza seletor e subpastas visuais de Mês (01_JANEIRO .. 12_DEZEMBRO)
+      const mesesMap = {};
+      byYear.forEach(u => {
+        const ym = String(u.refDate || '').slice(0, 7);
+        if (ym && /^\d{4}-\d{2}$/.test(ym)) mesesMap[ym] = (mesesMap[ym] || 0) + 1;
+      });
+      const meses = Object.keys(mesesMap).sort().reverse();
       const mSel = document.getElementById('secFilterMonth');
       if (mSel) {
         const prev = mSel.value || 'ALL';
-        const meses = Array.from(new Set(byYear.map(u => String(u.refDate || '').slice(0, 7)).filter(Boolean))).sort().reverse();
-        mSel.innerHTML = `<option value="ALL">Todos meses (${meses.length})</option>` + meses.map(m => `<option value="${m}">${m}</option>`).join('');
+        mSel.innerHTML = `<option value="ALL">Todos meses (${meses.length})</option>` + meses.map(m => {
+          const [yy, mm] = m.split('-');
+          const pMes = PASTAS_MESES_OFICIAIS[mm] || mm;
+          return `<option value="${m}">${yy} / ${pMes} (${mesesMap[m]})</option>`;
+        }).join('');
         if (meses.includes(prev)) mSel.value = prev;
       }
+      const fMesAtual = mSel?.value || 'ALL';
+      const monthFoldersEl = document.getElementById('secFilesMonthFolders');
+      if (monthFoldersEl) {
+        if (!meses.length) {
+          monthFoldersEl.innerHTML = '';
+        } else {
+          const yrLabel = secFilesSelectedYear === 'ALL' ? 'SUBPASTAS (ANO / MÊS):' : `SUBPASTAS DE ${secFilesSelectedYear}:`;
+          monthFoldersEl.innerHTML = `<span style="font-size:0.72rem;font-weight:800;color:var(--text-muted);margin-right:2px;">📂 ${yrLabel}</span>`
+            + `<button type="button" class="files-year-btn ${fMesAtual === 'ALL' ? 'active' : ''}" onclick="selecionarPastaMesArquivosSecao('ALL')">Todos (${byYear.length})</button>`
+            + meses.map(ym => {
+              const [yy, mm] = ym.split('-');
+              const pMes = PASTAS_MESES_OFICIAIS[mm] || mm;
+              const lbl = secFilesSelectedYear === 'ALL' ? `${yy}/${pMes}` : pMes;
+              return `<button type="button" class="files-year-btn ${fMesAtual === ym ? 'active' : ''}" onclick="selecionarPastaMesArquivosSecao('${ym}')">📁 ${escapeHtml(lbl)} <span class="badge badge-muted" style="font-size:0.65rem;">${mesesMap[ym]}</span></button>`;
+            }).join('');
+        }
+      }
 
-      // Nível 2: Trimestres do Ano selecionado (ou consolidado em Todos)
+      // Filtro rápido de Trimestres SGQ (mantido ao lado das pastas de Ano/Mês)
       const triSel = document.getElementById('secFilterTri');
       const fTri = triSel?.value || 'ALL';
       const pillsEl = document.getElementById('secFilesTriPills');
       if (pillsEl) {
         const triCounts = { '1º TRI': 0, '2º TRI': 0, '3º TRI': 0, '4º TRI': 0 };
         byYear.forEach(u => { triCounts[u.tri] = (triCounts[u.tri] || 0) + 1; });
-        const yrTag = secFilesSelectedYear === 'ALL' ? '' : ` / ${secFilesSelectedYear}`;
+        const yrTag = secFilesSelectedYear === 'ALL' ? '' : ` (${secFilesSelectedYear})`;
         const triOpts = [
-          ['ALL', `Todos os trimestres${yrTag} (${byYear.length})`],
-          ['1º TRI', `1º TRI DEZ–FEV${yrTag} (${triCounts['1º TRI']})`],
-          ['2º TRI', `2º TRI MAR–MAI${yrTag} (${triCounts['2º TRI']})`],
-          ['3º TRI', `3º TRI JUN–AGO${yrTag} (${triCounts['3º TRI']})`],
-          ['4º TRI', `4º TRI SET–NOV${yrTag} (${triCounts['4º TRI']})`]
+          ['ALL', `Todos os trimestres SGQ${yrTag} (${byYear.length})`],
+          ['1º TRI', `1º TRI DEZ–FEV (${triCounts['1º TRI']})`],
+          ['2º TRI', `2º TRI MAR–MAI (${triCounts['2º TRI']})`],
+          ['3º TRI', `3º TRI JUN–AGO (${triCounts['3º TRI']})`],
+          ['4º TRI', `4º TRI SET–NOV (${triCounts['4º TRI']})`]
         ];
-        pillsEl.innerHTML = triOpts.map(([k, lbl]) =>
+        pillsEl.innerHTML = `<span style="font-size:0.70rem;font-weight:800;color:var(--text-muted);margin-right:3px;">📊 Trimestre SGQ:</span>` + triOpts.map(([k, lbl]) =>
           `<button type="button" class="audit-diag-chip ${fTri === k ? 'active' : ''}" onclick="document.getElementById('secFilterTri').value='${k}';renderizarArquivosSecao()">${escapeHtml(lbl)}</button>`
         ).join('');
       }
@@ -2942,23 +3047,16 @@
         return;
       }
 
-      const TRI_LABELS_LONG = {
-        '1º TRI': '1º TRIMESTRE (DEZ–FEV)',
-        '2º TRI': '2º TRIMESTRE (MAR–MAI)',
-        '3º TRI': '3º TRIMESTRE (JUN–AGO)',
-        '4º TRI': '4º TRIMESTRE (SET–NOV)'
-      };
       const grupos = {};
       filtered.forEach(u => {
-        const key = `${u.ciclo}|${u.tri}`;
-        if (!grupos[key]) grupos[key] = { ciclo: u.ciclo, tri: u.tri, items: [] };
+        const key = `${u.anoCal}|${u.mesNum}`;
+        if (!grupos[key]) grupos[key] = { anoCal: u.anoCal, mesNum: u.mesNum, tri: u.tri, ciclo: u.ciclo, items: [] };
         grupos[key].items.push(u);
       });
-      const triOrd = { '1º TRI': 1, '2º TRI': 2, '3º TRI': 3, '4º TRI': 4 };
       const sortedKeys = Object.keys(grupos).sort((a, b) => {
-        const [ca, ta] = a.split('|'); const [cb, tbk] = b.split('|');
-        if (cb !== ca) return Number(cb) - Number(ca);
-        return (triOrd[tbk] || 0) - (triOrd[ta] || 0);
+        const [ya, ma] = a.split('|'); const [yb, mb] = b.split('|');
+        if (yb !== ya) return Number(yb) - Number(ya);
+        return Number(mb) - Number(ma);
       });
 
       tb.innerHTML = sortedKeys.map(k => {
@@ -2979,7 +3077,8 @@
           if (da !== db) return da.localeCompare(db) * mult;
           return String(a.fileName || '').localeCompare(String(b.fileName || ''), 'pt-BR', { numeric: true }) * mult;
         });
-        const headerRow = `<tr class="files-tri-group-row"><td colspan="6">📅 CICLO SGQ ${escapeHtml(g.ciclo)} • 📁 ${escapeHtml(TRI_LABELS_LONG[g.tri] || g.tri)} — ${g.items.length} item(ns)</td></tr>`;
+        const pastaMesLbl = PASTAS_MESES_OFICIAIS[g.mesNum] || g.mesNum;
+        const headerRow = `<tr class="files-tri-group-row"><td colspan="6">📁 PASTA ${escapeHtml(g.anoCal)} / ${escapeHtml(pastaMesLbl)} &nbsp;•&nbsp; ${escapeHtml(g.tri)} (Ciclo SGQ ${escapeHtml(g.ciclo)}) — ${g.items.length} documento(s)</td></tr>`;
         const rowsHtml = g.items.map(u => {
           if (u.kind === 'HIST_RUN' || u.kind === 'DRIVE_RUN') {
             return `<tr style="background:rgba(16,185,129,0.06);">

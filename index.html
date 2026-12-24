@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="assets/css/smm-styles.css?v=39.3" />
+  <link rel="stylesheet" href="assets/css/smm-styles.css?v=39.4" />
 </head>
 <body>
 
@@ -127,6 +127,7 @@
       <button id="btnMuralEquipe" class="btn btn-sm" style="padding:4px 7px;font-size:0.74rem;font-weight:800;" onclick="abrirModalMural()" title="Mural de Recados Internos da Equipe SMM (fixados entre turnos)">📌 Mural <span id="muralCountBadge" class="badge badge-muted" style="margin-left:2px;">0</span></button>
       <button class="btn btn-icon btn-info" onclick="abrirModalApoioMeteo()" title="Apoio Meteo: Marés, Boias SiMCosta RJ, METAR/SPECI, TAF, Defesa Civil e Satélite GOES">🛰️</button>
       <button class="btn btn-icon btn-info" onclick="abrirResumoPassagemCentral(false)" title="Resumo Centralizado de Passagem de Serviço">📢</button>
+      <button id="btnTopGuideToggle" type="button" class="btn btn-icon btn-info" onclick="alternarModoGuiaSMM(!obterEstadoModoGuiaSMM())" title="Ligar ou desligar explicações dos campos e filtros (Modo Guia)">❓</button>
       <button class="btn btn-icon" onclick="abrirModalBizu()" title="Bizu rápido e ramais (sem senhas)">📖</button>
       <button class="btn btn-icon" onclick="abrirModalConfig()" title="Configurações: Paleta de Cores, Histórico, Guia de Campos, Ficha Personalizada, Lixeira, Horários e Backup">⚙️</button>
       <button class="btn btn-icon btn-info" id="btnTvScale" onclick="alternarModoTV()" title="Ampliar fontes para TV 42 polegadas">🖥️</button>
@@ -2042,6 +2043,7 @@
           <button id="btnSecNavBack" type="button" class="btn btn-xs btn-info" style="font-weight:800;opacity:0.45;" disabled onclick="navegarVoltarHistorico()" title="Voltar para a tela anterior (Alt + ←)">⬅️ Voltar</button>
           <button class="btn btn-xs btn-ghost" onclick="abrirPainelAuditLogStorage()" title="Consultar Trilha de Auditoria Imutável (quem fez o quê) e Migração para Supabase Storage">📜 Audit &amp; Storage</button>
           <button class="btn btn-xs btn-ghost" onclick="abrirModalLixeiraSMM()" title="Itens excluídos recentemente — permite restaurar caso tenha apagado por engano">🗑️ Lixeira <span id="secTrashCountBadge" class="badge badge-muted">0</span></button>
+          <button id="btnSecGuideToggle" type="button" class="btn btn-xs btn-info" onclick="alternarModoGuiaSMM(!obterEstadoModoGuiaSMM())" title="Ligar ou desligar explicações de todos os campos, filtros e botões (Modo Guia)">❓ Guia: ON</button>
           <button class="btn btn-xs btn-ghost" onclick="carregarDadosSecaoNuvem(true)" title="Recarregar dados da nuvem">🔄 Sincronizar</button>
           <button class="btn btn-xs btn-success" onclick="minimizarAreaSecao()" title="Volta para a Área Comum mantendo sua sessão ativa sem precisar redigitar a senha">↩️ Área Comum</button>
           <button class="btn btn-xs btn-danger" onclick="fecharAreaSecao()" title="Encerra a sessão e bloqueia a Área Exclusiva">🔒 Sair</button>
@@ -2049,6 +2051,7 @@
       </div>
 
       <div id="secCollabSameScreenBanner" style="display:none;padding:6px 14px;background:rgba(56,189,248,0.14);border-bottom:1px solid rgba(56,189,248,0.38);font-size:0.76rem;color:#7dd3fc;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;"></div>
+      <div id="secCmdApresReminderBanner" style="display:none;padding:7px 14px;background:linear-gradient(90deg,rgba(245,158,11,0.18),rgba(234,88,12,0.12));border-bottom:1px solid rgba(245,158,11,0.52);font-size:0.77rem;color:#fde68a;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;"></div>
       <div id="secWsShell" class="section-ws-shell">
       <nav class="section-ws-tabs" aria-label="Navegação da Área Exclusiva">
         <div class="sec-nav-group-title">Operação &amp; SGQ</div>
@@ -2104,8 +2107,9 @@
               <button class="btn btn-xs btn-primary" onclick="abrirModalUploadServico()">➕ Anexar Arquivos Aqui</button>
             </div>
           </div>
-          <div id="secFilesYearTabs" class="files-year-tabs" aria-label="Abas por Ano"></div>
-          <div id="secFilesTriPills" class="files-tri-pills" aria-label="Trimestres do ano selecionado"></div>
+          <div id="secFilesYearTabs" class="files-year-tabs" aria-label="Pastas por Ano Civil"></div>
+          <div id="secFilesMonthFolders" class="files-year-tabs" aria-label="Subpastas por Mês"></div>
+          <div id="secFilesTriPills" class="files-tri-pills" aria-label="Filtro rápido de Trimestres SGQ"></div>
           <div id="secFilesDriveLinksBar" class="native-folder-bar"></div>
           <div class="sec-table-wrap">
             <table class="sec-table">
@@ -2612,6 +2616,7 @@
             <button type="button" class="sec-inner-tab" data-cpanel="aprovacoes" onclick="trocarSubPainelComando('aprovacoes')">✅ Aprovação Comando <span id="secCmdPendAprBadge" class="badge badge-muted" style="display:none;">0</span></button>
             <button type="button" class="sec-inner-tab" data-cpanel="produtividade" onclick="trocarSubPainelComando('produtividade')">📈 Produtividade</button>
             <button type="button" class="sec-inner-tab" data-cpanel="licoes" onclick="trocarSubPainelComando('licoes')">🧠 Lições Aprendidas <span id="secCmdLicoesBadge" class="badge badge-muted" style="display:none;">0</span></button>
+            <button type="button" class="sec-inner-tab" data-cpanel="apresentacao" onclick="trocarSubPainelComando('apresentacao')">📽️ Apresentação Trimestral <span id="secCmdApresBadge" class="badge badge-warn">Lembrete</span></button>
           </div>
           <div id="secCmdPanelExecutivo" class="sec-inner-panel active">
             <div id="secCmdYearTabs" class="files-year-tabs" aria-label="Ciclo SGQ do Painel Comando"></div>
@@ -2620,6 +2625,7 @@
           <div id="secCmdPanelAprovacoes" class="sec-inner-panel"></div>
           <div id="secCmdPanelProdutividade" class="sec-inner-panel"></div>
           <div id="secCmdPanelLicoes" class="sec-inner-panel"></div>
+          <div id="secCmdPanelApresentacao" class="sec-inner-panel"></div>
         </div>
 
         <!-- SUB-ABA DEDICADA: CONTROLE EXCLUSIVO DA SEÇÃO CH-12.2 -->
@@ -3168,13 +3174,13 @@
   <!-- =========================================================================
        MOTOR JAVASCRIPT COMPLETO
        ========================================================================= -->
-  <script src="assets/js/00-assets-b64.js?v=39.3"></script>
-  <script src="assets/js/01-core-operacao.js?v=39.3"></script>
-  <script src="assets/js/02-sync-chat-secao.js?v=39.3"></script>
-  <script src="assets/js/03-auditoria-sgq-comando.js?v=39.3"></script>
-  <script src="assets/js/04-secao122-sitrep.js?v=39.3"></script>
-  <script src="assets/js/05-usuarios-nav.js?v=39.3"></script>
-  <script src="assets/js/06-pwa-storage-audit.js?v=39.3"></script>
-  <script src="assets/js/07-collab-merge.js?v=39.3"></script>
+  <script src="assets/js/00-assets-b64.js?v=39.4"></script>
+  <script src="assets/js/01-core-operacao.js?v=39.4"></script>
+  <script src="assets/js/02-sync-chat-secao.js?v=39.4"></script>
+  <script src="assets/js/03-auditoria-sgq-comando.js?v=39.4"></script>
+  <script src="assets/js/04-secao122-sitrep.js?v=39.4"></script>
+  <script src="assets/js/05-usuarios-nav.js?v=39.4"></script>
+  <script src="assets/js/06-pwa-storage-audit.js?v=39.4"></script>
+  <script src="assets/js/07-collab-merge.js?v=39.4"></script>
 </body>
 </html>

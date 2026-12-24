@@ -2074,7 +2074,7 @@ function baixarJson(){
       }, 'Esvaziar Tudo', true);
     }
 
-    // --- MODO GUIA CONTEXTUAL ("Para que serve?" em Abas e Campos) ---
+    // --- MODO GUIA CONTEXTUAL ("Para que serve?" em 100% das Abas, Campos, Filtros e Botões) ---
     const SMM_TAB_GUIDES = {
       navTabChecklist: { t: 'Aba Checklist 24h', d: 'Lista diária de todas as fainas do serviço SMM (07:30 às 07:30), LDM automático, ocorrências condicionais e BPMEs em vigor.' },
       navTabTransmissoes: { t: 'Aba Transmissões', d: 'Controle de transmissão das BPMEs, Meteoromarinha e Avisos via SIGAD, Datamet, Rádio CHM/BHMN, SafetyNET e Iridium com horários-recibo.' },
@@ -2082,34 +2082,268 @@ function baixarJson(){
       navTabPassagem: { t: 'Aba Passagem de Serviço', d: 'Monta a folha oficial A4 de Passagem de Serviço com equipe, escalas, sistemas, atrasos justificados e PDF da escala.' },
       navTabRamais: { t: 'Aba Ramais', d: 'Agenda rápida de ramais e telefones operacionais do CHM, estações rádio, chefia e TI — editável e sincronizada.' },
       navTabLimpeza: { t: 'Aba Escala de Limpeza', d: 'Escala semanal de limpeza do andar compartilhado (CH-12, CH-13 e CH-30) pronta para imprimir em A4 e colar na geladeira da copa.' },
-      secTabArquivos: { t: 'Aba Arquivos do Serviço', d: 'Acervo permanente organizado por Ano e Trimestre com Avisos, Meteoromarinha, Mensagens SHIP, Cartas Sinóticas e Detalhes de Serviço.' },
+      secTabArquivos: { t: 'Aba Arquivos do Serviço', d: 'Acervo permanente organizado automaticamente por Pastas de Ano Civil → Mês (ex.: 2027 / 01_JANEIRO) e filtro de Trimestre SGQ.' },
       secTabAvisos: { t: 'Aba Comparação de Avisos', d: 'Executa a verificação quantitativa (FEID / IAAMT) cruzando Avisos de Mau Tempo emitidos com observações de navios (SHIP) e estações.' },
       secTabMeteoro: { t: 'Aba Comparação Meteoromarinha', d: 'Verifica o acerto das previsões 24h e 48h do boletim Meteoromarinha em todas as áreas da METAREA V.' },
       secTabCnpa: { t: 'Aba Alertas CNPA', d: 'Planilha visual, importação de alertas antigos e estatísticas de acerto dos Alertas CNPA (Baía de Guanabara) cruzados com METAR SBRJ e Boias.' },
-      secTabAuditoria: { t: 'Aba Auditoria de Incorretos', d: 'Revisão humana com trava de sessão do revisor para reclassificar e justificar avisos/previsões marcados como incorretos.' },
+      secTabAuditoria: { t: 'Aba Auditoria de Incorretos', d: 'Revisão técnica travada exclusivamente para contas autenticadas da Seção CH-12.2 para reclassificar e justificar itens incorretos.' },
       secTabGraficos: { t: 'Aba Gráficos SGQ', d: 'Gera gráficos e tabelas trimestrais, por área e por fenômeno (3D na tela, plano 2D ao copiar para o Word) com edição manual e rótulos editáveis.' },
-      secTabComando: { t: 'Aba Painel Comando', d: 'Resumo executivo para a chefia: semáforo de metas, projeção preditiva de acertos, aprovações, produtividade e lições aprendidas.' },
-      secTabAtendimento: { t: 'Aba Atendimento ao Cliente', d: 'Busca rápida de Avisos, Meteoromarinha, Cartas Sinóticas, SHIP e CNPA por data/área, gera pacote .ZIP pronto para envio e gera estatísticas da central.' },
+      secTabComando: { t: 'Aba Painel Comando', d: 'Resumo executivo para a chefia: semáforo de metas, projeção preditiva de acertos, aprovações, produtividade, lições aprendidas e Apresentação Trimestral.' },
+      secTabAtendimento: { t: 'Aba Atendimento ao Cliente', d: 'Busca rápida de Avisos, Meteoromarinha, Cartas Sinóticas, SHIP e CNPA por data/área, gera pacote .ZIP pronto para envio e registra estatísticas.' },
       secTabHistorico: { t: 'Aba Histórico Permanente', d: 'Consulta de todas as rodadas anteriores de comparação salvas na nuvem para auditoria e reabertura imediata.' },
-      secTabTarefas: { t: 'Aba Tarefas & Pastas do PC', d: 'Gerencia tarefas futuras, PIN da seção, vinculação/importação de pastas do PC ou pendrive para a nuvem, histórico de regras e snapshots.' },
-      secTabSecao122: { t: 'Aba Controle da Seção CH-12.2 (Dedicada)', d: 'Área exclusiva do efetivo da Seção CH-12.2: Controle de Busca, Carreira, Inspeção de Saúde (alertas 4m/3m/2m/10d), Férias por etapas, SITREP Diário 09:30, Planilha Anual de Ausências, Anexos, Cursos, Link Geral com QR Code e Senha dos Oficiais.' },
-      secTabAdestramento: { t: 'Aba Capacitação & Efetivo SMM', d: 'Controla todo o efetivo habilitado/em formação para o serviço SMM (externos e da seção), Ficha Única de Capacitação (Auxiliar + Supervisor), links mobile e gerador/leitor automático de Ordens de Serviço (OS).' },
-      secTabUsuarios: { t: 'Aba Gestão de Usuários & Acessos', d: 'Permite ao Supervisor criar contas de Operadores (Área Comum) e novos Supervisores (Área Exclusiva), redefinir senhas e excluir acessos diretamente no sistema, com proteção server-side via Supabase Edge Function.' }
+      secTabTarefas: { t: 'Aba Admin & Sistema', d: 'Centraliza Pendências da Seção, Pastas do PC, Histórico de Regras, Auto-bloqueio por inatividade, Backup & Snapshots e Audit Log / Storage.' },
+      secTabSecao122: { t: 'Aba Controle da Seção CH-12.2 (Dedicada)', d: 'Área exclusiva do efetivo da Seção CH-12.2: Controle de Busca, Carreira, Inspeção de Saúde (4m/3m/2m/10d), Férias, SITREP 09:30, Ausências, Anexos, Cursos e Senha dos Oficiais.' },
+      secTabAdestramento: { t: 'Aba Capacitação & Efetivo SMM', d: 'Controla todo o efetivo habilitado/em formação para o serviço SMM, Ficha Única de Capacitação (Auxiliar + Supervisor), links mobile e gerador/leitor de OS.' },
+      secTabUsuarios: { t: 'Aba Gestão de Usuários & Acessos', d: 'Permite ao Supervisor criar contas de Operadores e Supervisores, promover perfis, redefinir senhas e excluir acessos diretamente no sistema.' }
+    };
+
+    const SMM_INNER_TAB_GUIDES = {
+      geral: { t: 'Pendências & Controle de Acesso', d: 'Lista de lembretes/atalhos da seção e configuração do tempo de auto-bloqueio por inatividade (padrão 60 min).' },
+      pastas: { t: 'Pastas do PC / Rede', d: 'Vincula pastas do computador ou importa da rede/pendrive filtrando apenas os 4 tipos oficiais (Avisos, Meteoromarinha, SHIP e Cartas Sinóticas).' },
+      regras: { t: 'Histórico de Regras', d: 'Registro cronológico de alterações nas regras de comparação, validações e parâmetros operacionais.' },
+      backup: { t: 'Backup & Snapshots', d: 'Exportação e restauração segura de cópias de segurança da base da Seção CH-12.2.' },
+      audit: { t: 'Audit Log & Storage', d: 'Trilha de auditoria imutável (quem alterou o quê e quando) e migração de anexos para o bucket privado Supabase Storage.' },
+      executivo: { t: 'Visão Executiva', d: 'Semáforo de metas (85% Avisos / 95% Meteoromarinha), projeções preditivas e simulador de fechamento de ciclo.' },
+      aprovacoes: { t: 'Aprovação Comando', d: 'Fluxo de pareceres e validações rápidas submetidas ao Chefe / Comandante.' },
+      produtividade: { t: 'Produtividade', d: 'Volume de avisos, boletins, revisões e atendimentos executados pela equipe no período.' },
+      licoes: { t: 'Lições Aprendidas', d: 'Banco de melhorias, não conformidades e aprendizados operacionais acumulados na Seção.' },
+      apresentacao: { t: 'Apresentação Trimestral ao Comandante', d: 'Espaço reservado no Painel Comando para montar a apresentação trimestral do Chefe ao Comandante com comparações, gráficos SGQ e metas.' }
     };
 
     const SMM_FIELD_GUIDES = {
+      // Operação / Checklist / BPME
+      bpmeSearchInput: 'Filtra rapidamente as BPMEs em vigor ou no aguardo por nome do navio, solicitante, canal ou observação.',
+      avisosEmitidosInput: 'Informe apenas os números dos Avisos de Mau Tempo emitidos neste turno (ex.: 630, 631, 632) para registro no resumo e passagem.',
+      bpmeSol: 'Sigla da OM, navio ou órgão solicitante da BPME (ex.: NAOARO, NBHAES, ComOpNav).',
+      bpmeName: 'Nome ou título identificador da BPME exibido no Checklist, no Controle de Transmissões e na Passagem de Serviço.',
+      bpmeCat: 'Define o tipo da BPME: FIXA (permanente), ESPECIAL, SAR (busca e salvamento) ou AGUARDANDO início.',
+      bpmeSigilo: 'Grau de sigilo da mensagem (Ostensivo, Reservado etc.) para orientação do canal de transmissão.',
+      bpmeCanal: 'Meio oficial de envio da BPME (SIGAD, Datamet, E-mail Zimbra, Rádio CHM/BHMN etc.).',
+      bpmeTargetCat: 'Categoria de destino onde a BPME deve entrar assim que atingir sua data/hora de início de vigência.',
+      bpmeInicio: 'Data e hora (Zulu ou DD/MM/AAAA) em que a BPME entra em vigor (ex.: 041200Z/JAN/2027).',
+      bpmeTermino: 'Data/hora de término da validade da BPME ou "ASD" (Até Segunda Determinação).',
+      bpmeObs: 'Instruções especiais de elaboração ou anexos exigidos na BPME (ex.: Carta Sinótica 00Z e 12Z).',
+      bpmeInControl: 'Quando marcado, inclui esta BPME automaticamente na tabela da aba Controle de Transmissões.',
+      // Transmissões & Atrasos
+      txDateInput: 'Data de referência do turno (serviço de 24h) exibida no Controle de Transmissões.',
+      txMetaMet12: 'Horário e recibo SIGAD/Zimbra do boletim Meteoromarinha das 12Z (ex.: 12 – 15:37 O201545Z/DEZ/2026).',
+      txMetaMet18: 'Horário e recibo do boletim Meteoromarinha das 18Z.',
+      txMetaMet00: 'Horário e recibo do boletim Meteoromarinha das 00Z.',
+      txSn1930Hora: 'Hora Zulu (HH:MM) da transmissão do Meteoromarinha/Avisos das 19:30Z via SafetyNET (Inmarsat-C).',
+      txSn1930Id: 'Número de protocolo / ID retornado pelo terminal SafetyNET no envio das 19:30Z.',
+      txIr1930Hora: 'Hora Zulu (HH:MM) da transmissão das 19:30Z via Iridium SafetyCast.',
+      txIr1930Id: 'Identificador (ID) do recibo da transmissão das 19:30Z no sistema Iridium.',
+      txIr1930Kb: 'Tamanho do arquivo transmitido via Iridium às 19:30Z (em KB) para conferência de integridade.',
+      txSn0730Hora: 'Hora Zulu (HH:MM) da transmissão das 07:30Z via SafetyNET (Inmarsat-C).',
+      txSn0730Id: 'Número de protocolo / ID do recibo SafetyNET da transmissão das 07:30Z.',
+      txIr0730Hora: 'Hora Zulu (HH:MM) da transmissão das 07:30Z via Iridium SafetyCast.',
+      txIr0730Id: 'Identificador (ID) do recibo Iridium da transmissão das 07:30Z.',
+      txIr0730Kb: 'Tamanho do arquivo transmitido via Iridium às 07:30Z (em KB).',
+      txMetaRioRadio: 'Registro dos horários Zulu de transmissão via Estação Rádio da Marinha no Rio de Janeiro (12Z e 00Z).',
+      txMetaAvisos: 'Números dos Avisos de Mau Tempo transmitidos no período ou "NIL" quando não houver avisos.',
+      delayRealHoraInput: 'Se o envio ocorreu no prazo e você apenas marcou depois, informe aqui a hora real (HH:MM Z) para remover o alerta de atraso.',
+      delayReasonText: 'Justificativa técnica do atraso fora do horário limite — inserida automaticamente na Folha A4 de Passagem de Serviço.',
+      // Sinais de Bandeira
+      flagDate: 'Data para a qual os Sinais de Bandeira serão içados na BHMN (normalmente o dia seguinte).',
+      cFlag08Tempo: 'Condição de tempo prevista para as 08:00 (define a bandeira superior de tempo).',
+      cFlag08Dir: 'Direção predominante do vento prevista para as 08:00.',
+      cFlag08Int: 'Intensidade do vento prevista para as 08:00 (define o galhardete/bandeira correspondente).',
+      cFlag13Tempo: 'Condição de tempo prevista para as 13:00.',
+      cFlag13Dir: 'Direção predominante do vento prevista para as 13:00.',
+      cFlag13Int: 'Intensidade do vento prevista para as 13:00.',
+      // Passagem de Serviço, Escala, Avarias, Ramais e Limpeza
+      psDateStart: 'Data de início do serviço de 24 horas que está sendo encerrado/passado.',
+      psDateEnd: 'Data de término do serviço de 24 horas (dia seguinte ao início).',
+      psPassaAnalistaDia: 'Militar que está passando o serviço na função de Analista Dia.',
+      psPassaOperadorDia: 'Militar que está passando o serviço na função de Operador / Auxiliar.',
+      psPassaAnalistaNoite: 'Militar que está passando o serviço na função de Analista Noite.',
+      psPassaPrevisor: 'Oficial Previsor que está passando o serviço.',
+      psAssumeAnalistaDia: 'Militar que está assumindo o serviço na função de Analista Dia.',
+      psAssumeOperadorDia: 'Militar que está assumindo o serviço na função de Operador / Auxiliar.',
+      psAssumeAnalistaNoite: 'Militar que está assumindo o serviço na função de Analista Noite.',
+      psAssumePrevisor: 'Oficial Previsor que está assumindo o serviço.',
+      scaleImportYear: 'Ano de referência usado ao colar linhas de escala que não tragam os 4 dígitos do ano.',
+      scaleImportMode: 'Define se a escala colada substitui apenas os dias informados ou mescla por função (Praças / Previsores).',
+      scaleQuickPaste: 'Cole aqui as linhas copiadas do PDF ou planilha da Escala de Serviço — o sistema interpreta datas, Praças e Previsores automaticamente.',
+      scaleMonthFilter: 'Filtra a tabela da escala exibida na tela por mês/ano.',
+      psAtrasosInput: 'Resumo dos atrasos de transmissão justificados no turno (preenchido automaticamente pelo Controle de Transmissões).',
+      avariaDescInput: 'Descrição curta de equipamento, rede ou sistema com falha/avaria para acompanhamento entre turnos.',
+      avariaDueDateInput: 'Prazo previsto ou data de abertura/acompanhamento da avaria.',
+      psObsDiaInput: 'Novidades, ocorrências relevantes e recados operacionais do turno — espelhados automaticamente na Folha A4 e no Resumo Central.',
+      psOrdensPermInput: 'Ordens permanentes e orientações fixas que devem permanecer visíveis em todas as passagens de serviço.',
+      ramaisSearchInput: 'Busca instantânea por nome do setor, OM, estação rádio ou número de ramal.',
+      ramalNomeInput: 'Nome da OM, setor ou contato para cadastrar na lista sincronizada de ramais.',
+      ramalNumInput: 'Número do ramal interno ou telefone de contato.',
+      ramalCatInput: 'Grupo/categoria para organizar o ramal na agenda (CHM, Rádio, Chefia, TI etc.).',
+      ramalObsInput: 'Observação complementar sobre horário de atendimento ou uso do ramal.',
+      limpezaOrderSelect: 'Ordem de rodízio semanal entre os 3 setores do andar (CH-12, CH-13 e CH-30).',
+      limpezaPeriodSelect: 'Período abrangido pela tabela da Escala de Limpeza (trimestre, semestre ou ano).',
+      limpezaYearSelect: 'Ano de referência da Escala de Limpeza gerada para impressão A4.',
+      limpezaRegrasInput: 'Regras e combinados exibidos no rodapé da folha A4 fixada na geladeira da copa.',
+      // Alertas CNPA
+      cnpaNumInput: 'Número sequencial do Alerta CNPA — todos os fenômenos marcados abaixo compartilham este mesmo número.',
+      cnpaEmitidoInput: 'Data de emissão do Alerta CNPA no formato DD/MM/AAAA.',
+      cnpaDescPlanilha: 'Texto consolidado dos fenômenos para a planilha oficial de Alertas CNPA (gerado automaticamente, editável se necessário).',
+      cnpaChuvaOn: 'Ativa o bloco de Chuva Intensa neste Alerta CNPA.',
+      cnpaChuvaDi: 'Data de início da vigência do alerta de Chuva.',
+      cnpaChuvaHi: 'Hora de início da vigência do alerta de Chuva.',
+      cnpaChuvaDf: 'Data de término da vigência do alerta de Chuva.',
+      cnpaChuvaHf: 'Hora de término da vigência do alerta de Chuva.',
+      cnpaChuvaInt: 'Intensidade prevista da Chuva (ex.: Forte, Muito Forte).',
+      cnpaVisibilidadeOn: 'Ativa o bloco de Baixa Visibilidade / Nevoeiro neste Alerta CNPA.',
+      cnpaVisibilidadeDi: 'Data de início da vigência do alerta de Baixa Visibilidade.',
+      cnpaVisibilidadeHi: 'Hora de início da vigência do alerta de Baixa Visibilidade.',
+      cnpaVisibilidadeDf: 'Data de término da vigência do alerta de Baixa Visibilidade.',
+      cnpaVisibilidadeHf: 'Hora de término da vigência do alerta de Baixa Visibilidade.',
+      cnpaVisibilidadeInt: 'Faixa de visibilidade prevista (ex.: < 1000 m).',
+      cnpaVentoOn: 'Ativa o bloco de Vento Forte / Rajadas neste Alerta CNPA.',
+      cnpaVentoDi: 'Data de início da vigência do alerta de Vento.',
+      cnpaVentoHi: 'Hora de início da vigência do alerta de Vento.',
+      cnpaVentoDf: 'Data de término da vigência do alerta de Vento.',
+      cnpaVentoHf: 'Hora de término da vigência do alerta de Vento.',
+      cnpaVentoInt: 'Intensidade/rajada prevista do Vento (em nós ou km/h).',
+      cnpaVentoDir: 'Direção predominante prevista do Vento (ex.: S/SW).',
+      cnpaRessacaOn: 'Ativa o bloco de Ressaca / Mar Grosso na Baía de Guanabara.',
+      cnpaRessacaDi: 'Data de início da vigência do alerta de Ressaca.',
+      cnpaRessacaHi: 'Hora de início da vigência do alerta de Ressaca.',
+      cnpaRessacaDf: 'Data de término da vigência do alerta de Ressaca.',
+      cnpaRessacaHf: 'Hora de término da vigência do alerta de Ressaca.',
+      cnpaRessacaInt: 'Altura de onda prevista para a Ressaca (em metros).',
+      cnpaRessacaDir: 'Direção de chegada das ondas de Ressaca (ex.: S/SE).',
+      cnpaNextNumSetting: 'Define manualmente o próximo número sequencial de Alerta CNPA caso precise sincronizar com a numeração oficial.',
+      cnpaFilterYear: 'Filtra o acervo de Alertas CNPA pelo ano selecionado.',
+      cnpaFilterMonth: 'Filtra o acervo de Alertas CNPA pelo mês selecionado.',
+      cnpaArchiveSearch: 'Busca rápida no acervo de Alertas CNPA por número, data, fenômeno ou evidência.',
+      secCnpaNextNumSetting: 'Próximo número sequencial de Alerta CNPA configurado na Área Exclusiva.',
+      secCnpaFilterYear: 'Filtra os Alertas CNPA e estatísticas na Área Exclusiva por ano.',
+      secCnpaFilterMonth: 'Filtra os Alertas CNPA na Área Exclusiva por mês.',
+      secCnpaSearch: 'Busca nos Alertas CNPA da Área Exclusiva por número, data ou observação.',
+      // Alertas, Voz, Histórico, Configurações, Sync, Chat, Mural, Login
+      alertNoteInput: 'Anotação opcional registrada junto à confirmação/conclusão deste alerta de faina.',
+      briefingVoiceSelect: 'Escolhe a voz em português do Brasil usada na leitura falada do briefing/resumo.',
+      historyDatePicker: 'Seleciona uma data anterior para consultar o histórico salvo de checklists e transmissões daquele turno.',
+      inlineInputField: 'Digite o valor solicitado e pressione Enter ou clique em confirmar.',
+      cfgGuideModeEnabled: 'Liga ou desliga o Modo Guia: bolinhas "?" nos campos de formulário e balão explicativo ao passar o mouse em filtros e botões.',
+      cfgShiftStart: 'Horário de início do serviço de 24 horas (padrão 07:30) usado como referência para todas as fainas do dia.',
+      cfgSoundMode: 'Escolhe o tipo de alerta sonoro das fainas (voz falada, bipe discreto ou silencioso).',
+      cfgHandoverTime: 'Horário em que o painel centralizado de Passagem de Serviço abre automaticamente para conferência final.',
+      cfgHandoverEnabled: 'Ativa ou desativa a abertura automática do resumo de Passagem de Serviço no horário configurado.',
+      cfgThemeSelect: 'Alterna a paleta de cores visual do sistema (DHN Escuro, Marinha Claro, Noturno etc.).',
+      cfgVoiceGender: 'Preferência de timbre de voz (feminina ou masculina) para os avisos falados.',
+      cfgVoiceRate: 'Velocidade da fala nos alertas sonoros e leitura de resumos.',
+      cfgSimcostaKey: 'Chave opcional x-api-key do portal SiMCosta/FURG para consultar dados ao vivo das boias oceânicas.',
+      cfgSimcostaBuoys: 'IDs das boias SiMCosta monitoradas (ex.: 12,14) para cruzamento com CNPA e Apoio Meteo.',
+      cfgLdmAutoMark: 'Quando ativo, marca automaticamente os envios de LDM nos horários configurados abaixo.',
+      cfgLdm0: '1º horário programado para conferência/envio da Lista de Dados Meteorológicos (LDM).',
+      cfgLdm1: '2º horário programado para conferência/envio da LDM.',
+      cfgLdm2: '3º horário programado para conferência/envio da LDM.',
+      cfgLdm3: '4º horário programado para conferência/envio da LDM.',
+      newTaskTime: 'Horário limite (HH:MM) da nova faina personalizada a incluir no Checklist 24h.',
+      newTaskTitle: 'Nome curto da nova faina a adicionar ao Checklist diário.',
+      newTaskDesc: 'Instrução prática ou passo a passo exibido para o operador executar a faina.',
+      newTaskVerb: 'Ação principal da faina (Enviar, Conferir, Verificar etc.) usada nos alertas falados.',
+      syncTerminalInput: 'Apelido identificador deste computador (ex.: PC Analista 1) exibido nos logs e na presença online.',
+      syncRoomInput: 'Identificador da sala compartilhada no Supabase (padrão: smm-chm-principal).',
+      syncSupabaseUrl: 'Endereço oficial do projeto Supabase onde o sistema salva e sincroniza os dados.',
+      syncSupabaseKey: 'Chave pública (anon key) do Supabase — o acesso real aos dados é protegido por login individual + RLS.',
+      syncPinInput: 'Campo legado mantido apenas para referência; o acesso hoje é protegido por conta individual no Supabase Auth.',
+      chatSearchInput: 'Pesquisa mensagens antigas no Chat da Equipe por palavra-chave ou nome do remetente.',
+      chatSenderName: 'Seu posto/graduação e nome de guerra exibidos nas mensagens enviadas no Chat.',
+      chatSenderRole: 'Função que você está exercendo no serviço atual (Previsor, Analista, Operador, Supervisor).',
+      chatMsgInput: 'Digite a mensagem para a equipe (Enter envia • Shift+Enter quebra linha • Ctrl+V cola prints diretamente).',
+      chatUrgentChk: 'Marca a mensagem como URGENTE com destaque visual e alerta sonoro para os demais terminais.',
+      muralAutorInput: 'Posto e nome de quem está publicando o recado fixo no Mural da Equipe.',
+      muralPrioSelect: 'Nível de prioridade do recado no Mural (Normal, Atenção ou Urgente).',
+      muralExpDate: 'Data opcional de expiração após a qual o recado pode ser arquivado.',
+      muralTextoInput: 'Texto do recado interno compartilhado entre todos os turnos no Mural da Equipe.',
+      muralPinChk: 'Fixa o recado permanentemente no topo do Mural até ser desfixado.',
+      authLoginEmail: 'Seu e-mail de acesso cadastrado pela Seção CH-12.2 no Supabase Auth.',
+      authLoginPass: 'Senha individual da sua conta (Operador de Serviço ou Supervisor CH-12.2).',
+      authKeepLogged: 'Mantém sua sessão ativa neste computador; desmarque em computadores compartilhados.',
+      svcUpDate: 'Data de referência padrão usada apenas se algum arquivo anexado não trouxer a data no nome nem no texto.',
+      sectionPinInput: 'Campo de desbloqueio da Área Exclusiva (o acesso oficial ocorre automaticamente para contas com perfil Supervisor).',
+      // Área Exclusiva — Arquivos, Avisos, Meteoromarinha, Auditoria, Gráficos, Atendimento, Histórico, Admin
+      secFilterTri: 'Filtra os arquivos pelo Trimestre SGQ (1º TRI DEZ–FEV, 2º TRI MAR–MAI, 3º TRI JUN–AGO, 4º TRI SET–NOV).',
+      secFilterMonth: 'Filtra a lista de arquivos por uma subpasta específica de Ano / Mês (sincronizado com os botões de pasta).',
+      secFilterCat: 'Filtra os arquivos por categoria oficial (Avisos, Meteoromarinha, SHIP, Detalhe de Serviço, Carta Sinótica ou Rodadas).',
+      secFilesSearch: 'Busca arquivos por número do aviso, nome original/padronizado, pasta destino ou quem enviou.',
+      secAvisosPeriod: 'Mês/Ano de referência da comparação quantitativa de Avisos de Mau Tempo (IAAMT).',
+      secAvisosAllFiles: 'Quando marcado, inclui todos os avisos e mensagens SHIP disponíveis no acervo para o período; desmarque para restringir ao mês.',
+      secAvisosAreaFilter: 'Filtra o resultado da comparação de Avisos por Área METAREA V (Alfa, Bravo, Charlie, Delta, Sul Oceânica etc.).',
+      secAvisosVereditoFilter: 'Filtra a tabela de comparação por veredito (CORRETO, ACEITÁVEL, INCORRETO ou NÃO OBSERVADO).',
+      secAvisosSearch: 'Busca rápida na tabela de comparação por número do aviso, fenômeno ou previsor.',
+      secMeteoroPeriod: 'Mês/Ano de referência da comparação do boletim Meteoromarinha (24H e 48H).',
+      secMeteoroAllFiles: 'Quando marcado, cruza todos os boletins Meteoromarinha e SHIP disponíveis no banco para montar a comparação.',
+      secMeteoroPrazoFilter: 'Filtra o resultado da comparação Meteoromarinha entre previsão de 24H e previsão de 48H.',
+      secMeteoroAreaFilter: 'Filtra os resultados de Meteoromarinha por Área METAREA V.',
+      secMeteoroPrevFilter: 'Filtra a tabela por resultado da avaliação (CORRETO, ACEITÁVEL, INCORRETO etc.).',
+      secMeteoroSearch: 'Busca na tabela de Meteoromarinha por data, área ou analista.',
+      secAuditModuleFilter: 'Alterna a Auditoria de Incorretos entre Avisos (IAAMT), Meteoromarinha ou visão unificada.',
+      secAuditTriFilter: 'Filtra os itens pendentes/revisados da Auditoria por Trimestre SGQ.',
+      secAuditStatusFilter: 'Filtra entre itens ainda pendentes (INCORRETO) e itens já revisados pela Seção CH-12.2.',
+      secAuditPeriodFilter: 'Filtra os registros da Auditoria por mês/ano específico.',
+      secAuditAreaFilter: 'Filtra a Auditoria por Área da METAREA V.',
+      secAuditSearch: 'Busca na Auditoria por número de aviso, data, causa diagnóstica ou fonte observacional.',
+      secGrafTriFilter: 'Seleciona qual Trimestre SGQ exibir nos gráficos e tabelas (ou o ciclo anual completo).',
+      secGrafMonthFilter: 'Filtra os gráficos SGQ para um mês específico dentro do ano selecionado.',
+      secCliDateFrom: 'Data inicial do período solicitado pelo cliente / OM no Atendimento ao Cliente.',
+      secCliDateTo: 'Data final do período solicitado pelo cliente / OM.',
+      secCliChkAvisos: 'Inclui Avisos de Mau Tempo na busca e no pacote .ZIP de atendimento.',
+      secCliChkMeteoro: 'Inclui boletins Meteoromarinha na busca e no pacote .ZIP de atendimento.',
+      secCliChkShip: 'Inclui observações de navios (Mensagens SHIP) na busca e no pacote .ZIP.',
+      secCliChkDetalhe: 'Inclui Detalhes de Serviço / Escalas no pacote de atendimento.',
+      secCliChkCartas: 'Inclui Cartas Sinóticas do período no pacote .ZIP.',
+      secCliChkCnpa: 'Inclui Alertas CNPA da Baía de Guanabara na pesquisa do cliente.',
+      secCliArea: 'Filtra os documentos do Atendimento ao Cliente por uma área marítima específica.',
+      secCliSearch: 'Refina a pesquisa do cliente por número do aviso, fenômeno ou horário sinótico (00Z/12Z).',
+      secCliRequester: 'Nome do solicitante, OM ou número do protocolo — registrado automaticamente nas Estatísticas da Central de Atendimento.',
+      secCliMasterChk: 'Marca ou desmarca todos os arquivos listados na pesquisa para baixar em pacote .ZIP de uma vez.',
+      secHistTypeFilter: 'Filtra o Histórico Permanente de rodadas por tipo (Avisos ou Meteoromarinha).',
+      secNewTaskTitle: 'Título resumido da pendência ou lembrete interno da Seção CH-12.2.',
+      secNewTaskUrl: 'Link ou caminho de referência opcional para abrir direto a partir da pendência.',
+      secNewTaskDesc: 'Detalhes ou passos rápidos para concluir esta pendência da seção.',
+      secIdleLockSelect: 'Define após quantos minutos sem mexer no sistema a Área Exclusiva e a Senha dos Oficiais são bloqueadas automaticamente (padrão: 60 min).',
+      pcCfgYearScope: 'Controla a partir de qual ano a varredura de Pastas do PC lê os arquivos (o padrão "2026 em diante" inclui 2027, 2028... automaticamente).',
+      pcCfgInterval: 'Intervalo em minutos para verificar automaticamente se chegaram novos arquivos nas pastas vinculadas deste computador.',
+      pcCfgFixedTimes: 'Horários fixos diários (HH:MM separados por vírgula) em que o sistema verifica automaticamente as pastas vinculadas.',
+      pcCfgAutoCompare: 'Quando marcado, dispara automaticamente a comparação de Avisos/Meteoromarinha assim que chegam arquivos novos.',
+      // Efetivo, Capacitação, OS, Ficha CH-12.2, Usuários e Apresentação
       adestPersonNip: 'Número de Identificação Pessoal da Marinha no formato 00.0000.00 (obrigatório; os pontos entram sozinhos e evitam cadastros duplicados).',
       adestPersonCircle: 'Define se o militar é Oficial (Previsor / protegido pela Senha dos Oficiais na Seção) ou Praça (Supervisor).',
       adestPersonRank: 'Posto ou Graduação abreviada no padrão MB (ex.: CT, 1ºTen, SO, 1ºSG-HN, CB). Usado na ordenação hierárquica e na OS.',
       adestPersonNomeGuerra: 'Nome de guerra exibido nas tabelas, no SITREP diário das 09:30 e nos links enviados ao celular.',
       adestPersonNomeCompleto: 'Nome civil completo em maiúsculas, usado automaticamente na minuta da Ordem de Serviço (OS).',
+      adestPersonIsSec: 'Marca este militar como integrante orgânico da Seção CH-12.2 (habilita Ficha Completa, SITREP 09:30, Carreira e Inspeção de Saúde).',
+      adestPersonServesSmm: 'Indica que o militar concorre (ou está em adestramento) para a escala do Serviço Meteorológico Marinho (SMM).',
+      adestPersonSecRole: 'Cargo ou incumbência desempenhada na Seção CH-12.2 (ex.: Encarregado, Supervisor, Previsor).',
+      adestPersonOrigin: 'Seção ou divisão de origem do militar no CHM (ex.: CH-12.2, CH-13, CH-30).',
+      adestPersonStatus: 'Situação atual do militar frente ao serviço SMM (Em Adestramento, Apto / Habilitado com OS, Afastado etc.).',
+      adestPersonObs: 'Observações administrativas sobre o adestramento, previsão de conclusão ou restrições.',
+      adestOsAlsoAttachCloud: 'Quando marcado, guarda também o PDF/imagem da OS importada na nuvem (Supabase Storage) vinculada ao militar.',
+      adestOsPersonSelect: 'Seleciona o militar já cadastrado para preencher automaticamente os campos da Ordem de Serviço (OS).',
+      adestOsStatus: 'Situação da Ordem de Serviço (Minuta em preparo, Assinada / Em Vigor ou Revogada).',
       adestOsNum: 'Número oficial da OS atribuído pela secretaria. Deixe em branco para gerar a minuta apenas com espaço para preenchimento.',
+      adestOsYear: 'Ano de emissão da Ordem de Serviço (OS).',
       adestOsNup: 'Número Único de Protocolo do processo no SIGAD (ex.: 63998.002486/2026-01).',
+      adestOsRank: 'Posto/Graduação do militar conforme constará no texto oficial da Ordem de Serviço.',
+      adestOsNip: 'NIP do militar impresso na Ordem de Serviço (formato 00.0000.00).',
+      adestOsNomeCompleto: 'Nome completo do militar impresso na Ordem de Serviço.',
+      adestOsRole: 'Função para a qual o militar está sendo habilitado na OS (Previsor para Oficiais ou Supervisor para Praças).',
       adestOsEffDate: 'Data a partir da qual o militar fica oficialmente apto a concorrer à escala do SMM.',
+      adestOsIssueDate: 'Data de assinatura/emissão da Ordem de Serviço pelo Comandante do CHM.',
+      adestOsOiRef: 'Referência regulamentar da Ordem Interna (OI) citada no texto da OS.',
+      adestOsDirName: 'Nome do Comandante / Diretor do CHM que assina a Ordem de Serviço.',
+      adestOsDirRank: 'Posto e corpo do Comandante / Diretor do CHM.',
+      adestOsDirTitle: 'Cargo do signatário (ex.: Diretor / Comandante).',
+      adestOsDist: 'Lista de distribuição (OMs/divisões que recebem cópia da OS) impressa ao final do documento.',
+      adestOsStripNipCloud: 'Opção de privacidade: oculta o NIP ao arquivar a cópia na nuvem se necessário.',
+      adestOsAutoCreatePerson: 'Quando marcado, cadastra automaticamente o militar no Efetivo caso ainda não exista ao importar um PDF de OS.',
+      adestOsAutoNomeGuerra: 'Nome de guerra sugerido automaticamente a partir do PDF da OS para cadastrar o militar.',
       sfBirthDate: 'Data de nascimento usada para exibir o controle de aniversariantes da Seção na Central de Alertas.',
       sfEmbarkDate: 'Data de apresentação/embarque no CHM — calcula automaticamente o tempo de embarque na OM.',
       sfPhone: 'Celular com DDD usado para abrir o WhatsApp direto com lembretes de prazos, IS e links da ficha.',
       sfEmailZimbra: 'Digite apenas o usuário antes do @ — o sistema completa @marinha.mil.br automaticamente.',
+      sfEmailPessoal: 'E-mail pessoal alternativo do militar para contato ou cadastro de conta.',
       sfCnhCat: 'Categoria da Carteira Nacional de Habilitação do militar (A, B, AB, C, D ou E) para controle administrativo.',
       sfCnhExp: 'Data de validade da CNH — gera alerta automático quando estiver vencida ou próxima de vencer.',
       sfLastIs: 'Data da última Inspeção de Saúde (IS). Ao preencher, o sistema calcula automaticamente o vencimento (+3 anos) e dispara alertas em 4m, 3m, 2m e a cada 10 dias no último mês.',
@@ -2118,10 +2352,103 @@ function baixarJson(){
       sfGradeYears: 'Tempo de interstício regulamentar no posto/graduação atual (em anos) para projeção da próxima promoção.',
       sfSeaDays: 'Quantidade acumulada de dias de mar para acompanhamento dos requisitos de carreira.',
       sfCep: 'Digite os 8 dígitos do CEP para preencher automaticamente Rua, Bairro, Cidade e UF via Correios/ViaCEP.',
-      secCliRequester: 'Nome do solicitante, OM ou protocolo do atendimento — salvo automaticamente nas Estatísticas da Central de Atendimento.',
-      cfgShiftStart: 'Horário de início do serviço de 24 horas (padrão 07:30) usado como referência para todas as fainas do dia.',
-      cfgHandoverTime: 'Horário em que o painel centralizado de Passagem de Serviço abre automaticamente para conferência final.'
+      smmCropZoom: 'Controla o nível de ampliação (zoom) ao enquadrar a foto do militar no círculo do perfil.',
+      sitrepAlertText: 'Texto pronto do SITREP diário das 09:30 consolidado com presenças pelo celular e afastamentos vigentes.',
+      secUsrNewName: 'Posto/Graduação e nome de guerra do novo usuário (ex.: 1ºSG-HN Silva) — aparece na Auditoria e no Audit Log.',
+      secUsrNewEmail: 'E-mail que o militar usará para fazer login individual no sistema.',
+      secUsrNewPass: 'Senha inicial do novo usuário (mínimo 6 caracteres; use "🎲 Gerar" para criar uma senha forte).',
+      secUsrNewRole: 'Define o nível de permissão: Operador (Área Comum do serviço) ou Supervisor (acesso total à Área Exclusiva CH-12.2 e Auditoria).',
+      secUsrSearch: 'Busca usuários cadastrados por nome, e-mail ou perfil de acesso.',
+      secUsrPwdNewInput: 'Nova senha (mínimo 6 caracteres) que substituirá imediatamente a senha atual da conta selecionada.',
+      cmdApresNotesInput: 'Anote aqui os tópicos, ordem dos slides, gráficos e comparações observados na apresentação trimestral do Chefe ao Comandante.'
     };
+
+    const SMM_CTRL_FRIENDLY_TITLES = {
+      bpmeSearchInput: 'Filtro de BPMEs',
+      secFilterTri: 'Filtro de Trimestre SGQ',
+      secFilterMonth: 'Filtro de Mês / Subpasta',
+      secFilterCat: 'Filtro de Categoria',
+      secFilesSearch: 'Busca de Arquivos',
+      secAvisosAreaFilter: 'Filtro de Área (Avisos)',
+      secAvisosVereditoFilter: 'Filtro de Veredito (Avisos)',
+      secAvisosSearch: 'Busca na Comparação de Avisos',
+      secMeteoroPrazoFilter: 'Filtro de Prazo (24H / 48H)',
+      secMeteoroAreaFilter: 'Filtro de Área (Meteoromarinha)',
+      secMeteoroPrevFilter: 'Filtro de Resultado (Meteoromarinha)',
+      secMeteoroSearch: 'Busca no Meteoromarinha',
+      secAuditModuleFilter: 'Módulo da Auditoria SGQ',
+      secAuditTriFilter: 'Trimestre da Auditoria SGQ',
+      secAuditStatusFilter: 'Status da Auditoria SGQ',
+      secAuditPeriodFilter: 'Mês da Auditoria SGQ',
+      secAuditAreaFilter: 'Área da Auditoria SGQ',
+      secAuditSearch: 'Busca na Auditoria SGQ',
+      secGrafTriFilter: 'Trimestre dos Gráficos SGQ',
+      secGrafMonthFilter: 'Mês dos Gráficos SGQ',
+      cnpaFilterYear: 'Ano dos Alertas CNPA',
+      cnpaFilterMonth: 'Mês dos Alertas CNPA',
+      secCnpaFilterYear: 'Ano dos Alertas CNPA',
+      secCnpaFilterMonth: 'Mês dos Alertas CNPA',
+      secCliArea: 'Filtro de Área (Atendimento)',
+      secHistTypeFilter: 'Tipo de Rodada (Histórico)',
+      scaleMonthFilter: 'Mês da Escala de Serviço'
+    };
+
+    function obterExplicacaoControleSMM(ctrl, labelEl = null) {
+      if (!ctrl && !labelEl) return { title: 'Ajuda do Campo', text: '' };
+      const id = String(ctrl?.id || '').trim();
+      const rawLbl = String(
+        labelEl?.textContent
+        || (id ? document.querySelector(`label[for="${CSS?.escape ? CSS.escape(id) : id}"]`)?.textContent : '')
+        || ctrl?.closest?.('.field')?.querySelector?.('label')?.textContent
+        || ctrl?.getAttribute?.('aria-label')
+        || ctrl?.getAttribute?.('placeholder')
+        || ''
+      ).replace(/\?/g, '').replace(/\*/g, '').replace(/^🔍\s*/, '').replace(/\s+/g, ' ').trim();
+
+      const opt0 = (String(ctrl?.tagName || '').toLowerCase() === 'select' && ctrl?.options?.[0]?.textContent)
+        ? String(ctrl.options[0].textContent).replace(/\(\d+\)/g, '').trim()
+        : '';
+      const title = (id && SMM_CTRL_FRIENDLY_TITLES[id])
+        || rawLbl
+        || (opt0 ? `Filtro: ${opt0}` : 'Campo do Sistema');
+      const direct = (id && SMM_FIELD_GUIDES[id])
+        || ctrl?.getAttribute?.('data-guide-text')
+        || labelEl?.getAttribute?.('data-guide');
+      if (direct) return { title, text: direct };
+
+      // Prefixos dinâmicos gerados por tabelas e formulários dinâmicos
+      if (id.startsWith('aud_cls_')) return { title: 'Classificação Revisada', text: 'Reclassificação técnica do item na Auditoria SGQ (CORRETO, ACEITÁVEL, NÃO OBSERVADO ou INCORRETO) — recalcula automaticamente IAAMT e Gráficos SGQ.' };
+      if (id.startsWith('aud_jus_')) return { title: 'Justificativa Técnica', text: 'Motivo técnico objetivo que fundamenta a reclassificação deste item perante a auditoria do SGQ.' };
+      if (id.startsWith('aud_evi_')) return { title: 'Evidência / Fonte', text: 'Fonte comprobatória usada na revisão (ex.: ASCAT, Boia SiMCosta, Carta Sinótica, METAR/SPECI, Imagem de Satélite).' };
+      if (id.startsWith('aud_rev_')) return { title: 'Revisor CH-12.2', text: 'Identificação oficial do revisor CH-12.2 preenchida e travada automaticamente pela conta autenticada no sistema.' };
+      if (/^sgq.*lbl|rotulo/i.test(id)) return { title: title || 'Rótulo do Gráfico SGQ', text: 'Personaliza o texto exibido no título ou legenda deste gráfico SGQ sem alterar os dados calculados.' };
+      if (/^man_?sgq|manualSgq/i.test(id)) return { title: title || 'Valor Manual SGQ', text: 'Valor consolidado manual do trimestre SGQ para complementar períodos históricos.' };
+      if (/^cf_|custom/i.test(id)) return { title: title || 'Campo Personalizado', text: `Campo personalizado da Ficha CH-12.2 (${title}) preenchido pelo militar ou Supervisor.` };
+      if (/^sf[A-Z]/.test(id)) return { title: title || 'Ficha Individual CH-12.2', text: `Informação cadastral/administrativa da ficha individual do militar na Seção CH-12.2 (${title}).` };
+      if (/^adest/i.test(id)) return { title: title || 'Capacitação & OS (SMM)', text: `Campo do controle de capacitação, efetivo ou Ordem de Serviço do SMM (${title}).` };
+      if (/^secUsr/i.test(id)) return { title: title || 'Gestão de Usuários', text: `Campo de administração de contas e permissões do sistema (${title}).` };
+
+      // Fallback universal inteligente: garante explicação útil para 100% dos campos
+      const tipAttr = String(ctrl?.getAttribute?.('title') || '').trim();
+      if (tipAttr && tipAttr.length >= 6) return { title, text: tipAttr };
+
+      const tag = String(ctrl?.tagName || '').toLowerCase();
+      const type = String(ctrl?.getAttribute?.('type') || '').toLowerCase();
+      const ph = String(ctrl?.getAttribute?.('placeholder') || '').replace(/^🔍\s*/, '').trim();
+      const alvo = rawLbl || ph || 'este item';
+
+      if (tag === 'select') return { title, text: `Seleciona a opção desejada para "${alvo}" e atualiza automaticamente a visualização ou o registro.` };
+      if (type === 'date') return { title, text: `Define a data de referência para "${alvo}".` };
+      if (type === 'month') return { title, text: `Seleciona o mês e ano de referência para "${alvo}".` };
+      if (type === 'time') return { title, text: `Define o horário (HH:MM) correspondente a "${alvo}".` };
+      if (type === 'checkbox') return { title, text: `Ativa ou desativa a opção "${alvo}".` };
+      if (type === 'search' || /^🔍/.test(String(ctrl?.getAttribute?.('placeholder') || ''))) {
+        return { title: title || 'Busca / Filtro', text: `Filtra instantaneamente a lista na tela por "${ph || alvo}".` };
+      }
+      if (type === 'range') return { title, text: `Ajusta o nível/valor de "${alvo}" arrastando o controle.` };
+      if (tag === 'textarea') return { title, text: `Campo de texto livre para registrar "${alvo}".` };
+      return { title, text: `Informe "${alvo}"${ph && ph !== alvo ? ` (${ph})` : ''} para salvar ou filtrar neste módulo.` };
+    }
 
     function obterEstadoModoGuiaSMM() {
       try {
@@ -2130,17 +2457,41 @@ function baixarJson(){
       } catch (e) { return true; }
     }
 
+    function sincronizarBotoesModoGuiaUI() {
+      const on = obterEstadoModoGuiaSMM();
+      const chk = document.getElementById('cfgGuideModeEnabled');
+      if (chk) chk.checked = on;
+      const topBtn = document.getElementById('btnTopGuideToggle');
+      if (topBtn) {
+        topBtn.classList.toggle('btn-info', on);
+        topBtn.classList.toggle('btn-ghost', !on);
+        topBtn.title = on
+          ? 'Modo Guia ATIVO — clique para desligar as explicações dos campos'
+          : 'Modo Guia DESLIGADO — clique para ativar as explicações de todos os campos';
+      }
+      const secBtn = document.getElementById('btnSecGuideToggle');
+      if (secBtn) {
+        secBtn.classList.toggle('btn-info', on);
+        secBtn.classList.toggle('btn-ghost', !on);
+        secBtn.textContent = on ? '❓ Guia: ON' : '❓ Guia: OFF';
+        secBtn.title = on
+          ? 'Modo Guia ATIVO — passe o mouse ou toque em qualquer campo/filtro/botão para ver para que serve (clique para desligar)'
+          : 'Modo Guia DESLIGADO — clique para reativar as explicações';
+      }
+    }
+
     function alternarModoGuiaSMM(ativo) {
       const on = Boolean(ativo);
       try { localStorage.setItem(SMM_GUIDE_KEY, on ? '1' : '0'); } catch (e) {}
       document.body.classList.toggle('guide-mode-off', !on);
+      sincronizarBotoesModoGuiaUI();
       if (!on) esconderTooltipGuiaSMM();
-      else decorarAjudaCamposDOM();
-      mostrarToast(on ? '❓ Modo Guia ATIVADO — passe o mouse nas abas ou nos ícones "?" para ver a finalidade.' : '✅ Modo Guia DESATIVADO — interface limpa.');
+      else decorarAjudaCamposDOM(document);
+      mostrarToast(on ? '❓ Modo Guia ATIVADO — todos os campos, filtros e botões exibem explicação.' : '✅ Modo Guia DESATIVADO — interface limpa.');
     }
 
     function mostrarTooltipGuiaSMM(title, text, anchorEl) {
-      if (!obterEstadoModoGuiaSMM()) return;
+      if (!obterEstadoModoGuiaSMM() || !text) return;
       const tip = document.getElementById('smmGuideTooltip');
       if (!tip || !anchorEl) return;
       tip.innerHTML = `<strong>❓ ${escapeHtml(title)}</strong><div>${escapeHtml(text)}</div>`;
@@ -2163,54 +2514,114 @@ function baixarJson(){
       tip.setAttribute('aria-hidden', 'true');
     }
 
+    let smmGuideDecorating = false;
+    let smmGuideDecorTimer = null;
     function decorarAjudaCamposDOM(root = document) {
-      if (!obterEstadoModoGuiaSMM()) return;
-      root.querySelectorAll('label[for]').forEach(lbl => {
-        if (lbl.querySelector('.smm-field-help')) return;
-        const forId = lbl.getAttribute('for');
-        const desc = SMM_FIELD_GUIDES[forId] || lbl.getAttribute('data-guide');
-        if (!desc) return;
-        const span = document.createElement('span');
-        span.className = 'smm-field-help';
-        span.textContent = '?';
-        span.setAttribute('data-guide-title', lbl.textContent.replace(/\*/g, '').trim());
-        span.setAttribute('data-guide-text', desc);
-        lbl.appendChild(span);
-      });
+      if (!obterEstadoModoGuiaSMM() || smmGuideDecorating) return;
+      smmGuideDecorating = true;
+      try {
+        root.querySelectorAll('label').forEach(lbl => {
+          if (lbl.querySelector('.smm-field-help')) return;
+          if (lbl.closest('#adestPublicHost')) return; // Nunca alterar layout mobile público (?sitrep=1 / ?cadastro=1)
+          if (lbl.closest('table')) return; // Tabelas usam balão no hover/toque para não poluir colunas estreitas
+          const txtLimpo = lbl.textContent.replace(/\s+/g, ' ').trim();
+          if (txtLimpo.length < 2) return;
+
+          const forId = lbl.getAttribute('for');
+          let ctrl = forId ? document.getElementById(forId) : null;
+          if (!ctrl) {
+            const fieldWrap = lbl.closest('.field');
+            if (fieldWrap) ctrl = fieldWrap.querySelector('input:not([type="hidden"]):not([type="file"]), select, textarea');
+          }
+          if (!ctrl) {
+            const inside = lbl.querySelector('input:not([type="hidden"]):not([type="file"]), select, textarea');
+            if (inside) ctrl = inside;
+          }
+          if (!ctrl) return;
+          const info = obterExplicacaoControleSMM(ctrl, lbl);
+          if (!info.text) return;
+          const span = document.createElement('span');
+          span.className = 'smm-field-help';
+          span.textContent = '?';
+          span.setAttribute('data-guide-title', info.title || txtLimpo);
+          span.setAttribute('data-guide-text', info.text);
+          lbl.appendChild(span);
+        });
+      } finally {
+        smmGuideDecorating = false;
+      }
     }
 
     let smmGuideInitDone = false;
     function inicializarModoGuiaSMM() {
       document.body.classList.toggle('guide-mode-off', !obterEstadoModoGuiaSMM());
+      sincronizarBotoesModoGuiaUI();
       decorarAjudaCamposDOM(document);
       if (smmGuideInitDone) return;
       smmGuideInitDone = true;
 
       document.addEventListener('mouseover', ev => {
         if (!obterEstadoModoGuiaSMM()) return;
-        const helpDot = ev.target.closest?.('.smm-field-help');
+        const tgt = ev.target;
+        if (!tgt || tgt.closest?.('#adestPublicHost')) return;
+
+        const helpDot = tgt.closest?.('.smm-field-help');
         if (helpDot) {
           mostrarTooltipGuiaSMM(helpDot.getAttribute('data-guide-title') || 'Para que serve', helpDot.getAttribute('data-guide-text') || '', helpDot);
           return;
         }
-        const tabBtn = ev.target.closest?.('.nav-tab, #sectionWorkspaceBackdrop .section-ws-tabs .pill-btn, .sec-inner-tab, [data-guide-text]');
+        const tabBtn = tgt.closest?.('.nav-tab, #sectionWorkspaceBackdrop .section-ws-tabs .pill-btn, .sec-inner-tab, [data-guide-text]');
         if (tabBtn) {
           const gById = tabBtn.id && SMM_TAB_GUIDES[tabBtn.id];
+          const innerKey = tabBtn.dataset?.tpanel || tabBtn.dataset?.cpanel || '';
+          const gInner = innerKey && SMM_INNER_TAB_GUIDES[innerKey];
           const gTxt = tabBtn.getAttribute('data-guide-text');
           const gTitle = tabBtn.getAttribute('data-guide-title') || tabBtn.textContent.replace(/\d+/g, '').trim();
           if (gById) mostrarTooltipGuiaSMM(gById.t, gById.d, tabBtn);
+          else if (gInner) mostrarTooltipGuiaSMM(gInner.t, gInner.d, tabBtn);
           else if (gTxt) mostrarTooltipGuiaSMM(gTitle, gTxt, tabBtn);
+          return;
+        }
+        const ctrl = tgt.closest?.('input:not([type="hidden"]):not([type="file"]), select, textarea');
+        if (ctrl && !ctrl.disabled) {
+          const info = obterExplicacaoControleSMM(ctrl);
+          if (info.text) mostrarTooltipGuiaSMM(info.title, info.text, ctrl);
+          return;
+        }
+        const btn = tgt.closest?.('button[title]');
+        if (btn && !btn.disabled) {
+          const bTitle = btn.textContent.replace(/\s+/g, ' ').trim() || 'Botão de ação';
+          const bDesc = btn.getAttribute('title');
+          if (bDesc && bDesc.length >= 6) mostrarTooltipGuiaSMM(bTitle, bDesc, btn);
         }
       });
 
       document.addEventListener('mouseout', ev => {
-        if (ev.target.closest?.('.smm-field-help, .nav-tab, #sectionWorkspaceBackdrop .section-ws-tabs .pill-btn, .sec-inner-tab, [data-guide-text]')) {
+        if (ev.target?.closest?.('.smm-field-help, .nav-tab, #sectionWorkspaceBackdrop .section-ws-tabs .pill-btn, .sec-inner-tab, [data-guide-text], input, select, textarea, button[title]')) {
           esconderTooltipGuiaSMM();
         }
       });
 
+      // Suporte no celular (toque em campo de formulário mostra o balão sem bloquear digitação)
+      document.addEventListener('focusin', ev => {
+        if (!obterEstadoModoGuiaSMM()) return;
+        const isTouch = window.matchMedia?.('(hover: none)')?.matches;
+        if (!isTouch) return;
+        const ctrl = ev.target?.closest?.('input:not([type="hidden"]):not([type="file"]), select, textarea');
+        if (!ctrl || ctrl.closest('#adestPublicHost')) return;
+        const info = obterExplicacaoControleSMM(ctrl);
+        if (info.text) {
+          mostrarTooltipGuiaSMM(info.title, info.text, ctrl);
+          setTimeout(esconderTooltipGuiaSMM, 3800);
+        }
+      });
+
+      document.addEventListener('keydown', esconderTooltipGuiaSMM, true);
+      document.addEventListener('input', esconderTooltipGuiaSMM, true);
+      document.addEventListener('scroll', esconderTooltipGuiaSMM, true);
+
       document.addEventListener('click', ev => {
-        const helpDot = ev.target.closest?.('.smm-field-help');
+        const helpDot = ev.target?.closest?.('.smm-field-help');
         if (helpDot) {
           ev.preventDefault();
           ev.stopPropagation();
@@ -2220,7 +2631,9 @@ function baixarJson(){
       });
 
       const obs = new MutationObserver(() => {
-        if (obterEstadoModoGuiaSMM()) decorarAjudaCamposDOM(document);
+        if (!obterEstadoModoGuiaSMM() || smmGuideDecorating) return;
+        if (smmGuideDecorTimer) clearTimeout(smmGuideDecorTimer);
+        smmGuideDecorTimer = setTimeout(() => decorarAjudaCamposDOM(document), 90);
       });
       obs.observe(document.body, { childList: true, subtree: true });
     }
