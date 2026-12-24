@@ -4357,3 +4357,364 @@
       .adest-pub-item-fields { grid-template-columns: 1fr; }
       .adest-pub-card { padding: 11px 12px; }
     }
+
+
+/* =============================================================================
+   v39.1 — DESIGN SYSTEM CONFORTÁVEL, ERGONOMIA DE PLANTÃO & SIDEBAR AGRUPADA
+   ============================================================================= */
+html, body {
+  font-size: 13.5px;
+  line-height: 1.40;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+.clk-val, .sec-kpi-card .k-val, .cmd-kpi-val, .badge, .sec-table td, .data-table td {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Barra superior mais respirável e hierarquia limpa */
+.topbar {
+  min-height: 54px;
+  padding: 5px 12px;
+  gap: 10px;
+  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.22);
+  backdrop-filter: blur(8px);
+}
+
+.brand-mini {
+  padding-right: 12px;
+  gap: 10px;
+}
+
+.nav-tabs {
+  gap: 4px;
+}
+
+.nav-tab {
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+}
+
+.nav-tab.active {
+  box-shadow: inset 0 -2px 0 var(--accent), 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+
+.clocks {
+  padding: 4px 10px;
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.18);
+  border: 1px solid var(--border);
+}
+
+/* Botões refinados com menos ruído visual */
+.btn {
+  border-radius: 8px;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-muted);
+}
+
+.btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+/* Inputs e modais mais suaves e legíveis */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+select,
+textarea,
+.inline-input {
+  border-radius: 8px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,
+select:focus,
+textarea:focus,
+.inline-input:focus {
+  outline: none;
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.modal-backdrop {
+  backdrop-filter: blur(4px);
+}
+
+.std-modal {
+  border-radius: 13px;
+}
+
+.panel, .gov-card, .cmd-card, .sec-kpi-card {
+  border-radius: 11px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+}
+
+/* Cabeçalho limpo da Área Exclusiva */
+.section-ws-head {
+  padding: 10px 16px;
+  background: linear-gradient(95deg, var(--bg-elev) 0%, var(--bg-card) 100%);
+  border-bottom: 1px solid var(--border-strong);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+}
+
+.sec-sidebar-toggle {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.95rem;
+  font-weight: 800;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border);
+}
+
+.sec-sidebar-toggle:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* Shell 2-colunas da Área Exclusiva: Sidebar Agrupada + Conteúdo */
+.section-ws-shell {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: row;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+#sectionWorkspaceBackdrop .section-ws-tabs {
+  width: 226px;
+  flex: 0 0 226px;
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 3px;
+  padding: 10px 9px 16px;
+  background: var(--bg-elev);
+  border-right: 1px solid var(--border);
+  border-bottom: none;
+  overflow-y: auto;
+  overflow-x: hidden;
+  transition: width 0.2s ease, flex-basis 0.2s ease;
+}
+
+.sec-nav-group-title {
+  font-size: 0.64rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--text-dim);
+  padding: 10px 8px 4px;
+  user-select: none;
+}
+
+.sec-nav-group-title:first-child {
+  padding-top: 2px;
+}
+
+#sectionWorkspaceBackdrop .section-ws-tabs .pill-btn {
+  width: 100%;
+  min-height: 35px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.79rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  text-align: left;
+  position: relative;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+#sectionWorkspaceBackdrop .section-ws-tabs .pill-btn .nav-ico {
+  font-size: 0.96rem;
+  line-height: 1;
+  width: 20px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+#sectionWorkspaceBackdrop .section-ws-tabs .pill-btn .nav-lbl {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#sectionWorkspaceBackdrop .section-ws-tabs .pill-btn .badge {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: 0.66rem;
+}
+
+#sectionWorkspaceBackdrop .section-ws-tabs .pill-btn:hover {
+  background: var(--bg-card);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+#sectionWorkspaceBackdrop .section-ws-tabs .pill-btn.active {
+  background: var(--accent-soft);
+  color: var(--text);
+  font-weight: 800;
+  border-color: var(--accent-border);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+#sectionWorkspaceBackdrop .section-ws-tabs .pill-btn.sec-nav-highlight-green {
+  border-color: rgba(16, 185, 129, 0.25);
+}
+
+#sectionWorkspaceBackdrop .section-ws-tabs .pill-btn.sec-nav-highlight-blue {
+  border-color: rgba(56, 189, 248, 0.25);
+}
+
+/* Estado recolhido da Sidebar no Desktop (mais espaço p/ tabelas largas e gráficos) */
+.section-ws-shell.is-sidebar-collapsed .section-ws-tabs {
+  width: 58px !important;
+  flex-basis: 58px !important;
+  padding: 10px 6px;
+  align-items: center;
+}
+
+.section-ws-shell.is-sidebar-collapsed .sec-nav-group-title {
+  height: 1px;
+  padding: 0;
+  margin: 6px 4px;
+  background: var(--border);
+  overflow: hidden;
+  color: transparent;
+  width: 36px;
+}
+
+.section-ws-shell.is-sidebar-collapsed .section-ws-tabs .pill-btn {
+  justify-content: center;
+  padding: 8px 0;
+  width: 44px;
+}
+
+.section-ws-shell.is-sidebar-collapsed .section-ws-tabs .pill-btn .nav-lbl,
+.section-ws-shell.is-sidebar-collapsed .section-ws-tabs .pill-btn .badge {
+  display: none !important;
+}
+
+.section-ws-shell.is-sidebar-collapsed .section-ws-tabs .pill-btn .nav-ico {
+  font-size: 1.12rem;
+  width: auto;
+}
+
+/* Área de conteúdo da Área Exclusiva com mais respiro */
+#sectionWorkspaceBackdrop .section-ws-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 14px 18px;
+  gap: 12px;
+}
+
+/* Sub-abas internas (dentro de Seção CH-12.2, Capacitação, Admin & Sistema) mais elegantes */
+.sec-inner-tabs {
+  gap: 6px;
+  padding: 4px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.sec-inner-tab {
+  border-radius: 7px;
+  padding: 6px 11px;
+  font-size: 0.77rem;
+  font-weight: 700;
+  transition: all 0.14s ease;
+}
+
+/* Tabelas mais confortáveis de ler por horas */
+.sec-table-wrap {
+  border-radius: 10px;
+}
+
+.sec-table th, .data-table th {
+  padding: 8px 10px;
+  font-size: 0.73rem;
+  letter-spacing: 0.02em;
+}
+
+.sec-table td, .data-table td {
+  padding: 7px 10px;
+  font-size: 0.78rem;
+}
+
+.sec-table tbody tr:nth-child(even) td,
+.data-table tbody tr:nth-child(even) td {
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.sec-table tbody tr:hover td,
+.data-table tbody tr:hover td {
+  background: var(--accent-soft);
+}
+
+/* Responsivo: abaixo de 960px (celular/tablet), Sidebar volta a ser barra horizontal rolável limpa */
+@media (max-width: 960px) {
+  .section-ws-shell {
+    flex-direction: column;
+  }
+  .sec-sidebar-toggle {
+    display: none !important;
+  }
+  #sectionWorkspaceBackdrop .section-ws-tabs,
+  .section-ws-shell.is-sidebar-collapsed .section-ws-tabs {
+    width: 100% !important;
+    flex: 0 0 auto !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    padding: 7px 10px !important;
+    gap: 5px !important;
+    border-right: none !important;
+    border-bottom: 1px solid var(--border) !important;
+    align-items: center !important;
+  }
+  .sec-nav-group-title {
+    display: none !important;
+  }
+  #sectionWorkspaceBackdrop .section-ws-tabs .pill-btn,
+  .section-ws-shell.is-sidebar-collapsed .section-ws-tabs .pill-btn {
+    width: auto !important;
+    flex: 0 0 auto !important;
+    padding: 6px 10px !important;
+    justify-content: center !important;
+  }
+  .section-ws-shell.is-sidebar-collapsed .section-ws-tabs .pill-btn .nav-lbl {
+    display: inline !important;
+  }
+  #sectionWorkspaceBackdrop .section-ws-body {
+    padding: 10px 10px !important;
+  }
+}

@@ -600,7 +600,7 @@
       comando: 'Painel Comando',
       atendimento: 'Atendimento',
       historico: 'Histórico',
-      tarefas: 'Tarefas',
+      tarefas: 'Admin & Sistema',
       secao122: 'Seção CH-12.2',
       adestramento: 'Capacitação & SMM',
       usuarios: 'Usuários'
@@ -608,7 +608,7 @@
     const SMM_NAV_INNER_LABELS = {
       efetivo: 'Efetivo', sitrep: 'SITREP', inbox: 'Recebidos', consultas: 'Consultas', config: 'Segurança',
       smm: 'Efetivo SMM', papeletas: 'Capacitação', os: 'OS', modelos: 'Modelos',
-      geral: 'Geral', pastas: 'Pastas PC', regras: 'Regras', backup: 'Backup', audit: 'Audit & Storage',
+      geral: 'Pendências', pastas: 'Pastas PC', regras: 'Regras', backup: 'Backup', audit: 'Audit & Storage',
       executivo: 'Executivo', aprovacoes: 'Aprovações', produtividade: 'Produtividade', licoes: 'Lições',
       busca: 'Busca', stats: 'Estatísticas'
     };

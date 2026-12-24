@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="assets/css/smm-styles.css?v=39.0" />
+  <link rel="stylesheet" href="assets/css/smm-styles.css?v=39.1" />
 </head>
 <body>
 
@@ -2027,35 +2027,45 @@
     <div class="std-modal section-ws-modal">
       <div class="section-ws-head">
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <button id="btnToggleSecSidebar" type="button" class="btn btn-xs sec-sidebar-toggle" onclick="alternarSidebarSecaoSMM()" title="Recolher ou expandir o menu lateral para ganhar largura de tela">☰</button>
           <img class="crest-ch122-img crest-ws-head" alt="Brasão Seção de Previsão CH-12.2" />
-          <h3 style="margin:0;font-size:1.0rem;color:var(--accent);">Área Exclusiva da Seção CH-12.2 — Comparações &amp; Controle Permanente</h3>
+          <div>
+            <h3 style="margin:0;font-size:0.98rem;color:var(--accent);line-height:1.2;">Área Exclusiva — Seção CH-12.2</h3>
+            <div style="font-size:0.70rem;color:var(--text-muted);line-height:1.2;">Gestão Operacional, SGQ &amp; Controle Permanente</div>
+          </div>
           <span id="sectionWsSyncBadge" class="badge badge-success">☁️ Conectado</span>
         </div>
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
           <button id="btnSecNavBack" type="button" class="btn btn-xs btn-info" style="font-weight:800;opacity:0.45;" disabled onclick="navegarVoltarHistorico()" title="Voltar para a tela anterior (Alt + ←)">⬅️ Voltar</button>
-          <button class="btn btn-xs btn-info" onclick="abrirPainelAuditLogStorage()" title="Consultar Trilha de Auditoria Imutável (quem fez o quê) e Migração para Supabase Storage">📜 Audit &amp; Storage</button>
-          <button class="btn btn-xs btn-warn" onclick="abrirModalLixeiraSMM()" title="Itens excluídos recentemente — permite restaurar caso tenha apagado por engano">🗑️ Lixeira <span id="secTrashCountBadge" class="badge badge-muted">0</span></button>
-          <button class="btn btn-xs btn-info" onclick="carregarDadosSecaoNuvem(true)">🔄 Recarregar da Nuvem</button>
+          <button class="btn btn-xs btn-ghost" onclick="abrirPainelAuditLogStorage()" title="Consultar Trilha de Auditoria Imutável (quem fez o quê) e Migração para Supabase Storage">📜 Audit &amp; Storage</button>
+          <button class="btn btn-xs btn-ghost" onclick="abrirModalLixeiraSMM()" title="Itens excluídos recentemente — permite restaurar caso tenha apagado por engano">🗑️ Lixeira <span id="secTrashCountBadge" class="badge badge-muted">0</span></button>
+          <button class="btn btn-xs btn-ghost" onclick="carregarDadosSecaoNuvem(true)" title="Recarregar dados da nuvem">🔄 Sincronizar</button>
           <button class="btn btn-xs btn-success" onclick="minimizarAreaSecao()" title="Volta para a Área Comum mantendo sua sessão ativa sem precisar redigitar a senha">↩️ Área Comum</button>
-          <button class="btn btn-xs btn-danger" onclick="fecharAreaSecao()" title="Encerra a sessão e exige senha novamente">🔒 Bloquear / Sair</button>
+          <button class="btn btn-xs btn-danger" onclick="fecharAreaSecao()" title="Encerra a sessão e bloqueia a Área Exclusiva">🔒 Sair</button>
         </div>
       </div>
 
-      <div class="section-ws-tabs">
-        <button id="secTabArquivos" class="pill-btn active" title="Arquivos do Serviço" onclick="trocarSubAbaSecao('arquivos')">📂 Arquivos <span id="secFilesCountBadge" class="badge badge-info">0</span></button>
-        <button id="secTabAvisos" class="pill-btn" title="Comparação de Avisos de Mau Tempo" onclick="trocarSubAbaSecao('avisos')">⚠️ Avisos</button>
-        <button id="secTabMeteoro" class="pill-btn" title="Comparação de Meteoromarinha" onclick="trocarSubAbaSecao('meteoro')">🌊 Meteoro.</button>
-        <button id="secTabCnpa" class="pill-btn" title="Alertas CNPA" onclick="trocarSubAbaSecao('cnpa')">🚨 Alertas CNPA <span id="secCnpaCountBadge" class="badge badge-purple">0</span></button>
-        <button id="secTabAuditoria" class="pill-btn" title="Auditoria de Incorretos" onclick="trocarSubAbaSecao('auditoria')">🔎 Auditoria <span id="secAuditCountBadge" class="badge badge-danger">0</span></button>
-        <button id="secTabGraficos" class="pill-btn" title="Gráficos e Relatórios SGQ" onclick="trocarSubAbaSecao('graficos')">📊 Gráficos SGQ</button>
-        <button id="secTabComando" class="pill-btn" title="Painel Executivo do Comando" onclick="trocarSubAbaSecao('comando')">🎖️ Painel Comando <span id="secCmdAlertBadge" class="badge badge-warn" style="display:none;">0</span></button>
-        <button id="secTabAtendimento" class="pill-btn" title="Atendimento ao Cliente (Seção CH12.2)" onclick="trocarSubAbaSecao('atendimento')">📦 Atendimento</button>
-        <button id="secTabHistorico" class="pill-btn" title="Histórico Permanente" onclick="trocarSubAbaSecao('historico')">🗄️ Histórico</button>
-        <button id="secTabTarefas" class="pill-btn" title="Tarefas e Configurações da Seção" onclick="trocarSubAbaSecao('tarefas')">🧰 Tarefas</button>
-        <button id="secTabSecao122" class="pill-btn" style="border-color:rgba(16,185,129,0.55);font-weight:800;" title="Controle Exclusivo da Seção CH-12.2: Efetivo, SITREP 09:30, Ausências, Alertas IS, Fichas Recebidas, Cursos, Consultas e Segurança" onclick="trocarSubAbaSecao('secao122')">🏛️ Seção CH-12.2 <span id="sec122MainBadge" class="badge badge-danger" style="display:none;">0</span></button>
-        <button id="secTabAdestramento" class="pill-btn" title="Capacitação para Serviço, Efetivo SMM e Controle de OS" onclick="trocarSubAbaSecao('adestramento')">🎓 Capacitação &amp; SMM <span id="secAdestBadge" class="badge badge-warn" style="display:none;">0</span></button>
-        <button id="secTabUsuarios" class="pill-btn" style="border-color:rgba(56,189,248,0.55);font-weight:800;" title="Cadastrar, promover, trocar senha e excluir logins do sistema (Operadores e Supervisores)" onclick="trocarSubAbaSecao('usuarios')">👥 Usuários <span id="secUsersCountBadge" class="badge badge-info" style="display:none;">0</span></button>
-      </div>
+      <div id="secWsShell" class="section-ws-shell">
+      <nav class="section-ws-tabs" aria-label="Navegação da Área Exclusiva">
+        <div class="sec-nav-group-title">Operação &amp; SGQ</div>
+        <button id="secTabArquivos" class="pill-btn active" title="Arquivos do Serviço" onclick="trocarSubAbaSecao('arquivos')"><span class="nav-ico">📂</span><span class="nav-lbl">Arquivos</span><span id="secFilesCountBadge" class="badge badge-info">0</span></button>
+        <button id="secTabAvisos" class="pill-btn" title="Comparação de Avisos de Mau Tempo" onclick="trocarSubAbaSecao('avisos')"><span class="nav-ico">⚠️</span><span class="nav-lbl">Comparar Avisos</span></button>
+        <button id="secTabMeteoro" class="pill-btn" title="Comparação de Meteoromarinha" onclick="trocarSubAbaSecao('meteoro')"><span class="nav-ico">🌊</span><span class="nav-lbl">Meteoromarinha</span></button>
+        <button id="secTabCnpa" class="pill-btn" title="Alertas CNPA" onclick="trocarSubAbaSecao('cnpa')"><span class="nav-ico">🚨</span><span class="nav-lbl">Alertas CNPA</span><span id="secCnpaCountBadge" class="badge badge-purple">0</span></button>
+        <button id="secTabAuditoria" class="pill-btn" title="Auditoria de Incorretos" onclick="trocarSubAbaSecao('auditoria')"><span class="nav-ico">🔎</span><span class="nav-lbl">Auditoria SGQ</span><span id="secAuditCountBadge" class="badge badge-danger">0</span></button>
+        <button id="secTabGraficos" class="pill-btn" title="Gráficos e Relatórios SGQ" onclick="trocarSubAbaSecao('graficos')"><span class="nav-ico">📊</span><span class="nav-lbl">Gráficos SGQ</span></button>
+        <button id="secTabComando" class="pill-btn" title="Painel Executivo do Comando" onclick="trocarSubAbaSecao('comando')"><span class="nav-ico">🎖️</span><span class="nav-lbl">Painel Comando</span><span id="secCmdAlertBadge" class="badge badge-warn" style="display:none;">0</span></button>
+
+        <div class="sec-nav-group-title">Gestão CH-12.2</div>
+        <button id="secTabSecao122" class="pill-btn sec-nav-highlight-green" title="Controle Exclusivo da Seção CH-12.2: Efetivo, SITREP 09:30, Ausências, Alertas IS, Fichas Recebidas, Cursos, Consultas e Segurança" onclick="trocarSubAbaSecao('secao122')"><span class="nav-ico">🏛️</span><span class="nav-lbl">Seção CH-12.2</span><span id="sec122MainBadge" class="badge badge-danger" style="display:none;">0</span></button>
+        <button id="secTabAdestramento" class="pill-btn" title="Capacitação para Serviço, Efetivo SMM e Controle de OS" onclick="trocarSubAbaSecao('adestramento')"><span class="nav-ico">🎓</span><span class="nav-lbl">Capacitação &amp; SMM</span><span id="secAdestBadge" class="badge badge-warn" style="display:none;">0</span></button>
+        <button id="secTabAtendimento" class="pill-btn" title="Atendimento ao Cliente (Seção CH12.2)" onclick="trocarSubAbaSecao('atendimento')"><span class="nav-ico">📦</span><span class="nav-lbl">Atendimento</span></button>
+
+        <div class="sec-nav-group-title">Administração</div>
+        <button id="secTabUsuarios" class="pill-btn sec-nav-highlight-blue" title="Cadastrar, promover, trocar senha e excluir logins do sistema (Operadores e Supervisores)" onclick="trocarSubAbaSecao('usuarios')"><span class="nav-ico">👥</span><span class="nav-lbl">Usuários</span><span id="secUsersCountBadge" class="badge badge-info" style="display:none;">0</span></button>
+        <button id="secTabTarefas" class="pill-btn" title="Administração do Sistema: Pendências da Seção, Pastas do PC, Regras, Backup, Storage e Audit Log" onclick="trocarSubAbaSecao('tarefas')"><span class="nav-ico">⚙️</span><span class="nav-lbl">Admin &amp; Sistema</span></button>
+        <button id="secTabHistorico" class="pill-btn" title="Histórico Permanente de Rodadas" onclick="trocarSubAbaSecao('historico')"><span class="nav-ico">🗄️</span><span class="nav-lbl">Histórico</span></button>
+      </nav>
 
       <div class="section-ws-body">
         <!-- SUB-ABA 1: ARQUIVOS DO SERVIÇO -->
@@ -2517,10 +2527,10 @@
           </div>
         </div>
 
-        <!-- SUB-ABA 5: TAREFAS FUTURAS, HISTÓRICO DE REGRAS & BACKUP EM NUVEM -->
+        <!-- SUB-ABA 5: ADMINISTRAÇÃO & SISTEMA (PENDÊNCIAS, PASTAS PC, REGRAS, BACKUP & AUDIT LOG) -->
         <div id="secSubTarefas" class="section-subview">
           <div class="sec-inner-tabs" id="secTarefasInnerTabs">
-            <button type="button" class="sec-inner-tab active" data-tpanel="geral" onclick="trocarSubPainelTarefas('geral')">🧰 Tarefas &amp; PIN</button>
+            <button type="button" class="sec-inner-tab active" data-tpanel="geral" onclick="trocarSubPainelTarefas('geral')">📌 Pendências da Seção</button>
             <button type="button" class="sec-inner-tab" data-tpanel="pastas" onclick="trocarSubPainelTarefas('pastas')">🖥️ Pastas do PC <span id="secPcFoldersTabBadge" class="badge badge-muted" style="display:none;">0</span></button>
             <button type="button" class="sec-inner-tab" data-tpanel="regras" onclick="trocarSubPainelTarefas('regras')">📜 Histórico de Regras</button>
             <button type="button" class="sec-inner-tab" data-tpanel="backup" onclick="trocarSubPainelTarefas('backup')">☁️ Backup &amp; Snapshots</button>
@@ -2529,25 +2539,28 @@
           <input id="pcFolderFallbackInput" type="file" webkitdirectory multiple style="display:none" onchange="importarPastaFallbackSlot(this)" />
 
           <div id="secTarefasPanelGeral" class="sec-inner-panel active">
-            <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:12px;align-items:start;">
-              <div style="background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:10px;">
-                <strong style="font-size:0.84rem;color:var(--accent);">🧰 Tarefas, Scripts &amp; Atalhos Futuros da Seção</strong>
-                <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:6px;margin:8px 0;">
-                  <input id="secNewTaskTitle" class="inline-input" type="text" placeholder="Título (ex.: Relatório mensal SGQ)" />
-                  <input id="secNewTaskUrl" class="inline-input" type="text" placeholder="Link / Nota (opcional)" />
+            <div style="display:grid;grid-template-columns:1.55fr 1fr;gap:14px;align-items:start;">
+              <div class="gov-card" style="display:flex;flex-direction:column;gap:8px;">
+                <strong style="font-size:0.88rem;color:var(--accent);">📌 Pendências, Lembretes &amp; Atalhos da Seção</strong>
+                <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:6px;">
+                  <input id="secNewTaskTitle" class="inline-input" type="text" placeholder="Título (ex.: Fechar relatório mensal SGQ)" />
+                  <input id="secNewTaskUrl" class="inline-input" type="text" placeholder="Link / Referência (opcional)" />
                   <button class="btn btn-xs btn-primary" onclick="adicionarTarefaSecao()">➕ Adicionar</button>
                 </div>
-                <textarea id="secNewTaskDesc" class="notes-compact" rows="2" placeholder="Descrição ou passos rápidos dessa tarefa da seção..." style="margin-bottom:8px;"></textarea>
+                <textarea id="secNewTaskDesc" class="notes-compact" rows="2" placeholder="Descrição ou passos rápidos dessa pendência da seção..."></textarea>
                 <div id="secTasksGrid" class="sec-task-grid"></div>
               </div>
 
-              <div style="background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:10px;">
-                <strong style="font-size:0.84rem;color:var(--accent);">🔑 Segurança — Alterar PIN da Área da Seção</strong>
-                <p style="font-size:0.74rem;color:var(--text-muted);margin:6px 0 10px;">O PIN é validado localmente via hash SHA-256 e sincronizado na sala exclusiva da seção.</p>
-                <div class="field" style="margin-bottom:7px;"><label for="secPinOld">Código / PIN Atual</label><input id="secPinOld" type="password" inputmode="text" /></div>
-                <div class="field" style="margin-bottom:7px;"><label for="secPinNew">Novo Código / PIN (mín. 4 caracteres)</label><input id="secPinNew" type="password" inputmode="text" /></div>
-                <div class="field" style="margin-bottom:9px;"><label for="secPinConf">Confirmar Novo Código / PIN</label><input id="secPinConf" type="password" inputmode="text" /></div>
-                <button class="btn btn-sm btn-primary" onclick="alterarPinAreaSecao()">💾 Atualizar PIN da Seção</button>
+              <div class="gov-card" style="display:flex;flex-direction:column;gap:10px;border-color:rgba(16,185,129,0.40);background:linear-gradient(145deg,rgba(16,185,129,0.08),rgba(15,23,42,0.22));">
+                <strong style="font-size:0.88rem;color:#34d399;">🛡️ Controle de Acesso Moderno (Supabase Auth)</strong>
+                <p style="font-size:0.78rem;color:var(--text-muted);margin:0;line-height:1.5;">
+                  O antigo PIN único da seção foi <b>aposentado</b>. Agora o acesso à Área Exclusiva é protegido individualmente por <b>e-mail + senha real</b> e regras de banco (RLS) exclusivas para contas <b>Supervisor</b>.
+                </p>
+                <div style="display:flex;flex-direction:column;gap:7px;">
+                  <button type="button" class="btn btn-sm btn-primary" style="justify-content:flex-start;" onclick="trocarSubAbaSecao('usuarios')">👥 Gerenciar Usuários, Perfis e Senhas</button>
+                  <button type="button" class="btn btn-sm btn-info" style="justify-content:flex-start;" onclick="trocarSubPainelTarefas('audit')">📜 Abrir Trilha de Auditoria &amp; Storage</button>
+                  <button type="button" class="btn btn-sm" style="justify-content:flex-start;" onclick="trocarSubPainelTarefas('backup')">☁️ Backup &amp; Snapshots na Nuvem</button>
+                </div>
               </div>
             </div>
           </div>
@@ -2681,6 +2694,7 @@
           <div id="secUsersSetupBox" style="display:none;margin-bottom:12px;"></div>
           <div id="secUsersWorkspace"></div>
         </div>
+      </div>
       </div>
     </div>
   </div>
@@ -3134,12 +3148,12 @@
   <!-- =========================================================================
        MOTOR JAVASCRIPT COMPLETO
        ========================================================================= -->
-  <script src="assets/js/00-assets-b64.js?v=39.0"></script>
-  <script src="assets/js/01-core-operacao.js?v=39.0"></script>
-  <script src="assets/js/02-sync-chat-secao.js?v=39.0"></script>
-  <script src="assets/js/03-auditoria-sgq-comando.js?v=39.0"></script>
-  <script src="assets/js/04-secao122-sitrep.js?v=39.0"></script>
-  <script src="assets/js/05-usuarios-nav.js?v=39.0"></script>
-  <script src="assets/js/06-pwa-storage-audit.js?v=39.0"></script>
+  <script src="assets/js/00-assets-b64.js?v=39.1"></script>
+  <script src="assets/js/01-core-operacao.js?v=39.1"></script>
+  <script src="assets/js/02-sync-chat-secao.js?v=39.1"></script>
+  <script src="assets/js/03-auditoria-sgq-comando.js?v=39.1"></script>
+  <script src="assets/js/04-secao122-sitrep.js?v=39.1"></script>
+  <script src="assets/js/05-usuarios-nav.js?v=39.1"></script>
+  <script src="assets/js/06-pwa-storage-audit.js?v=39.1"></script>
 </body>
 </html>

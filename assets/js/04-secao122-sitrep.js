@@ -5895,7 +5895,7 @@ function baixarJson(){
             <strong style="font-size:0.96rem;color:#fff;">Escolha a sua opção:</strong>
             <button type="button" class="adest-pub-btn" style="background:linear-gradient(135deg,#047857,#0f766e);color:#fff;padding:16px 14px;text-align:left;display:flex;flex-direction:column;gap:4px;" onclick="portalPubState.mode='FICHA_122';renderizarPortalGeralPublico()">
               <span style="font-size:1.02rem;">🏛️ Sou da Seção CH-12.2 → Ficha Individual</span>
-              <span style="font-size:0.78rem;font-weight:500;color:#d1fae5;">Controle de Busca, NIP, Endereço/Mapa, Carreira/IS, Férias por etapas, Cursos e Anexos.</span>
+              <span style="font-size:0.78rem;font-weight:500;color:#d1fae5;">Controle de Busca, NIP, Endereço/CEP, Carreira/IS, Férias por etapas, Cursos e Anexos.</span>
             </button>
             <button type="button" class="adest-pub-btn" style="background:linear-gradient(135deg,#0369a1,#1d4ed8);color:#fff;padding:16px 14px;text-align:left;display:flex;flex-direction:column;gap:4px;" onclick="portalPubState.mode='CAPACITACAO';renderizarPortalGeralPublico()">
               <span style="font-size:1.02rem;">🎓 Estou em Capacitação para o Serviço (SMM)</span>

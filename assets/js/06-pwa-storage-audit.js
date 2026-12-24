@@ -724,7 +724,37 @@ function renderizarPainelAuditStorage() {
     </div>`;
 }
 
-// Inicialização da Fase 1 + Boot principal do Sistema SMM
+// -----------------------------------------------------------------------------
+// 5) SIDEBAR RECOLHÍVEL DA ÁREA EXCLUSIVA (CONFORTO VISUAL v39.1)
+// -----------------------------------------------------------------------------
+const SMM_SIDEBAR_COLLAPSED_KEY = 'smm_sec_sidebar_collapsed_v1';
+
+function aplicarEstadoSidebarSecaoSMM(collapsed) {
+  const shell = document.getElementById('secWsShell');
+  const btn = document.getElementById('btnToggleSecSidebar');
+  if (shell) shell.classList.toggle('is-sidebar-collapsed', Boolean(collapsed));
+  if (btn) {
+    btn.title = collapsed ? 'Expandir menu lateral' : 'Recolher menu lateral para ganhar largura';
+    btn.textContent = collapsed ? '☰' : '✕';
+  }
+}
+
+function alternarSidebarSecaoSMM() {
+  const shell = document.getElementById('secWsShell');
+  const next = !shell?.classList.contains('is-sidebar-collapsed');
+  aplicarEstadoSidebarSecaoSMM(next);
+  try { localStorage.setItem(SMM_SIDEBAR_COLLAPSED_KEY, next ? '1' : '0'); } catch (e) {}
+}
+
+function restaurarEstadoSidebarSecaoSMM() {
+  try {
+    const saved = localStorage.getItem(SMM_SIDEBAR_COLLAPSED_KEY);
+    if (saved === '1') aplicarEstadoSidebarSecaoSMM(true);
+  } catch (e) {}
+}
+
+// Inicialização da Fase 1 + UI v39.1 + Boot principal do Sistema SMM
+restaurarEstadoSidebarSecaoSMM();
 instalarHooksAuditLogSMM();
 iniciarPwaSMM();
 iniciarAplicacao();
