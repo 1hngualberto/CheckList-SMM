@@ -1,0 +1,813 @@
+// =============================================================================
+// MÓDULO 36 (v40.0 — FASE 2):
+// 1. MOTOR DE IA GOOGLE GEMINI (modelo atual: gemini-helium via Interactions API)
+//    - Híbrido: tenta Edge Function smm-ai-meteo e usa fallback direto seguro
+//      com chave salva em sectionData.aiCfg (sala smm-chm-secao com RLS Supervisor)
+//    - Copiloto na Auditoria SGQ (✨ por linha e ✨ em lote — rascunho editável)
+//    - Visão Multimodal Gemini p/ PDFs/Imagens escaneados em 🔎 Ler e Corrigir
+//    - ✨ Resumo Executivo IA no Painel Comando e na Passagem de Serviço
+// 2. ALERTAS PREDITIVOS DE SERVIÇO
+//    - Aviso de Mau Tempo prestes a expirar (padrão ≤ 2h) sem renovação/cancelamento
+//    - Divergência METAR/SPECI (SBRJ/SBGL) vs Alerta CNPA ativo (vento/TS/visib.)
+// =============================================================================
+
+const SMM_GEMINI_MODEL = 'gemini-helium';
+const SMM_GEMINI_INTERACTIONS_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
+const SMM_PRED_CFG_KEY = 'smm_predictive_thresholds_v1';
+const SMM_PRED_ACK_KEY = 'smm_predictive_alert_ack_v1';
+
+let smmAiEdgeUnavailable = false;
+let smmAiBatchBusy = false;
+let smmAiModalContext = { mode: '', text: '' };
+let smmPredTimerId = null;
+
+// -----------------------------------------------------------------------------
+// 1) GESTÃO DA CHAVE GOOGLE GEMINI (EXCLUSIVA SUPERVISOR — ZERO localStorage)
+// -----------------------------------------------------------------------------
+function obterChaveGeminiSecao() {
+  return String(typeof sectionData !== 'undefined' ? (sectionData?.aiCfg?.geminiApiKey || '') : '').trim();
+}
+
+function iaGeminiDisponivelSMM() {
+  return Boolean(obterChaveGeminiSecao() || (!smmAiEdgeUnavailable && smmAuthSession?.access_token));
+}
+
+function atualizarStatusUiGeminiSMM() {
+  const key = obterChaveGeminiSecao();
+  const bdg = document.getElementById('secGeminiStatusBadge');
+  if (bdg) {
+    if (key) {
+      bdg.className = 'badge badge-success';
+      bdg.textContent = `🟢 Conectada (${SMM_GEMINI_MODEL})`;
+    } else {
+      bdg.className = 'badge badge-warn';
+      bdg.textContent = '⚪ Aguardando chave';
+    }
+  }
+  const inp = document.getElementById('secGeminiApiKeyInput');
+  if (inp && key && !inp.value) {
+    inp.placeholder = `Chave salva na nuvem (${key.slice(0, 6)}••••${key.slice(-4)}) — cole nova para substituir`;
+  }
+}
+
+async function salvarChaveGeminiSecao() {
+  if (!smmAuthSession?.isSupervisor || !sectionUnlocked) {
+    mostrarToast('🔒 Somente Supervisores da Seção CH-12.2 podem configurar a chave da IA.');
+    return;
+  }
+  const inp = document.getElementById('secGeminiApiKeyInput');
+  const raw = String(inp?.value || '').trim();
+  if (!raw) {
+    mostrarToast('⚠️ Cole a chave da API Google AI Studio (começa com AIza...) antes de salvar.');
+    inp?.focus();
+    return;
+  }
+  if (raw.length < 20) {
+    mostrarToast('⚠️ A chave informada parece curta demais. Verifique se copiou por completo do Google AI Studio.');
+    inp?.focus();
+    return;
+  }
+  sectionData.aiCfg = {
+    ...(sectionData.aiCfg || {}),
+    geminiApiKey: raw,
+    model: SMM_GEMINI_MODEL,
+    updatedBy: smmAuthSession.email || 'supervisor',
+    updatedAt: new Date().toISOString()
+  };
+  if (inp) inp.value = '';
+  const ok = await salvarDadosSecaoNuvem();
+  atualizarStatusUiGeminiSMM();
+  if (typeof registrarAuditLogSMM === 'function') {
+    registrarAuditLogSMM('IA_GEMINI', 'CONFIG_API_KEY', SMM_GEMINI_MODEL, 'Chave da API Google Gemini atualizada na sala restrita de Supervisores');
+  }
+  mostrarToast(ok
+    ? `✅ Chave Google Gemini (${SMM_GEMINI_MODEL}) salva com segurança na área de Supervisores! Clique em "🧪 Testar IA".`
+    : '⚠️ Chave salva na sessão, mas houve erro ao sincronizar com o Supabase.');
+}
+
+async function removerChaveGeminiSecao() {
+  if (!smmAuthSession?.isSupervisor || !sectionUnlocked) return;
+  abrirConfirmacao(
+    '🗑️ Remover Chave Google Gemini',
+    'Deseja apagar a chave da API Google Gemini salva na Seção CH-12.2?',
+    async () => {
+      sectionData.aiCfg = {};
+      await salvarDadosSecaoNuvem();
+      const inp = document.getElementById('secGeminiApiKeyInput');
+      if (inp) { inp.value = ''; inp.placeholder = 'Cole aqui sua chave gratuita do Google AI Studio (AIza...)'; }
+      atualizarStatusUiGeminiSMM();
+      mostrarToast('🗑️ Chave Google Gemini removida.');
+    },
+    'Remover Chave',
+    true
+  );
+}
+
+// -----------------------------------------------------------------------------
+// 2) CLIENTE INTERACTIONS API (gemini-helium — REST + FALLBACK EDGE FUNCTION)
+// -----------------------------------------------------------------------------
+function extrairTextoInteracaoGemini(respObj) {
+  if (!respObj || typeof respObj !== 'object') return '';
+  if (typeof respObj.output_text === 'string' && respObj.output_text.trim()) {
+    return respObj.output_text.trim();
+  }
+  const steps = Array.isArray(respObj.steps) ? respObj.steps : [];
+  for (let i = steps.length - 1; i >= 0; i--) {
+    const st = steps[i];
+    if (st && st.type === 'model_output' && Array.isArray(st.content)) {
+      const txt = st.content
+        .filter(c => c && c.type === 'text' && typeof c.text === 'string')
+        .map(c => c.text)
+        .join('')
+        .trim();
+      if (txt) return txt;
+    }
+  }
+  return '';
+}
+
+function extrairJsonSeguroGemini(txt) {
+  if (!txt) return null;
+  const clean = String(txt).replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+  try {
+    return JSON.parse(clean);
+  } catch (e) {
+    const m = clean.match(/\{[\s\S]*\}/);
+    if (m) {
+      try { return JSON.parse(m[0]); } catch (e2) {}
+    }
+    return null;
+  }
+}
+
+function bytesParaBase64SeguroIA(bytes) {
+  const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  let bin = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < u8.length; i += chunk) {
+    bin += String.fromCharCode.apply(null, u8.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}
+
+async function executarInteracaoGeminiSMM({ action = 'geral', systemInstruction = '', input = '', jsonSchema = null, supervisorOnly = true } = {}) {
+  if (supervisorOnly && (!smmAuthSession?.access_token || !smmAuthSession?.isSupervisor)) {
+    return { ok: false, error: 'Esta função de IA é exclusiva para Supervisores autenticados da Seção CH-12.2.' };
+  }
+  await (typeof renovarTokenSupabaseAuthSePreciso === 'function' ? renovarTokenSupabaseAuthSePreciso() : Promise.resolve());
+
+  // 1) Tenta Edge Function smm-ai-meteo (se configurada no Supabase — funciona inclusive para Operadores na Passagem)
+  if (!smmAiEdgeUnavailable && cloudSyncCfg?.url && cloudSyncCfg?.anonKey && smmAuthSession?.access_token) {
+    try {
+      const rFn = await fetch(`${cloudSyncCfg.url.replace(/\/+$/, '')}/functions/v1/smm-ai-meteo`, {
+        method: 'POST',
+        headers: {
+          'apikey': cloudSyncCfg.anonKey,
+          'Authorization': `Bearer ${smmAuthSession.access_token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          action,
+          system_instruction: systemInstruction,
+          input,
+          json_schema: jsonSchema
+        })
+      });
+      if (rFn.status === 404) {
+        smmAiEdgeUnavailable = true;
+      } else {
+        const jFn = await rFn.json().catch(() => ({}));
+        if (rFn.ok && jFn?.ok) {
+          return {
+            ok: true,
+            via: 'edge_function',
+            model: jFn.model || SMM_GEMINI_MODEL,
+            text: jFn.text || '',
+            json: jFn.json || (jsonSchema ? extrairJsonSeguroGemini(jFn.text) : null)
+          };
+        }
+        // Se a Edge Function respondeu erro explícito diferente de falta de chave, tenta fallback se tiver chave local
+        if (!obterChaveGeminiSecao()) {
+          return { ok: false, error: jFn?.error || `Edge Function smm-ai-meteo retornou HTTP ${rFn.status}` };
+        }
+      }
+    } catch (e) {
+      smmAiEdgeUnavailable = true;
+    }
+  }
+
+  // 2) Fallback direto via Interactions API (10 segundos p/ começar: basta colar a chave gratuita em Admin & Sistema)
+  const apiKey = obterChaveGeminiSecao();
+  if (!apiKey) {
+    return {
+      ok: false,
+      needsKey: true,
+      error: 'Chave Google Gemini não configurada ainda. Cole sua chave gratuita do Google AI Studio em ⚙️ Admin & Sistema → 🤖 Inteligência Artificial Google Gemini.'
+    };
+  }
+
+  const payload = {
+    model: SMM_GEMINI_MODEL,
+    store: false,
+    input
+  };
+  if (systemInstruction) payload.system_instruction = systemInstruction;
+  if (jsonSchema && typeof jsonSchema === 'object') {
+    payload.response_format = {
+      type: 'text',
+      mime_type: 'application/json',
+      schema: jsonSchema
+    };
+  }
+
+  try {
+    const r = await fetch(SMM_GEMINI_INTERACTIONS_URL, {
+      method: 'POST',
+      headers: {
+        'x-goog-api-key': apiKey,
+        'Content-Type': 'application/json',
+        'Api-Revision': '2026-05-20'
+      },
+      body: JSON.stringify(payload)
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      return { ok: false, error: j?.error?.message || `Gemini API retornou HTTP ${r.status}` };
+    }
+    const text = extrairTextoInteracaoGemini(j);
+    return {
+      ok: true,
+      via: 'direct_interactions',
+      model: SMM_GEMINI_MODEL,
+      text,
+      json: jsonSchema ? extrairJsonSeguroGemini(text) : null
+    };
+  } catch (e) {
+    return { ok: false, error: `Falha de conexão com a API Google Gemini: ${e?.message || e}` };
+  }
+}
+
+function orientarConfiguracaoGeminiSMM(errMsg = '') {
+  mostrarToast(`🤖 ${errMsg || 'Configure sua chave gratuita do Google Gemini em ⚙️ Admin & Sistema.'}`);
+  if (smmAuthSession?.isSupervisor && sectionUnlocked) {
+    if (!document.getElementById('sectionWorkspaceBackdrop')?.classList.contains('open')) {
+      abrirWorkspaceSecao();
+    }
+    trocarSubAbaSecao('tarefas');
+    trocarSubPainelTarefas('geral');
+    setTimeout(() => document.getElementById('secGeminiApiKeyInput')?.focus(), 180);
+  }
+}
+
+async function testarConexaoGeminiSMM() {
+  const btn = document.getElementById('btnTestGeminiSMM');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Testando...'; }
+  try {
+    const res = await executarInteracaoGeminiSMM({
+      action: 'ping_ai',
+      systemInstruction: 'Você é o assistente técnico do Serviço Meteorológico Marinho (SMM / CHM). Seja ultraconciso.',
+      input: 'Responda exatamente: OK CH-12.2 — IA Gemini operacional.',
+      supervisorOnly: true
+    });
+    if (res.ok) {
+      mostrarToast(`✅ Conexão IA OK (${res.model} via ${res.via === 'edge_function' ? 'Edge Function' : 'Interactions API'}): ${res.text.slice(0, 80)}`);
+    } else {
+      mostrarToast(`⚠️ Falha no teste IA: ${res.error}`);
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '🧪 Testar IA'; }
+  }
+}
+
+// -----------------------------------------------------------------------------
+// 3) COPILOTO IA NA AUDITORIA SGQ (✨ POR LINHA E ✨ EM LOTE — RASCUNHO EDITÁVEL)
+// -----------------------------------------------------------------------------
+const SMM_AUDIT_IA_SCHEMA = {
+  type: 'object',
+  properties: {
+    classificacao_sugerida: {
+      type: 'string',
+      enum: ['CORRETO', 'ACEITÁVEL', 'NÃO OBSERVADO', 'INCORRETO'],
+      description: 'Veredito técnico sugerido para reclassificação SGQ.'
+    },
+    justificativa_tecnica: {
+      type: 'string',
+      description: 'Justificativa técnica objetiva em português (padrão CHM/SGQ, 1 a 2 frases curtas, máx. 180 caracteres).'
+    },
+    evidencia_recomendada: {
+      type: 'string',
+      description: 'Fonte comprobatória sugerida (ex.: Passagem ASCAT, Carta Sinótica 12Z, Boia PNBOIA, Boia SiMCosta, Navio MB / SHIP, Imagem GOES-19, METAR / SPECI).'
+    }
+  },
+  required: ['classificacao_sugerida', 'justificativa_tecnica', 'evidencia_recomendada']
+};
+
+async function gerarSugestaoItemAuditoriaIA(it) {
+  const sys = 'Você é meteorologista auditor sênior do Centro de Hidrografia da Marinha (CHM / Seção CH-12.2 / METAREA V). '
+    + 'Analise itens marcados automaticamente como INCORRETO na verificação SGQ de Avisos de Mau Tempo (IAAMT) ou Meteoromarinha. '
+    + 'Seja tecnicamente rigoroso e conservador: só sugira CORRETO ou ACEITÁVEL quando o diagnóstico indicar limitação observacional clara '
+    + '(ex.: boia costeira não representativa de área oceânica, apenas METAR em terra, sem dado in situ, ou divergência limítrofe passível de conferência em ASCAT/carta); '
+    + 'caso a divergência seja clara em dado marinho representativo, mantenha INCORRETO ou sugira NÃO OBSERVADO se não houver observação válida. '
+    + 'Responda exclusivamente no JSON solicitado em português técnico naval conciso.';
+
+  const prompt = `Item de Auditoria SGQ (${it.modulo || 'AVISOS'}):
+- Referência/Aviso: ${it.modulo === 'AVISOS' ? (it.numAviso || 'S/N') : `${it.dataBR || it.data} ${it.prazo || ''}`}
+- Área METAREA V: ${it.area || '—'}
+- Tipo / Parâmetro: ${it.modulo === 'AVISOS' ? (it.tipo || '—') : (it.parametro || '—')}
+- Vigência: ${it.vigencia || it.dataBR || '—'}
+- Previsto: ${it.previsto || '—'}
+- Observado: ${it.observado || '—'}
+- Desvio: ${it.desvio || '—'}
+- Fonte observacional atual: ${it.fonte || '—'}
+- Diagnóstico automático: ${it.diagnostico || '—'}
+
+Gere o rascunho técnico de auditoria para conferência do Revisor da Seção CH-12.2.`;
+
+  return executarInteracaoGeminiSMM({
+    action: 'sugerir_auditoria',
+    systemInstruction: sys,
+    input: prompt,
+    jsonSchema: SMM_AUDIT_IA_SCHEMA,
+    supervisorOnly: true
+  });
+}
+
+async function sugerirLinhaAuditoriaComIA(itemId) {
+  const revAuth = typeof obterRevisorAutenticadoCH122 === 'function' ? obterRevisorAutenticadoCH122() : { autorizado: false, motivo: 'Acesso restrito.' };
+  if (!revAuth.autorizado) {
+    mostrarToast(`🔒 ${revAuth.motivo}`);
+    return;
+  }
+  const it = (sectionData?.auditoriaIncorretos || []).find(x => x.id === itemId);
+  if (!it) return;
+
+  if (!auditReviewerSession?.ativo && typeof iniciarSessaoRevisaoAuditoria === 'function') {
+    iniciarSessaoRevisaoAuditoria();
+  }
+
+  const btn = document.getElementById(`aud_ai_btn_${itemId}`);
+  if (btn) { btn.disabled = true; btn.textContent = '⏳'; }
+  try {
+    const res = await gerarSugestaoItemAuditoriaIA(it);
+    if (!res.ok) {
+      if (res.needsKey) orientarConfiguracaoGeminiSMM(res.error);
+      else mostrarToast(`⚠️ IA Auditoria: ${res.error}`);
+      return;
+    }
+    const obj = res.json;
+    if (!obj || !obj.classificacao_sugerida) {
+      mostrarToast('⚠️ A IA retornou formato inesperado. Tente novamente.');
+      return;
+    }
+    const clsEl = document.getElementById(`aud_cls_${itemId}`);
+    const jusEl = document.getElementById(`aud_jus_${itemId}`);
+    const eviEl = document.getElementById(`aud_evi_${itemId}`);
+    if (clsEl) clsEl.value = obj.classificacao_sugerida;
+    if (jusEl) jusEl.value = String(obj.justificativa_tecnica || '').slice(0, 260);
+    if (eviEl) eviEl.value = String(obj.evidencia_recomendada || '').slice(0, 120);
+    if (typeof registrarRascunhoAuditoria === 'function') registrarRascunhoAuditoria(itemId);
+    if (typeof registrarAuditLogSMM === 'function') {
+      registrarAuditLogSMM('IA_GEMINI', 'SUGERIR_AUDITORIA', String(it.numAviso || it.data || itemId), `Sugestão IA (${obj.classificacao_sugerida}) gerada para revisão de ${revAuth.nome}`);
+    }
+    mostrarToast(`✨ Sugestão IA preenchida (${obj.classificacao_sugerida}) — confira os campos e clique em 💾 para aplicar!`);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '✨'; }
+  }
+}
+
+async function sugerirLoteAuditoriaComIA() {
+  if (smmAiBatchBusy) return;
+  const revAuth = typeof obterRevisorAutenticadoCH122 === 'function' ? obterRevisorAutenticadoCH122() : { autorizado: false, motivo: 'Acesso restrito.' };
+  if (!revAuth.autorizado) {
+    mostrarToast(`🔒 ${revAuth.motivo}`);
+    return;
+  }
+  if (!auditReviewerSession?.ativo && typeof iniciarSessaoRevisaoAuditoria === 'function') {
+    iniciarSessaoRevisaoAuditoria();
+  }
+
+  // Coleta até 6 linhas pendentes atualmente visíveis na tabela de Auditoria
+  const rows = Array.from(document.querySelectorAll('#secAuditTableBody tr[id^="aud_row_"]'));
+  const targetIds = [];
+  for (const tr of rows) {
+    const id = tr.id.replace('aud_row_', '');
+    const it = (sectionData?.auditoriaIncorretos || []).find(x => x.id === id);
+    if (!it) continue;
+    const isRev = String(it.statusAtual || '').startsWith('REVISADO');
+    const jaTemRasc = Boolean(auditReviewerSession?.drafts?.[id]?.cls);
+    if (!isRev && !jaTemRasc) targetIds.push(id);
+    if (targetIds.length >= 6) break;
+  }
+  if (!targetIds.length) {
+    mostrarToast('ℹ️ Nenhuma linha pendente sem rascunho visível neste filtro.');
+    return;
+  }
+
+  smmAiBatchBusy = true;
+  mostrarToast(`✨ Gerando sugestões técnicas com IA Gemini para ${targetIds.length} linha(s) pendente(s)...`);
+  let okCount = 0;
+  try {
+    for (let i = 0; i < targetIds.length; i++) {
+      const id = targetIds[i];
+      const it = (sectionData?.auditoriaIncorretos || []).find(x => x.id === id);
+      if (!it) continue;
+      const res = await gerarSugestaoItemAuditoriaIA(it);
+      if (!res.ok) {
+        if (res.needsKey) { orientarConfiguracaoGeminiSMM(res.error); break; }
+        mostrarToast(`⚠️ Lote IA interrompido (${okCount} preenchida(s)): ${res.error}`);
+        break;
+      }
+      const obj = res.json;
+      if (obj?.classificacao_sugerida) {
+        const clsEl = document.getElementById(`aud_cls_${id}`);
+        const jusEl = document.getElementById(`aud_jus_${id}`);
+        const eviEl = document.getElementById(`aud_evi_${id}`);
+        if (clsEl) clsEl.value = obj.classificacao_sugerida;
+        if (jusEl) jusEl.value = String(obj.justificativa_tecnica || '').slice(0, 260);
+        if (eviEl) eviEl.value = String(obj.evidencia_recomendada || '').slice(0, 120);
+        if (typeof registrarRascunhoAuditoria === 'function') registrarRascunhoAuditoria(id);
+        okCount++;
+      }
+    }
+    if (okCount > 0) {
+      mostrarToast(`✨ ${okCount} rascunho(s) sugerido(s) pela IA Gemini! Revise cada linha e clique em "✅ Aplicar".`);
+    }
+  } finally {
+    smmAiBatchBusy = false;
+  }
+}
+
+// -----------------------------------------------------------------------------
+// 4) VISÃO MULTIMODAL GEMINI PARA PDFs/IMAGENS ESCANEADOS EM "🔎 LER E CORRIGIR"
+// -----------------------------------------------------------------------------
+const SMM_OCR_AVISO_SCHEMA = {
+  type: 'object',
+  properties: {
+    eh_modelo_em_branco: { type: 'boolean' },
+    numero_aviso: { type: 'string', description: 'Apenas o número inteiro do aviso (ex.: 865), vazio se S/N ou modelo.' },
+    ano_aviso: { type: 'string', description: 'Ano com 4 dígitos (ex.: 2026 ou 2027).' },
+    data_referencia_iso: { type: 'string', description: 'Data de emissão/início no formato YYYY-MM-DD, se visível.' },
+    tipo_fenomeno: { type: 'string', description: 'Tipo oficial do aviso (VENTO FORTE, VENTO MUITO FORTE, MAR GROSSO, MAR MUITO GROSSO, RESSACA, NEVOEIRO, TEMPESTADE, CANCELAMENTO).' },
+    areas_metarea_v: { type: 'array', items: { type: 'string' }, description: 'Áreas METAREA V citadas (ALFA, BRAVO, CHARLIE, DELTA, ECHO, FOXTROT, GOLF, HOTEL, SUL OCEANICA, NORTE OCEANICA).' },
+    texto_transcrito: { type: 'string', description: 'Transcrição limpa do texto principal do Aviso de Mau Tempo.' }
+  },
+  required: ['eh_modelo_em_branco', 'numero_aviso', 'ano_aviso', 'tipo_fenomeno', 'areas_metarea_v', 'texto_transcrito']
+};
+
+async function extrairAvisoEscaneadoComGemini(bytes, mimeType = 'application/pdf', fileName = 'aviso.pdf') {
+  if (!bytes || !bytes.length) return { ok: false, error: 'Arquivo vazio.' };
+  const isPdf = String(mimeType || '').includes('pdf') || /\.pdf$/i.test(fileName);
+  const mime = isPdf ? 'application/pdf' : (String(mimeType || '').startsWith('image/') ? mimeType : 'image/png');
+  const b64 = bytesParaBase64SeguroIA(bytes);
+
+  const res = await executarInteracaoGeminiSMM({
+    action: 'ocr_aviso_pdf',
+    systemInstruction: 'Você extrai metadados e transcrição limpa de Avisos de Mau Tempo da Marinha do Brasil (CHM / METAREA V). Se for um modelo em branco com XXX/XX ou fraseologia sem número real, marque eh_modelo_em_branco=true.',
+    input: [
+      { type: isPdf ? 'document' : 'image', data: b64, mime_type: mime },
+      { type: 'text', text: `Leia este documento escaneado ("${fileName}") e extraia número do aviso, ano, data ISO, tipo do fenômeno, áreas da METAREA V e o texto principal transcrito.` }
+    ],
+    jsonSchema: SMM_OCR_AVISO_SCHEMA,
+    supervisorOnly: true
+  });
+  return res;
+}
+
+// -----------------------------------------------------------------------------
+// 5) ✨ RESUMO EXECUTIVO IA (PAINEL COMANDO & PASSAGEM DE SERVIÇO)
+// -----------------------------------------------------------------------------
+function abrirModalResultadoIASMM(titulo, texto, mode = 'comando') {
+  smmAiModalContext = { mode, text: texto };
+  const ttl = document.getElementById('aiBriefingModalTitle');
+  const ta = document.getElementById('aiBriefingOutputText');
+  const foot = document.getElementById('aiBriefingModalFoot');
+  if (ttl) ttl.textContent = titulo;
+  if (ta) ta.value = texto;
+  if (foot) {
+    if (mode === 'comando') {
+      foot.innerHTML = `
+        <button type="button" class="btn" onclick="fecharModal('smmAiResultBackdrop')">Fechar</button>
+        <button type="button" class="btn btn-info" onclick="copiarTexto(document.getElementById('aiBriefingOutputText')?.value||'','📋 Briefing Executivo IA copiado!')">📋 Copiar Briefing</button>
+        <button type="button" class="btn btn-warn" style="font-weight:800;" onclick="enviarResumoIAParaNotasApresentacao()">📽️ Anexar na Apresentação Trimestral</button>`;
+    } else {
+      foot.innerHTML = `
+        <button type="button" class="btn" onclick="fecharModal('smmAiResultBackdrop')">Fechar</button>
+        <button type="button" class="btn btn-info" onclick="copiarTexto(document.getElementById('aiBriefingOutputText')?.value||'','📋 Resumo IA copiado!')">📋 Copiar Resumo</button>
+        <button type="button" class="btn btn-success" style="font-weight:800;" onclick="inserirResumoIANoCampoFPassagem()">📝 Inserir no Campo F (Novidades)</button>`;
+    }
+  }
+  document.getElementById('smmAiResultBackdrop')?.classList.add('open');
+}
+
+async function enviarResumoIAParaNotasApresentacao() {
+  const txt = (document.getElementById('aiBriefingOutputText')?.value || '').trim();
+  if (!txt) return;
+  const atual = String(sectionData?.cmdApresentacaoNotes || '').trim();
+  sectionData.cmdApresentacaoNotes = atual ? `${atual}\n\n--- BRIEFING IA (${formatDateBR(formatDateISO(new Date()))}) ---\n${txt}` : txt;
+  await salvarDadosSecaoNuvem();
+  fecharModal('smmAiResultBackdrop');
+  if (typeof trocarSubPainelComando === 'function') trocarSubPainelComando('apresentacao');
+  mostrarToast('📽️ Briefing IA anexado nas notas da Apresentação Trimestral!');
+}
+
+function inserirResumoIANoCampoFPassagem() {
+  const txt = (document.getElementById('aiBriefingOutputText')?.value || '').trim();
+  if (!txt) return;
+  const inp = document.getElementById('psObsDiaInput');
+  if (inp) {
+    const prev = inp.value.trim();
+    inp.value = prev ? `${prev}\n\n${txt}` : txt;
+    if (typeof atualizarNotaPassagem === 'function') atualizarNotaPassagem('obsDia', inp.value);
+  }
+  fecharModal('smmAiResultBackdrop');
+  mostrarToast('📝 Resumo IA inserido no Campo F da Passagem de Serviço!');
+}
+
+async function gerarResumoExecutivoComandoIA() {
+  if (!smmAuthSession?.isSupervisor || !sectionUnlocked) {
+    mostrarToast('🔒 Acesso restrito a Supervisores CH-12.2.');
+    return;
+  }
+  if (typeof coletarDadosExecutivosComando !== 'function') {
+    mostrarToast('⚠️ Painel Comando ainda não carregado.');
+    return;
+  }
+  mostrarToast('✨ Gerando Briefing Executivo com IA Google Gemini...');
+  const d = coletarDadosExecutivosComando(typeof secCmdSelectedYear !== 'undefined' ? secCmdSelectedYear : null);
+  const topDiags = {};
+  (sectionData?.auditoriaIncorretos || []).filter(x => !String(x.statusAtual || '').startsWith('REVISADO')).forEach(x => {
+    const k = String(x.diagnostico || 'Outros').split('(')[0].trim();
+    topDiags[k] = (topDiags[k] || 0) + 1;
+  });
+  const topDiagsTxt = Object.entries(topDiags).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => `${k}: ${v}`).join('; ') || 'Nenhum pendente';
+
+  const prompt = `Elabore um Briefing Executivo conciso em português do Brasil (máx. 18 linhas, estilo Marinha do Brasil / CHM) para o Chefe da Seção CH-12.2 apresentar ao Comandante sobre o Ciclo SGQ ${d.fYear}:
+- Avisos de Mau Tempo (IAAMT — meta >= 85%): ${d.av.proj.pct != null ? d.av.proj.pct.toFixed(1) + '%' : 'Sem dados'} (${d.av.ok}/${d.av.aval} C/A; I=${d.av.i}; tendência: ${d.av.trend.label}; projeção: ${d.av.proj.texto})
+- Meteoromarinha 24H (meta >= 95%): ${d.mm24.proj.pct != null ? d.mm24.proj.pct.toFixed(1) + '%' : 'Sem dados'} (${d.mm24.st.c + d.mm24.st.a}/${d.mm24.st.aval}; projeção: ${d.mm24.proj.texto})
+- Meteoromarinha 48H (meta >= 95%): ${d.mm48.proj.pct != null ? d.mm48.proj.pct.toFixed(1) + '%' : 'Sem dados'} (${d.mm48.st.c + d.mm48.st.a}/${d.mm48.st.aval}; projeção: ${d.mm48.proj.texto})
+- Auditoria de Incorretos: ${d.audit.rev} revisados / ${d.audit.pend} pendentes (principais causas pendentes: ${topDiagsTxt})
+- Alertas CNPA (Baía de Guanabara): ${d.cnpa.total} no acervo (${d.cnpa.pend} pendentes de conferência)
+
+Estruture em 3 blocos curtos: (1) Panorama de Metas SGQ, (2) Pontos de Atenção / Auditoria e (3) Recomendações Práticas para o Trimestre.`;
+
+  const res = await executarInteracaoGeminiSMM({
+    action: 'resumo_comando',
+    systemInstruction: 'Você é assessor técnico sênior do Serviço Meteorológico Marinho (CHM / Seção CH-12.2). Redija textos objetivos, formais e claros em português do Brasil, sem inventar números fora dos dados fornecidos.',
+    input: prompt,
+    supervisorOnly: true
+  });
+  if (!res.ok) {
+    if (res.needsKey) orientarConfiguracaoGeminiSMM(res.error);
+    else mostrarToast(`⚠️ Briefing IA: ${res.error}`);
+    return;
+  }
+  abrirModalResultadoIASMM(`✨ Briefing Executivo IA — Ciclo SGQ ${d.fYear} (${res.model})`, res.text, 'comando');
+}
+
+async function gerarResumoPassagemTurnoIA() {
+  mostrarToast('✨ Redigindo Resumo de Passagem de Serviço com IA Gemini...');
+  const tasks = state?.tasks || [];
+  const doneCnt = tasks.filter(t => t.done).length;
+  const pct = tasks.length ? Math.round((doneCnt / tasks.length) * 100) : 0;
+  const bpmes = (state?.bpmes || []).filter(b => b.cat !== 'AGUARDANDO');
+  const bpmePendPortal = (state?.bpmes || []).filter(b => b.addPortal === 'NÃO' || b.addPortal === 'NAO').map(b => b.name);
+  const avariasAbertas = (state?.avarias || []).filter(a => !a.resolved).map(a => a.desc);
+  const atrasos = String(state?.passagem?.atrasos || '').trim();
+  const avisosTxt = String(document.getElementById('avisosEmitidosInput')?.value || state?.avisosEmitidos || '').trim();
+  const obsAtuais = String(document.getElementById('psObsDiaInput')?.value || state?.passagem?.obsDia || '').trim();
+
+  const prompt = `Redija um parágrafo técnico conciso e objetivo (padrão Livro/Folha de Passagem de Serviço do SMM/CHM, 5 a 8 linhas) resumindo o turno de ${state?.serviceDate || ''}:
+- Checklist 24h concluído: ${doneCnt}/${tasks.length} fainas (${pct}%)
+- Avisos de Mau Tempo emitidos no turno: ${avisosTxt || 'NIL'}
+- BPMEs em vigor: ${bpmes.length} (${bpmes.slice(0, 6).map(b => b.name).join(', ') || 'nenhuma'})
+- BPMEs pendentes de inclusão no Portal: ${bpmePendPortal.length ? bpmePendPortal.join(', ') : 'Nenhuma'}
+- Atrasos de transmissão registrados: ${atrasos || 'Sem atrasos'}
+- Avarias em aberto: ${avariasAbertas.length ? avariasAbertas.join('; ') : 'Sem avarias'}
+- Anotações já lançadas no Campo F: ${obsAtuais || 'Nenhuma'}
+
+Não invente dados; apenas organize e sintetize os fatos acima de forma profissional para conferência e assinatura.`;
+
+  const res = await executarInteracaoGeminiSMM({
+    action: 'resumo_passagem',
+    systemInstruction: 'Você é Supervisor de Serviço do Serviço Meteorológico Marinho (SMM/CHM). Escreva de forma enxuta, impessoal e clara em português do Brasil.',
+    input: prompt,
+    supervisorOnly: false
+  });
+  if (!res.ok) {
+    if (res.needsKey) orientarConfiguracaoGeminiSMM(res.error);
+    else mostrarToast(`⚠️ Resumo IA: ${res.error}`);
+    return;
+  }
+  abrirModalResultadoIASMM(`✨ Resumo de Passagem de Serviço IA (${res.model})`, res.text, 'passagem');
+}
+
+// -----------------------------------------------------------------------------
+// 6) ALERTAS PREDITIVOS DE SERVIÇO (EXPIRAÇÃO DE AVISOS ≤ 2H + DIVERGÊNCIA CNPA)
+// -----------------------------------------------------------------------------
+function carregarCfgAlertasPreditivos() {
+  const def = { avisosExpOn: true, avisosLeadMin: 120, cnpaDivOn: true, windKt: 25, visM: 1000 };
+  try {
+    const raw = localStorage.getItem(SMM_PRED_CFG_KEY);
+    if (!raw) return def;
+    const p = JSON.parse(raw);
+    return {
+      avisosExpOn: p.avisosExpOn !== false,
+      avisosLeadMin: Math.max(15, Math.min(720, parseInt(p.avisosLeadMin, 10) || 120)),
+      cnpaDivOn: p.cnpaDivOn !== false,
+      windKt: Math.max(10, Math.min(80, parseInt(p.windKt, 10) || 25)),
+      visM: Math.max(200, Math.min(5000, parseInt(p.visM, 10) || 1000))
+    };
+  } catch (e) {
+    return def;
+  }
+}
+
+function sincronizarInputsAlertasPreditivosUI() {
+  const c = carregarCfgAlertasPreditivos();
+  const setVal = (id, v, isChk = false) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (isChk) el.checked = Boolean(v);
+    else el.value = String(v);
+  };
+  setVal('cfgPredAvisosExpOn', c.avisosExpOn, true);
+  setVal('cfgPredAvisosMin', c.avisosLeadMin);
+  setVal('cfgPredCnpaDivOn', c.cnpaDivOn, true);
+  setVal('cfgPredWindKt', c.windKt);
+  setVal('cfgPredVisM', c.visM);
+}
+
+function salvarCfgAlertasPreditivosUI() {
+  const c = {
+    avisosExpOn: Boolean(document.getElementById('cfgPredAvisosExpOn')?.checked),
+    avisosLeadMin: Math.max(15, Math.min(720, parseInt(document.getElementById('cfgPredAvisosMin')?.value, 10) || 120)),
+    cnpaDivOn: Boolean(document.getElementById('cfgPredCnpaDivOn')?.checked),
+    windKt: Math.max(10, Math.min(80, parseInt(document.getElementById('cfgPredWindKt')?.value, 10) || 25)),
+    visM: Math.max(200, Math.min(5000, parseInt(document.getElementById('cfgPredVisM')?.value, 10) || 1000))
+  };
+  try { localStorage.setItem(SMM_PRED_CFG_KEY, JSON.stringify(c)); } catch (e) {}
+  sincronizarInputsAlertasPreditivosUI();
+  mostrarToast(`🔮 Limiares preditivos salvos (Avisos ≤ ${c.avisosLeadMin} min • METAR ≥ ${c.windKt} kt / < ${c.visM} m).`);
+}
+
+function extrairExpiracaoAvisoUtc(textoRaw, fallbackYear = null) {
+  const norm = String(textoRaw || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  const MES_MAP = { JAN: 0, FEV: 1, FEB: 1, MAR: 2, ABR: 3, APR: 3, MAI: 4, MAY: 4, JUN: 5, JUL: 6, AGO: 7, AUG: 7, SET: 8, SEP: 8, OUT: 9, OCT: 9, NOV: 10, DEZ: 11, DEC: 11 };
+  // Ex.: VALIDO ATE 241800Z/DEZ/2026 ou ATE 241800Z DEZ 2026 ou VALID UNTIL 241800Z/DEC/2026
+  const m1 = norm.match(/(?:VALIDO[\s\S]{0,40}?ATE|VALID[\s\S]{0,30}?UNTIL|ATE\s+AS?)\s+(\d{2})(\d{2})(\d{2})\s*Z?\s*[\/\-\s]?\s*(JAN|FEV|FEB|MAR|ABR|APR|MAI|MAY|JUN|JUL|AGO|AUG|SET|SEP|OUT|OCT|NOV|DEZ|DEC)(?:\s*[\/\-\s]?\s*(\d{2,4}))?/);
+  if (m1 && MES_MAP[m1[4]] !== undefined) {
+    let yr = m1[5] ? parseInt(m1[5], 10) : (fallbackYear || new Date().getUTCFullYear());
+    if (yr < 100) yr += 2000;
+    const d = new Date(Date.UTC(yr, MES_MAP[m1[4]], parseInt(m1[1], 10), parseInt(m1[2], 10), parseInt(m1[3], 10), 0));
+    if (!isNaN(d.getTime())) return d;
+  }
+  // Ex.: ATE 24/12/2026 18:00Z
+  const m2 = norm.match(/(?:ATE|UNTIL)\s+(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):?(\d{2})\s*Z?/);
+  if (m2) {
+    const d = new Date(Date.UTC(parseInt(m2[3], 10), parseInt(m2[2], 10) - 1, parseInt(m2[1], 10), parseInt(m2[4], 10), parseInt(m2[5], 10), 0));
+    if (!isNaN(d.getTime())) return d;
+  }
+  return null;
+}
+
+function detectarAvisosProximosExpiracao(filesList, leadMinutes = 120, nowMs = Date.now()) {
+  const avisos = (filesList || []).filter(f => f && f.category === 'avisos' && !f.isTemplate);
+  const cancelNums = new Set();
+  avisos.forEach(f => {
+    const t = String(f.text || '').toUpperCase();
+    if (/CANCELAMENTO|CANCELA\s+O\s+AVISO/.test(t)) {
+      const mc = t.match(/AVISO\s*(?:NR|N[ºO.]?)?\s*(\d{1,4})/);
+      if (mc) cancelNums.add(mc[1].replace(/^0+/, ''));
+    }
+  });
+  const expiring = [];
+  avisos.forEach(f => {
+    if (/CANCELAMENTO/i.test(String(f.tipoAviso || f.fileName || ''))) return;
+    const numClean = String(f.numAviso || '').split('/')[0].replace(/^0+/, '');
+    if (numClean && cancelNums.has(numClean)) return;
+    const yrFb = parseInt(String(f.refDate || '').slice(0, 4), 10) || new Date(nowMs).getUTCFullYear();
+    const expDate = extrairExpiracaoAvisoUtc(f.text || '', yrFb);
+    if (!expDate) return;
+    const diffMin = Math.round((expDate.getTime() - nowMs) / 60000);
+    if (diffMin > 0 && diffMin <= leadMinutes) {
+      expiring.push({
+        fileName: f.fileName,
+        numAviso: f.numAviso || f.fileName,
+        areas: (f.areasDetectadas || []).join(', ') || 'METAREA V',
+        tipo: f.tipoAviso || 'Aviso de Mau Tempo',
+        expiresUtc: expDate.toISOString().slice(0, 16).replace('T', ' ') + 'Z',
+        minutesLeft: diffMin
+      });
+    }
+  });
+  return expiring;
+}
+
+function analisarDivergenciaMetarCnpa(metarLines, cnpaList, cfg, nowDate = new Date()) {
+  const windLim = Number(cfg?.windKt) || 25;
+  const visLim = Number(cfg?.visM) || 1000;
+  const hojeBr = `${String(nowDate.getDate()).padStart(2, '0')}/${String(nowDate.getMonth() + 1).padStart(2, '0')}/${nowDate.getFullYear()}`;
+  const cnpaHoje = (cnpaList || []).filter(c => c && (String(c.emitido || '').includes(hojeBr) || String(c.date || '').slice(0, 10) === nowDate.toISOString().slice(0, 10)));
+  const cnpaTxt = cnpaHoje.map(c => JSON.stringify(c)).join(' ').toUpperCase();
+
+  const divs = [];
+  (metarLines || []).forEach(line => {
+    const up = String(line || '').toUpperCase();
+    const stM = up.match(/\b(SBRJ|SBGL)\b/);
+    if (!stM) return;
+    const st = stM[1];
+    const motivos = [];
+    const windM = up.match(/\b(\d{3}|VRB)(\d{2,3})(?:G(\d{2,3}))?KT\b/);
+    if (windM) {
+      const spd = parseInt(windM[2], 10);
+      const gst = windM[3] ? parseInt(windM[3], 10) : 0;
+      if (gst >= windLim || spd >= windLim) {
+        if (!/VENTO/.test(cnpaTxt)) {
+          motivos.push(`Vento/rajada ${Math.max(spd, gst)} kt (≥ ${windLim} kt) sem CNPA de Vento ativo`);
+        }
+      }
+    }
+    if (/\b([+-]?TS|VCTS|TSRA|TSGR)\b/.test(up) && !/CHUVA|TROVOADA|VENTO/.test(cnpaTxt)) {
+      motivos.push('Trovoada (TS) detectada no METAR/SPECI sem CNPA ativo');
+    }
+    const visM = up.match(/\b(?:\d{3}|VRB)\d{2,3}(?:G\d{2,3})?KT(?:\s+\d{3}V\d{3})?\s+(\d{4})\b/);
+    if (visM) {
+      const vis = parseInt(visM[1], 10);
+      if (!isNaN(vis) && vis < visLim && !/VISIBILIDADE|NEVOEIRO/.test(cnpaTxt)) {
+        motivos.push(`Visibilidade ${vis} m (< ${visLim} m) sem CNPA de Baixa Visibilidade ativo`);
+      }
+    }
+    if (motivos.length) divs.push({ station: st, raw: line, motivos });
+  });
+  return divs;
+}
+
+async function executarVarreduraAlertasPreditivosSMM(manual = false) {
+  const cfg = carregarCfgAlertasPreditivos();
+  const avisosExp = cfg.avisosExpOn
+    ? detectarAvisosProximosExpiracao(typeof sectionData !== 'undefined' ? sectionData?.files : [], cfg.avisosLeadMin)
+    : [];
+
+  let cnpaDivs = [];
+  if (cfg.cnpaDivOn && typeof buscarMetarSpeciCodificado === 'function') {
+    try {
+      const met = await buscarMetarSpeciCodificado();
+      if (met?.ok && Array.isArray(met.lines)) {
+        const cnpaArchive = (typeof state !== 'undefined' && Array.isArray(state?.cnpaArchive)) ? state.cnpaArchive : [];
+        cnpaDivs = analisarDivergenciaMetarCnpa(met.lines, cnpaArchive, cfg, new Date());
+      }
+    } catch (e) {}
+  }
+
+  if (!avisosExp.length && !cnpaDivs.length) {
+    if (manual) mostrarToast(`🔮 Vigilância preditiva OK: nenhum Aviso expirando em ≤ ${cfg.avisosLeadMin} min e nenhuma divergência METAR/CNPA detectada.`);
+    return;
+  }
+
+  const hash = JSON.stringify({ a: avisosExp.map(x => x.numAviso + x.expiresUtc), c: cnpaDivs.map(x => x.raw) });
+  if (!manual) {
+    try { if (sessionStorage.getItem(SMM_PRED_ACK_KEY) === hash) return; } catch (e) {}
+  }
+
+  const body = document.getElementById('meteoDangerBody');
+  const titleEl = document.getElementById('meteoDangerTitle');
+  if (!body) return;
+  if (titleEl) titleEl.textContent = '🔮 ALERTA PREDITIVO DE SERVIÇO — CH-12.2 / SMM';
+
+  const expHtml = avisosExp.map(a => `
+    <div style="background:rgba(245,158,11,0.16);border:1.5px solid rgba(245,158,11,0.65);border-radius:8px;padding:9px 11px;">
+      <div style="font-weight:800;color:#fde68a;font-size:0.86rem;">⏳ Aviso ${escapeHtml(a.numAviso)} (${escapeHtml(a.areas)}) expira em ${a.minutesLeft} min!</div>
+      <div style="font-size:0.76rem;color:#e2e8f0;margin-top:3px;">${escapeHtml(a.tipo)} • Validade até <b>${escapeHtml(a.expiresUtc)}</b> — avalie renovação ou cancelamento antes do vencimento.</div>
+    </div>`).join('');
+
+  const divHtml = cnpaDivs.map(p => `
+    <div style="background:rgba(239,68,68,0.14);border:1.5px solid rgba(239,68,68,0.65);border-radius:8px;padding:9px 11px;">
+      <div style="font-weight:800;color:#fca5a5;font-size:0.86rem;">🚨 Divergência ${escapeHtml(p.station)} (Baía de Guanabara) — ${escapeHtml(p.motivos.join(' • '))}</div>
+      <code style="display:block;margin-top:5px;font-size:0.77rem;color:#fff;background:rgba(15,23,42,0.75);padding:6px 8px;border-radius:6px;word-break:break-word;">${escapeHtml(p.raw)}</code>
+      <div style="margin-top:6px;"><button type="button" class="btn btn-xs btn-danger" onclick="fecharModal('meteoDangerBackdrop');if(typeof abrirModalCnpa==='function')abrirModalCnpa();">🚨 Abrir Emissão de Alerta CNPA</button></div>
+    </div>`).join('');
+
+  body.innerHTML = `
+    <div style="font-size:0.81rem;color:var(--text);">
+      A vigilância preditiva automática identificou pontos que exigem atenção imediata do serviço:
+    </div>
+    ${expHtml}
+    ${divHtml}`;
+  try { sessionStorage.setItem(SMM_PRED_ACK_KEY, hash); } catch (e) {}
+  document.getElementById('meteoDangerBackdrop')?.classList.add('open');
+  if (typeof tocarSomAlerta === 'function') tocarSomAlerta();
+}
+
+function iniciarMonitorPreditivoSMM() {
+  sincronizarInputsAlertasPreditivosUI();
+  atualizarStatusUiGeminiSMM();
+  if (smmPredTimerId) return;
+  setTimeout(() => {
+    if (smmAuthSession?.access_token) executarVarreduraAlertasPreditivosSMM(false);
+  }, 15000);
+  smmPredTimerId = setInterval(() => {
+    if (smmAuthSession?.access_token) executarVarreduraAlertasPreditivosSMM(false);
+  }, 10 * 60000);
+}
+
+iniciarMonitorPreditivoSMM();

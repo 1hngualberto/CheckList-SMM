@@ -2360,7 +2360,19 @@ function baixarJson(){
       secUsrNewRole: 'Define o nível de permissão: Operador (Área Comum do serviço) ou Supervisor (acesso total à Área Exclusiva CH-12.2 e Auditoria).',
       secUsrSearch: 'Busca usuários cadastrados por nome, e-mail ou perfil de acesso.',
       secUsrPwdNewInput: 'Nova senha (mínimo 6 caracteres) que substituirá imediatamente a senha atual da conta selecionada.',
-      cmdApresNotesInput: 'Anote aqui os tópicos, ordem dos slides, gráficos e comparações observados na apresentação trimestral do Chefe ao Comandante.'
+      cmdApresNotesInput: 'Anote aqui os tópicos, ordem dos slides, gráficos e comparações observados na apresentação trimestral do Chefe ao Comandante.',
+      adestQuickCircle: 'Define se o novo militar em capacitação é Praça (Supervisor / Auxiliar SMM) ou Oficial (Previsor SMM), escolhendo automaticamente a ficha certa.',
+      adestQuickRank: 'Posto ou Graduação do militar que será capacitado (ex.: 1ºSG-HN, 2ºSG-HN, CB-HN, CT, 1ºTen).',
+      adestQuickNomeGuerra: 'Nome de guerra do militar que receberá o link exclusivo de Capacitação no celular.',
+      adestQuickPhone: 'Celular/WhatsApp opcional para já disparar o link exclusivo pelo WhatsApp em 1 clique.',
+      adestQuickOrigin: 'Seção ou divisão de origem opcional do militar (ex.: CH-12.2, CH-13, CH-30).',
+      secGeminiApiKeyInput: 'Chave gratuita da API Google Gemini (Google AI Studio) salva exclusivamente na sala restrita de Supervisores CH-12.2 (RLS).',
+      cfgPredAvisosExpOn: 'Ativa o alerta automático antes que um Aviso de Mau Tempo expire sem renovação ou cancelamento.',
+      cfgPredAvisosMin: 'Quantos minutos antes do vencimento (padrão: 120 min = 2h) o sistema deve avisar sobre um Aviso perto de expirar.',
+      cfgPredCnpaDivOn: 'Ativa a vigilância automática de divergência entre METAR/SPECI (SBRJ/SBGL) e Alertas CNPA ativos na Baía de Guanabara.',
+      cfgPredWindKt: 'Velocidade ou rajada de vento em nós (padrão: 25 kt) a partir da qual o sistema dispara alerta se não houver CNPA de Vento ativo.',
+      cfgPredVisM: 'Visibilidade horizontal em metros (padrão: 1000 m) abaixo da qual o sistema dispara alerta se não houver CNPA de Baixa Visibilidade ativo.',
+      aiBriefingOutputText: 'Texto gerado pela IA Google Gemini (gemini-helium) — revise ou edite livremente antes de copiar ou aplicar no sistema.'
     };
 
     const SMM_CTRL_FRIENDLY_TITLES = {

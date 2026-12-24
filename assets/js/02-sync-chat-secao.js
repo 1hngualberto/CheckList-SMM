@@ -1166,7 +1166,7 @@
       } catch (e) {}
       if (zerarMemoria) {
         try {
-          sectionData = { pinHash: DEFAULT_SECTION_PIN_HASH, files: [], runs: [], tasks: [], auditoriaIncorretos: [], manualSgq: { avisos: {}, meteoro: {} }, aprovacoesComando: [], licoesAprendidas: [], historicoRegras: [], pcFoldersRemoteLog: [], pcFoldersRemoteMeta: {}, clientStats: [], sgqLabelOverrides: {}, updatedAt: '' };
+          sectionData = { pinHash: DEFAULT_SECTION_PIN_HASH, files: [], runs: [], tasks: [], auditoriaIncorretos: [], manualSgq: { avisos: {}, meteoro: {} }, aprovacoesComando: [], licoesAprendidas: [], historicoRegras: [], pcFoldersRemoteLog: [], pcFoldersRemoteMeta: {}, clientStats: [], sgqLabelOverrides: {}, cmdApresentacaoNotes: '', aiCfg: {}, updatedAt: '' };
           if (typeof adestData !== 'undefined' && adestData) {
             adestData.people = [];
             adestData.sheets = [];
@@ -1542,12 +1542,13 @@
               clientStats: Array.isArray(p.clientStats) ? p.clientStats : [],
               sgqLabelOverrides: (p.sgqLabelOverrides && typeof p.sgqLabelOverrides === 'object') ? p.sgqLabelOverrides : {},
               cmdApresentacaoNotes: typeof p.cmdApresentacaoNotes === 'string' ? p.cmdApresentacaoNotes : '',
+              aiCfg: (p.aiCfg && typeof p.aiCfg === 'object') ? p.aiCfg : {},
               updatedAt: p.updatedAt || ''
             };
           }
         }
       } catch (e) {}
-      return { pinHash: DEFAULT_SECTION_PIN_HASH, files: [], runs: [], tasks: [], auditoriaIncorretos: [], manualSgq: { avisos: {}, meteoro: {} }, aprovacoesComando: [], licoesAprendidas: [], historicoRegras: [], pcFoldersRemoteLog: [], pcFoldersRemoteMeta: {}, clientStats: [], sgqLabelOverrides: {}, cmdApresentacaoNotes: '', updatedAt: '' };
+      return { pinHash: DEFAULT_SECTION_PIN_HASH, files: [], runs: [], tasks: [], auditoriaIncorretos: [], manualSgq: { avisos: {}, meteoro: {} }, aprovacoesComando: [], licoesAprendidas: [], historicoRegras: [], pcFoldersRemoteLog: [], pcFoldersRemoteMeta: {}, clientStats: [], sgqLabelOverrides: {}, cmdApresentacaoNotes: '', aiCfg: {}, updatedAt: '' };
     }
 
     function salvarDadosSecaoLocal() {
@@ -1602,9 +1603,11 @@
             clientStats: Array.isArray(remote.clientStats) ? remote.clientStats : [],
             sgqLabelOverrides: (remote.sgqLabelOverrides && typeof remote.sgqLabelOverrides === 'object') ? remote.sgqLabelOverrides : {},
             cmdApresentacaoNotes: typeof remote.cmdApresentacaoNotes === 'string' ? remote.cmdApresentacaoNotes : '',
+            aiCfg: (remote.aiCfg && typeof remote.aiCfg === 'object') ? remote.aiCfg : {},
             updatedAt: rows[0].updated_at || new Date().toISOString()
           };
           salvarDadosSecaoLocal();
+          if (typeof atualizarStatusUiGeminiSMM === 'function') atualizarStatusUiGeminiSMM();
           if (avisar) mostrarToast(`☁️ Dados da Seção atualizados (${sectionData.files.length} anexo(s), ${sectionData.runs.length} rodada(s), ${sectionData.auditoriaIncorretos.length} auditoria).`);
         }
         const bdg = document.getElementById('sectionWsSyncBadge');

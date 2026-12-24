@@ -101,6 +101,7 @@
             <span style="font-size:0.80rem;font-weight:800;color:#fbbf24;">🛡️ Modo Consulta — Revisor CH-12.2 autenticado: <u style="color:var(--text);">${escapeHtml(revAuth.nome)}</u></span>
             <span class="badge badge-info">${escapeHtml(revAuth.email)}</span>
             <button class="btn btn-sm btn-primary" onclick="iniciarSessaoRevisaoAuditoria()">✍️ Iniciar Revisão Técnica</button>
+            <button type="button" class="btn btn-sm btn-warn" style="font-weight:800;" onclick="sugerirLoteAuditoriaComIA()" title="Usa a IA Google Gemini para sugerir rascunhos técnicos nas primeiras linhas pendentes visíveis">✨ Sugerir Lote c/ IA</button>
           </div>
           <span style="font-size:0.72rem;color:var(--text-muted);">Identificação vinculada automaticamente à sua conta CH-12.2: a coluna <b>Revisor</b> ficará preenchida e travada com seu nome oficial e registrada na Trilha de Auditoria.</span>`;
       } else {
@@ -116,6 +117,7 @@
             <span class="badge ${nDrafts > 0 ? 'badge-warn' : 'badge-muted'}">${nDrafts} alteração(ões) pronta(s)</span>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm btn-warn" style="font-weight:800;" onclick="sugerirLoteAuditoriaComIA()" title="Usa a IA Google Gemini para sugerir rascunhos técnicos nas primeiras linhas pendentes visíveis">✨ Sugerir Lote c/ IA</button>
             <button class="btn btn-sm btn-primary" onclick="aplicarLoteAuditoriaIncorretos(false)">✅ Aplicar e Verificar Incorretos${nDrafts > 0 ? ` (${nDrafts})` : ''}</button>
             <button class="btn btn-sm btn-success" onclick="aplicarLoteAuditoriaIncorretos(true)">✅ Aplicar e Fechar Sessão</button>
             <button class="btn btn-sm btn-danger" onclick="encerrarSessaoRevisaoAuditoria()">🔒 Fechar Sessão</button>
@@ -531,6 +533,7 @@
           <td class="audit-cell-edit"><input id="aud_evi_${it.id}" class="inline-input" list="auditEvidenciaList" style="width:145px;" ${disAttr} value="${escapeHtml(eviVal)}" placeholder="ASCAT, Carta, Boia..." oninput="registrarRascunhoAuditoria('${it.id}')" /></td>
           <td class="audit-cell-edit"><input id="aud_rev_${it.id}" class="inline-input ${sessOn && (!isRev || draft) ? 'audit-rev-locked' : ''}" style="width:118px;" readonly value="${escapeHtml(revDisplay)}" placeholder="${sessOn ? escapeHtml(auditReviewerSession.nome) : '🔒 Inicie sessão'}" title="${sessOn ? 'Travado com o nome da sessão ativa' : 'Inicie a sessão acima para preencher'}" /></td>
           <td class="audit-cell-edit" style="white-space:nowrap;">
+            <button id="aud_ai_btn_${it.id}" type="button" class="btn btn-xs btn-warn" onclick="sugerirLinhaAuditoriaComIA('${it.id}')" title="Sugerir classificação, justificativa técnica CHM e evidência com IA Gemini">✨</button>
             <button class="btn btn-xs btn-primary" ${disAttr} onclick="aplicarRevisaoAuditoriaIncorreto('${it.id}')" title="Aplicar esta linha imediatamente e recalcular IAAMT/SGQ">💾</button>
             ${isRev ? `<button class="btn btn-xs btn-danger" ${disAttr} onclick="reverterRevisaoAuditoriaIncorreto('${it.id}')" title="Reverter para INCORRETO original">↩️</button>` : ''}
           </td>`;
@@ -6451,7 +6454,8 @@
     }
 
     function montarEspelhoSeguroPapeleta(sheet) {
-      // ZERO NIP, ZERO nome completo, ZERO outros militares — apenas o estritamente necessário p/ o militar no celular
+      // ZERO NIP pré-existente do banco, ZERO outros militares — traineeSelfData só guarda o que o próprio militar preencher no celular
+      const sd = (sheet?.traineeSelfData && typeof sheet.traineeSelfData === 'object') ? sheet.traineeSelfData : {};
       return {
         token: sheet.token,
         rank: sheet.rank || '',
@@ -6460,6 +6464,12 @@
         photoDataUrl: sheet.photoDataUrl || '',
         status: sheet.status || 'PREENCHENDO',
         supervisorNote: sheet.supervisorNote || '',
+        traineeSelfData: {
+          fullName: String(sd.fullName || ''),
+          nip: String(sd.nip || ''),
+          originSector: String(sd.originSector || ''),
+          phone: String(sd.phone || '')
+        },
         items: (sheet.items || []).map(it => ({
           id: it.id,
           group: it.group || 'Geral',
@@ -6530,6 +6540,32 @@
           localSheet.photoDataUrl = remote.photoDataUrl;
           const p = (adestData.people || []).find(x => x.id === localSheet.personId);
           if (p) p.photoDataUrl = remote.photoDataUrl;
+        }
+        if (remote.traineeSelfData && typeof remote.traineeSelfData === 'object') {
+          const sd = remote.traineeSelfData;
+          localSheet.traineeSelfData = {
+            fullName: String(sd.fullName || '').trim(),
+            nip: String(sd.nip || '').trim(),
+            originSector: String(sd.originSector || '').trim(),
+            phone: String(sd.phone || '').trim()
+          };
+          const p = (adestData.people || []).find(x => x.id === localSheet.personId);
+          if (p) {
+            if (localSheet.traineeSelfData.fullName) {
+              p.fullName = localSheet.traineeSelfData.fullName.toUpperCase();
+              p.nomeCompleto = p.fullName;
+            }
+            if (localSheet.traineeSelfData.nip && /^\d{2}\.\d{4}\.\d{2}$/.test(localSheet.traineeSelfData.nip)) {
+              p.nip = localSheet.traineeSelfData.nip;
+            }
+            if (localSheet.traineeSelfData.originSector) {
+              p.originSector = localSheet.traineeSelfData.originSector;
+            }
+            if (localSheet.traineeSelfData.phone) {
+              if (!p.sectionProfile || typeof p.sectionProfile !== 'object') p.sectionProfile = {};
+              p.sectionProfile.phone = localSheet.traineeSelfData.phone;
+            }
+          }
         }
         localSheet.updatedAt = rTime || new Date().toISOString();
         changed++;
@@ -7174,31 +7210,75 @@
       return { done, total, pct: total ? Math.round((done / total) * 100) : 0 };
     }
 
+    let adestNewSheetMode = 'existing';
+
+    function alternarModoModalNovaPapeleta(modo) {
+      const people = obterPessoasOrdenadasAdest();
+      adestNewSheetMode = (modo === 'new' || !people.length) ? 'new' : 'existing';
+      const exBox = document.getElementById('adestNewSheetExistingBox');
+      const nwBox = document.getElementById('adestNewSheetQuickBox');
+      const bEx = document.getElementById('btnAdestModeExisting');
+      const bNw = document.getElementById('btnAdestModeNew');
+      if (exBox) exBox.style.display = adestNewSheetMode === 'existing' ? 'block' : 'none';
+      if (nwBox) nwBox.style.display = adestNewSheetMode === 'new' ? 'grid' : 'none';
+      if (bEx) {
+        bEx.className = `btn btn-sm ${adestNewSheetMode === 'existing' ? 'btn-primary' : 'btn-ghost'}`;
+      }
+      if (bNw) {
+        bNw.className = `btn btn-sm ${adestNewSheetMode === 'new' ? 'btn-success' : 'btn-ghost'}`;
+      }
+      if (adestNewSheetMode === 'new') {
+        ajustarModeloPapeletaPorCirculo(document.getElementById('adestQuickCircle')?.value || 'Praça');
+        setTimeout(() => document.getElementById('adestQuickRank')?.focus(), 60);
+      } else {
+        ajustarModeloPapeletaPorMilitar(document.getElementById('adestNewSheetPerson')?.value);
+      }
+    }
+
+    function ajustarModeloPapeletaPorCirculo(circle) {
+      const sel = document.getElementById('adestNewSheetTpl');
+      if (!sel) return;
+      const target = String(circle || '') === 'Oficial' ? 'tpl_previsor' : 'tpl_supervisor';
+      if (Array.from(sel.options).some(o => o.value === target)) sel.value = target;
+    }
+
     function abrirModalNovaPapeletaRapida(personIdPre = null) {
       const people = obterPessoasOrdenadasAdest();
-      if (!people.length) {
-        mostrarToast('ℹ️ Cadastre primeiro um militar para gerar o link da Ficha de Capacitação.');
-        abrirModalPessoaAdest(null);
-        return;
-      }
+      const hasPeople = people.length > 0;
+      adestNewSheetMode = (hasPeople && personIdPre !== '__NEW__') ? 'existing' : 'new';
       const pOpts = people.map((p, idx) => `<option value="${p.id}" ${p.id === personIdPre ? 'selected' : ''}>#${idx + 1} • ${escapeHtml(p.rank)} ${escapeHtml(p.nomeGuerra)} (${escapeHtml(p.circle)}${p.isSectionMember ? ' • CH-12.2' : ''})</option>`).join('');
       const selP = people.find(x => x.id === personIdPre) || people[0];
       const defTplId = selP?.circle === 'Oficial' ? 'tpl_previsor' : 'tpl_supervisor';
       const tOpts = (adestData.templates || []).map(t => `<option value="${t.id}" ${t.id === defTplId ? 'selected' : ''}>${escapeHtml(t.displayTitle || t.roleName)} (${(t.items || []).length} itens)</option>`).join('');
       document.getElementById('adestReviewTitle').textContent = '📋 Nova Ficha de Capacitação para Serviço — Link Exclusivo';
       document.getElementById('adestReviewBody').innerHTML = `
-        <div style="font-size:0.78rem;color:var(--text-muted);line-height:1.4;">
-          O sistema cria um <b>link exclusivo com o nome do militar</b> para ele abrir direto no celular, anexar a própria foto, registrar cada tarefa/leitura concluída da <b>Capacitação para o Serviço (OI 40-03D)</b> — com avaliador e data — e enviar de volta para sua revisão. <b>Nenhum dado sensível (NIP ou outros militares) fica visível nesse link.</b>
+        <div style="font-size:0.78rem;color:var(--text-muted);line-height:1.45;">
+          O sistema cria um <b>link exclusivo com o nome do militar</b> para ele abrir no celular, anexar foto, completar <b>Nome Completo / NIP</b> e marcar cada tarefa/leitura concluída (OI 40-03D). <b>Nenhum dado de outros militares fica visível nesse link.</b>
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div style="display:flex;gap:7px;flex-wrap:wrap;background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:7px 9px;">
+          <button id="btnAdestModeExisting" type="button" class="btn btn-sm ${adestNewSheetMode === 'existing' ? 'btn-primary' : 'btn-ghost'}" ${hasPeople ? '' : 'disabled'} onclick="alternarModoModalNovaPapeleta('existing')">👥 Escolher militar cadastrado (${people.length})</button>
+          <button id="btnAdestModeNew" type="button" class="btn btn-sm ${adestNewSheetMode === 'new' ? 'btn-success' : 'btn-ghost'}" style="font-weight:800;" onclick="alternarModoModalNovaPapeleta('new')">➕ Digitar novo militar agora</button>
+        </div>
+        <div id="adestNewSheetExistingBox" style="display:${adestNewSheetMode === 'existing' ? 'block' : 'none'};">
           <div class="field"><label for="adestNewSheetPerson">Militar em Capacitação (Ordem Hierárquica) *</label><select id="adestNewSheetPerson" onchange="ajustarModeloPapeletaPorMilitar(this.value)">${pOpts}</select></div>
-          <div class="field"><label for="adestNewSheetTpl">Modelo de Capacitação (Função) *</label><select id="adestNewSheetTpl">${tOpts}</select></div>
         </div>
+        <div id="adestNewSheetQuickBox" style="display:${adestNewSheetMode === 'new' ? 'grid' : 'none'};grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:9px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.42);border-radius:8px;padding:10px 11px;">
+          <div class="field"><label for="adestQuickCircle">Círculo *</label><select id="adestQuickCircle" onchange="ajustarModeloPapeletaPorCirculo(this.value)"><option value="Praça" selected>Praça (Supervisor / Auxiliar SMM)</option><option value="Oficial">Oficial (Previsor SMM)</option></select></div>
+          <div class="field"><label for="adestQuickRank">Posto / Graduação *</label><input id="adestQuickRank" list="adestQuickRanksList" type="text" placeholder="Ex.: 1ºSG-HN, 2ºSG-HN, CB, CT..." /><datalist id="adestQuickRanksList"><option value="SO-HN"></option><option value="1ºSG-HN"></option><option value="2ºSG-HN"></option><option value="3ºSG-HN"></option><option value="CB-HN"></option><option value="MN"></option><option value="CF"></option><option value="CC"></option><option value="CT"></option><option value="1ºTen"></option><option value="2ºTen"></option><option value="GM"></option></datalist></div>
+          <div class="field"><label for="adestQuickNomeGuerra">Nome de Guerra *</label><input id="adestQuickNomeGuerra" type="text" placeholder="Ex.: SILVA, SANTOS..." style="text-transform:uppercase;" onkeydown="if(event.key==='Enter')criarPapeletaDoModal()" /></div>
+          <div class="field"><label for="adestQuickPhone">WhatsApp / Celular (opcional)</label><input id="adestQuickPhone" type="tel" placeholder="(21) 99999-9999" /></div>
+          <div class="field"><label for="adestQuickOrigin">Seção / Divisão de Origem (opc.)</label><input id="adestQuickOrigin" type="text" placeholder="Ex.: CH-12.2, CH-13, CH-30..." /></div>
+          <div style="grid-column:1 / -1;font-size:0.73rem;color:#6ee7b7;line-height:1.4;">
+            💡 <b>Sem travar no NIP:</b> o militar já entra automaticamente na lista do Efetivo SMM como <b>Em Adestramento</b> e ele mesmo preenche <b>Nome Completo e NIP</b> pelo celular ao abrir o link.
+          </div>
+        </div>
+        <div class="field"><label for="adestNewSheetTpl">Modelo de Capacitação (Função) *</label><select id="adestNewSheetTpl">${tOpts}</select></div>
         <div class="field"><label for="adestNewSheetNote">Orientação inicial para o militar (opcional)</label><input id="adestNewSheetNote" type="text" placeholder="Ex.: Preencher após cada turno e enviar ao concluir todos os tópicos." /></div>`;
       document.getElementById('adestReviewFoot').innerHTML = `
         <button class="btn" onclick="fecharModal('adestReviewBackdrop')">Cancelar</button>
         <button class="btn btn-success" style="font-weight:800;" onclick="criarPapeletaDoModal()">🔗 Criar Ficha de Capacitação e Gerar Link</button>`;
       document.getElementById('adestReviewBackdrop').classList.add('open');
+      if (adestNewSheetMode === 'new') setTimeout(() => document.getElementById('adestQuickRank')?.focus(), 80);
     }
 
     function ajustarModeloPapeletaPorMilitar(personId) {
@@ -7210,12 +7290,65 @@
     }
 
     async function criarPapeletaDoModal() {
-      const pId = document.getElementById('adestNewSheetPerson')?.value;
       const tId = document.getElementById('adestNewSheetTpl')?.value;
       const note = (document.getElementById('adestNewSheetNote')?.value || '').trim();
-      const p = (adestData.people || []).find(x => x.id === pId);
       const tpl = (adestData.templates || []).find(x => x.id === tId);
-      if (!p || !tpl) return;
+      if (!tpl) { mostrarToast('⚠️ Selecione um Modelo de Capacitação.'); return; }
+
+      let p = null;
+      if (adestNewSheetMode === 'new') {
+        const circle = document.getElementById('adestQuickCircle')?.value || 'Praça';
+        const rank = (document.getElementById('adestQuickRank')?.value || '').trim();
+        const nomeGuerra = (document.getElementById('adestQuickNomeGuerra')?.value || '').trim().toUpperCase();
+        const phone = (document.getElementById('adestQuickPhone')?.value || '').trim();
+        const origin = (document.getElementById('adestQuickOrigin')?.value || '').trim();
+        if (!rank) {
+          mostrarToast('⚠️ Informe o Posto / Graduação do militar (ex.: 1ºSG-HN, CB, CT).');
+          document.getElementById('adestQuickRank')?.focus();
+          return;
+        }
+        if (nomeGuerra.length < 2) {
+          mostrarToast('⚠️ Informe o Nome de Guerra do militar que será capacitado.');
+          document.getElementById('adestQuickNomeGuerra')?.focus();
+          return;
+        }
+        const rankN = normTxtSemAcento(rank);
+        const guerraN = normTxtSemAcento(nomeGuerra);
+        p = (adestData.people || []).find(x => normTxtSemAcento(x.rank) === rankN && normTxtSemAcento(x.nomeGuerra) === guerraN);
+        if (!p) {
+          p = {
+            id: 'mil_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+            circle,
+            rank,
+            nomeGuerra,
+            fullName: '',
+            nomeCompleto: '',
+            nip: '',
+            isSectionMember: /12[\.\-]?2/.test(origin),
+            servesSmm: true,
+            sectionRole: '',
+            originSector: origin || 'SMM',
+            status: 'EM_ADESTRAMENTO',
+            obs: 'Cadastrado rapidamente ao gerar link de Capacitação',
+            photoDataUrl: '',
+            orderRank: ((adestData.people || []).length + 1) * 10,
+            sectionProfile: phone ? { phone } : {},
+            createdAt: new Date().toISOString()
+          };
+          adestData.people.push(p);
+        } else if (phone) {
+          if (!p.sectionProfile || typeof p.sectionProfile !== 'object') p.sectionProfile = {};
+          if (!p.sectionProfile.phone) p.sectionProfile.phone = phone;
+        }
+      } else {
+        const pId = document.getElementById('adestNewSheetPerson')?.value;
+        p = (adestData.people || []).find(x => x.id === pId);
+      }
+      if (!p) {
+        mostrarToast('⚠️ Selecione um militar ou clique em "➕ Digitar novo militar agora".');
+        return;
+      }
+
       const token = gerarTokenComNomeMilitar(p.rank, p.nomeGuerra);
       const nowIso = new Date().toISOString();
       const sheet = {
@@ -7228,6 +7361,7 @@
         roleName: tpl.roleName,
         oiRef: tpl.oiRef || adestData.osConfig.oiRef,
         photoDataUrl: p.photoDataUrl || '',
+        traineeSelfData: { fullName: '', nip: '', originSector: p.originSector || '', phone: p.sectionProfile?.phone || '' },
         status: 'PREENCHENDO',
         supervisorNote: note,
         items: (tpl.items || []).map((it, idx) => ({
@@ -8985,6 +9119,31 @@
             </div>
           </div>
 
+          <div class="adest-pub-card" style="display:flex;flex-direction:column;gap:8px;">
+            <strong style="font-size:0.88rem;color:#5eead4;">🪪 Meus Dados para a Ordem de Serviço (OS)</strong>
+            <span style="font-size:0.76rem;color:#94a3b8;">Preencha ou confirme seus dados abaixo para o Supervisor emitir sua OS assim que concluir a capacitação:</span>
+            <div style="display:grid;grid-template-columns:1fr;gap:8px;">
+              <div>
+                <label style="display:block;font-size:0.70rem;color:#94a3b8;margin-bottom:3px;font-weight:700;">Nome Completo</label>
+                <input class="adest-pub-input" type="text" value="${escapeHtml(sh.traineeSelfData?.fullName || '')}" ${locked ? 'disabled' : ''} placeholder="SEU NOME COMPLETO EM MAIÚSCULAS" oninput="atualizarDadosPessoaisPapeletaPublica('fullName', this.value)" />
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                <div>
+                  <label style="display:block;font-size:0.70rem;color:#94a3b8;margin-bottom:3px;font-weight:700;">NIP (00.0000.00)</label>
+                  <input class="adest-pub-input mono" type="text" inputmode="numeric" maxlength="10" value="${escapeHtml(sh.traineeSelfData?.nip || '')}" ${locked ? 'disabled' : ''} placeholder="00.0000.00" oninput="this.value=(typeof formatarMascaraNip==='function'?formatarMascaraNip(this.value):this.value);atualizarDadosPessoaisPapeletaPublica('nip', this.value)" />
+                </div>
+                <div>
+                  <label style="display:block;font-size:0.70rem;color:#94a3b8;margin-bottom:3px;font-weight:700;">Seção / Divisão</label>
+                  <input class="adest-pub-input" type="text" value="${escapeHtml(sh.traineeSelfData?.originSector || '')}" ${locked ? 'disabled' : ''} placeholder="Ex.: CH-12.2, CH-13" oninput="atualizarDadosPessoaisPapeletaPublica('originSector', this.value)" />
+                </div>
+              </div>
+              <div>
+                <label style="display:block;font-size:0.70rem;color:#94a3b8;margin-bottom:3px;font-weight:700;">Celular / WhatsApp (com DDD)</label>
+                <input class="adest-pub-input" type="tel" value="${escapeHtml(sh.traineeSelfData?.phone || '')}" ${locked ? 'disabled' : ''} placeholder="(21) 99999-9999" oninput="atualizarDadosPessoaisPapeletaPublica('phone', this.value)" />
+              </div>
+            </div>
+          </div>
+
           ${statusBanner}
           ${groupsHtml}
         </div>
@@ -9026,6 +9185,19 @@
       adestPublicSheet.updatedAt = new Date().toISOString();
       renderizarPapeletaPublicaMobile('⏳ Salvando...');
       await salvarPapeletaPublicaAgora(false);
+    }
+
+    function atualizarDadosPessoaisPapeletaPublica(field, val) {
+      if (!adestPublicSheet || adestPublicSheet.status === 'APROVADA') return;
+      if (!adestPublicSheet.traineeSelfData || typeof adestPublicSheet.traineeSelfData !== 'object') {
+        adestPublicSheet.traineeSelfData = { fullName: '', nip: '', originSector: '', phone: '' };
+      }
+      adestPublicSheet.traineeSelfData[field] = String(val || '');
+      adestPublicSheet.updatedAt = new Date().toISOString();
+      const stTxt = document.getElementById('adestPubSaveTxt');
+      if (stTxt) stTxt.textContent = '⏳ Salvando...';
+      clearTimeout(adestPublicSaveTimer);
+      adestPublicSaveTimer = setTimeout(() => salvarPapeletaPublicaAgora(false), 700);
     }
 
     function atualizarItemPublico(idx, field, val, debounceOnly = false) {

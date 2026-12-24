@@ -786,6 +786,28 @@
                 if (novoTxt && !ehTextoCorrompidoOuSemExtracao(novoTxt)) {
                   textoAtual = novoTxt;
                   f.text = sanitizarTextoJsonb(novoTxt, 16000);
+                } else if (
+                  dl.bytes.length <= 8 * 1024 * 1024 &&
+                  typeof extrairAvisoEscaneadoComGemini === 'function' &&
+                  typeof iaGeminiDisponivelSMM === 'function' &&
+                  iaGeminiDisponivelSMM()
+                ) {
+                  // Fallback de Visão Multimodal Gemini (gemini-helium) para PDFs/imagens escaneados sem texto selecionável
+                  const aiOcr = await extrairAvisoEscaneadoComGemini(dl.bytes, f.mimeType || dl.mimeType || 'application/pdf', fakeName);
+                  if (aiOcr?.ok && aiOcr.json) {
+                    const oj = aiOcr.json;
+                    const cab = oj.eh_modelo_em_branco
+                      ? 'AVISO NR XXX/XX'
+                      : `AVISO NR ${oj.numero_aviso || 'S/N'}/${oj.ano_aviso || String(f.refDate || '').slice(0, 4)} ${oj.tipo_fenomeno || ''} AREAS ${(oj.areas_metarea_v || []).join(', ')} ${oj.data_referencia_iso || ''}`;
+                    const txtIa = `${cab}\n${oj.texto_transcrito || ''}`.trim();
+                    if (txtIa && !ehTextoCorrompidoOuSemExtracao(txtIa)) {
+                      textoAtual = txtIa;
+                      f.text = sanitizarTextoJsonb(txtIa, 16000);
+                      if (oj.data_referencia_iso && /^\d{4}-\d{2}-\d{2}$/.test(oj.data_referencia_iso)) {
+                        f.refDate = oj.data_referencia_iso;
+                      }
+                    }
+                  }
                 }
               }
             } catch (e) {}

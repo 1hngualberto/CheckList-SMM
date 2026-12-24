@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://unpkg.com https://esm.sh; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; img-src 'self' data: blob: https://a.espncdn.com https://api.qrserver.com https://*.nesdis.noaa.gov https://satelite.cptec.inpe.br https://*.supabase.co; font-src 'self' data:; media-src 'self' data: blob:; worker-src 'self' blob: https://cdn.jsdelivr.net; frame-src 'self' blob: data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.open-meteo.com https://marine-api.open-meteo.com https://viacep.com.br https://aviationweather.gov https://www.redemet.decea.mil.br https://metar.vatsim.net https://simcosta.furg.br https://alertas2.inmet.gov.br https://apiprevmet3.inmet.gov.br https://cdn.jsdelivr.net https://unpkg.com https://esm.sh https://a.espncdn.com; object-src 'none'; base-uri 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://unpkg.com https://esm.sh; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; img-src 'self' data: blob: https://a.espncdn.com https://api.qrserver.com https://*.nesdis.noaa.gov https://satelite.cptec.inpe.br https://*.supabase.co; font-src 'self' data:; media-src 'self' data: blob:; worker-src 'self' blob: https://cdn.jsdelivr.net; frame-src 'self' blob: data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://generativelanguage.googleapis.com https://api.open-meteo.com https://marine-api.open-meteo.com https://viacep.com.br https://aviationweather.gov https://www.redemet.decea.mil.br https://metar.vatsim.net https://simcosta.furg.br https://alertas2.inmet.gov.br https://apiprevmet3.inmet.gov.br https://cdn.jsdelivr.net https://unpkg.com https://esm.sh https://a.espncdn.com; object-src 'none'; base-uri 'self';" />
   <title>Sistema de Gestão Operacional — SMM (CHM)</title>
   <meta name="theme-color" content="#071923" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="assets/css/smm-styles.css?v=39.4" />
+  <link rel="stylesheet" href="assets/css/smm-styles.css?v=40.0" />
 </head>
 <body>
 
@@ -635,7 +635,8 @@
               <div class="field" style="margin-bottom:9px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
                   <label style="margin:0;color:var(--accent);font-size:0.84rem;">📝 CAMPO F — NOVIDADES &amp; OCORRÊNCIAS DO TURNO (Passagem de Serviço)</label>
-                  <div style="display:flex;gap:5px;">
+                  <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="gerarResumoPassagemTurnoIA()" title="Usa a IA Google Gemini para sintetizar ocorrências, transmissões, avisos, BPMEs e atrasos do turno">✨ Resumo IA</button>
                     <button class="btn btn-xs btn-success" onclick="abrirResumoPassagemCentral(false)">📢 Resumo Central</button>
                     <button class="btn btn-xs btn-info" onclick="importarResumoChecklistParaNovidades()">⚡ Puxar Avisos/CNPA</button>
                   </div>
@@ -1579,6 +1580,26 @@
             <div class="field"><label for="cfgSimcostaBuoys">IDs numéricos das Boias RJ (separados por vírgula)</label><input id="cfgSimcostaBuoys" class="mono" type="text" placeholder="Ex.: 12,14 (conforme painel SiMCosta)" /></div>
           </div>
           <div style="font-size:0.72rem;color:var(--text-muted);margin-top:4px;">Mesmo sem chave, a comparação automática já consulta METAR SBRJ/SBGL + Open-Meteo Marine no ponto exterior das boias RJ-3/RJ-4 (-22.98, -43.13) com ondas, vento e nível de maré.</div>
+        </div>
+
+        <div style="background:var(--bg-subtle);border:1px solid rgba(245,158,11,0.45);border-radius:8px;padding:9px 11px;margin-bottom:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+            <strong style="font-size:0.84rem;color:#fbbf24;">🔮 Alertas Preditivos de Serviço (Vigilância Automática)</strong>
+            <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="executarVarreduraAlertasPreditivosSMM(true)">🧪 Verificar Agora</button>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;align-items:end;">
+            <label style="display:flex;align-items:center;gap:6px;font-size:0.77rem;cursor:pointer;padding:6px 8px;background:var(--bg-card);border:1px solid var(--border);border-radius:6px;">
+              <input id="cfgPredAvisosExpOn" type="checkbox" checked onchange="salvarCfgAlertasPreditivosUI()" style="width:15px;height:15px;accent-color:var(--warn);" />
+              <span>Avisar antes de Aviso expirar</span>
+            </label>
+            <div class="field"><label for="cfgPredAvisosMin">Antecedência (min antes de expirar)</label><input id="cfgPredAvisosMin" class="mono" type="number" min="15" max="720" value="120" onchange="salvarCfgAlertasPreditivosUI()" /></div>
+            <label style="display:flex;align-items:center;gap:6px;font-size:0.77rem;cursor:pointer;padding:6px 8px;background:var(--bg-card);border:1px solid var(--border);border-radius:6px;">
+              <input id="cfgPredCnpaDivOn" type="checkbox" checked onchange="salvarCfgAlertasPreditivosUI()" style="width:15px;height:15px;accent-color:var(--danger);" />
+              <span>Divergência METAR/CNPA (RJ)</span>
+            </label>
+            <div class="field"><label for="cfgPredWindKt">Limiar Vento/Rajada (kt)</label><input id="cfgPredWindKt" class="mono" type="number" min="10" max="80" value="25" onchange="salvarCfgAlertasPreditivosUI()" /></div>
+            <div class="field"><label for="cfgPredVisM">Limiar Visibilidade (m)</label><input id="cfgPredVisM" class="mono" type="number" min="200" max="5000" step="100" value="1000" onchange="salvarCfgAlertasPreditivosUI()" /></div>
+          </div>
         </div>
 
         <div style="background:var(--bg-subtle);border:1px solid var(--accent-border);border-radius:8px;padding:9px 11px;margin-bottom:10px;">
@@ -2587,6 +2608,26 @@
                 </div>
               </div>
             </div>
+
+            <div class="gov-card" style="margin-top:12px;border-color:rgba(168,85,247,0.45);background:linear-gradient(145deg,rgba(168,85,247,0.10),rgba(15,23,42,0.24));display:flex;flex-direction:column;gap:9px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <strong style="font-size:0.88rem;color:#c084fc;">🤖 Inteligência Artificial Google Gemini (Copiloto CH-12.2 • modelo <code>gemini-helium</code>)</strong>
+                <span id="secGeminiStatusBadge" class="badge badge-warn">⚪ Aguardando chave</span>
+              </div>
+              <div style="font-size:0.76rem;color:var(--text-muted);line-height:1.45;">
+                Ativa <b>✨ Sugerir com IA</b> na Auditoria SGQ, leitura por <b>Visão IA</b> de PDFs escaneados em <b>🔎 Ler e Corrigir</b> e <b>✨ Resumo Executivo IA</b> no Painel Comando e na Passagem. A chave fica salva <b>somente na sala restrita de Supervisores</b> (RLS) — nunca em <code>localStorage</code> e nunca visível no HTML. Documentos pessoais/OS continuam 100% em OCR local.
+              </div>
+              <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:end;">
+                <div class="field" style="flex:1;min-width:250px;margin:0;">
+                  <label for="secGeminiApiKeyInput">Chave Gratuita do Google AI Studio (GEMINI_API_KEY)</label>
+                  <input id="secGeminiApiKeyInput" class="inline-input mono" type="password" autocomplete="off" placeholder="Cole aqui sua chave gratuita do Google AI Studio (AIza...)" onkeydown="if(event.key==='Enter')salvarChaveGeminiSecao()" />
+                </div>
+                <button type="button" class="btn btn-sm btn-success" style="font-weight:800;" onclick="salvarChaveGeminiSecao()">💾 Salvar Chave</button>
+                <button id="btnTestGeminiSMM" type="button" class="btn btn-sm btn-info" style="font-weight:800;" onclick="testarConexaoGeminiSMM()">🧪 Testar IA</button>
+                <button type="button" class="btn btn-sm btn-ghost" onclick="removerChaveGeminiSecao()" title="Remover chave salva">🗑️</button>
+                <a class="btn btn-sm btn-primary" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="text-decoration:none;">🔑 Gerar Chave Gratuita ↗</a>
+              </div>
+            </div>
           </div>
 
           <div id="secTarefasPanelPastas" class="sec-inner-panel"></div>
@@ -2606,6 +2647,7 @@
               </div>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="gerarResumoExecutivoComandoIA()" title="Gera briefing executivo comentado com IA Google Gemini (gemini-helium) a partir dos indicadores reais do ciclo">✨ Resumo Executivo IA</button>
               <button type="button" class="btn btn-xs btn-success" style="font-weight:800;" onclick="copiarBriefingComandoWord()">📋 Copiar Briefing (p/ Word / E-mail)</button>
               <button type="button" class="btn btn-xs btn-primary" style="font-weight:800;" onclick="exportarRelatorioExecutivoComandoHTML()">📄 Relatório Executivo A4 (.HTML)</button>
               <button type="button" class="btn btn-xs btn-info" style="font-weight:800;" onclick="exportarResumoExecutivoComandoXLS()">📊 Consolidado Executivo (.XLS)</button>
@@ -3162,6 +3204,21 @@
     </div>
   </div>
 
+  <!-- MODAL: RESULTADO DO COPILOTO IA GOOGLE GEMINI (COMANDO & PASSAGEM) -->
+  <div id="smmAiResultBackdrop" class="modal-backdrop" style="z-index:9870;" role="dialog" aria-modal="true" onclick="if(event.target===this)fecharModal('smmAiResultBackdrop')">
+    <div class="std-modal" style="max-width:780px;width:95vw;">
+      <div class="std-modal-head" style="background:linear-gradient(90deg,rgba(168,85,247,0.22),rgba(56,189,248,0.18));">
+        <h3 id="aiBriefingModalTitle">✨ Assistente IA Google Gemini (CH-12.2)</h3>
+        <button class="btn btn-xs" onclick="fecharModal('smmAiResultBackdrop')">✕</button>
+      </div>
+      <div class="std-modal-body" style="display:flex;flex-direction:column;gap:9px;">
+        <div style="font-size:0.78rem;color:var(--text-muted);">Rascunho gerado por IA a partir dos dados reais do sistema — revise ou ajuste o texto abaixo antes de copiar ou aplicar:</div>
+        <textarea id="aiBriefingOutputText" class="notes-area" rows="13" style="font-size:0.86rem;line-height:1.55;"></textarea>
+      </div>
+      <div id="aiBriefingModalFoot" class="std-modal-foot"></div>
+    </div>
+  </div>
+
   <!-- CARTÃO FLUTUANTE (HOVER PREVIEW) DE MILITAR DA SEÇÃO CH-12.2 -->
   <div id="sec122HoverCard" class="sec122-hover-card" aria-hidden="true"></div>
 
@@ -3174,13 +3231,14 @@
   <!-- =========================================================================
        MOTOR JAVASCRIPT COMPLETO
        ========================================================================= -->
-  <script src="assets/js/00-assets-b64.js?v=39.4"></script>
-  <script src="assets/js/01-core-operacao.js?v=39.4"></script>
-  <script src="assets/js/02-sync-chat-secao.js?v=39.4"></script>
-  <script src="assets/js/03-auditoria-sgq-comando.js?v=39.4"></script>
-  <script src="assets/js/04-secao122-sitrep.js?v=39.4"></script>
-  <script src="assets/js/05-usuarios-nav.js?v=39.4"></script>
-  <script src="assets/js/06-pwa-storage-audit.js?v=39.4"></script>
-  <script src="assets/js/07-collab-merge.js?v=39.4"></script>
+  <script src="assets/js/00-assets-b64.js?v=40.0"></script>
+  <script src="assets/js/01-core-operacao.js?v=40.0"></script>
+  <script src="assets/js/02-sync-chat-secao.js?v=40.0"></script>
+  <script src="assets/js/03-auditoria-sgq-comando.js?v=40.0"></script>
+  <script src="assets/js/04-secao122-sitrep.js?v=40.0"></script>
+  <script src="assets/js/05-usuarios-nav.js?v=40.0"></script>
+  <script src="assets/js/06-pwa-storage-audit.js?v=40.0"></script>
+  <script src="assets/js/07-collab-merge.js?v=40.0"></script>
+  <script src="assets/js/08-ai-gemini-preditivo.js?v=40.0"></script>
 </body>
 </html>
