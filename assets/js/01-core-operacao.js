@@ -601,7 +601,7 @@
       const curT = THEME_ORDER.find(t => t.id === theme) || THEME_ORDER[0];
       const btnT = document.getElementById('btnTheme');
       if (btnT) { btnT.textContent = '🎨'; btnT.title = `Tema atual: ${curT.label} (clique para trocar)`; }
-      document.getElementById('btnTvScale').className = scale === 'tv' ? 'btn btn-icon btn-primary' : 'btn btn-icon btn-info';
+      document.getElementById('btnTvScale').className = scale === 'tv' ? 'btn btn-icon btn-primary smm-desktop-tool' : 'btn btn-icon btn-info smm-desktop-tool';
     }
 
     function abrirInlineInput(titulo, label, valorInicial, placeholder, cb) {
@@ -660,11 +660,11 @@
       if (!btn) return;
       if (audioUnlocked) {
         btn.innerHTML = `<svg class="audio-svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" fill-opacity="0.22"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg><span>Som</span>`;
-        btn.className = 'btn btn-success btn-sm';
+        btn.className = 'btn btn-success btn-sm smm-desktop-tool';
         btn.title = 'Alertas sonoros ATIVADOS — clique para silenciar';
       } else {
         btn.innerHTML = `<svg class="audio-svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" fill-opacity="0.18"/><line x1="23" y1="9" x2="17" y2="15" stroke="#fca5a5" stroke-width="2.5"/><line x1="17" y1="9" x2="23" y2="15" stroke="#fca5a5" stroke-width="2.5"/><line x1="2" y1="2" x2="22" y2="22" stroke="#ef4444" stroke-width="2.3"/></svg><span>Mudo</span>`;
-        btn.className = 'btn btn-warn btn-sm';
+        btn.className = 'btn btn-warn btn-sm smm-desktop-tool';
         btn.title = 'Alertas sonoros SILENCIADOS — clique para ativar o som';
       }
     }
@@ -3053,6 +3053,162 @@
         btn.classList.toggle('active', btn.dataset.val === v);
       });
     }
+    function aplicarMascaraBarrasDataSMM(el) {
+      if (!el) return;
+      const raw = String(el.value || '');
+      const prevLen = Number(el.dataset.prevLen || 0);
+      el.dataset.prevLen = String(raw.length);
+      if (raw.length < prevLen) return; // Permite apagar naturalmente sem travar cursor
+      const trim = raw.trim();
+      if (!trim) return;
+
+      // 1) Data numérica pura (DD/MM/AAAA) — ex.: 25122026 -> 25/12/2026
+      if (/^[\d\/]+$/.test(trim)) {
+        const dig = trim.replace(/\D/g, '').slice(0, 8);
+        let out = dig;
+        if (dig.length >= 5) out = `${dig.slice(0, 2)}/${dig.slice(2, 4)}/${dig.slice(4)}`;
+        else if (dig.length >= 3) out = `${dig.slice(0, 2)}/${dig.slice(2)}`;
+        if (out !== raw) el.value = out;
+        el.dataset.prevLen = String(el.value.length);
+        return;
+      }
+
+      // 2) Formato naval Z — ex.: 041200ZJAN2027 -> 041200Z/JAN/2027
+      const upper = trim.toUpperCase();
+      const mNavFull = upper.match(/^(\d{6}Z)[\/\-\s]*([A-Z]{3})[\/\-\s]*(\d{1,4})$/);
+      if (mNavFull) {
+        const fmt = `${mNavFull[1]}/${mNavFull[2]}/${mNavFull[3]}`;
+        if (fmt !== raw) el.value = fmt;
+        el.dataset.prevLen = String(el.value.length);
+        return;
+      }
+      const mNavPart = upper.match(/^(\d{6}Z)[\/\-\s]*([A-Z]{1,3})$/);
+      if (mNavPart) {
+        const fmt = `${mNavPart[1]}/${mNavPart[2]}`;
+        if (fmt !== raw) el.value = fmt;
+        el.dataset.prevLen = String(el.value.length);
+      }
+    }
+
+    function aplicarMascaraBarrasAvisoSMM(el) {
+      if (!el) return;
+      const raw = String(el.value || '');
+      const prevLen = Number(el.dataset.prevLen || 0);
+      el.dataset.prevLen = String(raw.length);
+      if (raw.length < prevLen) return;
+      if (/nil/i.test(raw) || /[–\-]/.test(raw)) return;
+      // Ex.: 8652026 -> 865/2026 (não interfere em listas como "865, 866")
+      const fmt = raw.replace(/(^|[,\s;])(\d{1,4})(202\d|203\d)(?=$|[,\s;])/g, '$1$2/$3');
+      if (fmt !== raw) {
+        el.value = fmt;
+        el.dataset.prevLen = String(el.value.length);
+      }
+    }
+
+    function extrairDataInicioBpmeParaComparacao(str) {
+      const s = String(str || '').trim();
+      if (!s) return null;
+      const zDt = parseDataHoraBpmeZ(s);
+      if (zDt && !isNaN(zDt.getTime())) return zDt;
+      const mBr = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+      if (mBr) {
+        let y = parseInt(mBr[3], 10); if (y < 100) y += 2000;
+        const d = new Date(y, parseInt(mBr[2], 10) - 1, parseInt(mBr[1], 10), 0, 0, 0, 0);
+        return isNaN(d.getTime()) ? null : d;
+      }
+      return null;
+    }
+
+    function sincronizarChipsProdutosBpmeSMM() {
+      const obsVal = String(document.getElementById('bpmeObs')?.value || '');
+      const obsNorm = typeof normTxtSemAcento === 'function'
+        ? normTxtSemAcento(obsVal)
+        : obsVal.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+      document.querySelectorAll('#bpmeProdChips .bpme-prod-chip').forEach(btn => {
+        const prod = String(btn.dataset.prod || '');
+        const prodNorm = typeof normTxtSemAcento === 'function'
+          ? normTxtSemAcento(prod)
+          : prod.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+        btn.classList.toggle('active', Boolean(prodNorm && obsNorm.includes(prodNorm)));
+      });
+    }
+
+    function alternarProdutoBpmeSMM(produto) {
+      const inp = document.getElementById('bpmeObs');
+      if (!inp || !produto) return;
+      const prod = String(produto).trim().toUpperCase();
+      const parts = String(inp.value || '')
+        .split(/\s*(?:\+|,|;)\s*/g)
+        .map(s => s.trim())
+        .filter(Boolean);
+      const prodNorm = typeof normTxtSemAcento === 'function'
+        ? normTxtSemAcento(prod)
+        : prod.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+      const idx = parts.findIndex(p => {
+        const pn = typeof normTxtSemAcento === 'function'
+          ? normTxtSemAcento(p)
+          : p.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+        return pn === prodNorm;
+      });
+      if (idx >= 0) parts.splice(idx, 1);
+      else parts.push(prod);
+      inp.value = parts.join(' + ');
+      sincronizarChipsProdutosBpmeSMM();
+    }
+
+    function verificarDataFuturaBpmeModal() {
+      const iniEl = document.getElementById('bpmeInicio');
+      const catEl = document.getElementById('bpmeCat');
+      const targetEl = document.getElementById('bpmeTargetCat');
+      const hintEl = document.getElementById('bpmeFutureHint');
+      if (!iniEl || !catEl) return false;
+      const raw = String(iniEl.value || '').trim();
+      const dt = extrairDataInicioBpmeParaComparacao(raw);
+      let isFuture = false;
+      if (dt) {
+        const hasHora = /\d{4}Z|\d{1,2}:\d{2}/i.test(raw);
+        if (hasHora) {
+          isFuture = dt.getTime() > (Date.now() + 60000);
+        } else {
+          const dtIso = formatDateISO(dt);
+          const hojeIso = formatDateISO(new Date());
+          isFuture = Boolean(dtIso && hojeIso && dtIso > hojeIso);
+        }
+      }
+      if (isFuture) {
+        if (catEl.value !== 'AGUARDANDO') {
+          if (targetEl && (catEl.value === 'ESPECIAL' || catEl.value === 'SAR' || catEl.value === 'FIXA')) {
+            targetEl.value = catEl.value;
+          }
+          catEl.dataset.prevNonAg = catEl.value;
+          catEl.value = 'AGUARDANDO';
+          catEl.dataset.autoScheduled = '1';
+          ajustarControlePorCategoria();
+        }
+        if (hintEl) {
+          hintEl.style.display = 'block';
+          hintEl.textContent = `📅 Data futura (${raw}) detectada — categoria definida automaticamente para PROGRAMADA (Aguardando Início).`;
+        }
+      } else {
+        if (catEl.dataset.autoScheduled === '1') {
+          const prev = catEl.dataset.prevNonAg || targetEl?.value || 'ESPECIAL';
+          catEl.value = prev;
+          delete catEl.dataset.autoScheduled;
+          ajustarControlePorCategoria();
+        }
+        if (hintEl) {
+          hintEl.style.display = 'none';
+          hintEl.textContent = '';
+        }
+      }
+      return isFuture;
+    }
+
+    function tratarDigitacaoInicioBpmeSMM(el) {
+      aplicarMascaraBarrasDataSMM(el);
+      verificarDataFuturaBpmeModal();
+    }
+
     function abrirModalBpme(id, defaultCat = null) {
       const b = id ? state.bpmes.find(x => x.id === id) : null;
       const catInicial = b ? b.cat : (defaultCat || 'ESPECIAL');
@@ -3060,16 +3216,25 @@
       document.getElementById('bpmeModalTitle').textContent = b ? `✏️ Editar BPME — ${b.sol}` : (defaultCat === 'AGUARDANDO' ? '⏳ Programar BPME (Entrará em Vigor)' : '➕ Nova BPME / Previsão Especial');
       document.getElementById('bpmeEditId').value = b ? b.id : '';
       document.getElementById('bpmeSol').value = b ? b.sol : '';
-      document.getElementById('bpmeCat').value = catInicial;
+      const catEl = document.getElementById('bpmeCat');
+      catEl.value = catInicial;
+      delete catEl.dataset.autoScheduled;
+      delete catEl.dataset.prevNonAg;
       document.getElementById('bpmeTargetCat').value = b?.targetCat || 'ESPECIAL';
       document.getElementById('bpmeSigilo').value = b ? b.sigilo : 'OST';
       document.getElementById('bpmeCanal').value = b ? b.canal : 'RECIM/EMAIL';
-      document.getElementById('bpmeInicio').value = b ? b.inicio : formatDateBR(formatDateISO(new Date()));
-      document.getElementById('bpmeTermino').value = b ? b.termino : 'ASD';
+      const iniEl = document.getElementById('bpmeInicio');
+      iniEl.value = b ? b.inicio : formatDateBR(formatDateISO(new Date()));
+      iniEl.dataset.prevLen = String(iniEl.value.length);
+      const terEl = document.getElementById('bpmeTermino');
+      terEl.value = b ? b.termino : 'ASD';
+      terEl.dataset.prevLen = String(terEl.value.length);
       document.getElementById('bpmeObs').value = b ? b.obs : '';
       document.getElementById('bpmeInControl').checked = b ? !!b.inControl : (defaultCat !== 'AGUARDANDO');
       selecionarAddPortalBpme(apInicial);
       ajustarControlePorCategoria();
+      sincronizarChipsProdutosBpmeSMM();
+      verificarDataFuturaBpmeModal();
       document.getElementById('bpmeBackdrop').classList.add('open');
     }
     function ajustarControlePorCategoria() {
@@ -3087,6 +3252,7 @@
       }
     }
     function salvarBpmeModal() {
+      verificarDataFuturaBpmeModal();
       const id = document.getElementById('bpmeEditId').value, sol = document.getElementById('bpmeSol').value.trim().toUpperCase();
       if (!sol) { mostrarToast('⚠️ Informe o nome da PME / Navio.'); return; }
       const cat = document.getElementById('bpmeCat').value;

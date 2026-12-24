@@ -740,7 +740,10 @@
     let reanalisandoAvisosEmCurso = false;
 
     async function reanalisarAvisosExistentesSecao() {
-      if (reanalisandoAvisosEmCurso) return;
+      if (reanalisandoAvisosEmCurso) {
+        mostrarToast('⏳ Leitura e correção já está em andamento — acompanhe na barra de progresso.');
+        return;
+      }
       const avisos = (sectionData?.files || []).filter(f => f.category === 'avisos');
       if (!avisos.length) {
         mostrarToast('⚠️ Nenhum arquivo de Aviso de Mau Tempo salvo na Seção.');
@@ -761,6 +764,14 @@
 
       reanalisandoAvisosEmCurso = true;
       mostrarToast(`🔎 Reanalisando ${candidatos.length} aviso(s) — baixando originais e lendo texto interno...`);
+      if (typeof iniciarHudProgressoSMM === 'function') {
+        iniciarHudProgressoSMM('ler_corrigir', {
+          title: '🔎 Lendo e Corrigindo Avisos',
+          step: `Preparando ${candidatos.length} arquivo(s)...`,
+          current: 0,
+          total: candidatos.length
+        });
+      }
       let corrigidos = 0;
       let templatesMarcados = 0;
       let aindaSemNum = 0;
@@ -771,6 +782,9 @@
         for (let i = 0; i < candidatos.length; i++) {
           const f = candidatos[i];
           const oldFileName = String(f.fileName || '');
+          if (typeof atualizarHudProgressoSMM === 'function') {
+            atualizarHudProgressoSMM('ler_corrigir', { current: i + 1, total: candidatos.length, step: f.originalName || oldFileName });
+          }
           const oldNumKey = oldFileName.replace(/\.[^.]+$/, '');
           let textoAtual = String(f.text || '');
 
@@ -850,6 +864,7 @@
               body: JSON.stringify({ file_name: f.fileName })
             }).catch(() => {});
           }
+          if (i % 4 === 0 && typeof smmYieldMainThread === 'function') await smmYieldMainThread();
         }
 
         // Atualiza/limpa auditoriaIncorretos e runs com as informações reais extraídas
@@ -891,6 +906,7 @@
         if (typeof atualizarBadgeAuditoriaIncorretos === 'function') atualizarBadgeAuditoriaIncorretos();
         mostrarToast(`✅ Reanálise concluída! ${corrigidos} aviso(s) identificados/renomeados com nº, tipo e área • ${templatesMarcados} modelo(s) em branco removidos da Auditoria${aindaSemNum ? ` • ${aindaSemNum} ainda S/N (arquivo imagem/sem texto)` : ''}.`);
       } finally {
+        if (typeof finalizarHudProgressoSMM === 'function') finalizarHudProgressoSMM('ler_corrigir');
         reanalisandoAvisosEmCurso = false;
       }
     }
@@ -1054,7 +1070,10 @@
     }
 
     async function reanalisarMeteoromarinhaExistentesSecao() {
-      if (reanalisandoAvisosEmCurso) return;
+      if (reanalisandoAvisosEmCurso) {
+        mostrarToast('⏳ Leitura e correção já está em andamento — acompanhe na barra de progresso.');
+        return;
+      }
       const lista = (sectionData?.files || []).filter(f => f.category === 'meteoromarinha');
       if (!lista.length) {
         mostrarToast('⚠️ Nenhum boletim Meteoromarinha salvo na Seção.');
@@ -1062,9 +1081,21 @@
       }
       reanalisandoAvisosEmCurso = true;
       mostrarToast(`🌊 Lendo e corrigindo ${lista.length} boletim(ns) Meteoromarinha...`);
+      if (typeof iniciarHudProgressoSMM === 'function') {
+        iniciarHudProgressoSMM('ler_corrigir', {
+          title: '🌊 Lendo e Corrigindo Meteoromarinha',
+          step: `Analisando ${lista.length} boletim(ns)...`,
+          current: 0,
+          total: lista.length
+        });
+      }
       let atualizados = 0;
       try {
-        for (const f of lista) {
+        for (let i = 0; i < lista.length; i++) {
+          const f = lista[i];
+          if (typeof atualizarHudProgressoSMM === 'function') {
+            atualizarHudProgressoSMM('ler_corrigir', { current: i + 1, total: lista.length, step: f.originalName || f.fileName });
+          }
           let txt = String(f.text || '');
           if (ehTextoCorrompidoOuSemExtracao(txt) && (f.storagePath || f.docKey) && typeof baixarArquivoStorageOuLegadoSMM === 'function') {
             try {
@@ -1088,6 +1119,7 @@
           f.detectedMeta = info.detectedMeta;
           if (info.areasDetectadas?.length) f.areasDetectadas = info.areasDetectadas;
           if (f.fileName !== oldName || f.refDate !== oldRef) atualizados++;
+          if (i % 4 === 0 && typeof smmYieldMainThread === 'function') await smmYieldMainThread();
         }
         await salvarDadosSecaoNuvem();
         renderizarArquivosSecao();
@@ -1095,12 +1127,16 @@
         if (typeof registrarAuditLogSMM === 'function') registrarAuditLogSMM('ARQUIVOS', 'LER_CORRIGIR_METEORO', 'Meteoromarinha', `Lidos ${lista.length} boletins (${atualizados} corrigido(s))`);
         mostrarToast(`✅ Meteoromarinha verificado! ${lista.length} boletim(ns) analisado(s) • ${atualizados} nome(s)/data(s) corrigido(s).`);
       } finally {
+        if (typeof finalizarHudProgressoSMM === 'function') finalizarHudProgressoSMM('ler_corrigir');
         reanalisandoAvisosEmCurso = false;
       }
     }
 
     async function reanalisarCartasSinoticasExistentesSecao() {
-      if (reanalisandoAvisosEmCurso) return;
+      if (reanalisandoAvisosEmCurso) {
+        mostrarToast('⏳ Leitura e correção já está em andamento — acompanhe na barra de progresso.');
+        return;
+      }
       const lista = (sectionData?.files || []).filter(f => f.category === 'carta_sinotica');
       if (!lista.length) {
         mostrarToast('⚠️ Nenhuma Carta Sinótica salva na Seção.');
@@ -1108,9 +1144,21 @@
       }
       reanalisandoAvisosEmCurso = true;
       mostrarToast(`🗺️ Lendo e corrigindo ${lista.length} Carta(s) Sinótica(s)...`);
+      if (typeof iniciarHudProgressoSMM === 'function') {
+        iniciarHudProgressoSMM('ler_corrigir', {
+          title: '🗺️ Padronizando Cartas Sinóticas',
+          step: `Verificando ${lista.length} carta(s)...`,
+          current: 0,
+          total: lista.length
+        });
+      }
       let atualizados = 0;
       try {
-        for (const f of lista) {
+        for (let i = 0; i < lista.length; i++) {
+          const f = lista[i];
+          if (typeof atualizarHudProgressoSMM === 'function') {
+            atualizarHudProgressoSMM('ler_corrigir', { current: i + 1, total: lista.length, step: f.originalName || f.fileName });
+          }
           const oldName = f.fileName;
           const oldRef = f.refDate;
           const info = extrairMetadadosCartaSinoticaCompleto(f.text || '', f.originalName || f.fileName, f.refDate);
@@ -1119,12 +1167,14 @@
           f.targetFolder = info.targetFolder;
           f.detectedMeta = info.detectedMeta;
           if (f.fileName !== oldName || f.refDate !== oldRef) atualizados++;
+          if (i % 4 === 0 && typeof smmYieldMainThread === 'function') await smmYieldMainThread();
         }
         await salvarDadosSecaoNuvem();
         renderizarArquivosSecao();
         if (typeof registrarAuditLogSMM === 'function') registrarAuditLogSMM('ARQUIVOS', 'LER_CORRIGIR_CARTAS', 'Cartas Sinóticas', `Analisadas ${lista.length} cartas (${atualizados} corrigida(s))`);
         mostrarToast(`✅ Cartas Sinóticas verificadas! ${lista.length} analisada(s) • ${atualizados} nome(s)/data(s)/hora(s) padronizado(s).`);
       } finally {
+        if (typeof finalizarHudProgressoSMM === 'function') finalizarHudProgressoSMM('ler_corrigir');
         reanalisandoAvisosEmCurso = false;
       }
     }

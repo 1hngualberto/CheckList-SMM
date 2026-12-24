@@ -5171,13 +5171,18 @@
 
     function caminhoPassaEscopoAno(relPath, yearScope) {
       if (!yearScope || yearScope === 'ALL') return true;
-      const yearsFound = String(relPath || '').match(/(?:^|[\\/_\-\s])(19\d{2}|20[0-3]\d)(?:$|[\\/_\-\s])/g);
+      const relStr = String(relPath || '');
+      const yearsFound = relStr.match(/(?:^|[\\/_\-\s])(19\d{2}|20[0-3]\d)(?:$|[\\/_\-\s])/g);
       if (!yearsFound || !yearsFound.length) return true;
       const nums = yearsFound.map(x => parseInt(x.replace(/\D/g, ''), 10)).filter(n => n >= 1950 && n <= 2035);
       if (!nums.length) return true;
       const yrAtual = new Date().getFullYear();
-      // Aceita 2026 em diante automaticamente (2026, 2027, 2028...) sem travar na virada do ano
-      if (yearScope === '2026' || yearScope === 'CUR' || yearScope === 'AUTO_2026_PLUS') return nums.some(n => n >= 2026 || n >= yrAtual);
+      // Aceita 2026 em diante automaticamente (e Dezembro/2025 pois integra o 1º TRI SGQ 2026)
+      if (yearScope === '2026' || yearScope === 'CUR' || yearScope === 'AUTO_2026_PLUS') {
+        if (nums.some(n => n >= 2026 || n >= yrAtual)) return true;
+        if (nums.includes(2025) && /(?:^|[\\/_\-\s])(12|dez(?:embro)?)(?:[\\/_\-\s]|$)/i.test(relStr)) return true;
+        return false;
+      }
       if (yearScope === 'RECENT_2Y') return nums.some(n => n >= Math.min(2025, yrAtual - 1));
       return true;
     }
@@ -5558,6 +5563,7 @@
         id: 'sf_' + ts, docKey, storagePath,
         refDate: info.refDate, category: info.category, fileName: info.fileName,
         originalName: info.originalName, targetFolder: info.targetFolder,
+        sourceSubfolder: info.sourceSubfolder || '',
         detectedMeta: info.detectedMeta, numAviso: info.numAviso || '',
         tipoAviso: info.tipoAviso || '',
         areasDetectadas: info.areasDetectadas || [],
@@ -5618,33 +5624,49 @@
         const sk = `${slotKey}|${rel}|${f.size}|${f.lastModified}`;
         if (cfg.seenFiles[sk]) { pulados++; return false; }
         return true;
-      }).slice(0, 500);
+      }).slice(0, 5000);
 
-      for (let i = 0; i < novos.length; i++) {
-        if (pcSyncCancelRequested) break;
-        const f = novos[i];
-        const rel = f.webkitRelativePath || f.name;
-        if (prog) { prog.classList.add('visible'); prog.textContent = `⏳ Importando da Rede (${i + 1}/${novos.length}): ${rel}`; }
-        try {
-          const res = await importarArquivoParaBancoSecao(f, rel, slotKey, cfg, refBase, autor, { modoRede: true });
-          if (res.skipped) { bloqueadosPos++; continue; }
-          imp++;
-          if (!res.cloudSaved && res.errMsg) { erros++; adicionarLogPastasPC(res.errMsg, 'warn'); }
-          if (res.category === 'avisos') dispararAv = true;
-          if (res.category === 'meteoromarinha') dispararMm = true;
-          if (res.category === 'ship') { dispararAv = true; dispararMm = true; }
-          if (imp % 5 === 0) {
-            salvarCfgPastasPC(cfg);
-            const okIdx = await salvarDadosSecaoNuvem();
-            if (!okIdx) {
-              erros++;
-              adicionarLogPastasPC(`Alerta: falha ao atualizar índice na nuvem após ${imp} arquivo(s).`, 'err');
-            }
+      if (typeof iniciarHudProgressoSMM === 'function') {
+        iniciarHudProgressoSMM('pc_rede', {
+          title: `📂 Importando Subpastas ("${folderName}")`,
+          step: `Preparando ${novos.length} arquivo(s)...`,
+          current: 0,
+          total: Math.max(1, novos.length)
+        });
+      }
+      try {
+        for (let i = 0; i < novos.length; i++) {
+          if (pcSyncCancelRequested) break;
+          const f = novos[i];
+          const rel = f.webkitRelativePath || f.name;
+          if (prog) { prog.classList.add('visible'); prog.textContent = `⏳ Importando da Rede (${i + 1}/${novos.length}): ${rel}`; }
+          if (typeof atualizarHudProgressoSMM === 'function') {
+            atualizarHudProgressoSMM('pc_rede', { current: i + 1, total: novos.length, step: rel });
           }
-        } catch (e) {
-          erros++;
-          adicionarLogPastasPC(`Falha em ${rel}: ${e?.message || e}`, 'err');
+          try {
+            const res = await importarArquivoParaBancoSecao(f, rel, slotKey, cfg, refBase, autor, { modoRede: true });
+            if (res.skipped) { bloqueadosPos++; continue; }
+            imp++;
+            if (!res.cloudSaved && res.errMsg) { erros++; adicionarLogPastasPC(res.errMsg, 'warn'); }
+            if (res.category === 'avisos') dispararAv = true;
+            if (res.category === 'meteoromarinha') dispararMm = true;
+            if (res.category === 'ship') { dispararAv = true; dispararMm = true; }
+            if (imp % 5 === 0) {
+              salvarCfgPastasPC(cfg);
+              const okIdx = await salvarDadosSecaoNuvem();
+              if (!okIdx) {
+                erros++;
+                adicionarLogPastasPC(`Alerta: falha ao atualizar índice na nuvem após ${imp} arquivo(s).`, 'err');
+              }
+            }
+          } catch (e) {
+            erros++;
+            adicionarLogPastasPC(`Falha em ${rel}: ${e?.message || e}`, 'err');
+          }
+          if (i % 4 === 0 && typeof smmYieldMainThread === 'function') await smmYieldMainThread();
         }
+      } finally {
+        if (typeof finalizarHudProgressoSMM === 'function') finalizarHudProgressoSMM('pc_rede');
       }
 
       cfg.slotMeta[slotKey] = {
@@ -5697,7 +5719,7 @@
     }
 
     async function lerArquivosRecursivoHandle(dirHandle, prefix = '', depth = 0, out = [], yearScope = '2026', onProgress = null, slotKey = null) {
-      if (!dirHandle || depth > 6 || out.length >= 2500 || pcSyncCancelRequested) return out;
+      if (!dirHandle || depth > 12 || out.length >= 10000 || pcSyncCancelRequested) return out;
       const dirs = [];
       const files = [];
       try {
@@ -5718,7 +5740,7 @@
       files.sort((a, b) => b[0].localeCompare(a[0], 'pt-BR', { numeric: true }));
 
       for (const [name, entry] of files) {
-        if (out.length >= 2500 || pcSyncCancelRequested) break;
+        if (out.length >= 10000 || pcSyncCancelRequested) break;
         const rel = prefix ? `${prefix}/${name}` : name;
         if (!caminhoPassaEscopoAno(rel, yearScope)) continue;
         if (slotKey) {
@@ -5737,7 +5759,7 @@
       }
 
       for (const [name, entry] of dirs) {
-        if (out.length >= 2500 || pcSyncCancelRequested) break;
+        if (out.length >= 10000 || pcSyncCancelRequested) break;
         const rel = prefix ? `${prefix}/${name}` : name;
         if (!caminhoPassaEscopoAno(rel, yearScope)) {
           continue;
@@ -5798,35 +5820,51 @@
           const novos = encontrados.filter(it => {
             const sk = `${slot.key}|${it.relPath}|${it.file.size}|${it.file.lastModified}`;
             return !cfg.seenFiles[sk];
-          }).slice(0, 300);
+          }).slice(0, 1500);
           adicionarLogPastasPC(`"${slot.label}": ${encontrados.length} arquivo(s) permitido(s) no escopo, ${novos.length} novo(s) p/ importar.`);
 
           let cntSlot = 0;
-          for (let i = 0; i < novos.length; i++) {
-            if (pcSyncCancelRequested) break;
-            const it = novos[i];
-            if (prog) { prog.classList.add('visible'); prog.textContent = `⏳ "${slot.label}" (${i + 1}/${novos.length}): ${it.relPath}`; }
-            try {
-              const res = await importarArquivoParaBancoSecao(it.file, it.relPath, slot.key, cfg, refBase, autor, { modoRede: false });
-              if (res.skipped) { bloqueadosTotal++; continue; }
-              cntSlot++;
-              importadosTotal++;
-              if (!res.cloudSaved && res.errMsg) { errosTotal++; adicionarLogPastasPC(res.errMsg, 'warn'); }
-              if (res.category === 'avisos') dispararAv = true;
-              if (res.category === 'meteoromarinha') dispararMm = true;
-              if (res.category === 'ship') { dispararAv = true; dispararMm = true; }
-              if (importadosTotal % 5 === 0) {
-                salvarCfgPastasPC(cfg);
-                const okIdx = await salvarDadosSecaoNuvem();
-                if (!okIdx) {
-                  errosTotal++;
-                  adicionarLogPastasPC(`Alerta: falha ao atualizar índice na nuvem após ${importadosTotal} arquivo(s).`, 'err');
-                }
+          if (!silencioso && novos.length && typeof iniciarHudProgressoSMM === 'function') {
+            iniciarHudProgressoSMM('pc_sync_' + slot.key, {
+              title: `🖥️ Sincronizando "${slot.label}"`,
+              step: `Lendo ${novos.length} arquivo(s)...`,
+              current: 0,
+              total: novos.length
+            });
+          }
+          try {
+            for (let i = 0; i < novos.length; i++) {
+              if (pcSyncCancelRequested) break;
+              const it = novos[i];
+              if (prog) { prog.classList.add('visible'); prog.textContent = `⏳ "${slot.label}" (${i + 1}/${novos.length}): ${it.relPath}`; }
+              if (!silencioso && typeof atualizarHudProgressoSMM === 'function') {
+                atualizarHudProgressoSMM('pc_sync_' + slot.key, { current: i + 1, total: novos.length, step: it.relPath });
               }
-            } catch (e) {
-              errosTotal++;
-              adicionarLogPastasPC(`Falha em "${it.relPath}": ${e?.message || e}`, 'err');
+              try {
+                const res = await importarArquivoParaBancoSecao(it.file, it.relPath, slot.key, cfg, refBase, autor, { modoRede: false });
+                if (res.skipped) { bloqueadosTotal++; continue; }
+                cntSlot++;
+                importadosTotal++;
+                if (!res.cloudSaved && res.errMsg) { errosTotal++; adicionarLogPastasPC(res.errMsg, 'warn'); }
+                if (res.category === 'avisos') dispararAv = true;
+                if (res.category === 'meteoromarinha') dispararMm = true;
+                if (res.category === 'ship') { dispararAv = true; dispararMm = true; }
+                if (importadosTotal % 5 === 0) {
+                  salvarCfgPastasPC(cfg);
+                  const okIdx = await salvarDadosSecaoNuvem();
+                  if (!okIdx) {
+                    errosTotal++;
+                    adicionarLogPastasPC(`Alerta: falha ao atualizar índice na nuvem após ${importadosTotal} arquivo(s).`, 'err');
+                  }
+                }
+              } catch (e) {
+                errosTotal++;
+                adicionarLogPastasPC(`Falha em "${it.relPath}": ${e?.message || e}`, 'err');
+              }
+              if (i % 4 === 0 && typeof smmYieldMainThread === 'function') await smmYieldMainThread();
             }
+          } finally {
+            if (!silencioso && typeof finalizarHudProgressoSMM === 'function') finalizarHudProgressoSMM('pc_sync_' + slot.key);
           }
           if (!cfg.slotMeta[slot.key]) cfg.slotMeta[slot.key] = { name: handle.name };
           cfg.slotMeta[slot.key].lastCount = (cfg.slotMeta[slot.key].lastCount || 0) + cntSlot;
@@ -7030,10 +7068,9 @@
                 <button class="btn btn-xs sec122-order-btn" ${idx === list.length - 1 ? 'disabled' : ''} onclick="moverOrdemPessoaAdest('${p.id}',1,'smm')" title="Descer na antiguidade">▼</button>` : ''}
             </div>
           </td>
-          <td>${p.isSectionMember
-            ? `<button type="button" class="sec122-name-trigger" onclick="abrirModalFichaSecaoCH122('${p.id}','busca')" title="Militar da Seção CH-12.2 — clique para abrir a aba exclusiva dele">${htmlAvatarMilitar(p.photoDataUrl, p.nomeGuerra)}<div><strong class="sec122-name-title">${escapeHtml(p.rank)} ${escapeHtml(p.nomeGuerra)} <span style="font-size:0.68rem;opacity:0.75;">↗</span></strong><div style="font-size:0.69rem;color:var(--text-muted);">${escapeHtml(p.circle)}${p.nomeCompleto ? ` • ${escapeHtml(p.nomeCompleto)}` : ''}</div></div></button>`
-            : `<div style="display:flex;align-items:center;gap:8px;">${htmlAvatarMilitar(p.photoDataUrl, p.nomeGuerra)}<div><strong>${escapeHtml(p.rank)} ${escapeHtml(p.nomeGuerra)}</strong><div style="font-size:0.69rem;color:var(--text-muted);">${escapeHtml(p.circle)}${p.nomeCompleto ? ` • ${escapeHtml(p.nomeCompleto)}` : ''}</div></div></div>`
-          }</td>
+          <td>
+            <button type="button" class="sec122-name-trigger" onclick="if(typeof abrirDossieMilitarSMM==='function')abrirDossieMilitarSMM('${p.id}');else if(${p.isSectionMember ? 'true' : 'false'})abrirModalFichaSecaoCH122('${p.id}','busca');else abrirModalPessoaAdest('${p.id}');" title="Clique para abrir o Card / Dossiê completo deste militar (anexos, OS, capacitação e resumo)">${htmlAvatarMilitar(p.photoDataUrl, p.nomeGuerra)}<div><strong class="sec122-name-title">${escapeHtml(p.rank)} ${escapeHtml(p.nomeGuerra)} <span style="font-size:0.68rem;opacity:0.75;">↗</span></strong><div style="font-size:0.69rem;color:var(--text-muted);">${escapeHtml(p.circle)}${p.nip ? ` • ${escapeHtml(p.nip)}` : ''}${p.nomeCompleto ? ` • ${escapeHtml(p.nomeCompleto)}` : ''}</div></div></button>
+          </td>
           <td>${p.isSectionMember ? `<span class="badge badge-success">🏛️ CH-12.2</span>` : `<span class="badge badge-muted">${escapeHtml(p.originSector || 'Externo')}</span>`}</td>
           <td><div style="display:flex;gap:3px;flex-wrap:wrap;">${rolesTxt}</div>${osTags ? `<div style="display:flex;gap:3px;flex-wrap:wrap;margin-top:2px;">${osTags}</div>` : ''}</td>
           <td><span class="badge ${st.cls}">${st.label}</span></td>

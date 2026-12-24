@@ -221,12 +221,13 @@ async function executarInteracaoGeminiSMM({ action = 'geral', systemInstruction 
   }
 
   try {
+    // No browser, o cabeçalho customizado Api-Revision causa erro 403 no preflight CORS;
+    // a Edge Function smm-ai-meteo mantém Api-Revision no servidor com segurança.
     const r = await fetch(SMM_GEMINI_INTERACTIONS_URL, {
       method: 'POST',
       headers: {
         'x-goog-api-key': apiKey,
-        'Content-Type': 'application/json',
-        'Api-Revision': '2026-05-20'
+        'Content-Type': 'application/json'
       },
       body: JSON.stringify(payload)
     });

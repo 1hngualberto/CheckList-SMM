@@ -2117,15 +2117,20 @@
       const nameNorm = normTxtSemAcento(origName);
       const relNorm = normTxtSemAcento(relPath);
 
-      // 1. Auto-detecção da categoria pelo conteúdo (prioritária mesmo se enviado em campo genérico)
+      const relSlash = relPath.replace(/\\/g, '/');
+      const slashIdx = relSlash.lastIndexOf('/');
+      const sourceSubfolder = slashIdx > 0 ? relSlash.slice(0, slashIdx) : '';
+
+      // 1. Auto-detecção da categoria pelo conteúdo e subpasta (prioritária mesmo se enviado em campo genérico)
       let cat = categoriaSugerida && categoriaSugerida !== 'auto' ? categoriaSugerida : 'avisos';
       const ehImg = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'tif', 'tiff', 'bmp'].includes(ext);
       const ehCarta = /CARTA[\s_\-]*SINOT|^CS[\s_\-]*\d{6}|SINOTICA|^C[\._\-]?(?:19|20)\d{2}[\._\-]?[01]\d[\._\-]?[0-3]\d/.test(nameNorm)
-        || (ehImg && !/AVISO|METEOROMARINHA|ESCALA|DETALHE/.test(nameNorm));
-      const ehShip = /\b99\d{3}\s+[1357]\d{4}\b|\bBBXX\b/.test(txtNorm) || /\bSHIP\b|\bNAVIOS\b/.test(nameNorm);
-      const ehMeteoro = /PARTE\s+UM|PARTE\s+TRES|METEOROMARINHA|PREVISAO\s+DO\s+TEMPO\s+VALIDA\s+DE|PREVISAO\s+24\s+HORAS/.test(txtNorm) || /^M\d{6}(?:00|06|12|18)\./i.test(origName) || /METEOROMARINHA/.test(nameNorm);
-      const ehAviso = /AVISO\s+(?:DE\s+MAU\s+TEMPO|NR|N[ºO.]|\d{1,4}\/\d{2,4})|WARNING\s+NR|GALE\s+WARNING|VENTO\s+FORTE|VENTO\s+MUITO\s+FORTE|MAR\s+GROSSO|RESSACA|CANCELAMENTO|CANCELA\s+O\s+AVISO/.test(txtNorm);
-      const ehDetalhe = /DETALHE\s+MENSAL|ESCALA\s+DE\s+SERVICO/.test(txtNorm) || (/PREVISOR/.test(txtNorm) && /ANALISTA/.test(txtNorm)) || /DETALHE|ESCALA/.test(nameNorm);
+        || (ehImg && !/AVISO|METEOROMARINHA|ESCALA|DETALHE/.test(nameNorm))
+        || (/CARTA|SINOT/.test(relNorm) && ehImg);
+      const ehShip = /\b99\d{3}\s+[1357]\d{4}\b|\bBBXX\b/.test(txtNorm) || /\bSHIP\b|\bNAVIOS\b/.test(nameNorm) || (/\bSHIP\b|\bNAVIOS?\b/.test(relNorm) && !/AVISO|METEOROMARINHA/.test(nameNorm));
+      const ehMeteoro = /PARTE\s+UM|PARTE\s+TRES|METEOROMARINHA|PREVISAO\s+DO\s+TEMPO\s+VALIDA\s+DE|PREVISAO\s+24\s+HORAS/.test(txtNorm) || /^M\d{6}(?:00|06|12|18)\./i.test(origName) || /METEOROMARINHA/.test(nameNorm) || (/METEOROMARINHA/.test(relNorm) && !/AVISO|\bSHIP\b/.test(nameNorm));
+      const ehAviso = /AVISO\s+(?:DE\s+MAU\s+TEMPO|NR|N[ºO.]|\d{1,4}\/\d{2,4})|WARNING\s+NR|GALE\s+WARNING|VENTO\s+FORTE|VENTO\s+MUITO\s+FORTE|MAR\s+GROSSO|RESSACA|CANCELAMENTO|CANCELA\s+O\s+AVISO/.test(txtNorm) || (/AVISO|MAU[\s_]*TEMPO/.test(relNorm) && !/METEOROMARINHA|\bSHIP\b/.test(nameNorm));
+      const ehDetalhe = /DETALHE\s+MENSAL|ESCALA\s+DE\s+SERVICO/.test(txtNorm) || (/PREVISOR/.test(txtNorm) && /ANALISTA/.test(txtNorm)) || /DETALHE|ESCALA/.test(nameNorm) || (/DETALHE|ESCALA/.test(relNorm) && !/AVISO|METEOROMARINHA|\bSHIP\b/.test(nameNorm));
       const catDetected = Boolean((categoriaSugerida && categoriaSugerida !== 'auto') || ehCarta || ehShip || ehMeteoro || ehAviso || ehDetalhe);
 
       if (categoriaSugerida === 'auto' || !categoriaSugerida) {
@@ -2275,7 +2280,7 @@
         }
         targetFolder = `comparacao_avisos/avisos/${ano}/${pastaMes}/`;
         return {
-          category: cat, refDate, fileName, originalName: origName, targetFolder, detectedMeta,
+          category: cat, refDate, fileName, originalName: origName, targetFolder, sourceSubfolder, detectedMeta,
           numAviso: numAvisoPadrao, tipoAviso: avInfo.tipoLabel, areasDetectadas: areasDet, isTemplate: avInfo.isTemplate,
           dateDetected: Boolean(dateDetected), catDetected: Boolean(catDetected)
         };
@@ -2298,7 +2303,7 @@
       }
 
       return {
-        category: cat, refDate, fileName, originalName: origName, targetFolder, detectedMeta,
+        category: cat, refDate, fileName, originalName: origName, targetFolder, sourceSubfolder, detectedMeta,
         numAviso: numAvisoPadrao, areasDetectadas: areasDet,
         dateDetected: Boolean(dateDetected), catDetected: Boolean(catDetected)
       };
@@ -2360,18 +2365,35 @@
       }
       const items = [];
       let idxF = 0;
-      for (const file of files) {
-        idxF++;
-        if (prog && (idxF === 1 || idxF % 5 === 0 || idxF === files.length)) {
-          prog.textContent = `⏳ Analisando (${idxF}/${files.length}): ${file.name}...`;
-        }
-        const texto = await extrairTextoDeArquivoAnexado(file);
-        const info = classificarERenomearArquivoInteligente(file, texto, category, refDateBase, {
-          modoAcervo,
-          fromFolderImport: Boolean(opts?.fromFolderImport),
-          relPath: file.webkitRelativePath || ''
+      if (typeof iniciarHudProgressoSMM === 'function') {
+        iniciarHudProgressoSMM('upload_analise', {
+          title: '📂 Analisando Arquivos & Subpastas',
+          step: `Preparando ${files.length} arquivo(s)...`,
+          current: 0,
+          total: files.length
         });
-        items.push({ file, texto, categorySugerida: category, info });
+      }
+      try {
+        for (const file of files) {
+          idxF++;
+          const relLbl = file.webkitRelativePath || file.name;
+          if (prog && (idxF === 1 || idxF % 5 === 0 || idxF === files.length)) {
+            prog.textContent = `⏳ Analisando (${idxF}/${files.length}): ${relLbl}...`;
+          }
+          if (typeof atualizarHudProgressoSMM === 'function') {
+            atualizarHudProgressoSMM('upload_analise', { current: idxF, total: files.length, step: relLbl });
+          }
+          const texto = await extrairTextoDeArquivoAnexado(file);
+          const info = classificarERenomearArquivoInteligente(file, texto, category, refDateBase, {
+            modoAcervo,
+            fromFolderImport: Boolean(opts?.fromFolderImport),
+            relPath: file.webkitRelativePath || ''
+          });
+          items.push({ file, texto, categorySugerida: category, info });
+          if (idxF % 4 === 0 && typeof smmYieldMainThread === 'function') await smmYieldMainThread();
+        }
+      } finally {
+        if (typeof finalizarHudProgressoSMM === 'function') finalizarHudProgressoSMM('upload_analise');
       }
       if (inputEl) inputEl.value = '';
 
@@ -2490,99 +2512,120 @@
       let dispararAvisos = false;
       let dispararMeteoro = false;
 
-      for (const it of items) {
-        const { file, texto, info } = it;
-        const ts = Date.now() + Math.floor(Math.random() * 999);
-        const slug = info.fileName.replace(/[^\w.\-]/g, '_').slice(0, 60);
-        const docKey = `sec-${info.category}-${info.refDate}-${slug}-${ts}`;
-
-        if (info.category === 'avisos') {
-          dispararAvisos = true;
-          novosAvisosInfo.push({ numAviso: info.numAviso || '', periodo: String(info.refDate || '').slice(0, 7) });
-        }
-        if (info.category === 'ship') { dispararAvisos = true; dispararMeteoro = true; }
-        if (info.category === 'meteoromarinha') dispararMeteoro = true;
-
-        const dupIdx = (sectionData.files || []).findIndex(ex =>
-          ex.category === info.category && (
-            ex.fileName === info.fileName ||
-            (ex.originalName && ex.originalName === info.originalName && ex.refDate === info.refDate)
-          )
-        );
-        const oldDocKey = dupIdx >= 0 ? sectionData.files[dupIdx].docKey : null;
-        const oldStoragePath = dupIdx >= 0 ? (sectionData.files[dupIdx].storagePath || '') : '';
-
-        let cloudSaved = false;
-        let storagePath = '';
-        if (cloudSyncCfg?.url && cloudSyncCfg?.anonKey && file.size <= 15 * 1024 * 1024) {
-          try {
-            const ab = await file.arrayBuffer();
-            if (typeof uploadArquivoStorageOuLegadoSMM === 'function') {
-              const up = await uploadArquivoStorageOuLegadoSMM('secao', docKey, ab, info.fileName, file.type || 'application/octet-stream', SECTION_ROOM_ID, autor);
-              cloudSaved = up.ok;
-              storagePath = up.storagePath || '';
-              if (cloudSaved && oldDocKey && oldDocKey !== docKey && typeof excluirArquivoStorageOuLegadoSMM === 'function') {
-                excluirArquivoStorageOuLegadoSMM(oldDocKey, oldStoragePath).catch(() => {});
-              }
-            } else {
-              const b64 = arrayBufferParaBase64(ab);
-              const rDoc = await fetch(`${cloudSyncCfg.url}/rest/v1/smm_shared_docs?on_conflict=doc_key`, {
-                method: 'POST',
-                headers: montarHeadersSupabase(cloudSyncCfg.anonKey, {
-                  'Content-Type': 'application/json',
-                  'Prefer': 'resolution=merge-duplicates,return=minimal'
-                }),
-                body: JSON.stringify({
-                  doc_key: docKey,
-                  room_id: SECTION_ROOM_ID,
-                  file_name: info.fileName,
-                  mime_type: file.type || 'application/octet-stream',
-                  data_base64: b64,
-                  uploaded_by: autor,
-                  uploaded_at: new Date().toISOString()
-                })
-              });
-              cloudSaved = rDoc.ok;
-            }
-          } catch (e) {}
-        }
-
-        const novoObj = {
-          id: 'sf_' + ts,
-          docKey,
-          storagePath,
-          refDate: info.refDate,
-          category: info.category,
-          fileName: info.fileName,
-          originalName: info.originalName,
-          targetFolder: info.targetFolder,
-          detectedMeta: info.detectedMeta,
-          numAviso: info.numAviso || '',
-          tipoAviso: info.tipoAviso || '',
-          areasDetectadas: info.areasDetectadas || [],
-          isTemplate: Boolean(info.isTemplate),
-          mimeType: file.type || 'application/octet-stream',
-          size: file.size || 0,
-          text: sanitizarTextoJsonb(texto || '', info.category === 'carta_sinotica' ? 600 : 16000),
-          cloudSaved,
-          uploadedBy: autor,
-          uploadedAt: new Date().toISOString()
-        };
-        if (dupIdx >= 0) {
-          sectionData.files.splice(dupIdx, 1, novoObj);
-          substituicoes++;
-        } else {
-          sectionData.files.unshift(novoObj);
-        }
-        resumoNomes.push(info.fileName);
-        const anoP = String(info.refDate || '').slice(0, 4);
-        const mesP = String(info.refDate || '').slice(5, 7);
-        if (anoP && mesP) pastasDestinoSet.add(`${anoP}/${PASTAS_MESES_OFICIAIS[mesP] || mesP}`);
-        okCount++;
+      if (typeof iniciarHudProgressoSMM === 'function') {
+        iniciarHudProgressoSMM('upload_nuvem', {
+          title: '☁️ Enviando Arquivos ao Banco da Seção',
+          step: `Enviando ${items.length} arquivo(s)...`,
+          current: 0,
+          total: items.length
+        });
       }
+      try {
+        for (let idxItem = 0; idxItem < items.length; idxItem++) {
+          const it = items[idxItem];
+          const { file, texto, info } = it;
+          if (typeof atualizarHudProgressoSMM === 'function') {
+            atualizarHudProgressoSMM('upload_nuvem', {
+              current: idxItem + 1,
+              total: items.length,
+              step: info.sourceSubfolder ? `${info.sourceSubfolder}/${info.fileName}` : info.fileName
+            });
+          }
+          const ts = Date.now() + Math.floor(Math.random() * 999);
+          const slug = info.fileName.replace(/[^\w.\-]/g, '_').slice(0, 60);
+          const docKey = `sec-${info.category}-${info.refDate}-${slug}-${ts}`;
 
-      if (btn) { btn.disabled = false; btn.textContent = '✅ Confirmar e Salvar'; }
-      await salvarDadosSecaoNuvem();
+          if (info.category === 'avisos') {
+            dispararAvisos = true;
+            novosAvisosInfo.push({ numAviso: info.numAviso || '', periodo: String(info.refDate || '').slice(0, 7) });
+          }
+          if (info.category === 'ship') { dispararAvisos = true; dispararMeteoro = true; }
+          if (info.category === 'meteoromarinha') dispararMeteoro = true;
+
+          const dupIdx = (sectionData.files || []).findIndex(ex =>
+            ex.category === info.category && (
+              ex.fileName === info.fileName ||
+              (ex.originalName && ex.originalName === info.originalName && ex.refDate === info.refDate)
+            )
+          );
+          const oldDocKey = dupIdx >= 0 ? sectionData.files[dupIdx].docKey : null;
+          const oldStoragePath = dupIdx >= 0 ? (sectionData.files[dupIdx].storagePath || '') : '';
+
+          let cloudSaved = false;
+          let storagePath = '';
+          if (cloudSyncCfg?.url && cloudSyncCfg?.anonKey && file.size <= 15 * 1024 * 1024) {
+            try {
+              const ab = await file.arrayBuffer();
+              if (typeof uploadArquivoStorageOuLegadoSMM === 'function') {
+                const up = await uploadArquivoStorageOuLegadoSMM('secao', docKey, ab, info.fileName, file.type || 'application/octet-stream', SECTION_ROOM_ID, autor);
+                cloudSaved = up.ok;
+                storagePath = up.storagePath || '';
+                if (cloudSaved && oldDocKey && oldDocKey !== docKey && typeof excluirArquivoStorageOuLegadoSMM === 'function') {
+                  excluirArquivoStorageOuLegadoSMM(oldDocKey, oldStoragePath).catch(() => {});
+                }
+              } else {
+                const b64 = arrayBufferParaBase64(ab);
+                const rDoc = await fetch(`${cloudSyncCfg.url}/rest/v1/smm_shared_docs?on_conflict=doc_key`, {
+                  method: 'POST',
+                  headers: montarHeadersSupabase(cloudSyncCfg.anonKey, {
+                    'Content-Type': 'application/json',
+                    'Prefer': 'resolution=merge-duplicates,return=minimal'
+                  }),
+                  body: JSON.stringify({
+                    doc_key: docKey,
+                    room_id: SECTION_ROOM_ID,
+                    file_name: info.fileName,
+                    mime_type: file.type || 'application/octet-stream',
+                    data_base64: b64,
+                    uploaded_by: autor,
+                    uploaded_at: new Date().toISOString()
+                  })
+                });
+                cloudSaved = rDoc.ok;
+              }
+            } catch (e) {}
+          }
+
+          const novoObj = {
+            id: 'sf_' + ts,
+            docKey,
+            storagePath,
+            refDate: info.refDate,
+            category: info.category,
+            fileName: info.fileName,
+            originalName: info.originalName,
+            targetFolder: info.targetFolder,
+            sourceSubfolder: info.sourceSubfolder || '',
+            detectedMeta: info.detectedMeta,
+            numAviso: info.numAviso || '',
+            tipoAviso: info.tipoAviso || '',
+            areasDetectadas: info.areasDetectadas || [],
+            isTemplate: Boolean(info.isTemplate),
+            mimeType: file.type || 'application/octet-stream',
+            size: file.size || 0,
+            text: sanitizarTextoJsonb(texto || '', info.category === 'carta_sinotica' ? 600 : 16000),
+            cloudSaved,
+            uploadedBy: autor,
+            uploadedAt: new Date().toISOString()
+          };
+          if (dupIdx >= 0) {
+            sectionData.files.splice(dupIdx, 1, novoObj);
+            substituicoes++;
+          } else {
+            sectionData.files.unshift(novoObj);
+          }
+          resumoNomes.push(info.fileName);
+          const anoP = String(info.refDate || '').slice(0, 4);
+          const mesP = String(info.refDate || '').slice(5, 7);
+          if (anoP && mesP) pastasDestinoSet.add(`${anoP}/${PASTAS_MESES_OFICIAIS[mesP] || mesP}`);
+          okCount++;
+        }
+
+        await salvarDadosSecaoNuvem();
+      } finally {
+        if (typeof finalizarHudProgressoSMM === 'function') finalizarHudProgressoSMM('upload_nuvem');
+        if (btn) { btn.disabled = false; btn.textContent = '✅ Confirmar e Salvar'; }
+      }
       renderizarListaUploadsServico();
       if (sectionUnlocked) renderizarWorkspaceSecao();
       if (typeof buscarArquivosAtendimentoCliente === 'function' && document.getElementById('secSubAtendimento')?.classList.contains('active')) {
@@ -2921,7 +2964,7 @@
       const unified = [];
       files.forEach(f => {
         const mt = getMetaTriDt(f.refDate);
-        unified.push({ kind: 'FILE', refDate: f.refDate || '', category: f.category, fileName: f.fileName, originalName: f.originalName, numAviso: f.numAviso || '', targetFolder: f.targetFolder || '', detectedMeta: f.detectedMeta || '', size: f.size || 0, uploadedBy: f.uploadedBy || 'Serviço', id: f.id, tri: mt.tri, ciclo: mt.ciclo, anoCal: mt.anoCal, mesNum: mt.mesNum });
+        unified.push({ kind: 'FILE', refDate: f.refDate || '', category: f.category, fileName: f.fileName, originalName: f.originalName, numAviso: f.numAviso || '', targetFolder: f.targetFolder || '', sourceSubfolder: f.sourceSubfolder || '', detectedMeta: f.detectedMeta || '', size: f.size || 0, uploadedBy: f.uploadedBy || 'Serviço', id: f.id, tri: mt.tri, ciclo: mt.ciclo, anoCal: mt.anoCal, mesNum: mt.mesNum });
       });
       driveRuns.forEach(r => {
         const per = String(r.periodo || '');
@@ -3109,7 +3152,7 @@
             <td><span class="badge badge-info">${escapeHtml(formatarCategoriaAnexo(u.category))}</span></td>
             <td>
               <strong style="color:var(--accent);">${escapeHtml(u.fileName)}</strong>
-              <div style="font-size:0.69rem;color:var(--text-muted);">📁 <code>${escapeHtml(u.targetFolder || '')}</code>${u.detectedMeta ? ` • ${escapeHtml(u.detectedMeta)}` : ''}${renomeado ? ` • <i>← original: ${escapeHtml(u.originalName)}</i>` : ''}</div>
+              <div style="font-size:0.69rem;color:var(--text-muted);">📁 <code>${escapeHtml(u.targetFolder || '')}</code>${u.sourceSubfolder ? ` • 🗂️ Origem: <code>${escapeHtml(u.sourceSubfolder)}</code>` : ''}${u.detectedMeta ? ` • ${escapeHtml(u.detectedMeta)}` : ''}${renomeado ? ` • <i>← original: ${escapeHtml(u.originalName)}</i>` : ''}</div>
             </td>
             <td class="mono">${Math.max(1, Math.round((u.size || 0) / 1024))} KB</td>
             <td>${escapeHtml(u.uploadedBy || 'Serviço')}</td>
@@ -3635,10 +3678,21 @@
       try {
         const shipObs = decodificarMensagensShip(shipFiles.map(s => s.text));
         const linhas = avisosFiles.flatMap(parsearAvisoWeb);
+        if (!silencioso && typeof iniciarHudProgressoSMM === 'function') {
+          iniciarHudProgressoSMM('comp_avisos', {
+            title: '⚠️ Comparando Avisos de Mau Tempo',
+            step: `Decodificando ${linhas.length} aviso(s)...`,
+            current: 0,
+            total: Math.max(1, linhas.length)
+          });
+        }
 
         for (let i = 0; i < linhas.length; i++) {
           const it = linhas[i];
           if (prog) prog.textContent = `⏳ Validando ${i + 1}/${linhas.length}: Aviso ${it.numAviso} (${it.area})...`;
+          if (!silencioso && typeof atualizarHudProgressoSMM === 'function') {
+            atualizarHudProgressoSMM('comp_avisos', { current: i + 1, total: linhas.length, step: `Aviso ${it.numAviso} (${it.area})` });
+          }
           const obsAreaShip = shipObs.filter(o => o.areas.includes(it.area));
           const maxShipBft = obsAreaShip.filter(o => o.bft != null).reduce((acc, o) => Math.max(acc, o.bft), -1);
           const maxShipWave = obsAreaShip.filter(o => o.waveM != null).reduce((acc, o) => Math.max(acc, o.waveM), -1);
@@ -3650,6 +3704,7 @@
           const av = avaliarRegraFeid(it, bftFinal, waveFinal);
           it.veredito = av.veredito;
           it.obsTexto = `${fonteTxt}: ${av.resumo}`;
+          if (i % 5 === 0 && typeof smmYieldMainThread === 'function') await smmYieldMainThread();
         }
 
         const run = {
@@ -3670,6 +3725,7 @@
         if (prog) prog.textContent = `✅ Comparação concluída e salva permanentemente! ${linhas.length} avaliação(ões) • ${shipObs.length} obs. SHIP decodificada(s).`;
         if (!silencioso) mostrarToast('✅ Comparação de Avisos (IAAMT) concluída e salva!');
       } finally {
+        if (!silencioso && typeof finalizarHudProgressoSMM === 'function') finalizarHudProgressoSMM('comp_avisos');
         autoCompRunning.avisos = false;
         if (btn) btn.disabled = false;
       }
@@ -3836,9 +3892,20 @@
       try {
         const shipObs = decodificarMensagensShip(shipFiles.map(s => s.text));
         const linhas = metFiles.flatMap(parsearBoletimMeteoroWeb);
+        if (!silencioso && typeof iniciarHudProgressoSMM === 'function') {
+          iniciarHudProgressoSMM('comp_meteoro', {
+            title: '🌊 Comparando Meteoromarinha',
+            step: `Avaliando ${linhas.length} previsão(ões)...`,
+            current: 0,
+            total: Math.max(1, linhas.length)
+          });
+        }
         for (let i = 0; i < linhas.length; i++) {
           const it = linhas[i];
           if (prog) prog.textContent = `⏳ Validando ${i + 1}/${linhas.length}: ${it.prazo} ${it.area} (${formatDateBR(it.data)})...`;
+          if (!silencioso && typeof atualizarHudProgressoSMM === 'function') {
+            atualizarHudProgressoSMM('comp_meteoro', { current: i + 1, total: linhas.length, step: `${it.prazo} ${it.area} (${formatDateBR(it.data)})` });
+          }
           const obsS = shipObs.filter(o => o.areas.includes(it.area));
           const maxSB = obsS.filter(o => o.bft != null).reduce((a, o) => Math.max(a, o.bft), -1);
           const maxSW = obsS.filter(o => o.waveM != null).reduce((a, o) => Math.max(a, o.waveM), -1);
@@ -3849,6 +3916,7 @@
           const av = avaliarRegraFeid(it, bftF, wavF);
           it.veredito = av.veredito;
           it.obsTexto = `${maxSB >= 0 || maxSW >= 0 ? `SHIP (${obsS.length})` : (mar.fonte || 'API')}: ${av.resumo}`;
+          if (i % 5 === 0 && typeof smmYieldMainThread === 'function') await smmYieldMainThread();
         }
 
         const run = {
@@ -3869,6 +3937,7 @@
         if (prog) prog.textContent = `✅ Comparação Meteoromarinha salva permanentemente! ${linhas.length} linha(s) avaliada(s).`;
         if (!silencioso) mostrarToast('✅ Comparação Meteoromarinha concluída e salva!');
       } finally {
+        if (!silencioso && typeof finalizarHudProgressoSMM === 'function') finalizarHudProgressoSMM('comp_meteoro');
         autoCompRunning.meteoro = false;
         if (btn) btn.disabled = false;
       }

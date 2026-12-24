@@ -2402,7 +2402,9 @@ function baixarJson(){
       secCnpaFilterMonth: 'Mês dos Alertas CNPA',
       secCliArea: 'Filtro de Área (Atendimento)',
       secHistTypeFilter: 'Tipo de Rodada (Histórico)',
-      scaleMonthFilter: 'Mês da Escala de Serviço'
+      scaleMonthFilter: 'Mês da Escala de Serviço',
+      smmQuickSearchInput: 'Busca Rápida Universal (Ctrl+K)',
+      smmAiHelpInput: 'Pergunta ao Assistente de Ajuda IA'
     };
 
     function obterExplicacaoControleSMM(ctrl, labelEl = null) {
@@ -4981,7 +4983,7 @@ function baixarJson(){
               </div>
             </td>
             <td>
-              <button type="button" class="sec122-name-trigger" onmouseenter="mostrarHoverCardMilitar('${p.id}',this)" onmouseleave="esconderHoverCardMilitar()" onclick="abrirModalFichaSecaoCH122('${p.id}','busca')">
+              <button type="button" class="sec122-name-trigger" onmouseenter="mostrarHoverCardMilitar('${p.id}',this)" onmouseleave="esconderHoverCardMilitar()" onclick="if(typeof abrirDossieMilitarSMM==='function')abrirDossieMilitarSMM('${p.id}');else abrirModalFichaSecaoCH122('${p.id}','busca');">
                 <div class="adest-avatar" aria-hidden="true">🔒</div>
                 <div>
                   <strong class="sec122-name-title">${escapeHtml(p.rank)} ${escapeHtml(p.nomeGuerra)} <span class="badge badge-warn">🔒 Oficial</span></strong>
@@ -5020,7 +5022,7 @@ function baixarJson(){
             </div>
           </td>
           <td>
-            <button type="button" class="sec122-name-trigger" onmouseenter="mostrarHoverCardMilitar('${p.id}',this)" onmouseleave="esconderHoverCardMilitar()" onclick="abrirModalFichaSecaoCH122('${p.id}','busca')" title="Passe o mouse p/ ver resumo ou clique para abrir a aba exclusiva">
+            <button type="button" class="sec122-name-trigger" onmouseenter="mostrarHoverCardMilitar('${p.id}',this)" onmouseleave="esconderHoverCardMilitar()" onclick="if(typeof abrirDossieMilitarSMM==='function')abrirDossieMilitarSMM('${p.id}');else abrirModalFichaSecaoCH122('${p.id}','busca');" title="Passe o mouse p/ ver resumo ou clique para abrir o Card completo do militar (anexos, SITREP e resumo)">
               ${htmlAvatarMilitar(p.photoDataUrl, p.nomeGuerra)}
               <div>
                 <strong class="sec122-name-title">${escapeHtml(p.rank)} ${escapeHtml(p.nomeGuerra)} <span style="font-size:0.68rem;opacity:0.75;">↗</span></strong> ${fichaBadge}

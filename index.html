@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="assets/css/smm-styles.css?v=40.1" />
+  <link rel="stylesheet" href="assets/css/smm-styles.css?v=41.0" />
 </head>
 <body>
 
@@ -120,18 +120,22 @@
     </div>
 
     <div class="tb-right">
+      <button id="btnQuickSearchTop" type="button" class="btn btn-sm btn-ghost smm-top-search-btn" onclick="abrirBuscaRapidaSMM()" title="Busca Rápida Universal: localizar telas, funções, ramais, BPMEs, avisos, arquivos e militares (Ctrl+K)">🔍 <span class="smm-btn-lbl">Buscar</span> <kbd class="smm-kbd-hint">Ctrl+K</kbd></button>
+      <button id="btnPinnedShortcutsTop" type="button" class="btn btn-sm btn-ghost" style="display:none;padding:3px 8px;font-size:0.73rem;font-weight:800;border-color:rgba(250,204,21,0.5);color:#fde047;" aria-haspopup="true" aria-expanded="false" aria-controls="smmPinnedShortcutsDropdown" aria-label="Meus atalhos fixados" onclick="alternarDropdownAtalhosFixadosSMM(this, event)">⭐ <span id="pinnedShortcutsCountBadge">0</span></button>
+      <button id="btnAiHelpTop" type="button" class="btn btn-sm btn-info smm-ai-help-trigger" onclick="abrirAssistenteAjudaIASMM()" title="Assistente de Ajuda com IA: tire dúvidas sobre como o sistema funciona e receba atalhos diretos">🤖 <span class="smm-btn-lbl">Ajuda</span></button>
       <button id="smmOnlinePresencePill" type="button" class="btn btn-sm btn-ghost smm-presence-pill" style="display:none;padding:3px 9px;font-size:0.72rem;font-weight:700;border-color:rgba(16,185,129,0.45);color:#34d399;gap:5px;align-items:center;" aria-haspopup="true" aria-expanded="false" aria-controls="smmPresenceDropdown" aria-label="Ver usuários online agora" onclick="alternarDropdownPresencaOnline(this, event)">🟢 Online ▾</button>
-      <button id="btnPwaInstall" type="button" class="btn btn-success btn-sm" style="display:none;padding:4px 8px;font-size:0.73rem;font-weight:800;" onclick="acionarInstalacaoPwaSMM()" title="Instalar o Sistema SMM como aplicativo no celular ou computador">📲 Instalar App</button>
-      <button id="btnAudioToggle" class="btn btn-warn btn-sm" style="padding:4px 8px;font-size:0.74rem;display:inline-flex;align-items:center;gap:4px;" onclick="ativarOuAlternarAudio()" title="Ativar ou silenciar alertas sonoros"></button>
-      <button id="btnChatEquipe" class="btn btn-info btn-sm" style="padding:4px 7px;font-size:0.74rem;font-weight:800;" onclick="abrirChatEquipe()" title="Chat em tempo real com a equipe de serviço e outras salas">💬 Chat<span id="chatUnreadBadge" class="chat-unread-badge">0</span></button>
-      <button id="btnMuralEquipe" class="btn btn-sm" style="padding:4px 7px;font-size:0.74rem;font-weight:800;" onclick="abrirModalMural()" title="Mural de Recados Internos da Equipe SMM (fixados entre turnos)">📌 Mural <span id="muralCountBadge" class="badge badge-muted" style="margin-left:2px;">0</span></button>
-      <button class="btn btn-icon btn-info" onclick="abrirModalApoioMeteo()" title="Apoio Meteo: Marés, Boias SiMCosta RJ, METAR/SPECI, TAF, Defesa Civil e Satélite GOES">🛰️</button>
-      <button class="btn btn-icon btn-info" onclick="abrirResumoPassagemCentral(false)" title="Resumo Centralizado de Passagem de Serviço">📢</button>
-      <button id="btnTopGuideToggle" type="button" class="btn btn-icon btn-info" onclick="alternarModoGuiaSMM(!obterEstadoModoGuiaSMM())" title="Ligar ou desligar explicações dos campos e filtros (Modo Guia)">❓</button>
-      <button class="btn btn-icon" onclick="abrirModalBizu()" title="Bizu rápido e ramais (sem senhas)">📖</button>
-      <button class="btn btn-icon" onclick="abrirModalConfig()" title="Configurações: Paleta de Cores, Histórico, Guia de Campos, Ficha Personalizada, Lixeira, Horários e Backup">⚙️</button>
-      <button class="btn btn-icon btn-info" id="btnTvScale" onclick="alternarModoTV()" title="Ampliar fontes para TV 42 polegadas">🖥️</button>
-      <button class="btn btn-primary btn-sm" style="padding:4px 7px;font-size:0.74rem;font-weight:800;" onclick="abrirModalIniciarTurno()" title="Iniciar Serviço Diurno (07:30) ou Assumir Turno Noturno (19:00) com Ordens Permanentes e Voz">⚓ Turno</button>
+      <button id="btnPwaInstall" type="button" class="btn btn-success btn-sm smm-desktop-tool" style="display:none;padding:4px 8px;font-size:0.73rem;font-weight:800;" onclick="acionarInstalacaoPwaSMM()" title="Instalar o Sistema SMM como aplicativo no celular ou computador">📲 Instalar App</button>
+      <button id="btnAudioToggle" class="btn btn-warn btn-sm smm-desktop-tool" style="padding:4px 8px;font-size:0.74rem;display:inline-flex;align-items:center;gap:4px;" onclick="ativarOuAlternarAudio()" title="Ativar ou silenciar alertas sonoros"></button>
+      <button id="btnChatEquipe" class="btn btn-info btn-sm" style="padding:4px 7px;font-size:0.74rem;font-weight:800;" onclick="abrirChatEquipe()" title="Chat em tempo real com a equipe de serviço e outras salas">💬 <span class="smm-btn-lbl">Chat</span><span id="chatUnreadBadge" class="chat-unread-badge">0</span></button>
+      <button id="btnMuralEquipe" class="btn btn-sm smm-desktop-tool" style="padding:4px 7px;font-size:0.74rem;font-weight:800;" onclick="abrirModalMural()" title="Mural de Recados Internos da Equipe SMM (fixados entre turnos)">📌 Mural <span id="muralCountBadge" class="badge badge-muted" style="margin-left:2px;">0</span></button>
+      <button class="btn btn-icon btn-info smm-desktop-tool" onclick="abrirModalApoioMeteo()" title="Apoio Meteo: Marés, Boias SiMCosta RJ, METAR/SPECI, TAF, Defesa Civil e Satélite GOES">🛰️</button>
+      <button class="btn btn-icon btn-info smm-desktop-tool" onclick="abrirResumoPassagemCentral(false)" title="Resumo Centralizado de Passagem de Serviço">📢</button>
+      <button id="btnTopGuideToggle" type="button" class="btn btn-icon btn-info smm-desktop-tool" onclick="alternarModoGuiaSMM(!obterEstadoModoGuiaSMM())" title="Ligar ou desligar explicações dos campos e filtros (Modo Guia)">❓</button>
+      <button class="btn btn-icon smm-desktop-tool" onclick="abrirModalBizu()" title="Bizu rápido e ramais (sem senhas)">📖</button>
+      <button class="btn btn-icon smm-desktop-tool" onclick="abrirModalConfig()" title="Configurações: Paleta de Cores, Histórico, Guia de Campos, Ficha Personalizada, Lixeira, Horários e Backup">⚙️</button>
+      <button class="btn btn-icon btn-info smm-desktop-tool" id="btnTvScale" onclick="alternarModoTV()" title="Ampliar fontes para TV 42 polegadas">🖥️</button>
+      <button class="btn btn-primary btn-sm smm-desktop-tool" style="padding:4px 7px;font-size:0.74rem;font-weight:800;" onclick="abrirModalIniciarTurno()" title="Iniciar Serviço Diurno (07:30) ou Assumir Turno Noturno (19:00) com Ordens Permanentes e Voz">⚓ Turno</button>
+      <button id="btnMobileMoreTools" type="button" class="btn btn-sm btn-ghost smm-mobile-only-btn" onclick="abrirMenuFerramentasMobileSMM()" aria-label="Abrir mais ferramentas do sistema">⋯</button>
     </div>
   </header>
 
@@ -249,7 +253,7 @@
             </div>
             <div class="panel-body">
               <div class="avisos-quick-bar">
-                <input id="avisosEmitidosInput" name="smm_avisos_num_field" class="inline-input mono" type="text" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" readonly onpointerdown="this.removeAttribute('readonly')" onfocus="this.removeAttribute('readonly')" placeholder="Anotar nº dos Avisos emitidos (somente números, ex.: 630, 631, 632)" oninput="atualizarAvisosEmitidos(this.value, this, event)" />
+                <input id="avisosEmitidosInput" name="smm_avisos_num_field" class="inline-input mono" type="text" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" readonly onpointerdown="this.removeAttribute('readonly')" onfocus="this.removeAttribute('readonly')" placeholder="Anotar nº dos Avisos emitidos (ex.: 865/2026 ou 865, 866)" oninput="if(typeof aplicarMascaraBarrasAvisoSMM==='function')aplicarMascaraBarrasAvisoSMM(this);atualizarAvisosEmitidos(this.value, this, event)" />
               </div>
               <div class="ev-btn-row">
                 <button class="btn btn-xs btn-warn" onclick="criarEventoDireto('aviso')" title="Abre direto o checklist de destinos para enviar o Aviso">⚠️ + Checklist Aviso</button>
@@ -1039,7 +1043,7 @@
           </div>
           <div class="field">
             <label for="cnpaEmitidoInput">Emitido em</label>
-            <input id="cnpaEmitidoInput" class="mono" type="text" placeholder="20/12/2026" oninput="atualizarPreviewArteCnpa()" />
+            <input id="cnpaEmitidoInput" class="mono" type="text" placeholder="20/12/2026" oninput="if(typeof aplicarMascaraBarrasDataSMM==='function')aplicarMascaraBarrasDataSMM(this);atualizarPreviewArteCnpa()" />
           </div>
           <div class="field">
             <label for="cnpaDescPlanilha">Resumo automático p/ Planilha ALERTAS METEOROLÓGICOS</label>
@@ -1412,12 +1416,20 @@
               <option value="FIXA">FIXA MANUAL</option>
             </select>
           </div>
-          <div class="field"><label for="bpmeInicio">Início (ex.: 041200Z/JAN/2027 ou 20/12/2026)</label><input id="bpmeInicio" type="text" placeholder="Ex.: 041200Z/JAN/2027" /></div>
-          <div class="field"><label for="bpmeTermino">Validade / Término</label><input id="bpmeTermino" type="text" placeholder="Ex.: 28/12/2026 ou ASD" /></div>
+          <div class="field"><label for="bpmeInicio">Início (ex.: 041200Z/JAN/2027 ou 20/12/2026)</label><input id="bpmeInicio" type="text" placeholder="Ex.: 041200Z/JAN/2027 ou 20122026" oninput="if(typeof tratarDigitacaoInicioBpmeSMM==='function')tratarDigitacaoInicioBpmeSMM(this)" /><div id="bpmeFutureHint" style="display:none;font-size:0.71rem;color:#fbbf24;font-weight:700;margin-top:3px;"></div></div>
+          <div class="field"><label for="bpmeTermino">Validade / Término</label><input id="bpmeTermino" type="text" placeholder="Ex.: 28/12/2026 ou ASD" oninput="if(typeof aplicarMascaraBarrasDataSMM==='function')aplicarMascaraBarrasDataSMM(this)" /></div>
         </div>
         <div class="field" style="margin-bottom:10px;">
           <label for="bpmeObs">Produtos / Observações</label>
-          <input id="bpmeObs" type="text" placeholder="Ex.: CARTA SINÓTICA 00Z E 12Z" />
+          <input id="bpmeObs" type="text" placeholder="Clique nos produtos abaixo ou digite (ex.: CARTA SINÓTICA + IMAGEM DE SATÉLITE)" oninput="if(typeof sincronizarChipsProdutosBpmeSMM==='function')sincronizarChipsProdutosBpmeSMM()" />
+          <div id="bpmeProdChips" class="bpme-prod-chips" role="group" aria-label="Produtos rápidos da BPME">
+            <button type="button" class="bpme-prod-chip is-primary" data-prod="CARTA SINÓTICA" onclick="if(typeof alternarProdutoBpmeSMM==='function')alternarProdutoBpmeSMM('CARTA SINÓTICA')">🗺️ Carta Sinótica</button>
+            <button type="button" class="bpme-prod-chip is-primary" data-prod="IMAGEM DE SATÉLITE" onclick="if(typeof alternarProdutoBpmeSMM==='function')alternarProdutoBpmeSMM('IMAGEM DE SATÉLITE')">🛰️ Imagem de Satélite</button>
+            <button type="button" class="bpme-prod-chip" data-prod="CARTA SINÓTICA 00Z" onclick="if(typeof alternarProdutoBpmeSMM==='function')alternarProdutoBpmeSMM('CARTA SINÓTICA 00Z')">🗺️ Carta 00Z</button>
+            <button type="button" class="bpme-prod-chip" data-prod="CARTA SINÓTICA 12Z" onclick="if(typeof alternarProdutoBpmeSMM==='function')alternarProdutoBpmeSMM('CARTA SINÓTICA 12Z')">🗺️ Carta 12Z</button>
+            <button type="button" class="bpme-prod-chip" data-prod="PREVISÃO VENTO/ONDA" onclick="if(typeof alternarProdutoBpmeSMM==='function')alternarProdutoBpmeSMM('PREVISÃO VENTO/ONDA')">🌊 Vento/Onda</button>
+            <button type="button" class="bpme-prod-chip" data-prod="METEOGRAMA" onclick="if(typeof alternarProdutoBpmeSMM==='function')alternarProdutoBpmeSMM('METEOGRAMA')">📈 Meteograma</button>
+          </div>
         </div>
         <input id="bpmeAddPortal" type="hidden" value="SIM" />
         <div class="bpme-portal-box">
@@ -2062,6 +2074,8 @@
         </div>
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
           <button id="btnSecNavBack" type="button" class="btn btn-xs btn-info" style="font-weight:800;opacity:0.45;" disabled onclick="navegarVoltarHistorico()" title="Voltar para a tela anterior (Alt + ←)">⬅️ Voltar</button>
+          <button id="btnSecQuickSearch" type="button" class="btn btn-xs btn-ghost" style="font-weight:800;border-color:rgba(56,189,248,0.48);color:#7dd3fc;" onclick="abrirBuscaRapidaSMM()" title="Busca Rápida Universal em todo o sistema e na Seção CH-12.2 (Ctrl+K)">🔍 Buscar</button>
+          <button id="btnSecAiHelp" type="button" class="btn btn-xs btn-info" style="font-weight:800;" onclick="abrirAssistenteAjudaIASMM()" title="Assistente de Ajuda com IA: tire dúvidas sobre como funciona qualquer módulo e receba atalho direto">🤖 Ajuda IA</button>
           <button class="btn btn-xs btn-ghost" onclick="abrirPainelAuditLogStorage()" title="Consultar Trilha de Auditoria Imutável (quem fez o quê) e Migração para Supabase Storage">📜 Audit &amp; Storage</button>
           <button class="btn btn-xs btn-ghost" onclick="abrirModalLixeiraSMM()" title="Itens excluídos recentemente — permite restaurar caso tenha apagado por engano">🗑️ Lixeira <span id="secTrashCountBadge" class="badge badge-muted">0</span></button>
           <button id="btnSecGuideToggle" type="button" class="btn btn-xs btn-info" onclick="alternarModoGuiaSMM(!obterEstadoModoGuiaSMM())" title="Ligar ou desligar explicações de todos os campos, filtros e botões (Modo Guia)">❓ Guia: ON</button>
@@ -3222,6 +3236,103 @@
   <!-- CARTÃO FLUTUANTE (HOVER PREVIEW) DE MILITAR DA SEÇÃO CH-12.2 -->
   <div id="sec122HoverCard" class="sec122-hover-card" aria-hidden="true"></div>
 
+  <!-- MODAL: CARD / DOSSIÊ COMPLETO DO MILITAR -->
+  <div id="milDossierBackdrop" class="modal-backdrop" style="z-index:9880;" role="dialog" aria-modal="true" aria-label="Card Completo do Militar" onclick="if(event.target===this)fecharModal('milDossierBackdrop')">
+    <div class="std-modal smm-mil-dossier-modal">
+      <div class="std-modal-head" style="background:linear-gradient(90deg,rgba(14,165,233,0.22),rgba(16,185,129,0.18));">
+        <h3 id="milDossierTitle" style="margin:0;">🪪 Card do Militar</h3>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <button id="btnMilDossierEdit" type="button" class="btn btn-xs btn-info" style="font-weight:800;">✏️ Editar Ficha</button>
+          <button type="button" class="btn btn-xs" onclick="fecharModal('milDossierBackdrop')" aria-label="Fechar card do militar">✕</button>
+        </div>
+      </div>
+      <div id="milDossierBody" class="std-modal-body smm-mil-dossier-body"></div>
+      <div id="milDossierFoot" class="std-modal-foot" style="justify-content:space-between;flex-wrap:wrap;gap:6px;"></div>
+    </div>
+  </div>
+
+  <!-- BARRA LUMINOSA DE ANDAMENTO NO TOPO (AÇÕES RÁPIDAS 1–3s) -->
+  <div id="smmGlobalTopProgressBar" class="smm-top-progress-bar" aria-hidden="true">
+    <div class="smm-top-progress-fill"></div>
+  </div>
+
+  <!-- PAINEL FLUTUANTE COMPACTO DE PROGRESSO (AÇÕES PESADAS / LOTES) -->
+  <div id="smmTaskProgressHud" class="smm-task-progress-hud" role="status" aria-live="polite" aria-hidden="true"></div>
+
+  <!-- DROPDOWN DE MEUS ATALHOS FIXADOS -->
+  <div id="smmPinnedShortcutsDropdown" class="smm-pinned-dropdown" role="region" aria-label="Meus atalhos rápidos" aria-hidden="true"></div>
+
+  <!-- MODAL: BUSCA RÁPIDA UNIVERSAL (CTRL+K / MOBILE) -->
+  <div id="smmQuickSearchBackdrop" class="modal-backdrop" style="z-index:10040;" role="dialog" aria-modal="true" aria-label="Busca Rápida no Sistema" onclick="if(event.target===this)fecharModal('smmQuickSearchBackdrop')">
+    <div class="std-modal smm-quick-search-modal">
+      <div class="smm-qs-head">
+        <div class="smm-qs-input-wrap">
+          <span class="smm-qs-ico" aria-hidden="true">🔍</span>
+          <input id="smmQuickSearchInput" type="search" autocomplete="off" spellcheck="false" placeholder="Digite qualquer tela, função, ramal, BPME, aviso, arquivo ou militar..." aria-label="Busca Rápida no Sistema" data-guide-text="Digite qualquer tela, função, ramal, BPME, aviso, arquivo ou militar para localizar e abrir em 1 clique (atalho Ctrl+K)." oninput="agendarBuscaRapidaSMM()" onkeydown="tratarTecladoBuscaRapidaSMM(event)" />
+          <button type="button" class="btn btn-xs btn-ghost" onclick="fecharModal('smmQuickSearchBackdrop')" title="Fechar Busca Rápida (Esc)">Esc</button>
+        </div>
+        <div id="smmQuickSearchCats" class="smm-qs-cats" role="tablist" aria-label="Filtros da Busca Rápida"></div>
+      </div>
+      <div id="smmQuickSearchResults" class="smm-qs-results"></div>
+      <div class="smm-qs-foot">
+        <span id="smmQuickSearchMeta">Digite para localizar qualquer recurso permitido ao seu perfil</span>
+        <span class="smm-qs-keys"><span>↑↓ navegar</span> • <span>Enter abrir</span> • <span>Esc fechar</span></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ASSISTENTE DE AJUDA COM IA + ATALHOS DIRETOS -->
+  <div id="smmAiHelpBackdrop" class="modal-backdrop" style="z-index:10045;" role="dialog" aria-modal="true" aria-label="Assistente de Ajuda com IA" onclick="if(event.target===this)fecharModal('smmAiHelpBackdrop')">
+    <div class="std-modal smm-ai-help-modal">
+      <div class="std-modal-head" style="background:linear-gradient(90deg,rgba(14,165,233,0.22),rgba(168,85,247,0.20));">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <h3 style="margin:0;">🤖 Assistente de Ajuda &amp; Atalhos do Sistema</h3>
+          <span id="smmAiHelpModeBadge" class="badge badge-info">IA + Guia Integrado</span>
+        </div>
+        <button type="button" class="btn btn-xs" onclick="fecharModal('smmAiHelpBackdrop')" aria-label="Fechar Assistente de Ajuda">✕</button>
+      </div>
+      <div id="smmAiHelpPinnedBar" class="smm-ai-pinned-bar" style="display:none;"></div>
+      <div id="smmAiHelpSuggestions" class="smm-ai-suggestions"></div>
+      <div id="smmAiHelpMessages" class="smm-ai-messages"></div>
+      <div class="smm-ai-input-bar">
+        <input id="smmAiHelpInput" type="text" autocomplete="off" placeholder="Ex.: Como faço a comparação de avisos? Onde vejo o METAR? Como crio link de capacitação?" aria-label="Pergunta para o Assistente de Ajuda" data-guide-text="Digite qualquer dúvida sobre o funcionamento do sistema para receber a explicação passo a passo e botões de atalho direto." onkeydown="if(event.key==='Enter'){event.preventDefault();enviarPerguntaAjudaIASMM();}" />
+        <button id="btnAiHelpSend" type="button" class="btn btn-primary" style="font-weight:800;white-space:nowrap;" onclick="enviarPerguntaAjudaIASMM()">✨ Perguntar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM-SHEET: FERRAMENTAS SECUNDÁRIAS NO CELULAR (<= 768px) -->
+  <div id="smmMobileToolsBackdrop" class="modal-backdrop smm-mobile-sheet-backdrop" style="z-index:10035;" role="dialog" aria-modal="true" aria-label="Ferramentas do Sistema" onclick="if(event.target===this)fecharModal('smmMobileToolsBackdrop')">
+    <div class="std-modal smm-mobile-sheet">
+      <div class="std-modal-head">
+        <h3>🧭 Ferramentas Rápidas</h3>
+        <button type="button" class="btn btn-xs" onclick="fecharModal('smmMobileToolsBackdrop')" aria-label="Fechar ferramentas">✕</button>
+      </div>
+      <div class="smm-mobile-tools-grid">
+        <button type="button" class="smm-mtool-btn primary" onclick="fecharModal('smmMobileToolsBackdrop');abrirModalIniciarTurno()"><span>⚓</span><strong>Turno</strong><small>Iniciar / Assumir</small></button>
+        <button type="button" class="smm-mtool-btn" onclick="fecharModal('smmMobileToolsBackdrop');abrirModalApoioMeteo()"><span>🛰️</span><strong>Apoio Meteo</strong><small>METAR, TAF, Boias</small></button>
+        <button type="button" class="smm-mtool-btn" onclick="fecharModal('smmMobileToolsBackdrop');abrirModalMural()"><span>📌</span><strong>Mural</strong><small>Recados fixados</small></button>
+        <button type="button" class="smm-mtool-btn" onclick="fecharModal('smmMobileToolsBackdrop');abrirResumoPassagemCentral(false)"><span>📢</span><strong>Resumo</strong><small>Passagem central</small></button>
+        <button type="button" class="smm-mtool-btn" onclick="fecharModal('smmMobileToolsBackdrop');trocarAbaPrincipal('bandeiras')"><span>🚩</span><strong>Bandeiras</strong><small>Quadro do dia</small></button>
+        <button type="button" class="smm-mtool-btn" onclick="fecharModal('smmMobileToolsBackdrop');abrirModalBizu()"><span>📖</span><strong>Bizu</strong><small>Consulta rápida</small></button>
+        <button type="button" class="smm-mtool-btn" onclick="fecharModal('smmMobileToolsBackdrop');ativarOuAlternarAudio()"><span>🔊</span><strong>Alertas Som</strong><small>Ligar / Silenciar</small></button>
+        <button type="button" class="smm-mtool-btn" onclick="fecharModal('smmMobileToolsBackdrop');alternarModoGuiaSMM(!obterEstadoModoGuiaSMM())"><span>❓</span><strong>Modo Guia</strong><small>Explicações campos</small></button>
+        <button type="button" class="smm-mtool-btn" onclick="fecharModal('smmMobileToolsBackdrop');abrirModalConfig()"><span>⚙️</span><strong>Configurações</strong><small>Tema, histórico</small></button>
+        <button type="button" class="smm-mtool-btn" onclick="fecharModal('smmMobileToolsBackdrop');acionarInstalacaoPwaSMM()"><span>📲</span><strong>Instalar App</strong><small>Atalho celular</small></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BARRA DE NAVEGAÇÃO INFERIOR ESTILO APLICATIVO (APENAS CELULAR <= 768px) -->
+  <nav id="smmMobileBottomNav" class="smm-mobile-bottom-nav" aria-label="Navegação rápida mobile">
+    <button type="button" class="smm-mnav-btn active" data-mtab="checklist" onclick="trocarAbaPrincipal('checklist')"><span class="m-ico">✅</span><span class="m-lbl">Checklist</span></button>
+    <button type="button" class="smm-mnav-btn" data-mtab="transmissoes" onclick="trocarAbaPrincipal('transmissoes')"><span class="m-ico">📡</span><span class="m-lbl">Transm.</span></button>
+    <button type="button" class="smm-mnav-btn" data-mtab="passagem" onclick="trocarAbaPrincipal('passagem')"><span class="m-ico">📋</span><span class="m-lbl">Passagem</span></button>
+    <button type="button" class="smm-mnav-btn" data-mtab="ramais" onclick="trocarAbaPrincipal('ramais')"><span class="m-ico">📞</span><span class="m-lbl">Ramais</span></button>
+    <button type="button" class="smm-mnav-btn" data-mtab="limpeza" onclick="trocarAbaPrincipal('limpeza')"><span class="m-ico">🧹</span><span class="m-lbl">Limpeza</span></button>
+    <button type="button" class="smm-mnav-btn" data-mtab="secao" onclick="abrirLoginSecao()"><span class="m-ico">🏛️</span><span class="m-lbl">Seção</span></button>
+  </nav>
+
   <!-- DROPDOWN ORGANIZADO DE USUÁRIOS ONLINE (ABRE LOGO ABAIXO DA BOLA VERDE) -->
   <div id="smmPresenceDropdown" class="smm-presence-dropdown" role="region" aria-label="Usuários online agora" aria-hidden="true"></div>
 
@@ -3234,14 +3345,15 @@
   <!-- =========================================================================
        MOTOR JAVASCRIPT COMPLETO
        ========================================================================= -->
-  <script src="assets/js/00-assets-b64.js?v=40.1"></script>
-  <script src="assets/js/01-core-operacao.js?v=40.1"></script>
-  <script src="assets/js/02-sync-chat-secao.js?v=40.1"></script>
-  <script src="assets/js/03-auditoria-sgq-comando.js?v=40.1"></script>
-  <script src="assets/js/04-secao122-sitrep.js?v=40.1"></script>
-  <script src="assets/js/05-usuarios-nav.js?v=40.1"></script>
-  <script src="assets/js/06-pwa-storage-audit.js?v=40.1"></script>
-  <script src="assets/js/07-collab-merge.js?v=40.1"></script>
-  <script src="assets/js/08-ai-gemini-preditivo.js?v=40.1"></script>
+  <script src="assets/js/00-assets-b64.js?v=41.0"></script>
+  <script src="assets/js/01-core-operacao.js?v=41.0"></script>
+  <script src="assets/js/02-sync-chat-secao.js?v=41.0"></script>
+  <script src="assets/js/03-auditoria-sgq-comando.js?v=41.0"></script>
+  <script src="assets/js/04-secao122-sitrep.js?v=41.0"></script>
+  <script src="assets/js/05-usuarios-nav.js?v=41.0"></script>
+  <script src="assets/js/06-pwa-storage-audit.js?v=41.0"></script>
+  <script src="assets/js/07-collab-merge.js?v=41.0"></script>
+  <script src="assets/js/08-ai-gemini-preditivo.js?v=41.0"></script>
+  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=41.0"></script>
 </body>
 </html>
