@@ -1166,7 +1166,7 @@
       } catch (e) {}
       if (zerarMemoria) {
         try {
-          sectionData = { pinHash: DEFAULT_SECTION_PIN_HASH, files: [], runs: [], tasks: [], auditoriaIncorretos: [], manualSgq: { avisos: {}, meteoro: {} }, aprovacoesComando: [], licoesAprendidas: [], historicoRegras: [], pcFoldersRemoteLog: [], pcFoldersRemoteMeta: {}, clientStats: [], sgqLabelOverrides: {}, cmdApresentacaoNotes: '', aiCfg: {}, updatedAt: '' };
+          sectionData = { pinHash: DEFAULT_SECTION_PIN_HASH, files: [], runs: [], tasks: [], auditoriaIncorretos: [], manualSgq: { avisos: {}, meteoro: {} }, aprovacoesComando: [], licoesAprendidas: [], historicoRegras: [], pcFoldersRemoteLog: [], pcFoldersRemoteMeta: {}, clientStats: [], sgqLabelOverrides: {}, sgqIdConfig: {}, sgqIdTexts: {}, sgqIdOverrides: {}, cmdApresentacaoNotes: '', aiCfg: {}, updatedAt: '' };
           if (typeof adestData !== 'undefined' && adestData) {
             adestData.people = [];
             adestData.sheets = [];
@@ -1546,6 +1546,9 @@
               pcFoldersRemoteMeta: (p.pcFoldersRemoteMeta && typeof p.pcFoldersRemoteMeta === 'object') ? p.pcFoldersRemoteMeta : {},
               clientStats: Array.isArray(p.clientStats) ? p.clientStats : [],
               sgqLabelOverrides: (p.sgqLabelOverrides && typeof p.sgqLabelOverrides === 'object') ? p.sgqLabelOverrides : {},
+              sgqIdConfig: (p.sgqIdConfig && typeof p.sgqIdConfig === 'object') ? p.sgqIdConfig : {},
+              sgqIdTexts: (p.sgqIdTexts && typeof p.sgqIdTexts === 'object') ? p.sgqIdTexts : {},
+              sgqIdOverrides: (p.sgqIdOverrides && typeof p.sgqIdOverrides === 'object') ? p.sgqIdOverrides : {},
               cmdApresentacaoNotes: typeof p.cmdApresentacaoNotes === 'string' ? p.cmdApresentacaoNotes : '',
               aiCfg: (p.aiCfg && typeof p.aiCfg === 'object') ? p.aiCfg : {},
               updatedAt: p.updatedAt || ''
@@ -1553,7 +1556,7 @@
           }
         }
       } catch (e) {}
-      return { pinHash: DEFAULT_SECTION_PIN_HASH, files: [], runs: [], tasks: [], auditoriaIncorretos: [], manualSgq: { avisos: {}, meteoro: {} }, aprovacoesComando: [], licoesAprendidas: [], historicoRegras: [], pcFoldersRemoteLog: [], pcFoldersRemoteMeta: {}, clientStats: [], sgqLabelOverrides: {}, cmdApresentacaoNotes: '', aiCfg: {}, updatedAt: '' };
+      return { pinHash: DEFAULT_SECTION_PIN_HASH, files: [], runs: [], tasks: [], auditoriaIncorretos: [], manualSgq: { avisos: {}, meteoro: {} }, aprovacoesComando: [], licoesAprendidas: [], historicoRegras: [], pcFoldersRemoteLog: [], pcFoldersRemoteMeta: {}, clientStats: [], sgqLabelOverrides: {}, sgqIdConfig: {}, sgqIdTexts: {}, sgqIdOverrides: {}, cmdApresentacaoNotes: '', aiCfg: {}, updatedAt: '' };
     }
 
     function salvarDadosSecaoLocal() {
@@ -1607,6 +1610,9 @@
             pcFoldersRemoteMeta: (remote.pcFoldersRemoteMeta && typeof remote.pcFoldersRemoteMeta === 'object') ? remote.pcFoldersRemoteMeta : {},
             clientStats: Array.isArray(remote.clientStats) ? remote.clientStats : [],
             sgqLabelOverrides: (remote.sgqLabelOverrides && typeof remote.sgqLabelOverrides === 'object') ? remote.sgqLabelOverrides : {},
+            sgqIdConfig: (remote.sgqIdConfig && typeof remote.sgqIdConfig === 'object') ? remote.sgqIdConfig : {},
+            sgqIdTexts: (remote.sgqIdTexts && typeof remote.sgqIdTexts === 'object') ? remote.sgqIdTexts : {},
+            sgqIdOverrides: (remote.sgqIdOverrides && typeof remote.sgqIdOverrides === 'object') ? remote.sgqIdOverrides : {},
             cmdApresentacaoNotes: typeof remote.cmdApresentacaoNotes === 'string' ? remote.cmdApresentacaoNotes : '',
             aiCfg: (remote.aiCfg && typeof remote.aiCfg === 'object') ? remote.aiCfg : {},
             updatedAt: rows[0].updated_at || new Date().toISOString()

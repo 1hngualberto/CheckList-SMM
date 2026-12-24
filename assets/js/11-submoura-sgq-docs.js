@@ -1,0 +1,1863 @@
+// =============================================================================
+// MÓDULO 11: PLANILHAS AUTOMÁTICAS SUB MOURA (SAFETYNET / IRIDIUM),
+// FICHAS OFICIAIS SGQ ("APRESENTAÇÃO DOS INDICADORES DE DESEMPENHO - ID")
+// E DOCUMENTO OFICIAL DE PAPELETA DE CAPACITAÇÃO + OS (v42.0)
+// =============================================================================
+
+const SMM_SUBMOURA_MESES_ABR = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
+const SMM_SUBMOURA_DEFAULT_CFG = {
+  signatoryName: 'JULIO CESAR DE CASTRO ROCHA',
+  signatoryRank: 'Capitão de Corveta',
+  signatoryTitle: 'Encarregado da Divisão de Previsões Meteoceanográficas',
+  superintendencia: 'CH-10',
+  divisao: 'CH-12',
+  responsavel: 'CH-12.2'
+};
+
+const SMM_SGQ_INDICADORES_OFICIAIS = [
+  {
+    key: 'IAAMT',
+    nome: 'Indicador de Acertos dos Avisos de Mau Tempo',
+    sigla: 'IAAMT',
+    fileSlug: 'IAAMT',
+    metaPct: 85,
+    metaLabel: '≥ 85%',
+    tipo: 'ACERTO',
+    chartTitle: '',
+    legendPos: 'bottom',
+    seriesLabels: ['CORRETO + ACEITÁVEL', 'INCORRETO'],
+    trimLabelStyle: '4TRIM'
+  },
+  {
+    key: 'IAMET24',
+    nome: 'Indicador do Grau de Acerto METEOROMARINHA – 24 Horas',
+    sigla: 'IAMET',
+    fileSlug: 'IAMET24',
+    metaPct: 95,
+    metaLabel: '≥ 95%',
+    tipo: 'ACERTO',
+    chartTitle: '',
+    legendPos: 'right',
+    seriesLabels: ['Correto + Aceitável', 'Incorreto'],
+    trimLabelStyle: '4TRI'
+  },
+  {
+    key: 'IAMET48',
+    nome: 'Indicador do Grau de Acerto do Meteoromarinha – 48 Horas',
+    sigla: 'IAMET48H',
+    fileSlug: 'IAMET48',
+    metaPct: 95,
+    metaLabel: '≥ 95%',
+    tipo: 'ACERTO',
+    chartTitle: '',
+    legendPos: 'right',
+    seriesLabels: ['Correto + Aceitável', 'Incorreto'],
+    trimLabelStyle: '4TRI'
+  },
+  {
+    key: 'ITRMET_INMARSAT',
+    nome: 'Indicador de Transmissão do METEOROMARINHA via INMARSAT',
+    sigla: 'ITRMET- INMARSAT',
+    fileSlug: 'ITRMET-INMARSAT',
+    metaPct: 95,
+    metaLabel: '≥ 95%',
+    tipo: 'TRANSMISSAO',
+    chartTitle: 'ITRMET-INMARSAT',
+    legendPos: 'right',
+    seriesLabels: ['NORMAL (N)', 'ATRASADO (A)', 'NÃO ENVIADO (X)'],
+    trimLabelStyle: '4TRIM'
+  },
+  {
+    key: 'ITRMET_IRIDIUM',
+    nome: 'Indicador de Transmissão do METEOROMARINHA via IRIDIUM',
+    sigla: 'ITRMET- IRIDIUM',
+    fileSlug: 'ITRMET-IRIDIUM',
+    metaPct: 95,
+    metaLabel: '≥ 95%',
+    tipo: 'TRANSMISSAO',
+    chartTitle: 'ITRMET-IRIDIUM',
+    legendPos: 'right',
+    seriesLabels: ['NORMAL (N)', 'ATRASADO (A)', 'NÃO ENVIADO (X)'],
+    trimLabelStyle: '4TRIM'
+  },
+  {
+    key: 'ITRMET_RECIM',
+    nome: 'Indicador de Transmissão do METEOROMARINHA via RECIM',
+    sigla: 'ITRMET- RECIM',
+    fileSlug: 'ITRMET-RECIM',
+    metaPct: 95,
+    metaLabel: '≥ 95%',
+    tipo: 'TRANSMISSAO',
+    chartTitle: 'ITRMET-RECIM',
+    legendPos: 'right',
+    seriesLabels: ['NORMAL (N)', 'ATRASADO (A)', 'NÃO ENVIADO (X)'],
+    trimLabelStyle: '4TRIM'
+  }
+];
+
+let subMouraModalCanal = 'INMARSAT';
+let subMouraModalAno = new Date().getFullYear();
+let subMouraModalMes = new Date().getMonth() + 1;
+let subMouraEditingDayIso = '';
+let sgqIdModalCiclo = null;
+let sgqIdModalTri = null;
+let smmSyncLivroTimerId = null;
+
+// -----------------------------------------------------------------------------
+// 1. INTEGRAÇÃO DIÁRIA DA ABA TRANSMISSÕES (LOTES DE AVISOS & HISTÓRICO)
+// -----------------------------------------------------------------------------
+function normalizarLoteAvisoTxObj(lote = {}) {
+  return {
+    id: lote.id || ('avtx_' + Date.now() + '_' + Math.floor(Math.random() * 999)),
+    nr: String(lote.nr || '').trim(),
+    snHora: String(lote.snHora || '').trim(),
+    snTrm: String(lote.snTrm || '').trim(),
+    snId: String(lote.snId || '').trim(),
+    snEgc: String(lote.snEgc || '').trim(),
+    irHora: String(lote.irHora || '').trim(),
+    irTrm: String(lote.irTrm || '').trim(),
+    irId: String(lote.irId || '').trim(),
+    irKb: String(lote.irKb || '').trim()
+  };
+}
+
+function sincronizarTextoAvisosComLotesTx() {
+  if (!state?.txMeta) return;
+  const list = Array.isArray(state.txMeta.avisosTxList) ? state.txMeta.avisosTxList : [];
+  const nums = list.map(l => String(l.nr || '').trim()).filter(v => v && !/^NIL\.?$/i.test(v));
+  if (nums.length) {
+    const joined = nums.join(' ; ');
+    state.txMeta.avisos = joined;
+    state.avisosEmitidos = joined;
+    const el = typeof document !== 'undefined' ? document.getElementById('txMetaAvisos') : null;
+    if (el && document.activeElement !== el) el.value = joined;
+  }
+}
+
+function adicionarLoteAvisoTxSubMoura() {
+  if (!state?.txMeta) state.txMeta = {};
+  if (!Array.isArray(state.txMeta.avisosTxList)) state.txMeta.avisosTxList = [];
+  const z = typeof formatTimeZulu === 'function' ? formatTimeZulu(new Date()).replace('Z', '') : '';
+  const txtAvisos = String(state.txMeta.avisos || state.avisosEmitidos || '').trim();
+  const nrSug = (!txtAvisos || /^NIL\.?$/i.test(txtAvisos)) ? '' : (state.txMeta.avisosTxList.length === 0 ? txtAvisos : '');
+  state.txMeta.avisosTxList.push(normalizarLoteAvisoTxObj({
+    nr: nrSug,
+    snHora: z,
+    snTrm: z,
+    irHora: z,
+    irTrm: z
+  }));
+  sincronizarTextoAvisosComLotesTx();
+  if (typeof salvarEstado === 'function') salvarEstado();
+  registrarDiaAtualNoLivroSubMoura();
+  renderizarLotesAvisosTransmissoes();
+}
+
+function marcarAvisosNilDiaTxSubMoura() {
+  if (!state?.txMeta) state.txMeta = {};
+  state.txMeta.avisosTxList = [];
+  state.txMeta.avisos = 'NIL.';
+  state.avisosEmitidos = '';
+  const el = typeof document !== 'undefined' ? document.getElementById('txMetaAvisos') : null;
+  if (el) el.value = 'NIL.';
+  if (typeof salvarEstado === 'function') salvarEstado();
+  registrarDiaAtualNoLivroSubMoura();
+  renderizarLotesAvisosTransmissoes();
+  if (typeof mostrarToast === 'function') mostrarToast('⚠️ Avisos do dia marcados como NIL.');
+}
+
+function atualizarLoteAvisoTxSubMoura(idx, field, val) {
+  const list = state?.txMeta?.avisosTxList;
+  if (!Array.isArray(list) || !list[idx]) return;
+  list[idx][field] = String(val || '');
+  if (field === 'nr') sincronizarTextoAvisosComLotesTx();
+  if (typeof salvarEstado === 'function') salvarEstado();
+  registrarDiaAtualNoLivroSubMoura();
+}
+
+function removerLoteAvisoTxSubMoura(idx) {
+  const list = state?.txMeta?.avisosTxList;
+  if (!Array.isArray(list)) return;
+  list.splice(idx, 1);
+  if (!list.length) {
+    state.txMeta.avisos = 'NIL.';
+    state.avisosEmitidos = '';
+    const el = typeof document !== 'undefined' ? document.getElementById('txMetaAvisos') : null;
+    if (el) el.value = 'NIL.';
+  } else {
+    sincronizarTextoAvisosComLotesTx();
+  }
+  if (typeof salvarEstado === 'function') salvarEstado();
+  registrarDiaAtualNoLivroSubMoura();
+  renderizarLotesAvisosTransmissoes();
+}
+
+function renderizarLotesAvisosTransmissoes() {
+  if (typeof document === 'undefined') return;
+  const wrap = document.getElementById('txAvisosSubMouraList');
+  if (!wrap) return;
+  const list = Array.isArray(state?.txMeta?.avisosTxList) ? state.txMeta.avisosTxList : [];
+  if (!list.length) {
+    wrap.innerHTML = `<div style="font-size:0.67rem;color:var(--text-muted);line-height:1.3;">Use <b>+ Lote SN/IR</b> para registrar hora/ID dos Avisos direto nas planilhas SafetyNET e Iridium.</div>`;
+    return;
+  }
+  const esc = s => (typeof escapeHtml === 'function' ? escapeHtml(s) : String(s || ''));
+  wrap.innerHTML = list.map((l, idx) => `
+    <div class="tx-av-lote-card">
+      <div class="tx-av-lote-row">
+        <strong style="font-size:0.68rem;color:#bef264;">Lote #${idx + 1}</strong>
+        <input class="sf-in" style="width:94px;" type="text" value="${esc(l.nr)}" placeholder="Nº Avisos (865)" oninput="atualizarLoteAvisoTxSubMoura(${idx},'nr',this.value)" />
+        <button type="button" class="btn btn-xs btn-ghost" style="margin-left:auto;padding:1px 5px;" onclick="removerLoteAvisoTxSubMoura(${idx})" title="Remover lote">✕</button>
+      </div>
+      <div class="tx-av-lote-row">
+        <span style="font-size:0.64rem;font-weight:800;color:var(--accent);min-width:24px;">SN</span>
+        <input class="sf-in" style="width:46px;text-align:center;" type="text" value="${esc(l.snHora)}" placeholder="INS Z" oninput="atualizarLoteAvisoTxSubMoura(${idx},'snHora',this.value)" />
+        <input class="sf-in" style="width:46px;text-align:center;" type="text" value="${esc(l.snTrm)}" placeholder="TRM Z" oninput="atualizarLoteAvisoTxSubMoura(${idx},'snTrm',this.value)" />
+        <input class="sf-in" style="flex:1 1 70px;" type="text" value="${esc(l.snId)}" placeholder="Ref SN" oninput="atualizarLoteAvisoTxSubMoura(${idx},'snId',this.value)" />
+        <input class="sf-in" style="width:54px;text-align:center;" type="text" value="${esc(l.snEgc)}" placeholder="EGC" oninput="atualizarLoteAvisoTxSubMoura(${idx},'snEgc',this.value)" />
+      </div>
+      <div class="tx-av-lote-row">
+        <span style="font-size:0.64rem;font-weight:800;color:#c084fc;min-width:24px;">IR</span>
+        <input class="sf-in" style="width:46px;text-align:center;" type="text" value="${esc(l.irHora)}" placeholder="INS Z" oninput="atualizarLoteAvisoTxSubMoura(${idx},'irHora',this.value)" />
+        <input class="sf-in" style="width:46px;text-align:center;" type="text" value="${esc(l.irTrm)}" placeholder="TRM Z" oninput="atualizarLoteAvisoTxSubMoura(${idx},'irTrm',this.value)" />
+        <input class="sf-in" style="flex:1 1 70px;" type="text" value="${esc(l.irId)}" placeholder="Ref Iridium" oninput="atualizarLoteAvisoTxSubMoura(${idx},'irId',this.value)" />
+        <input class="sf-in" style="width:48px;text-align:right;" type="text" value="${esc(l.irKb)}" placeholder="KB" oninput="atualizarLoteAvisoTxSubMoura(${idx},'irKb',this.value)" />
+      </div>
+    </div>`).join('');
+}
+
+function registrarDiaAtualNoLivroSubMoura() {
+  if (typeof state === 'undefined' || !state) return;
+  const dt = String(state.txDate || state.serviceDate || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dt)) return;
+  if (smmSyncLivroTimerId) clearTimeout(smmSyncLivroTimerId);
+  smmSyncLivroTimerId = setTimeout(() => {
+    smmSyncLivroTimerId = null;
+    try {
+      const map = typeof carregarMapaHistorico === 'function' ? carregarMapaHistorico() : {};
+      const prev = map[dt] && typeof map[dt] === 'object' ? map[dt] : {};
+      map[dt] = {
+        ...prev,
+        savedAt: new Date().toISOString(),
+        serviceDate: prev.serviceDate || dt,
+        txDate: dt,
+        avisosEmitidos: state.avisosEmitidos || '',
+        txMeta: JSON.parse(JSON.stringify(state.txMeta || {}))
+      };
+      if (typeof HISTORY_KEY !== 'undefined' && typeof localStorage !== 'undefined') {
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(map));
+      }
+      if (typeof agendarEnvioCloudSync === 'function') agendarEnvioCloudSync();
+    } catch (e) {}
+  }, 420);
+}
+
+// -----------------------------------------------------------------------------
+// 2. CONSOLIDAÇÃO DO LIVRO DIÁRIO + REGRA OFICIAL DE ITRMET
+// -----------------------------------------------------------------------------
+function converterTxMetaParaRegistroDiaSMM(txMeta, avisosStr = '') {
+  const m = (txMeta && typeof txMeta === 'object') ? txMeta : {};
+  let s07 = m.safety0730Data;
+  let s19 = m.safety1930Data;
+  if ((!s07 || (!s07.snHora && !s07.irHora && !s07.snId && !s07.irId)) && m.safety0730 && typeof parseLegadoSafetyTexto === 'function') {
+    s07 = { snTrm: '', snEgc: '', irTrm: '', ...parseLegadoSafetyTexto(m.safety0730) };
+  }
+  if ((!s19 || (!s19.snHora && !s19.irHora && !s19.snId && !s19.irId)) && m.safety1930 && typeof parseLegadoSafetyTexto === 'function') {
+    s19 = { snTrm: '', snEgc: '', irTrm: '', ...parseLegadoSafetyTexto(m.safety1930) };
+  }
+  s07 = s07 || {};
+  s19 = s19 || {};
+
+  const out = {};
+  const arrSn07 = [s07.snHora || '', s07.snTrm || (s07.snHora || s07.snId ? '07:30' : ''), s07.snId || '', s07.snEgc || ''];
+  const arrSn19 = [s19.snHora || '', s19.snTrm || (s19.snHora || s19.snId ? '19:30' : ''), s19.snId || '', s19.snEgc || ''];
+  const arrIr07 = [s07.irHora || '', s07.irTrm || (s07.irHora || s07.irId ? '07:30' : ''), s07.irId || '', s07.irKb || ''];
+  const arrIr19 = [s19.irHora || '', s19.irTrm || (s19.irHora || s19.irId ? '19:30' : ''), s19.irId || '', s19.irKb || ''];
+  if (arrSn07.some(Boolean)) out.sn07 = arrSn07;
+  if (arrSn19.some(Boolean)) out.sn19 = arrSn19;
+  if (arrIr07.some(Boolean)) out.ir07 = arrIr07;
+  if (arrIr19.some(Boolean)) out.ir19 = arrIr19;
+  if (m.met12 || m.met18 || m.met00) {
+    out.recim = {
+      m12: String(m.met12 || '').trim(),
+      m18: String(m.met18 || '').trim(),
+      m00: String(m.met00 || '').trim()
+    };
+  }
+  const avList = Array.isArray(m.avisosTxList) ? m.avisosTxList : [];
+  if (avList.length) {
+    out.av = avList.map(l => ({
+      nr: String(l.nr || '').trim(),
+      sn: [l.snHora || '', l.snTrm || '', l.snId || '', l.snEgc || ''],
+      ir: [l.irHora || '', l.irTrm || '', l.irId || '', l.irKb || '']
+    }));
+  } else {
+    const rawAv = String(m.avisos || avisosStr || '').trim();
+    if (rawAv && !/^NIL\.?$/i.test(rawAv)) {
+      out.av = [{ nr: rawAv }];
+    } else if (/^NIL\.?$/i.test(rawAv)) {
+      out.nil = 1;
+    }
+  }
+  return out;
+}
+
+function mesclarRegistroDiaSMM(base, patch) {
+  const b = (base && typeof base === 'object') ? base : {};
+  const p = (patch && typeof patch === 'object') ? patch : {};
+  const res = { ...b };
+  ['sn07', 'sn19', 'ir07', 'ir19'].forEach(k => {
+    if (Array.isArray(p[k]) && p[k].some(Boolean)) {
+      const prev = Array.isArray(b[k]) ? b[k] : ['', '', '', ''];
+      res[k] = [0, 1, 2, 3].map(idx => (p[k][idx] ? p[k][idx] : (prev[idx] || '')));
+    }
+  });
+  if (p.recim && (p.recim.m12 || p.recim.m18 || p.recim.m00)) {
+    res.recim = {
+      m12: p.recim.m12 || b.recim?.m12 || '',
+      m18: p.recim.m18 || b.recim?.m18 || '',
+      m00: p.recim.m00 || b.recim?.m00 || ''
+    };
+  }
+  if (Array.isArray(p.av) && p.av.length) {
+    res.av = p.av;
+    delete res.nil;
+  } else if (p.nil && !res.av) {
+    res.nil = 1;
+  }
+  return res;
+}
+
+function obterLivroTransmissoesConsolidadoSMM(filtroAno = null) {
+  const out = {};
+  const targetPrefix = filtroAno ? `${filtroAno}-` : null;
+
+  // 1) Base histórica oficial 2025/2026 (pasta de svç sub moura)
+  if (typeof SMM_SUBMOURA_TX_SEED === 'object' && SMM_SUBMOURA_TX_SEED) {
+    Object.keys(SMM_SUBMOURA_TX_SEED).forEach(dt => {
+      if (targetPrefix && !dt.startsWith(targetPrefix)) return;
+      out[dt] = JSON.parse(JSON.stringify(SMM_SUBMOURA_TX_SEED[dt]));
+    });
+  }
+
+  // 2) Histórico diário consolidado (localStorage + Supabase permanent room)
+  const histMap = typeof carregarMapaHistorico === 'function' ? carregarMapaHistorico() : {};
+  Object.keys(histMap).forEach(dt => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dt)) return;
+    if (targetPrefix && !dt.startsWith(targetPrefix)) return;
+    const snap = histMap[dt];
+    if (!snap || typeof snap !== 'object') return;
+    const conv = converterTxMetaParaRegistroDiaSMM(snap.txMeta, snap.avisosEmitidos);
+    if (Object.keys(conv).length) {
+      out[dt] = mesclarRegistroDiaSMM(out[dt], conv);
+    }
+  });
+
+  // 3) Dia ativo atual em state.txMeta
+  if (typeof state !== 'undefined' && state?.txMeta) {
+    const dtCur = String(state.txDate || state.serviceDate || '').slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(dtCur) && (!targetPrefix || dtCur.startsWith(targetPrefix))) {
+      const convCur = converterTxMetaParaRegistroDiaSMM(state.txMeta, state.avisosEmitidos);
+      if (Object.keys(convCur).length) {
+        out[dtCur] = mesclarRegistroDiaSMM(out[dtCur], convCur);
+      }
+    }
+  }
+
+  // 4) Correções manuais explícitas feitas no modal da Planilha do Sub
+  const overrides = (histMap.__subMouraOverrides && typeof histMap.__subMouraOverrides === 'object')
+    ? histMap.__subMouraOverrides : {};
+  Object.keys(overrides).forEach(dt => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dt)) return;
+    if (targetPrefix && !dt.startsWith(targetPrefix)) return;
+    const ov = overrides[dt];
+    if (!ov || typeof ov !== 'object') return;
+    out[dt] = JSON.parse(JSON.stringify(ov));
+  });
+
+  return out;
+}
+
+function extrairMinutosHoraZSMM(rawTxt) {
+  const s = String(rawTxt || '').trim();
+  if (!s) return null;
+  // Evita capturar parte de DDHHMMZ dentro de parênteses; prioriza padrão HH:MM
+  const m = s.match(/(\d{1,2})\s*[:hH]\s*(\d{2})/);
+  if (!m) return null;
+  const hh = parseInt(m[1], 10);
+  const mm = parseInt(m[2], 10);
+  if (!Number.isFinite(hh) || !Number.isFinite(mm) || hh < 0 || hh > 23 || mm < 0 || mm > 59) return null;
+  return hh * 60 + mm;
+}
+
+function classificarTransmissaoBoletimSMM(tipo, slot, reg) {
+  if (tipo === 'inmarsat' || tipo === 'iridium') {
+    const arr = Array.isArray(reg) ? reg : [];
+    const ins = String(arr[0] || '').trim();
+    const trm = String(arr[1] || '').trim();
+    const ref = String(arr[2] || '').trim();
+    if (!ins && !ref) return 'X'; // Não enviado
+
+    let mIns = extrairMinutosHoraZSMM(ins);
+    const mTrm = extrairMinutosHoraZSMM(trm);
+
+    if (slot === '0730') {
+      // Inserção na noite anterior (>= 18:00Z) para o boletim de 07:30Z é adiantamento = NORMAL
+      if (mIns !== null && mIns >= 18 * 60) mIns -= 1440;
+      const insAtrasou = mIns !== null && mIns > (7 * 60 + 25);
+      const trmAtrasou = mTrm !== null && mTrm > (7 * 60 + 30);
+      return (insAtrasou || trmAtrasou) ? 'A' : 'N';
+    }
+    const insAtrasou = mIns !== null && mIns > (19 * 60 + 25);
+    const trmAtrasou = mTrm !== null && mTrm > (19 * 60 + 30);
+    return (insAtrasou || trmAtrasou) ? 'A' : 'N';
+  }
+
+  if (tipo === 'recim') {
+    const raw = String(reg || '').trim();
+    if (!raw) return 'X';
+    // Remove prefixo inicial "12 –", "18 –", "00 –" antes de ler a hora real de envio
+    const cleaned = raw.replace(/^(?:12|18|00)\s*[-–]\s*/i, '');
+    let m = extrairMinutosHoraZSMM(cleaned);
+    if (m === null) m = extrairMinutosHoraZSMM(raw);
+    if (m === null) return 'X';
+    if (slot === '12') return m > (17 * 60 + 30) ? 'A' : 'N';
+    if (slot === '18') return m > (23 * 60 + 30) ? 'A' : 'N';
+    // PORT 00 (limite 05:30Z; envio entre 18:00Z e 23:59Z da noite anterior = no prazo)
+    if (m >= 18 * 60) m -= 1440;
+    return m > (5 * 60 + 30) ? 'A' : 'N';
+  }
+
+  return 'X';
+}
+
+function listarDatasTrimestreSgqSMM(cicloAno, triNum, cutoffIso = null) {
+  const y = Number(cicloAno);
+  const t = Number(triNum);
+  const meses = t === 1
+    ? [[y - 1, 12], [y, 1], [y, 2]]
+    : t === 2
+      ? [[y, 3], [y, 4], [y, 5]]
+      : t === 3
+        ? [[y, 6], [y, 7], [y, 8]]
+        : [[y, 9], [y, 10], [y, 11]];
+  const dates = [];
+  meses.forEach(([yy, mm]) => {
+    const lastDay = new Date(yy, mm, 0).getDate();
+    for (let d = 1; d <= lastDay; d++) {
+      const iso = `${String(yy).padStart(4, '0')}-${String(mm).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      if (!cutoffIso || iso <= cutoffIso) dates.push(iso);
+    }
+  });
+  return dates;
+}
+
+function calcularItrmetTrimestreSMM(canal, cicloAno, triNum, cutoffIso = null) {
+  const hojeIso = cutoffIso || (typeof formatDateISO === 'function' ? formatDateISO(new Date()) : new Date().toISOString().slice(0, 10));
+  const dates = listarDatasTrimestreSgqSMM(cicloAno, triNum, hojeIso);
+  if (!dates.length) {
+    return { normalPct: null, atrasadoPct: null, naoEnviadoPct: null, counts: { n: 0, a: 0, x: 0, total: 0 }, source: 'SEM_DADOS' };
+  }
+  const livro = obterLivroTransmissoesConsolidadoSMM(null);
+  let n = 0, a = 0, x = 0;
+  let hasAnyNonEmpty = false;
+
+  dates.forEach(iso => {
+    const rec = livro[iso] || {};
+    if (canal === 'INMARSAT') {
+      const c07 = classificarTransmissaoBoletimSMM('inmarsat', '0730', rec.sn07);
+      const c19 = classificarTransmissaoBoletimSMM('inmarsat', '1930', rec.sn19);
+      if (c07 !== 'X' || c19 !== 'X') hasAnyNonEmpty = true;
+      [c07, c19].forEach(c => { if (c === 'N') n++; else if (c === 'A') a++; else x++; });
+    } else if (canal === 'IRIDIUM') {
+      const c07 = classificarTransmissaoBoletimSMM('iridium', '0730', rec.ir07);
+      const c19 = classificarTransmissaoBoletimSMM('iridium', '1930', rec.ir19);
+      if (c07 !== 'X' || c19 !== 'X') hasAnyNonEmpty = true;
+      [c07, c19].forEach(c => { if (c === 'N') n++; else if (c === 'A') a++; else x++; });
+    } else if (canal === 'RECIM') {
+      const r = rec.recim || {};
+      const c12 = classificarTransmissaoBoletimSMM('recim', '12', r.m12);
+      const c18 = classificarTransmissaoBoletimSMM('recim', '18', r.m18);
+      const c00 = classificarTransmissaoBoletimSMM('recim', '00', r.m00);
+      if (c12 !== 'X' || c18 !== 'X' || c00 !== 'X') hasAnyNonEmpty = true;
+      [c12, c18, c00].forEach(c => { if (c === 'N') n++; else if (c === 'A') a++; else x++; });
+    }
+  });
+
+  if (!hasAnyNonEmpty) {
+    return { normalPct: null, atrasadoPct: null, naoEnviadoPct: null, counts: { n: 0, a: 0, x: 0, total: 0 }, source: 'SEM_DADOS' };
+  }
+  const total = n + a + x;
+  const r1 = v => Number(((v * 100) / total).toFixed(1));
+  return {
+    normalPct: r1(n),
+    atrasadoPct: r1(a),
+    naoEnviadoPct: r1(x),
+    counts: { n, a, x, total },
+    source: 'AUTOMATICO_LIVRO'
+  };
+}
+
+// -----------------------------------------------------------------------------
+// 3. EXPORTADORES NATIVOS .ODS E .XLSX DAS 2 PLANILHAS DO SUB MOURA
+// -----------------------------------------------------------------------------
+function escapeXmlOdfSMM(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function montarLinhasAbaMesSubMouraSMM(canal, ano, mes, livro) {
+  const isIr = canal === 'IRIDIUM';
+  const hdr = isIr
+    ? ['DIA', 'HORA INS SISTEMA (FUSO ZULU)', 'HORA TRM IRIDIUM  (FUSO ZULU)', 'NR AVISOS TR', 'REFERENCE NUMBER (#)', 'TAMANHO (Kb)']
+    : ['DIA', 'HORA INS SISTEMA (FUSO ZULU)', 'HORA TRM INMARSAT  (FUSO ZULU)', 'NR AVISOS TR', 'REFERENCE NUMBER', 'EGC ID'];
+  const rows = [{ cells: hdr, isHeader: true }];
+  const lastDay = new Date(ano, mes, 0).getDate();
+  const yy2 = String(ano).slice(-2);
+  const mm2 = String(mes).padStart(2, '0');
+  const todayIso = typeof formatDateISO === 'function' ? formatDateISO(new Date()) : new Date().toISOString().slice(0, 10);
+
+  for (let d = 1; d <= lastDay; d++) {
+    const dd2 = String(d).padStart(2, '0');
+    const iso = `${ano}-${mm2}-${dd2}`;
+    const rec = livro[iso] || {};
+    const slot07 = (isIr ? rec.ir07 : rec.sn07) || ['', '', '', ''];
+    const slot19 = (isIr ? rec.ir19 : rec.sn19) || ['', '', '', ''];
+
+    // Linha 1: 7:25
+    const trm07Default = (slot07[0] || slot07[2] || iso <= todayIso) ? (slot07[1] || '07:30') : '';
+    rows.push({
+      iso,
+      slotKind: '0730',
+      cells: [`${d}/${mes}/${yy2} 7:25`, slot07[0] || '', trm07Default, '', slot07[2] || '', slot07[3] || ''],
+      status: iso <= todayIso ? classificarTransmissaoBoletimSMM(isIr ? 'iridium' : 'inmarsat', '0730', slot07) : ''
+    });
+
+    // Linha 2: AVISOS (fundo verde-limão #9ACD32)
+    const avList = Array.isArray(rec.av) ? rec.av : [];
+    const avCells = [`${dd2}/${mm2}/${ano}  AVISOS`];
+    if (avList.length > 0) {
+      avList.forEach(av => {
+        const sub = (isIr ? av.ir : av.sn) || ['', '', '', ''];
+        const nrVal = av.nr || (iso <= todayIso && !sub.some(Boolean) ? 'NIL' : '');
+        avCells.push(sub[0] || '', sub[1] || '', nrVal, sub[2] || '', sub[3] || '');
+      });
+    } else {
+      avCells.push('', '', iso <= todayIso ? 'NIL' : '', '', '');
+    }
+    rows.push({ iso, slotKind: 'av', isAvisoRow: true, cells: avCells });
+
+    // Linha 3: 19:25
+    const trm19Default = (slot19[0] || slot19[2] || iso <= todayIso) ? (slot19[1] || '19:30') : '';
+    rows.push({
+      iso,
+      slotKind: '1930',
+      cells: [`${d}/${mes}/${yy2} 19:25`, slot19[0] || '', trm19Default, '', slot19[2] || '', slot19[3] || ''],
+      status: iso <= todayIso ? classificarTransmissaoBoletimSMM(isIr ? 'iridium' : 'inmarsat', '1930', slot19) : ''
+    });
+  }
+  return rows;
+}
+
+function montarDadosPlanilhaSubMouraAnoSMM(canal, ano = new Date().getFullYear(), opts = {}) {
+  const y = Number(ano) || new Date().getFullYear();
+  const livro = obterLivroTransmissoesConsolidadoSMM(null);
+  const sheets = [];
+  if (canal === 'IRIDIUM' && opts.include2025Tail && y === 2026) {
+    [9, 10, 11, 12].forEach(m => {
+      sheets.push({
+        name: `${SMM_SUBMOURA_MESES_ABR[m - 1]}25`,
+        rows: montarLinhasAbaMesSubMouraSMM(canal, 2025, m, livro)
+      });
+    });
+  }
+  for (let m = 1; m <= 12; m++) {
+    const abName = canal === 'IRIDIUM'
+      ? `${SMM_SUBMOURA_MESES_ABR[m - 1]}${String(y).slice(-2)}`
+      : `${SMM_SUBMOURA_MESES_ABR[m - 1]}${y}`;
+    sheets.push({
+      name: abName,
+      rows: montarLinhasAbaMesSubMouraSMM(canal, y, m, livro)
+    });
+  }
+  return sheets;
+}
+
+function gerarBlobOdsNativoSMM(sheets) {
+  if (typeof gerarBlobZip !== 'function') throw new Error('gerarBlobZip indisponível');
+  const enc = new TextEncoder();
+  const now = new Date();
+  const safeSheets = (Array.isArray(sheets) && sheets.length ? sheets : []).map((sh, i) => ({
+    name: String(sh.name || `Aba_${i + 1}`).slice(0, 31),
+    rows: Array.isArray(sh.rows) ? sh.rows : []
+  }));
+
+  const stylesXml = `<?xml version="1.0" encoding="UTF-8"?>
+<office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0">
+  <office:styles/>
+  <office:automatic-styles/>
+  <office:master-styles><style:master-page style:name="Default" style:page-layout-name="pm1"/></office:master-styles>
+</office:document-styles>`;
+
+  const tablesXml = safeSheets.map(sh => {
+    const colXml = [
+      '<table:table-column table:style-name="coDate"/>',
+      '<table:table-column table:style-name="coTime"/>',
+      '<table:table-column table:style-name="coTime"/>',
+      '<table:table-column table:style-name="coRef"/>',
+      '<table:table-column table:style-name="coWide"/>',
+      '<table:table-column table:style-name="coRef"/>'
+    ].join('');
+    const rowsXml = sh.rows.map(rowObj => {
+      const cells = Array.isArray(rowObj) ? rowObj : (rowObj.cells || []);
+      const isHdr = Boolean(rowObj.isHeader);
+      const isAv = Boolean(rowObj.isAvisoRow);
+      const st = isHdr ? 'ceHead' : (isAv ? 'ceAviso' : 'ceNorm');
+      const cellsXml = cells.map(val => {
+        const vStr = String(val ?? '');
+        if (!vStr) return `<table:table-cell table:style-name="${st}"/>`;
+        return `<table:table-cell table:style-name="${st}" office:value-type="string"><text:p>${escapeXmlOdfSMM(vStr)}</text:p></table:table-cell>`;
+      }).join('');
+      return `<table:table-row table:style-name="roNorm">${cellsXml}</table:table-row>`;
+    }).join('');
+    return `<table:table table:name="${escapeXmlOdfSMM(sh.name)}" table:style-name="ta1">${colXml}${rowsXml}</table:table>`;
+  }).join('');
+
+  const contentXml = `<?xml version="1.0" encoding="UTF-8"?>
+<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.2">
+  <office:automatic-styles>
+    <style:style style:name="coDate" style:family="table-column"><style:table-column-properties style:column-width="4.2cm"/></style:style>
+    <style:style style:name="coTime" style:family="table-column"><style:table-column-properties style:column-width="3.6cm"/></style:style>
+    <style:style style:name="coRef" style:family="table-column"><style:table-column-properties style:column-width="3.4cm"/></style:style>
+    <style:style style:name="coWide" style:family="table-column"><style:table-column-properties style:column-width="5.4cm"/></style:style>
+    <style:style style:name="roNorm" style:family="table-row"><style:table-row-properties style:row-height="0.52cm"/></style:style>
+    <style:style style:name="ta1" style:family="table"><style:table-properties table:display="true"/></style:style>
+    <style:style style:name="ceHead" style:family="table-cell">
+      <style:table-cell-properties fo:background-color="#1E3A5F" fo:border="0.06pt solid #000000" style:vertical-align="middle"/>
+      <style:text-properties fo:color="#FFFFFF" fo:font-weight="bold" fo:font-size="9pt"/>
+    </style:style>
+    <style:style style:name="ceNorm" style:family="table-cell">
+      <style:table-cell-properties fo:border="0.06pt solid #CBD5E1" style:vertical-align="middle"/>
+      <style:text-properties fo:color="#000000" fo:font-size="9.5pt"/>
+    </style:style>
+    <style:style style:name="ceAviso" style:family="table-cell">
+      <style:table-cell-properties fo:background-color="#9ACD32" fo:border="0.06pt solid #000000" style:vertical-align="middle"/>
+      <style:text-properties fo:color="#000000" fo:font-weight="bold" fo:font-size="9.5pt"/>
+    </style:style>
+  </office:automatic-styles>
+  <office:body><office:spreadsheet>${tablesXml}</office:spreadsheet></office:body>
+</office:document-content>`;
+
+  const manifestXml = `<?xml version="1.0" encoding="UTF-8"?>
+<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2">
+  <manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.spreadsheet"/>
+  <manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>
+  <manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/>
+</manifest:manifest>`;
+
+  const entries = [
+    { path: 'mimetype', bytes: enc.encode('application/vnd.oasis.opendocument.spreadsheet'), date: now },
+    { path: 'content.xml', bytes: enc.encode(contentXml), date: now },
+    { path: 'styles.xml', bytes: enc.encode(stylesXml), date: now },
+    { path: 'META-INF/manifest.xml', bytes: enc.encode(manifestXml), date: now }
+  ];
+  const zipBlob = gerarBlobZip(entries);
+  return new Blob([zipBlob], { type: 'application/vnd.oasis.opendocument.spreadsheet' });
+}
+
+function baixarPlanilhaSubMouraOds(canal, ano = new Date().getFullYear()) {
+  const y = Number(ano) || new Date().getFullYear();
+  const sheets = montarDadosPlanilhaSubMouraAnoSMM(canal, y, { include2025Tail: canal === 'IRIDIUM' && y === 2026 });
+  const blob = gerarBlobOdsNativoSMM(sheets);
+  const nome = canal === 'IRIDIUM'
+    ? `CONTROLE DE TRANSMISSAO SAFETYCAST-IRIDIUM_${y}.ods`
+    : `CONTROLE DE TRANSMISSAO SAFETYNET ${y}.ods`;
+  if (typeof baixarBlobGenerico === 'function') baixarBlobGenerico(nome, blob);
+  else {
+    const u = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = u; a.download = nome; a.click();
+    setTimeout(() => URL.revokeObjectURL(u), 2000);
+  }
+  if (typeof mostrarToast === 'function') mostrarToast(`📗 Planilha ${nome} gerada com sucesso!`);
+}
+
+function baixarPlanilhaSubMouraXlsx(canal, ano = new Date().getFullYear()) {
+  const y = Number(ano) || new Date().getFullYear();
+  const rawSheets = montarDadosPlanilhaSubMouraAnoSMM(canal, y, { include2025Tail: canal === 'IRIDIUM' && y === 2026 });
+  const plainSheets = rawSheets.map(sh => ({
+    name: sh.name,
+    rows: sh.rows.map(r => (Array.isArray(r) ? r : (r.cells || [])))
+  }));
+  const nome = canal === 'IRIDIUM'
+    ? `CONTROLE DE TRANSMISSAO SAFETYCAST-IRIDIUM_${y}.xlsx`
+    : `CONTROLE DE TRANSMISSAO SAFETYNET ${y}.xlsx`;
+  if (typeof baixarPlanilhaXlsxNativo === 'function') baixarPlanilhaXlsxNativo(nome, plainSheets);
+  if (typeof mostrarToast === 'function') mostrarToast(`📊 Planilha ${nome} exportada em .XLSX!`);
+}
+
+// -----------------------------------------------------------------------------
+// 4. MODAL VISUALIZADOR / EDITOR DAS PLANILHAS DO SUB MOURA
+// -----------------------------------------------------------------------------
+function abrirModalPlanilhasSubMoura(canalPref = null, anoPref = null, mesPref = null) {
+  if (canalPref) subMouraModalCanal = canalPref;
+  const curDt = String((typeof state !== 'undefined' && (state?.txDate || state?.serviceDate)) || '').slice(0, 10);
+  if (anoPref) subMouraModalAno = Number(anoPref);
+  else if (/^\d{4}-/.test(curDt)) subMouraModalAno = Number(curDt.slice(0, 4));
+  if (mesPref) subMouraModalMes = Number(mesPref);
+  else if (/^\d{4}-\d{2}/.test(curDt)) subMouraModalMes = Number(curDt.slice(5, 7));
+  subMouraEditingDayIso = '';
+  renderizarModalPlanilhasSubMoura();
+  document.getElementById('subMouraSheetsBackdrop')?.classList.add('open');
+}
+
+function editarDiaPlanilhaSubMoura(iso) {
+  subMouraEditingDayIso = subMouraEditingDayIso === iso ? '' : iso;
+  renderizarModalPlanilhasSubMoura();
+}
+
+function salvarEdicaoDiaPlanilhaSubMoura(iso) {
+  const livro = obterLivroTransmissoesConsolidadoSMM(null);
+  const rec = JSON.parse(JSON.stringify(livro[iso] || {}));
+  const isIr = subMouraModalCanal === 'IRIDIUM';
+  const k07 = isIr ? 'ir07' : 'sn07';
+  const k19 = isIr ? 'ir19' : 'sn19';
+  rec[k07] = [
+    document.getElementById('smEdit07Ins')?.value.trim() || '',
+    document.getElementById('smEdit07Trm')?.value.trim() || '',
+    document.getElementById('smEdit07Ref')?.value.trim() || '',
+    document.getElementById('smEdit07Ex')?.value.trim() || ''
+  ];
+  rec[k19] = [
+    document.getElementById('smEdit19Ins')?.value.trim() || '',
+    document.getElementById('smEdit19Trm')?.value.trim() || '',
+    document.getElementById('smEdit19Ref')?.value.trim() || '',
+    document.getElementById('smEdit19Ex')?.value.trim() || ''
+  ];
+  rec.updatedAt = new Date().toISOString();
+
+  const histMap = typeof carregarMapaHistorico === 'function' ? carregarMapaHistorico() : {};
+  if (!histMap.__subMouraOverrides || typeof histMap.__subMouraOverrides !== 'object') {
+    histMap.__subMouraOverrides = {};
+  }
+  histMap.__subMouraOverrides[iso] = rec;
+  if (typeof HISTORY_KEY !== 'undefined') localStorage.setItem(HISTORY_KEY, JSON.stringify(histMap));
+  if (typeof agendarEnvioCloudSync === 'function') agendarEnvioCloudSync();
+  subMouraEditingDayIso = '';
+  renderizarModalPlanilhasSubMoura();
+  if (typeof secCmdInnerTab !== 'undefined' && secCmdInnerTab === 'apresentacao' && document.getElementById('sectionWorkspaceBackdrop')?.classList.contains('open')) {
+    renderizarApresentacaoTrimestralComando();
+  }
+  if (typeof mostrarToast === 'function') mostrarToast(`💾 Registro de ${iso.split('-').reverse().join('/')} atualizado!`);
+}
+
+function renderizarModalPlanilhasSubMoura() {
+  const body = document.getElementById('subMouraSheetsBody');
+  if (!body) return;
+  const esc = s => (typeof escapeHtml === 'function' ? escapeHtml(s) : String(s || ''));
+  const livro = obterLivroTransmissoesConsolidadoSMM(null);
+  const rows = montarLinhasAbaMesSubMouraSMM(subMouraModalCanal, subMouraModalAno, subMouraModalMes, livro);
+  const years = Array.from(new Set([2025, 2026, 2027, new Date().getFullYear(), subMouraModalAno])).sort();
+
+  let n = 0, a = 0, x = 0;
+  rows.forEach(r => {
+    if (!r.status) return;
+    if (r.status === 'N') n++;
+    else if (r.status === 'A') a++;
+    else x++;
+  });
+  const tot = n + a + x;
+  const pctN = tot ? ((n * 100) / tot).toFixed(1).replace('.', ',') : '—';
+
+  const hdrCells = rows[0]?.cells || [];
+  let editHtml = '';
+  if (subMouraEditingDayIso) {
+    const rec = livro[subMouraEditingDayIso] || {};
+    const isIr = subMouraModalCanal === 'IRIDIUM';
+    const d07 = (isIr ? rec.ir07 : rec.sn07) || ['', '', '', ''];
+    const d19 = (isIr ? rec.ir19 : rec.sn19) || ['', '', '', ''];
+    editHtml = `
+      <div style="background:rgba(14,165,233,0.1);border:1px solid rgba(56,189,248,0.45);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:7px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong style="font-size:0.82rem;color:var(--accent);">✏️ Editar ${esc(subMouraEditingDayIso.split('-').reverse().join('/'))} (${esc(subMouraModalCanal)})</strong>
+          <button type="button" class="btn btn-xs" onclick="subMouraEditingDayIso='';renderizarModalPlanilhasSubMoura()">Cancelar</button>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px;">
+          <div class="field"><label>07:25 INS Z</label><input id="smEdit07Ins" class="inline-input mono" value="${esc(d07[0] || '')}" placeholder="02:30" /></div>
+          <div class="field"><label>07:30 TRM Z</label><input id="smEdit07Trm" class="inline-input mono" value="${esc(d07[1] || '')}" placeholder="07:30" /></div>
+          <div class="field"><label>07:30 Ref #</label><input id="smEdit07Ref" class="inline-input mono" value="${esc(d07[2] || '')}" /></div>
+          <div class="field"><label>${isIr ? '07:30 KB' : '07:30 EGC'}</label><input id="smEdit07Ex" class="inline-input mono" value="${esc(d07[3] || '')}" /></div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px;">
+          <div class="field"><label>19:25 INS Z</label><input id="smEdit19Ins" class="inline-input mono" value="${esc(d19[0] || '')}" placeholder="16:20" /></div>
+          <div class="field"><label>19:30 TRM Z</label><input id="smEdit19Trm" class="inline-input mono" value="${esc(d19[1] || '')}" placeholder="19:30" /></div>
+          <div class="field"><label>19:30 Ref #</label><input id="smEdit19Ref" class="inline-input mono" value="${esc(d19[2] || '')}" /></div>
+          <div class="field"><label>${isIr ? '19:30 KB' : '19:30 EGC'}</label><input id="smEdit19Ex" class="inline-input mono" value="${esc(d19[3] || '')}" /></div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;">
+          <button type="button" class="btn btn-xs btn-success" onclick="salvarEdicaoDiaPlanilhaSubMoura('${subMouraEditingDayIso}')">💾 Salvar Alteração</button>
+        </div>
+      </div>`;
+  }
+
+  const trs = rows.slice(1).map(r => {
+    const clsTr = r.isAvisoRow ? 'is-aviso-row' : (r.status === 'A' ? 'is-late-cell' : '');
+    const stTag = r.isAvisoRow
+      ? '<span style="color:#365314;background:#d9f99d;padding:1px 5px;border-radius:4px;font-size:0.65rem;">AVISOS</span>'
+      : (r.status === 'N' ? '<span class="badge badge-success" style="font-size:0.62rem;">N</span>'
+        : (r.status === 'A' ? '<span class="badge badge-danger" style="font-size:0.62rem;">A</span>'
+          : (r.status === 'X' ? '<span class="badge badge-warn" style="font-size:0.62rem;">X</span>' : '—')));
+    const tds = [0, 1, 2, 3, 4, 5].map(idx => {
+      const val = r.cells[idx] ?? '';
+      const clsTd = (r.status === 'A' && idx === 1) ? 'status-a' : (r.status === 'X' && idx === 1 ? 'status-x' : '');
+      return `<td class="${clsTd}">${esc(val)}</td>`;
+    }).join('');
+    const editBtn = r.slotKind === '0730'
+      ? `<button type="button" class="btn btn-xs" style="padding:1px 5px;" onclick="editarDiaPlanilhaSubMoura('${r.iso}')" title="Ajustar dia">✏️</button>`
+      : '';
+    return `<tr class="${clsTr}">${tds}<td style="text-align:center;">${stTag}</td><td style="text-align:center;">${editBtn}</td></tr>`;
+  }).join('');
+
+  body.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:8px 10px;">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+        <button type="button" class="pill-btn ${subMouraModalCanal === 'INMARSAT' ? 'active' : ''}" onclick="subMouraModalCanal='INMARSAT';renderizarModalPlanilhasSubMoura()">🛰️ SafetyNET (INMARSAT)</button>
+        <button type="button" class="pill-btn ${subMouraModalCanal === 'IRIDIUM' ? 'active' : ''}" onclick="subMouraModalCanal='IRIDIUM';renderizarModalPlanilhasSubMoura()">📡 SafetyCast (IRIDIUM)</button>
+        <select class="inline-input" style="width:92px;" onchange="subMouraModalAno=Number(this.value);renderizarModalPlanilhasSubMoura()">
+          ${years.map(y => `<option value="${y}" ${y === subMouraModalAno ? 'selected' : ''}>${y}</option>`).join('')}
+        </select>
+        <select class="inline-input" style="width:120px;" onchange="subMouraModalMes=Number(this.value);renderizarModalPlanilhasSubMoura()">
+          ${SMM_SUBMOURA_MESES_ABR.map((mName, idx) => `<option value="${idx + 1}" ${(idx + 1) === subMouraModalMes ? 'selected' : ''}>${mName} / ${subMouraModalAno}</option>`).join('')}
+        </select>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+        <button type="button" class="btn btn-xs btn-success" style="font-weight:800;" onclick="baixarPlanilhaSubMouraOds('${subMouraModalCanal}', ${subMouraModalAno})">📗 Baixar .ODS (${subMouraModalAno})</button>
+        <button type="button" class="btn btn-xs btn-primary" style="font-weight:800;" onclick="baixarPlanilhaSubMouraXlsx('${subMouraModalCanal}', ${subMouraModalAno})">📊 Baixar .XLSX (${subMouraModalAno})</button>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:0.74rem;">
+      <span class="badge badge-info">📅 ${SMM_SUBMOURA_MESES_ABR[subMouraModalMes - 1]} ${subMouraModalAno}</span>
+      <span class="badge badge-success">NORMAL (N): ${n} (${pctN}%)</span>
+      <span class="badge badge-danger">ATRASADO (A): ${a}</span>
+      <span class="badge badge-warn">NÃO ENVIADO (X): ${x}</span>
+      <span style="color:var(--text-muted);">Alimentada automaticamente pelo dia a dia na aba Transmissões (linhas em verde = Avisos de Mau Tempo).</span>
+    </div>
+    ${editHtml}
+    <div style="overflow:auto;max-height:54vh;border:1px solid var(--border);border-radius:8px;">
+      <table class="submoura-ods-table">
+        <thead><tr>${hdrCells.map(c => `<th>${esc(c)}</th>`).join('')}<th>ITRMET</th><th>Ação</th></tr></thead>
+        <tbody>${trs}</tbody>
+      </table>
+    </div>`;
+}
+
+// -----------------------------------------------------------------------------
+// 5. MOTOR DAS 6 FICHAS OFICIAIS "APRESENTAÇÃO DOS INDICADORES DE DESEMPENHO - ID"
+// -----------------------------------------------------------------------------
+function obterCfgFichasIdSGQ() {
+  const custom = (typeof sectionData !== 'undefined' && sectionData?.sgqIdConfig && typeof sectionData.sgqIdConfig === 'object')
+    ? sectionData.sgqIdConfig : {};
+  const todayBR = typeof formatDateISO === 'function' ? formatDateISO(new Date()) : new Date().toISOString().slice(0, 10);
+  return {
+    ...SMM_SUBMOURA_DEFAULT_CFG,
+    reportDateIso: todayBR,
+    ...custom
+  };
+}
+
+function formatarDataFichaIdExtensoAbrSMM(iso) {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return '';
+  const [y, m, d] = iso.split('-');
+  return `${d}/${SMM_SUBMOURA_MESES_ABR[parseInt(m, 10) - 1] || 'MES'}/${y}`;
+}
+
+function formatarPctBrSMM(val, casas = 1) {
+  if (val === null || val === undefined || !Number.isFinite(Number(val))) return '—';
+  return `${Number(val).toFixed(casas).replace('.', ',')}%`;
+}
+
+function listarJanela4TrimestresSMM(cicloAno, triFinalNum) {
+  const out = [];
+  let y = Number(cicloAno);
+  let t = Number(triFinalNum);
+  for (let k = 0; k < 4; k++) {
+    out.unshift({ ciclo: y, tri: t });
+    t -= 1;
+    if (t < 1) { t = 4; y -= 1; }
+  }
+  return out;
+}
+
+function rotularTrimestreFichaIdSMM(style, ciclo, triNum) {
+  if (style === '4TRI') return `${triNum}TRI${ciclo}`;
+  return `${triNum}TRIM${ciclo}`;
+}
+
+function calcularAcertoIaamtNoSistemaSMM(ciclo, triNum) {
+  const triLabel = `${triNum}º TRI`;
+  const k = `${ciclo}|${triLabel}`;
+  const man = (typeof sectionData !== 'undefined' && sectionData?.manualSgq?.avisos?.[k]) ? sectionData.manualSgq.avisos[k] : null;
+  if (man && man.iaamtManual != null) {
+    const c = Number(man.iaamtManual);
+    return { val: Number(c.toFixed(1)), err: Number((100 - c).toFixed(1)), source: 'Gráficos SGQ (Manual)' };
+  }
+  let base = man;
+  if (!base && typeof obterContagensBaseAvisosTri === 'function') {
+    base = obterContagensBaseAvisosTri(ciclo, triLabel);
+  }
+  if (base && (base.c != null || base.a != null || base.i != null)) {
+    const c = Number(base.c || 0), a = Number(base.a || 0), i = Number(base.i || 0);
+    const tot = c + a + i;
+    if (tot > 0) {
+      const okPct = Number((((c + a) * 100) / tot).toFixed(1));
+      return { val: okPct, err: Number((100 - okPct).toFixed(1)), source: man ? 'Gráficos SGQ (Editado)' : 'Gráficos SGQ (Automático)' };
+    }
+  }
+  return null;
+}
+
+function calcularAcertoIametNoSistemaSMM(prazo, ciclo, triNum) {
+  const triLabel = `${triNum}º TRI`;
+  const k = `${ciclo}|${triLabel}`;
+  const man = (typeof sectionData !== 'undefined' && sectionData?.manualSgq?.meteoro?.[k]) ? sectionData.manualSgq.meteoro[k] : null;
+  const keySgq = prazo === 48 ? 'sgq48' : 'sgq24';
+  const keyErr = prazo === 48 ? 'pi48' : 'pi24';
+  if (man && man[keySgq] != null) {
+    const v = Number(Number(man[keySgq]).toFixed(1));
+    const err = man[keyErr] != null ? Number(Number(man[keyErr]).toFixed(1)) : Number((100 - v).toFixed(1));
+    return { val: v, err, source: 'Gráficos SGQ (Editado)' };
+  }
+  if (typeof obterBaseMeteoroTri === 'function') {
+    const base = obterBaseMeteoroTri(ciclo, triLabel);
+    if (base && base[keySgq] != null) {
+      const v = Number(Number(base[keySgq]).toFixed(1));
+      return { val: v, err: Number((100 - v).toFixed(1)), source: 'Gráficos SGQ (Automático)' };
+    }
+  }
+  return null;
+}
+
+function obterPontoTrimestreIndicadorSMM(indKey, ciclo, triNum) {
+  const seedKey = `${ciclo}|${triNum}`;
+  const ov = (typeof sectionData !== 'undefined' && sectionData?.sgqIdOverrides?.[indKey]?.[seedKey])
+    ? sectionData.sgqIdOverrides[indKey][seedKey] : null;
+  const off = (typeof SMM_SGQ_ID_OFFICIAL_SEED === 'object' && SMM_SGQ_ID_OFFICIAL_SEED?.[indKey]?.[seedKey])
+    ? SMM_SGQ_ID_OFFICIAL_SEED[indKey][seedKey] : null;
+
+  if (indKey === 'IAAMT' || indKey === 'IAMET24' || indKey === 'IAMET48') {
+    if (ov && ov.c != null) {
+      return { s1: Number(ov.c), s2: Number((100 - Number(ov.c)).toFixed(1)), s3: 0, main: Number(ov.c), source: 'Ajuste na Ficha ID' };
+    }
+    const sys = indKey === 'IAAMT'
+      ? calcularAcertoIaamtNoSistemaSMM(ciclo, triNum)
+      : calcularAcertoIametNoSistemaSMM(indKey === 'IAMET48' ? 48 : 24, ciclo, triNum);
+    // Para trimestres até 3TRIM2026 já fechados e assinados, prioriza seed oficial salvo no acervo, exceto se usuário editou manualmente no Gráficos SGQ
+    const isTrimestreFechadoSeed = (ciclo < 2026) || (ciclo === 2026 && triNum <= 3);
+    if (!isTrimestreFechadoSeed && sys) {
+      return { s1: sys.val, s2: sys.err, s3: 0, main: sys.val, source: sys.source };
+    }
+    if (off) {
+      return { s1: Number(off.c), s2: Number(off.i), s3: 0, main: Number(off.c), source: 'Oficial 2026 (Acervo)' };
+    }
+    if (sys) {
+      return { s1: sys.val, s2: sys.err, s3: 0, main: sys.val, source: sys.source };
+    }
+    return { s1: null, s2: null, s3: 0, main: null, source: 'Sem dados no trimestre' };
+  }
+
+  // ITRMET (INMARSAT, IRIDIUM, RECIM)
+  if (ov && ov.n != null) {
+    const n = Number(ov.n), a = Number(ov.a || 0), x = Number(ov.x ?? Math.max(0, 100 - n - a));
+    return { s1: n, s2: Number(a.toFixed(1)), s3: Number(x.toFixed(1)), main: n, source: 'Ajuste na Ficha ID' };
+  }
+  const isFechadoSeed = (ciclo < 2026) || (ciclo === 2026 && triNum <= 3);
+  if (isFechadoSeed && off) {
+    return { s1: Number(off.n), s2: Number(off.a), s3: Number(off.x), main: Number(off.n), source: 'Oficial 2026 (Acervo)' };
+  }
+  const canal = indKey.replace('ITRMET_', '');
+  const auto = calcularItrmetTrimestreSMM(canal, ciclo, triNum);
+  if (auto && auto.normalPct !== null) {
+    return { s1: auto.normalPct, s2: auto.atrasadoPct, s3: auto.naoEnviadoPct, main: auto.normalPct, counts: auto.counts, source: 'Automático (Transmissões + Planilha)' };
+  }
+  const fb = (typeof SMM_SGQ_ID_OFFICIAL_SEED === 'object' && SMM_SGQ_ID_OFFICIAL_SEED?.[indKey]?.[`${ciclo}|${triNum}_FALLBACK`])
+    ? SMM_SGQ_ID_OFFICIAL_SEED[indKey][`${ciclo}|${triNum}_FALLBACK`] : null;
+  if (fb) {
+    return { s1: Number(fb.n), s2: Number(fb.a), s3: Number(fb.x), main: Number(fb.n), source: 'Histórico 4TRIM2026 (Pasta Sub Moura)' };
+  }
+  return { s1: null, s2: null, s3: null, main: null, source: 'Sem registros diários' };
+}
+
+function obterSerie4TrimestresIndicadorSMM(indKey, cicloAno, triFinalNum) {
+  const indCfg = SMM_SGQ_INDICADORES_OFICIAIS.find(x => x.key === indKey) || SMM_SGQ_INDICADORES_OFICIAIS[0];
+  const janelas = listarJanela4TrimestresSMM(cicloAno, triFinalNum);
+  const points = janelas.map(j => {
+    const pt = obterPontoTrimestreIndicadorSMM(indKey, j.ciclo, j.tri);
+    return {
+      ciclo: j.ciclo,
+      tri: j.tri,
+      label: rotularTrimestreFichaIdSMM(indCfg.trimLabelStyle, j.ciclo, j.tri),
+      ...pt
+    };
+  });
+  const currentPt = points[points.length - 1] || { main: null, source: 'Sem dados' };
+  return { indCfg, points, currentPt };
+}
+
+function obterTextosAnaliseFichaIdSMM(indKey, cicloAno, triNum) {
+  const k = `${cicloAno}|${triNum}|${indKey}`;
+  const raw = (typeof sectionData !== 'undefined' && sectionData?.sgqIdTexts?.[k]) ? sectionData.sgqIdTexts[k] : {};
+  return {
+    analise: raw.analise || 'x-x-x',
+    causas: raw.causas || 'x-x-x',
+    acoes: raw.acoes || 'x-x-x',
+    andamento: raw.andamento || 'x-x-x'
+  };
+}
+
+function renderizarGraficoIdCanvasDataUrlSMM(indCfg, points) {
+  if (typeof document === 'undefined') return '';
+  const canvas = document.createElement('canvas');
+  canvas.width = 1200;
+  canvas.height = 690;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return '';
+
+  // Fundo branco puro idêntico ao Calc
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  const hasTitle = Boolean(indCfg.chartTitle);
+  const legendRight = indCfg.legendPos === 'right';
+  const padL = 104;
+  const padR = legendRight ? 265 : 44;
+  const padT = hasTitle ? 86 : 68;
+  const padB = legendRight ? 66 : 112;
+  const plotW = canvas.width - padL - padR;
+  const plotH = canvas.height - padT - padB;
+
+  if (hasTitle) {
+    ctx.fillStyle = '#111111';
+    ctx.font = 'bold 29px Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(indCfg.chartTitle, canvas.width / 2, 42);
+  }
+
+  // Grade Y 0,0% a 100,0%
+  ctx.lineWidth = 1.4;
+  ctx.font = '20px Arial, sans-serif';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  for (let p = 0; p <= 100; p += 10) {
+    const y = padT + plotH - (p / 100) * plotH;
+    ctx.strokeStyle = p === 0 ? '#666666' : '#B3B3B3';
+    ctx.beginPath();
+    ctx.moveTo(padL, y);
+    ctx.lineTo(padL + plotW, y);
+    ctx.stroke();
+    ctx.fillStyle = '#222222';
+    ctx.fillText(`${p},0%`, padL - 12, y);
+  }
+
+  // Eixo Y esquerdo
+  ctx.strokeStyle = '#666666';
+  ctx.beginPath();
+  ctx.moveTo(padL, padT);
+  ctx.lineTo(padL, padT + plotH);
+  ctx.stroke();
+
+  const colors = ['#004586', '#FF420E', '#FFD320'];
+  const nSeries = indCfg.tipo === 'TRANSMISSAO' ? 3 : 2;
+  const nCats = points.length || 4;
+  const catW = plotW / nCats;
+  const barW = nSeries === 3 ? Math.min(54, catW * 0.24) : Math.min(72, catW * 0.34);
+  const gap = nSeries === 3 ? 8 : 6;
+  const groupW = nSeries * barW + (nSeries - 1) * gap;
+
+  points.forEach((pt, idx) => {
+    const cx = padL + idx * catW + catW / 2;
+    const xStart = cx - groupW / 2;
+    const vals = nSeries === 3 ? [pt.s1, pt.s2, pt.s3] : [pt.s1, pt.s2];
+
+    vals.forEach((v, sIdx) => {
+      if (v === null || v === undefined || !Number.isFinite(Number(v))) return;
+      const pct = Math.max(0, Math.min(100, Number(v)));
+      const bx = xStart + sIdx * (barW + gap);
+      const bh = (pct / 100) * plotH;
+      const by = padT + plotH - bh;
+      ctx.fillStyle = colors[sIdx];
+      if (bh > 0) ctx.fillRect(bx, by, barW, bh);
+
+      // Rótulo formatado em XX,X% acima da barra com contorno branco (zero sobreposição c/ barra ou linha de meta)
+      ctx.font = nSeries === 3 ? 'bold 17px Arial, sans-serif' : 'bold 20px Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      const lbl = `${pct.toFixed(1).replace('.', ',')}%`;
+      const ly = Math.max(padT - 8, bh > 1 ? (by - 6) : (padT + plotH - 5));
+      ctx.save();
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 5;
+      ctx.lineJoin = 'round';
+      ctx.strokeText(lbl, bx + barW / 2, ly);
+      ctx.fillStyle = '#111111';
+      ctx.fillText(lbl, bx + barW / 2, ly);
+      ctx.restore();
+    });
+
+    // Rótulo do trimestre no eixo X
+    ctx.fillStyle = '#111111';
+    ctx.font = 'bold 20px Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText(pt.label, cx, padT + plotH + 14);
+  });
+
+  // Linha vermelha oficial da meta (85% no IAAMT, 95% nos demais)
+  const yMeta = padT + plotH - (indCfg.metaPct / 100) * plotH;
+  ctx.strokeStyle = '#CC0000';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(padL, yMeta);
+  ctx.lineTo(padL + plotW, yMeta);
+  ctx.stroke();
+
+  // Legenda fiel ao modelo
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.font = '19px Arial, sans-serif';
+  if (legendRight) {
+    const lx = padL + plotW + 22;
+    const lyBase = padT + plotH * 0.42;
+    indCfg.seriesLabels.forEach((lbl, i) => {
+      const yy = lyBase + i * 36;
+      ctx.fillStyle = colors[i];
+      ctx.fillRect(lx, yy - 8, 16, 16);
+      ctx.fillStyle = '#111111';
+      ctx.fillText(lbl, lx + 24, yy);
+    });
+  } else {
+    const totalItems = indCfg.seriesLabels.length;
+    const startX = padL + plotW * 0.25;
+    const ly = canvas.height - 32;
+    let curX = startX;
+    indCfg.seriesLabels.forEach((lbl, i) => {
+      ctx.fillStyle = colors[i];
+      ctx.fillRect(curX, ly - 8, 16, 16);
+      ctx.fillStyle = '#111111';
+      ctx.fillText(lbl, curX + 24, ly);
+      curX += ctx.measureText(lbl).width + 58;
+    });
+  }
+
+  return canvas.toDataURL('image/png');
+}
+
+function montarHtmlFichaIdOficialA4SMM(indKey, cicloAno, triNum, chartDataUrl = '') {
+  const esc = s => (typeof escapeHtml === 'function' ? escapeHtml(s) : String(s || ''));
+  const cfg = obterCfgFichasIdSGQ();
+  const { indCfg, points, currentPt } = obterSerie4TrimestresIndicadorSMM(indKey, cicloAno, triNum);
+  const texts = obterTextosAnaliseFichaIdSMM(indKey, cicloAno, triNum);
+  const chartUrl = chartDataUrl || renderizarGraficoIdCanvasDataUrlSMM(indCfg, points);
+  const brasao = (typeof BRASAO_CHM_SGQ_DATA_URL === 'string' && BRASAO_CHM_SGQ_DATA_URL)
+    ? BRASAO_CHM_SGQ_DATA_URL : ((typeof BRASAO_CH122_DATA_URL === 'string') ? BRASAO_CH122_DATA_URL : '');
+  const selo = (typeof SELO_Q_SGQ_DATA_URL === 'string' && SELO_Q_SGQ_DATA_URL) ? SELO_Q_SGQ_DATA_URL : '';
+  const dataTxt = formatarDataFichaIdExtensoAbrSMM(cfg.reportDateIso);
+  const idxObtidoTxt = currentPt?.main != null ? formatarPctBrSMM(currentPt.main, indKey === 'IAAMT' ? 2 : 1) : '—';
+
+  return `
+    <div class="sgq-id-print-page">
+      <div style="display:grid;grid-template-columns:72px 1fr 78px;align-items:center;margin-bottom:14px;">
+        <div style="text-align:left;">
+          ${brasao ? `<img src="${brasao}" alt="Brasão CHM" style="height:64px;width:auto;" />` : ''}
+        </div>
+        <div style="text-align:center;font-family:'Liberation Sans',Arial,sans-serif;color:#000;line-height:1.32;">
+          <div style="font-size:10.5pt;font-weight:700;">MARINHA DO BRASIL</div>
+          <div style="font-size:10.5pt;font-weight:700;">CENTRO DE HIDROGRAFIA DA MARINHA</div>
+          <div style="font-size:10.5pt;font-weight:400;margin-top:8px;">SISTEMA DE GESTÃO DA QUALIDADE</div>
+        </div>
+        <div style="text-align:right;">
+          ${selo ? `<img src="${selo}" alt="Selo SGQ" style="height:66px;width:auto;" />` : ''}
+        </div>
+      </div>
+
+      <table style="width:100%;border-collapse:collapse;font-family:'Liberation Sans',Arial,sans-serif;font-size:10pt;color:#000;margin-bottom:12px;">
+        <tr><td style="border:1px solid #000;padding:4px 7px;">ASSUNTO: Apresentação dos Indicadores de Desempenho - ID</td></tr>
+        <tr><td style="border:1px solid #000;padding:4px 7px;">NOME DO INDICADOR: ${esc(indCfg.nome)}</td></tr>
+        <tr><td style="border:1px solid #000;padding:4px 7px;">SIGLA DO INDICADOR: ${esc(indCfg.sigla)}</td></tr>
+        <tr><td style="border:1px solid #000;padding:4px 7px;">DATA: ${esc(dataTxt)}</td></tr>
+        <tr><td style="border:1px solid #000;padding:4px 7px;">RESPONSÁVEL: ${esc(cfg.responsavel)}</td></tr>
+      </table>
+
+      <table style="width:100%;border-collapse:collapse;font-family:'Liberation Sans',Arial,sans-serif;font-size:10pt;color:#000;margin-bottom:26px;">
+        <tr>
+          <td style="border:1px solid #000;padding:4px 7px;width:24%;">SUPERINTENDÊNCIA</td>
+          <td style="border:1px solid #000;padding:4px 7px;width:15%;">DIVISÃO</td>
+          <td style="border:1px solid #000;padding:4px 7px;width:32%;">META(S) DO INDICADOR</td>
+          <td style="border:1px solid #000;padding:4px 7px;width:29%;">ÍNDICE OBTIDO</td>
+        </tr>
+        <tr>
+          <td style="border:1px solid #000;padding:4px 7px;">${esc(cfg.superintendencia)}</td>
+          <td style="border:1px solid #000;padding:4px 7px;">${esc(cfg.divisao)}</td>
+          <td style="border:1px solid #000;padding:4px 7px;">${esc(indCfg.metaLabel)}</td>
+          <td style="border:1px solid #000;padding:4px 7px;font-weight:700;">${esc(idxObtidoTxt)}</td>
+        </tr>
+        <tr>
+          <td colspan="4" style="border:1px solid #000;padding:6px 8px;">
+            <div style="margin-bottom:4px;">Gráfico:</div>
+            <div style="text-align:center;">
+              ${chartUrl ? `<img src="${chartUrl}" alt="Gráfico ${esc(indCfg.sigla)}" style="width:100%;max-width:16.2cm;height:auto;display:inline-block;" />` : ''}
+            </div>
+          </td>
+        </tr>
+        <tr><td colspan="4" style="border:1px solid #000;padding:4px 7px;">Análise Crítica: ${esc(texts.analise)}</td></tr>
+        <tr><td colspan="4" style="border:1px solid #000;padding:4px 7px;">Causas: ${esc(texts.causas)}</td></tr>
+        <tr><td colspan="4" style="border:1px solid #000;padding:4px 7px;">Ações Decorrentes (AP ou AC): ${esc(texts.acoes)}</td></tr>
+        <tr><td colspan="4" style="border:1px solid #000;padding:4px 7px;">Andamento das Ações Anteriormente Propostas: ${esc(texts.andamento)}</td></tr>
+      </table>
+
+      <div style="text-align:center;font-family:'Liberation Sans',Arial,sans-serif;font-size:10.5pt;color:#000;line-height:1.38;margin-top:26px;">
+        <div>${esc(cfg.signatoryName)}</div>
+        <div>${esc(cfg.signatoryRank)}</div>
+        <div>${esc(cfg.signatoryTitle)}</div>
+      </div>
+    </div>`;
+}
+
+function base64ParaUint8SMM(dataUrlOrB64) {
+  const b64 = String(dataUrlOrB64 || '').includes(',') ? String(dataUrlOrB64).split(',')[1] : String(dataUrlOrB64 || '');
+  if (!b64) return new Uint8Array(0);
+  if (typeof atob === 'function') {
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  if (typeof Buffer !== 'undefined') return new Uint8Array(Buffer.from(b64, 'base64'));
+  return new Uint8Array(0);
+}
+
+function gerarBlobOdtFichaIdNativoSMM(indKey, cicloAno, triNum, chartDataUrlOverride = '') {
+  if (typeof gerarBlobZip !== 'function') throw new Error('gerarBlobZip indisponível');
+  const enc = new TextEncoder();
+  const now = new Date();
+  const cfg = obterCfgFichasIdSGQ();
+  const { indCfg, points, currentPt } = obterSerie4TrimestresIndicadorSMM(indKey, cicloAno, triNum);
+  const texts = obterTextosAnaliseFichaIdSMM(indKey, cicloAno, triNum);
+  const chartUrl = chartDataUrlOverride || renderizarGraficoIdCanvasDataUrlSMM(indCfg, points);
+  const dataTxt = formatarDataFichaIdExtensoAbrSMM(cfg.reportDateIso);
+  const idxObtidoTxt = currentPt?.main != null ? formatarPctBrSMM(currentPt.main, indKey === 'IAAMT' ? 2 : 1) : '—';
+
+  const brasaoBytes = base64ParaUint8SMM(typeof BRASAO_CHM_SGQ_DATA_URL === 'string' ? BRASAO_CHM_SGQ_DATA_URL : '');
+  const seloBytes = base64ParaUint8SMM(typeof SELO_Q_SGQ_DATA_URL === 'string' ? SELO_Q_SGQ_DATA_URL : '');
+  const chartBytes = base64ParaUint8SMM(chartUrl);
+
+  const stylesXml = `<?xml version="1.0" encoding="UTF-8"?>
+<office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.2">
+  <office:font-face-decls>
+    <style:font-face style:name="Liberation Sans" svg:font-family="&apos;Liberation Sans&apos;" style:font-family-generic="swiss" style:font-pitch="variable"/>
+  </office:font-face-decls>
+  <office:styles>
+    <style:style style:name="Standard" style:family="paragraph" style:class="text">
+      <style:text-properties style:font-name="Liberation Sans" fo:font-size="10pt" fo:color="#000000"/>
+    </style:style>
+  </office:styles>
+  <office:automatic-styles>
+    <style:page-layout style:name="Mpm1">
+      <style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm" fo:margin-top="1.4cm" fo:margin-bottom="1.4cm" fo:margin-left="1.7cm" fo:margin-right="1.7cm"/>
+      <style:header-style><style:header-footer-properties fo:min-height="2.5cm" fo:margin-bottom="0.3cm"/></style:header-style>
+    </style:page-layout>
+    <style:style style:name="HdrTbl" style:family="table"><style:table-properties style:width="17.6cm" table:align="center"/></style:style>
+    <style:style style:name="HdrC1" style:family="table-column"><style:table-column-properties style:column-width="2.4cm"/></style:style>
+    <style:style style:name="HdrC2" style:family="table-column"><style:table-column-properties style:column-width="12.8cm"/></style:style>
+    <style:style style:name="HdrC3" style:family="table-column"><style:table-column-properties style:column-width="2.4cm"/></style:style>
+    <style:style style:name="HdrCell" style:family="table-cell"><style:table-cell-properties fo:border="none" style:vertical-align="middle"/></style:style>
+    <style:style style:name="HdrP" style:family="paragraph"><style:paragraph-properties fo:text-align="center"/><style:text-properties style:font-name="Liberation Sans" fo:font-size="10.5pt" fo:font-weight="bold"/></style:style>
+    <style:style style:name="HdrSub" style:family="paragraph"><style:paragraph-properties fo:text-align="center" fo:margin-top="0.22cm"/><style:text-properties style:font-name="Liberation Sans" fo:font-size="10.5pt" fo:font-weight="normal"/></style:style>
+    <style:style style:name="HdrRight" style:family="paragraph"><style:paragraph-properties fo:text-align="right"/></style:style>
+    <style:style style:name="MfrImg" style:family="graphic"><style:graphic-properties style:horizontal-pos="center" style:vertical-pos="middle"/></style:style>
+  </office:automatic-styles>
+  <office:master-styles>
+    <style:master-page style:name="Standard" style:page-layout-name="Mpm1">
+      <style:header>
+        <table:table table:name="HdrTbl" table:style-name="HdrTbl">
+          <table:table-column table:style-name="HdrC1"/><table:table-column table:style-name="HdrC2"/><table:table-column table:style-name="HdrC3"/>
+          <table:table-row>
+            <table:table-cell table:style-name="HdrCell"><text:p>${brasaoBytes.length ? '<draw:frame draw:style-name="MfrImg" draw:name="BrasaoCHM" text:anchor-type="as-char" svg:width="1.25cm" svg:height="1.85cm"><draw:image xlink:href="Pictures/brasao_chm.png" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/></draw:frame>' : ''}</text:p></table:table-cell>
+            <table:table-cell table:style-name="HdrCell"><text:p text:style-name="HdrP">MARINHA DO BRASIL</text:p><text:p text:style-name="HdrP">CENTRO DE HIDROGRAFIA DA MARINHA</text:p><text:p text:style-name="HdrSub">SISTEMA DE GESTÃO DA QUALIDADE</text:p></table:table-cell>
+            <table:table-cell table:style-name="HdrCell"><text:p text:style-name="HdrRight">${seloBytes.length ? '<draw:frame draw:style-name="MfrImg" draw:name="SeloSGQ" text:anchor-type="as-char" svg:width="1.80cm" svg:height="1.80cm"><draw:image xlink:href="Pictures/selo_sgq.png" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/></draw:frame>' : ''}</text:p></table:table-cell>
+          </table:table-row>
+        </table:table>
+      </style:header>
+    </style:master-page>
+  </office:master-styles>
+</office:document-styles>`;
+
+  const t1Rows = [
+    `ASSUNTO: Apresentação dos Indicadores de Desempenho - ID`,
+    `NOME DO INDICADOR: ${indCfg.nome}`,
+    `SIGLA DO INDICADOR: ${indCfg.sigla}`,
+    `DATA: ${dataTxt}`,
+    `RESPONSÁVEL: ${cfg.responsavel}`
+  ].map(line => `<table:table-row><table:table-cell table:style-name="CeBox"><text:p text:style-name="PBox">${escapeXmlOdfSMM(line)}</text:p></table:table-cell></table:table-row>`).join('');
+
+  const t2FootRows = [
+    `Análise Crítica: ${texts.analise}`,
+    `Causas: ${texts.causas}`,
+    `Ações Decorrentes (AP ou AC): ${texts.acoes}`,
+    `Andamento das Ações Anteriormente Propostas: ${texts.andamento}`
+  ].map(line => `<table:table-row><table:table-cell table:style-name="CeBox" table:number-columns-spanned="4"><text:p text:style-name="PBox">${escapeXmlOdfSMM(line)}</text:p></table:table-cell><table:covered-table-cell/><table:covered-table-cell/><table:covered-table-cell/></table:table-row>`).join('');
+
+  const contentXml = `<?xml version="1.0" encoding="UTF-8"?>
+<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.2">
+  <office:font-face-decls>
+    <style:font-face style:name="Liberation Sans" svg:font-family="&apos;Liberation Sans&apos;" style:font-family-generic="swiss" style:font-pitch="variable"/>
+  </office:font-face-decls>
+  <office:automatic-styles>
+    <style:style style:name="TblFull" style:family="table"><style:table-properties style:width="17.6cm" table:align="center" table:border-model="collapsing"/></style:style>
+    <style:style style:name="C176" style:family="table-column"><style:table-column-properties style:column-width="17.6cm"/></style:style>
+    <style:style style:name="C4Col1" style:family="table-column"><style:table-column-properties style:column-width="4.2cm"/></style:style>
+    <style:style style:name="C4Col2" style:family="table-column"><style:table-column-properties style:column-width="2.6cm"/></style:style>
+    <style:style style:name="C4Col3" style:family="table-column"><style:table-column-properties style:column-width="5.6cm"/></style:style>
+    <style:style style:name="C4Col4" style:family="table-column"><style:table-column-properties style:column-width="5.2cm"/></style:style>
+    <style:style style:name="CeBox" style:family="table-cell"><style:table-cell-properties fo:border="0.06pt solid #000000" fo:padding-top="0.08cm" fo:padding-bottom="0.08cm" fo:padding-left="0.18cm" fo:padding-right="0.18cm" style:vertical-align="middle"/></style:style>
+    <style:style style:name="PBox" style:family="paragraph"><style:text-properties style:font-name="Liberation Sans" fo:font-size="10pt" fo:color="#000000"/></style:style>
+    <style:style style:name="PBoxBold" style:family="paragraph"><style:text-properties style:font-name="Liberation Sans" fo:font-size="10pt" fo:font-weight="bold" fo:color="#000000"/></style:style>
+    <style:style style:name="PGraf" style:family="paragraph"><style:paragraph-properties fo:text-align="center" fo:margin-top="0.08cm" fo:margin-bottom="0.08cm"/></style:style>
+    <style:style style:name="PSpacer" style:family="paragraph"><style:paragraph-properties fo:margin-top="0.15cm" fo:margin-bottom="0.15cm"/></style:style>
+    <style:style style:name="PSign" style:family="paragraph"><style:paragraph-properties fo:text-align="center"/><style:text-properties style:font-name="Liberation Sans" fo:font-size="10.5pt" fo:color="#000000"/></style:style>
+    <style:style style:name="FrChart" style:family="graphic"><style:graphic-properties style:horizontal-pos="center"/></style:style>
+  </office:automatic-styles>
+  <office:body>
+    <office:text>
+      <table:table table:name="Tabela1" table:style-name="TblFull">
+        <table:table-column table:style-name="C176"/>
+        ${t1Rows}
+      </table:table>
+      <text:p text:style-name="PSpacer"/>
+      <table:table table:name="Tabela2" table:style-name="TblFull">
+        <table:table-column table:style-name="C4Col1"/>
+        <table:table-column table:style-name="C4Col2"/>
+        <table:table-column table:style-name="C4Col3"/>
+        <table:table-column table:style-name="C4Col4"/>
+        <table:table-row>
+          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PBox">SUPERINTENDÊNCIA</text:p></table:table-cell>
+          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PBox">DIVISÃO</text:p></table:table-cell>
+          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PBox">META(S) DO INDICADOR</text:p></table:table-cell>
+          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PBox">ÍNDICE OBTIDO</text:p></table:table-cell>
+        </table:table-row>
+        <table:table-row>
+          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PBox">${escapeXmlOdfSMM(cfg.superintendencia)}</text:p></table:table-cell>
+          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PBox">${escapeXmlOdfSMM(cfg.divisao)}</text:p></table:table-cell>
+          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PBox">${escapeXmlOdfSMM(indCfg.metaLabel)}</text:p></table:table-cell>
+          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PBoxBold">${escapeXmlOdfSMM(idxObtidoTxt)}</text:p></table:table-cell>
+        </table:table-row>
+        <table:table-row>
+          <table:table-cell table:style-name="CeBox" table:number-columns-spanned="4">
+            <text:p text:style-name="PBox">Gráfico:</text:p>
+            <text:p text:style-name="PGraf">${chartBytes.length ? '<draw:frame draw:style-name="FrChart" draw:name="GraficoID" text:anchor-type="as-char" svg:width="15.8cm" svg:height="9.08cm"><draw:image xlink:href="Pictures/grafico_id.png" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/></draw:frame>' : ''}</text:p>
+          </table:table-cell>
+          <table:covered-table-cell/><table:covered-table-cell/><table:covered-table-cell/>
+        </table:table-row>
+        ${t2FootRows}
+      </table:table>
+      <text:p text:style-name="PSpacer"/>
+      <text:p text:style-name="PSpacer"/>
+      <text:p text:style-name="PSign">${escapeXmlOdfSMM(cfg.signatoryName)}</text:p>
+      <text:p text:style-name="PSign">${escapeXmlOdfSMM(cfg.signatoryRank)}</text:p>
+      <text:p text:style-name="PSign">${escapeXmlOdfSMM(cfg.signatoryTitle)}</text:p>
+    </office:text>
+  </office:body>
+</office:document-content>`;
+
+  const manifestEntries = [
+    `<manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/>`,
+    `<manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>`,
+    `<manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/>`
+  ];
+  const entries = [
+    { path: 'mimetype', bytes: enc.encode('application/vnd.oasis.opendocument.text'), date: now },
+    { path: 'content.xml', bytes: enc.encode(contentXml), date: now },
+    { path: 'styles.xml', bytes: enc.encode(stylesXml), date: now }
+  ];
+  if (brasaoBytes.length) {
+    entries.push({ path: 'Pictures/brasao_chm.png', bytes: brasaoBytes, date: now });
+    manifestEntries.push(`<manifest:file-entry manifest:full-path="Pictures/brasao_chm.png" manifest:media-type="image/png"/>`);
+  }
+  if (seloBytes.length) {
+    entries.push({ path: 'Pictures/selo_sgq.png', bytes: seloBytes, date: now });
+    manifestEntries.push(`<manifest:file-entry manifest:full-path="Pictures/selo_sgq.png" manifest:media-type="image/png"/>`);
+  }
+  if (chartBytes.length) {
+    entries.push({ path: 'Pictures/grafico_id.png', bytes: chartBytes, date: now });
+    manifestEntries.push(`<manifest:file-entry manifest:full-path="Pictures/grafico_id.png" manifest:media-type="image/png"/>`);
+  }
+  const manifestXml = `<?xml version="1.0" encoding="UTF-8"?>
+<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2">
+  ${manifestEntries.join('\n  ')}
+</manifest:manifest>`;
+  entries.push({ path: 'META-INF/manifest.xml', bytes: enc.encode(manifestXml), date: now });
+
+  const zipBlob = gerarBlobZip(entries);
+  return new Blob([zipBlob], { type: 'application/vnd.oasis.opendocument.text' });
+}
+
+function baixarFichaIdOdtSMM(indKey, cicloAno, triNum) {
+  const indCfg = SMM_SGQ_INDICADORES_OFICIAIS.find(x => x.key === indKey) || SMM_SGQ_INDICADORES_OFICIAIS[0];
+  const blob = gerarBlobOdtFichaIdNativoSMM(indKey, cicloAno, triNum);
+  const nome = `${indCfg.fileSlug}_${triNum}TRIM${cicloAno}.odt`;
+  if (typeof baixarBlobGenerico === 'function') baixarBlobGenerico(nome, blob);
+  if (typeof mostrarToast === 'function') mostrarToast(`📝 Ficha ${nome} gerada em .ODT!`);
+}
+
+async function baixarPacote6FichasIdZipOdtSMM(cicloAno, triNum) {
+  if (typeof gerarBlobZip !== 'function') return;
+  const now = new Date();
+  const entries = [];
+  for (let i = 0; i < SMM_SGQ_INDICADORES_OFICIAIS.length; i++) {
+    const ind = SMM_SGQ_INDICADORES_OFICIAIS[i];
+    const odtBlob = gerarBlobOdtFichaIdNativoSMM(ind.key, cicloAno, triNum);
+    const bytes = new Uint8Array(await odtBlob.arrayBuffer());
+    entries.push({ path: `${ind.fileSlug}_${triNum}TRIM${cicloAno}.odt`, bytes, date: now });
+  }
+  const zip = gerarBlobZip(entries);
+  const zipName = `SGQ_FICHAS_ID_${triNum}TRIM${cicloAno}.zip`;
+  if (typeof baixarBlobGenerico === 'function') baixarBlobGenerico(zipName, zip);
+  if (typeof mostrarToast === 'function') mostrarToast(`📦 Pacote ${zipName} com os 6 .ODT baixado!`);
+}
+
+function imprimirFichaIdOficialA4SMM(indKey, cicloAno, triNum) {
+  const pa = document.getElementById('printArea');
+  if (!pa) return;
+  pa.classList.remove('is-multipage-print');
+  pa.innerHTML = montarHtmlFichaIdOficialA4SMM(indKey, cicloAno, triNum);
+  setTimeout(() => { window.print(); }, 60);
+}
+
+function imprimirPacote6FichasIdA4SMM(cicloAno, triNum) {
+  const pa = document.getElementById('printArea');
+  if (!pa) return;
+  pa.classList.add('is-multipage-print');
+  pa.innerHTML = SMM_SGQ_INDICADORES_OFICIAIS.map(ind => montarHtmlFichaIdOficialA4SMM(ind.key, cicloAno, triNum)).join('');
+  setTimeout(() => { window.print(); }, 80);
+}
+
+function abrirPreviaFichaIdOficialSMM(indKey, cicloAno, triNum) {
+  const indCfg = SMM_SGQ_INDICADORES_OFICIAIS.find(x => x.key === indKey) || SMM_SGQ_INDICADORES_OFICIAIS[0];
+  document.getElementById('sgqIdPreviewTitle').textContent = `📄 ${indCfg.fileSlug}_${triNum}TRIM${cicloAno} — Prévia Fiel A4`;
+  document.getElementById('sgqIdPreviewBody').innerHTML = montarHtmlFichaIdOficialA4SMM(indKey, cicloAno, triNum);
+  document.getElementById('sgqIdPreviewFoot').innerHTML = `
+    <button type="button" class="btn" onclick="fecharModal('sgqIdPreviewBackdrop')">Fechar</button>
+    <button type="button" class="btn btn-info" onclick="baixarFichaIdOdtSMM('${indKey}', ${cicloAno}, ${triNum})">📝 Baixar .ODT (Editável)</button>
+    <button type="button" class="btn btn-primary" style="font-weight:800;" onclick="imprimirFichaIdOficialA4SMM('${indKey}', ${cicloAno}, ${triNum})">🖨️ Imprimir / Salvar PDF A4</button>`;
+  document.getElementById('sgqIdPreviewBackdrop')?.classList.add('open');
+}
+
+// -----------------------------------------------------------------------------
+// 6. PAINEL DE APRESENTAÇÃO TRIMESTRAL NO PAINEL COMANDO
+// -----------------------------------------------------------------------------
+function abrirApresentacaoSgqNoComando() {
+  if (!document.getElementById('sectionWorkspaceBackdrop')?.classList.contains('open')) {
+    if (typeof abrirWorkspaceSecao === 'function') abrirWorkspaceSecao();
+  }
+  if (typeof trocarSubAbaSecao === 'function') trocarSubAbaSecao('comando');
+  if (typeof trocarSubPainelComando === 'function') trocarSubPainelComando('apresentacao');
+}
+
+function salvarCfgFichaIdSMM(field, val) {
+  if (typeof sectionData === 'undefined' || !sectionData) return;
+  if (!sectionData.sgqIdConfig || typeof sectionData.sgqIdConfig !== 'object') sectionData.sgqIdConfig = {};
+  sectionData.sgqIdConfig[field] = field === 'signatoryName' ? String(val || '').trim().toUpperCase() : String(val || '').trim();
+  if (typeof salvarDadosSecaoNuvem === 'function') salvarDadosSecaoNuvem();
+}
+
+function salvarTextoAnaliseFichaIdSMM(indKey, cicloAno, triNum, field, val) {
+  if (typeof sectionData === 'undefined' || !sectionData) return;
+  if (!sectionData.sgqIdTexts || typeof sectionData.sgqIdTexts !== 'object') sectionData.sgqIdTexts = {};
+  const k = `${cicloAno}|${triNum}|${indKey}`;
+  if (!sectionData.sgqIdTexts[k]) sectionData.sgqIdTexts[k] = {};
+  sectionData.sgqIdTexts[k][field] = String(val || '').trim() || 'x-x-x';
+  if (typeof salvarDadosSecaoNuvem === 'function') salvarDadosSecaoNuvem();
+}
+
+function salvarOverrideFichaIdSMM(indKey, cicloAno, triNum, rawVal) {
+  if (typeof sectionData === 'undefined' || !sectionData) return;
+  if (!sectionData.sgqIdOverrides || typeof sectionData.sgqIdOverrides !== 'object') sectionData.sgqIdOverrides = {};
+  if (!sectionData.sgqIdOverrides[indKey]) sectionData.sgqIdOverrides[indKey] = {};
+  const seedKey = `${cicloAno}|${triNum}`;
+  const clean = String(rawVal || '').trim().replace('%', '').replace(',', '.');
+  if (!clean) {
+    delete sectionData.sgqIdOverrides[indKey][seedKey];
+  } else {
+    const num = Math.max(0, Math.min(100, Number(clean)));
+    if (!Number.isFinite(num)) return;
+    if (indKey.startsWith('ITRMET_')) {
+      sectionData.sgqIdOverrides[indKey][seedKey] = { n: Number(num.toFixed(1)), a: Number((100 - num).toFixed(1)), x: 0.0 };
+    } else {
+      sectionData.sgqIdOverrides[indKey][seedKey] = { c: Number(num.toFixed(1)) };
+    }
+  }
+  if (typeof salvarDadosSecaoNuvem === 'function') salvarDadosSecaoNuvem();
+  renderizarCentralApresentacaoSgqSubMoura();
+}
+
+function detectarCicloTriSgqPadraoSMM() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = now.getMonth() + 1;
+  // Ciclo SGQ: DEZ(12)-FEV(2) = 1º TRI do ano seguinte (se dez) ou atual; MAR-MAI = 2; JUN-AGO = 3; SET-NOV = 4
+  if (m === 12) return { ciclo: y, tri: 4 }; // Em Dez/2026 o trimestre de fechamento imediato do Sub Moura é o 4º TRI 2026 (ou 1º TRI 2027)
+  if (m <= 2) return { ciclo: y, tri: 1 };
+  if (m <= 5) return { ciclo: y, tri: 2 };
+  if (m <= 8) return { ciclo: y, tri: 3 };
+  return { ciclo: y, tri: 4 };
+}
+
+function renderizarCentralApresentacaoSgqSubMoura() {
+  const box = document.getElementById('secCmdPanelApresentacao');
+  if (!box) return;
+  const esc = s => (typeof escapeHtml === 'function' ? escapeHtml(s) : String(s || ''));
+  if (!sgqIdModalCiclo || !sgqIdModalTri) {
+    const def = detectarCicloTriSgqPadraoSMM();
+    sgqIdModalCiclo = def.ciclo;
+    sgqIdModalTri = def.tri;
+  }
+  const cfg = obterCfgFichasIdSGQ();
+  const years = Array.from(new Set([2026, 2027, new Date().getFullYear(), sgqIdModalCiclo])).sort();
+
+  const cardsHtml = SMM_SGQ_INDICADORES_OFICIAIS.map(ind => {
+    const { points, currentPt } = obterSerie4TrimestresIndicadorSMM(ind.key, sgqIdModalCiclo, sgqIdModalTri);
+    const val = currentPt?.main;
+    const okMeta = val == null ? true : val >= ind.metaPct;
+    const texts = obterTextosAnaliseFichaIdSMM(ind.key, sgqIdModalCiclo, sgqIdModalTri);
+    const seedKey = `${sgqIdModalCiclo}|${sgqIdModalTri}`;
+    const hasOv = Boolean(sectionData?.sgqIdOverrides?.[ind.key]?.[seedKey]);
+    const seriesBadges = points.map(p => `<span class="badge ${p.main != null && p.main < ind.metaPct ? 'badge-danger' : 'badge-muted'}" style="font-size:0.64rem;">${esc(p.label)}: <b>${formatarPctBrSMM(p.main, 1)}</b></span>`).join(' ');
+
+    return `
+      <div class="sgq-id-card ${!okMeta ? 'below-meta' : ''}">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+          <div>
+            <strong style="font-size:0.86rem;color:var(--accent);">${esc(ind.fileSlug)}</strong>
+            <div style="font-size:0.71rem;color:var(--text-muted);">${esc(ind.nome)}</div>
+          </div>
+          <span class="badge ${val == null ? 'badge-muted' : (okMeta ? 'badge-success' : 'badge-danger')}" style="font-size:0.76rem;">
+            ${formatarPctBrSMM(val, ind.key === 'IAAMT' ? 2 : 1)} <small style="opacity:0.85;">(${esc(ind.metaLabel)})</small>
+          </span>
+        </div>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">${seriesBadges}</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;font-size:0.69rem;color:var(--text-muted);">
+          <span>Origem: <b>${esc(currentPt?.source || '—')}</b></span>
+          <div style="display:inline-flex;align-items:center;gap:4px;">
+            <span>Ajuste %:</span>
+            <input class="inline-input mono" style="width:60px;text-align:center;" type="text" value="${hasOv && val != null ? String(val).replace('.', ',') : ''}" placeholder="Auto" onchange="salvarOverrideFichaIdSMM('${ind.key}', ${sgqIdModalCiclo}, ${sgqIdModalTri}, this.value)" title="Deixe em branco para usar o cálculo automático do sistema" />
+          </div>
+        </div>
+        ${!okMeta ? `<div style="font-size:0.71rem;padding:4px 7px;border-radius:6px;background:rgba(239,68,68,0.14);color:#fca5a5;">⚠️ Abaixo da meta (${esc(ind.metaLabel)}) — preencha Análise Crítica, Causas e AP/AC abaixo antes de assinar.</div>` : ''}
+        <details style="font-size:0.72rem;" ${!okMeta ? 'open' : ''}>
+          <summary style="cursor:pointer;font-weight:700;color:var(--text-muted);">✏️ Análise Crítica / Causas / AP ou AC (${texts.analise === 'x-x-x' ? 'padrão x-x-x' : 'preenchida'})</summary>
+          <div style="display:flex;flex-direction:column;gap:5px;margin-top:6px;">
+            <div class="field"><label>Análise Crítica</label><input class="inline-input" type="text" value="${esc(texts.analise)}" onchange="salvarTextoAnaliseFichaIdSMM('${ind.key}', ${sgqIdModalCiclo}, ${sgqIdModalTri}, 'analise', this.value)" /></div>
+            <div class="field"><label>Causas</label><input class="inline-input" type="text" value="${esc(texts.causas)}" onchange="salvarTextoAnaliseFichaIdSMM('${ind.key}', ${sgqIdModalCiclo}, ${sgqIdModalTri}, 'causas', this.value)" /></div>
+            <div class="field"><label>Ações Decorrentes (AP ou AC)</label><input class="inline-input" type="text" value="${esc(texts.acoes)}" onchange="salvarTextoAnaliseFichaIdSMM('${ind.key}', ${sgqIdModalCiclo}, ${sgqIdModalTri}, 'acoes', this.value)" /></div>
+            <div class="field"><label>Andamento das Ações Anteriormente Propostas</label><input class="inline-input" type="text" value="${esc(texts.andamento)}" onchange="salvarTextoAnaliseFichaIdSMM('${ind.key}', ${sgqIdModalCiclo}, ${sgqIdModalTri}, 'andamento', this.value)" /></div>
+          </div>
+        </details>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:auto;padding-top:4px;border-top:1px solid var(--border);">
+          <button type="button" class="btn btn-xs btn-info" onclick="abrirPreviaFichaIdOficialSMM('${ind.key}', ${sgqIdModalCiclo}, ${sgqIdModalTri})">👁️ Prévia Fiel A4</button>
+          <button type="button" class="btn btn-xs btn-primary" onclick="imprimirFichaIdOficialA4SMM('${ind.key}', ${sgqIdModalCiclo}, ${sgqIdModalTri})">🖨️ PDF A4</button>
+          <button type="button" class="btn btn-xs btn-success" onclick="baixarFichaIdOdtSMM('${ind.key}', ${sgqIdModalCiclo}, ${sgqIdModalTri})">📝 .ODT</button>
+        </div>
+      </div>`;
+  }).join('');
+
+  box.innerHTML = `
+    <div class="gov-card" style="display:flex;flex-direction:column;gap:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div>
+          <h4 style="margin:0;color:var(--accent);font-size:0.96rem;">📽️ Apresentação dos Indicadores de Desempenho - ID &amp; Planilhas do Sub</h4>
+          <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">
+            Geração fiel das <b>6 Fichas Oficiais SGQ (.PDF A4 / .ODT)</b> integradas aos Gráficos SGQ e às <b>Planilhas SafetyNET e SafetyCast-Iridium (.ODS / .XLSX)</b>.
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-xs btn-primary" style="font-weight:800;" onclick="imprimirPacote6FichasIdA4SMM(${sgqIdModalCiclo}, ${sgqIdModalTri})">🖨️ Pacote 6 Fichas (PDF A4)</button>
+          <button type="button" class="btn btn-xs btn-success" style="font-weight:800;" onclick="baixarPacote6FichasIdZipOdtSMM(${sgqIdModalCiclo}, ${sgqIdModalTri})">📦 Baixar 6 Fichas (.ZIP de .ODT)</button>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:9px;">
+        <div class="field">
+          <label>Ciclo / Ano</label>
+          <select class="inline-input" onchange="sgqIdModalCiclo=Number(this.value);renderizarCentralApresentacaoSgqSubMoura()">
+            ${years.map(y => `<option value="${y}" ${y === sgqIdModalCiclo ? 'selected' : ''}>${y}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field">
+          <label>Trimestre</label>
+          <select class="inline-input" onchange="sgqIdModalTri=Number(this.value);renderizarCentralApresentacaoSgqSubMoura()">
+            ${[1, 2, 3, 4].map(t => `<option value="${t}" ${t === sgqIdModalTri ? 'selected' : ''}>${t}º TRIM (${t}TRIM${sgqIdModalCiclo})</option>`).join('')}
+          </select>
+        </div>
+        <div class="field">
+          <label>Data da Ficha</label>
+          <input class="inline-input" type="date" value="${esc(cfg.reportDateIso)}" onchange="salvarCfgFichaIdSMM('reportDateIso', this.value)" />
+        </div>
+        <div class="field">
+          <label>Signatário (Nome)</label>
+          <input class="inline-input" type="text" value="${esc(cfg.signatoryName)}" onchange="salvarCfgFichaIdSMM('signatoryName', this.value)" />
+        </div>
+        <div class="field">
+          <label>Posto</label>
+          <input class="inline-input" type="text" value="${esc(cfg.signatoryRank)}" onchange="salvarCfgFichaIdSMM('signatoryRank', this.value)" />
+        </div>
+        <div class="field">
+          <label>Cargo / Função</label>
+          <input class="inline-input" type="text" value="${esc(cfg.signatoryTitle)}" onchange="salvarCfgFichaIdSMM('signatoryTitle', this.value)" />
+        </div>
+      </div>
+
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:6px 9px;border-radius:8px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.32);">
+        <span style="font-size:0.75rem;font-weight:800;color:#6ee7b7;">🛰️ Planilhas Automáticas do Serviço (SafetyNET &amp; Iridium):</span>
+        <button type="button" class="btn btn-xs btn-info" onclick="abrirModalPlanilhasSubMoura('INMARSAT', ${sgqIdModalCiclo})">👁️ Abrir / Conferir Planilhas</button>
+        <button type="button" class="btn btn-xs btn-success" onclick="baixarPlanilhaSubMouraOds('INMARSAT', ${sgqIdModalCiclo})">📗 SafetyNET ${sgqIdModalCiclo} (.ODS)</button>
+        <button type="button" class="btn btn-xs btn-success" onclick="baixarPlanilhaSubMouraOds('IRIDIUM', ${sgqIdModalCiclo})">📗 SafetyCast-Iridium ${sgqIdModalCiclo} (.ODS)</button>
+        <button type="button" class="btn btn-xs" onclick="trocarSubAbaSecao('graficos')">📊 Ir p/ Gráficos SGQ</button>
+      </div>
+    </div>
+
+    <div class="sgq-id-grid">${cardsHtml}</div>`;
+}
+
+// -----------------------------------------------------------------------------
+// 7. DOCUMENTO OFICIAL DA PAPELETA DE CAPACITAÇÃO (.ODT & VÍNCULO COM OS)
+// -----------------------------------------------------------------------------
+function encontrarOsVinculadaAPapeletaSMM(sh) {
+  if (!sh || typeof adestData === 'undefined' || !Array.isArray(adestData?.orders)) return null;
+  return adestData.orders.find(o => o && o.sheetId === sh.id)
+    || adestData.orders.find(o => o && sh.personId && o.personId === sh.personId)
+    || null;
+}
+
+function encontrarPapeletaVinculadaAOsSMM(order) {
+  if (!order || typeof adestData === 'undefined' || !Array.isArray(adestData?.sheets)) return null;
+  if (order.sheetId) {
+    const exact = adestData.sheets.find(s => s && s.id === order.sheetId);
+    if (exact) return exact;
+  }
+  if (order.personId) {
+    return adestData.sheets.find(s => s && s.personId === order.personId) || null;
+  }
+  return null;
+}
+
+function gerarBlobOdtPapeletaSMM(sh) {
+  if (!sh || typeof gerarBlobZip !== 'function') throw new Error('gerarBlobZip indisponível');
+  const enc = new TextEncoder();
+  const now = new Date();
+  const osCfg = (typeof adestData !== 'undefined' && adestData?.osConfig) ? adestData.osConfig : {
+    directorName: 'ALEXANDRE FONSECA DE AZEREDO',
+    directorRank: 'Capitão de Mar e Guerra',
+    directorTitle: 'Diretor',
+    sectionHeadName: 'Fellipe ROMÃO Sousa Correia',
+    sectionHeadRank: 'Capitão-Tenente (T)',
+    sectionHeadTitle: 'Encarregado da Seção de Previsão'
+  };
+  const osVinc = encontrarOsVinculadaAOsSMM_Compat(sh);
+  const items = Array.isArray(sh.items) ? sh.items : [];
+  const isLeitura = it => /leitura|adestramento/i.test(String(it?.group || ''));
+  const tarefas = items.filter(it => !isLeitura(it));
+  const leituras = items.filter(it => isLeitura(it));
+  const isBlank = String(sh.nomeGuerra || '').includes('____');
+  const roleTitle = sh.roleName === 'Supervisor' ? 'Supervisor / Analista e Auxiliar do SMM' : `${sh.roleName || ''} do SMM`;
+  const inicioTxt = sh.createdAt ? (typeof formatDateBR === 'function' ? formatDateBR(sh.createdAt.slice(0, 10)) : sh.createdAt.slice(0, 10)) : '___/___/_____';
+  const milNome = isBlank ? 'MIL avaliado' : `${sh.rank || ''} ${sh.nomeGuerra || ''}`.trim();
+
+  const brasaoBytes = base64ParaUint8SMM(typeof BRASAO_CHM_SGQ_DATA_URL === 'string' ? BRASAO_CHM_SGQ_DATA_URL : '');
+
+  let lastGrp = '';
+  const tarefasRowsXml = tarefas.map(it => {
+    let grpRow = '';
+    const g = String(it.group || '').trim();
+    if (g && g !== lastGrp) {
+      lastGrp = g;
+      grpRow = `<table:table-row><table:table-cell table:style-name="CeGrp" table:number-columns-spanned="4"><text:p text:style-name="PBold">${escapeXmlOdfSMM(g.toUpperCase())}</text:p></table:table-cell><table:covered-table-cell/><table:covered-table-cell/><table:covered-table-cell/></table:table-row>`;
+    }
+    const sit = it.done ? 'APTO' : (isBlank ? '' : 'PENDENTE');
+    const dtStr = it.date ? (typeof formatDateBR === 'function' ? formatDateBR(it.date) : it.date) : '';
+    return `${grpRow}<table:table-row>
+      <table:table-cell table:style-name="Ce"><text:p text:style-name="P">${escapeXmlOdfSMM(it.text || '')}</text:p></table:table-cell>
+      <table:table-cell table:style-name="Ce"><text:p text:style-name="PCtr">${escapeXmlOdfSMM(sit)}</text:p></table:table-cell>
+      <table:table-cell table:style-name="Ce"><text:p text:style-name="PCtr">${escapeXmlOdfSMM(dtStr)}</text:p></table:table-cell>
+      <table:table-cell table:style-name="Ce"><text:p text:style-name="P">${escapeXmlOdfSMM(it.instructor || '')}</text:p></table:table-cell>
+    </table:table-row>`;
+  }).join('');
+
+  const leitRowsXml = leituras.map(it => {
+    const sit = it.done ? 'APTO' : (isBlank ? '' : 'PENDENTE');
+    const dtStr = it.date ? (typeof formatDateBR === 'function' ? formatDateBR(it.date) : it.date) : '';
+    return `<table:table-row>
+      <table:table-cell table:style-name="Ce"><text:p text:style-name="P">${escapeXmlOdfSMM(it.text || '')}</text:p></table:table-cell>
+      <table:table-cell table:style-name="Ce"><text:p text:style-name="PCtr">${escapeXmlOdfSMM(sit)}</text:p></table:table-cell>
+      <table:table-cell table:style-name="Ce"><text:p text:style-name="PCtr">${escapeXmlOdfSMM(dtStr)}</text:p></table:table-cell>
+    </table:table-row>`;
+  }).join('');
+
+  const stylesXml = `<?xml version="1.0" encoding="UTF-8"?>
+<office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0">
+  <office:styles><style:style style:name="Standard" style:family="paragraph"><style:text-properties style:font-name="Times New Roman" fo:font-size="9.5pt" fo:color="#000000"/></style:style></office:styles>
+  <office:automatic-styles><style:page-layout style:name="pm1"><style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm" fo:margin-top="1.3cm" fo:margin-bottom="1.3cm" fo:margin-left="1.5cm" fo:margin-right="1.5cm"/></style:page-layout></office:automatic-styles>
+  <office:master-styles><style:master-page style:name="Standard" style:page-layout-name="pm1"/></office:master-styles>
+</office:document-styles>`;
+
+  const osRefLine = osVinc
+    ? `<text:p text:style-name="PBold">Documento vinculado: Ordem de Serviço nº ${escapeXmlOdfSMM(osVinc.osNumber || '___')}/${escapeXmlOdfSMM(osVinc.osYear || new Date().getFullYear())}${osVinc.nup ? ` (NUP ${escapeXmlOdfSMM(osVinc.nup)})` : ''}</text:p>`
+    : '';
+
+  const contentXml = `<?xml version="1.0" encoding="UTF-8"?>
+<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.2">
+  <office:automatic-styles>
+    <style:style style:name="Tbl" style:family="table"><style:table-properties style:width="18cm" table:align="center" table:border-model="collapsing"/></style:style>
+    <style:style style:name="C1" style:family="table-column"><style:table-column-properties style:column-width="10.2cm"/></style:style>
+    <style:style style:name="C2" style:family="table-column"><style:table-column-properties style:column-width="2.1cm"/></style:style>
+    <style:style style:name="C3" style:family="table-column"><style:table-column-properties style:column-width="2.3cm"/></style:style>
+    <style:style style:name="C4" style:family="table-column"><style:table-column-properties style:column-width="3.4cm"/></style:style>
+    <style:style style:name="C2L" style:family="table-column"><style:table-column-properties style:column-width="13.6cm"/></style:style>
+    <style:style style:name="CSig" style:family="table-column"><style:table-column-properties style:column-width="9cm"/></style:style>
+    <style:style style:name="Ce" style:family="table-cell"><style:table-cell-properties fo:border="0.06pt solid #000000" fo:padding="0.07cm"/></style:style>
+    <style:style style:name="CeH" style:family="table-cell"><style:table-cell-properties fo:background-color="#E2E8F0" fo:border="0.06pt solid #000000" fo:padding="0.08cm"/></style:style>
+    <style:style style:name="CeGrp" style:family="table-cell"><style:table-cell-properties fo:background-color="#F1F5F9" fo:border="0.06pt solid #000000" fo:padding="0.07cm"/></style:style>
+    <style:style style:name="CeNone" style:family="table-cell"><style:table-cell-properties fo:border="none" fo:padding="0.1cm"/></style:style>
+    <style:style style:name="P" style:family="paragraph"><style:text-properties style:font-name="Times New Roman" fo:font-size="9pt"/></style:style>
+    <style:style style:name="PBold" style:family="paragraph"><style:text-properties style:font-name="Times New Roman" fo:font-size="9pt" fo:font-weight="bold"/></style:style>
+    <style:style style:name="PCtr" style:family="paragraph"><style:paragraph-properties fo:text-align="center"/><style:text-properties style:font-name="Times New Roman" fo:font-size="9pt"/></style:style>
+    <style:style style:name="PTit" style:family="paragraph"><style:paragraph-properties fo:text-align="center"/><style:text-properties style:font-name="Times New Roman" fo:font-size="10.5pt" fo:font-weight="bold"/></style:style>
+  </office:automatic-styles>
+  <office:body>
+    <office:text>
+      <text:p text:style-name="PTit">${brasaoBytes.length ? '<draw:frame draw:name="Brasao" text:anchor-type="as-char" svg:width="1.1cm" svg:height="1.65cm"><draw:image xlink:href="Pictures/brasao_chm.png" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/></draw:frame>' : ''}</text:p>
+      <text:p text:style-name="PTit">MARINHA DO BRASIL</text:p>
+      <text:p text:style-name="PTit">CENTRO DE HIDROGRAFIA DA MARINHA</text:p>
+      <text:p text:style-name="PTit">DIVISÃO DE PREVISÕES METEOCEANOGRÁFICAS</text:p>
+      <text:p text:style-name="PTit">CAPACITAÇÃO PARA O SERVIÇO METEOROLÓGICO MARINHO (SMM)</text:p>
+      <text:p text:style-name="P">Função: ${escapeXmlOdfSMM(roleTitle)}   |   Início da avaliação: ${escapeXmlOdfSMM(inicioTxt)}</text:p>
+      <text:p text:style-name="P">Avaliado: ${escapeXmlOdfSMM(milNome)}</text:p>
+      ${osRefLine}
+      <text:p text:style-name="P">Solicita-se aos responsáveis pela avaliação, indicar como APTO ou NÃO APTO ao lado dos itens a seguir, de acordo com as tarefas atribuídas à função pretendida, conforme a Ordem Interna 40-03D do CHM.</text:p>
+      <table:table table:name="Tarefas" table:style-name="Tbl">
+        <table:table-column table:style-name="C1"/><table:table-column table:style-name="C2"/><table:table-column table:style-name="C3"/><table:table-column table:style-name="C4"/>
+        <table:table-row>
+          <table:table-cell table:style-name="CeH"><text:p text:style-name="PBold">Tarefa</text:p></table:table-cell>
+          <table:table-cell table:style-name="CeH"><text:p text:style-name="PCtr">Situação</text:p></table:table-cell>
+          <table:table-cell table:style-name="CeH"><text:p text:style-name="PCtr">Data</text:p></table:table-cell>
+          <table:table-cell table:style-name="CeH"><text:p text:style-name="PBold">Rubrica / Avaliador</text:p></table:table-cell>
+        </table:table-row>
+        ${tarefasRowsXml}
+      </table:table>
+      ${leituras.length ? `
+      <table:table table:name="Leituras" table:style-name="Tbl">
+        <table:table-column table:style-name="C2L"/><table:table-column table:style-name="C2"/><table:table-column table:style-name="C3"/>
+        <table:table-row>
+          <table:table-cell table:style-name="CeH"><text:p text:style-name="PBold">Adestramentos e leituras necessárias</text:p></table:table-cell>
+          <table:table-cell table:style-name="CeH"><text:p text:style-name="PCtr">Situação</text:p></table:table-cell>
+          <table:table-cell table:style-name="CeH"><text:p text:style-name="PCtr">Data</text:p></table:table-cell>
+        </table:table-row>
+        ${leitRowsXml}
+      </table:table>` : ''}
+      ${sh.supervisorNote ? `<text:p text:style-name="P">Parecer do Supervisor: ${escapeXmlOdfSMM(sh.supervisorNote)}</text:p>` : ''}
+      <text:p text:style-name="P"/>
+      <table:table table:name="Assinaturas" table:style-name="Tbl">
+        <table:table-column table:style-name="CSig"/><table:table-column table:style-name="CSig"/>
+        <table:table-row>
+          <table:table-cell table:style-name="CeNone"><text:p text:style-name="PCtr">___________________________________</text:p><text:p text:style-name="PCtr">${escapeXmlOdfSMM(milNome)}</text:p><text:p text:style-name="PCtr">Militar Avaliado</text:p></table:table-cell>
+          <table:table-cell table:style-name="CeNone"><text:p text:style-name="PCtr">___________________________________</text:p><text:p text:style-name="PCtr">${escapeXmlOdfSMM(osCfg.sectionHeadName)}</text:p><text:p text:style-name="PCtr">${escapeXmlOdfSMM(osCfg.sectionHeadRank)} — ${escapeXmlOdfSMM(osCfg.sectionHeadTitle)}</text:p></table:table-cell>
+        </table:table-row>
+      </table:table>
+      <text:p text:style-name="PCtr">APROVO A CAPACITAÇÃO PARA CONSTAR NA ORDEM DE SERVIÇO DO SMM.</text:p>
+      <text:p text:style-name="PCtr">___________________________________</text:p>
+      <text:p text:style-name="PCtr">${escapeXmlOdfSMM(osCfg.directorName)}</text:p>
+      <text:p text:style-name="PCtr">${escapeXmlOdfSMM(osCfg.directorRank)} — ${escapeXmlOdfSMM(osCfg.directorTitle)} do CHM</text:p>
+    </office:text>
+  </office:body>
+</office:document-content>`;
+
+  const manifestEntries = [
+    `<manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/>`,
+    `<manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>`,
+    `<manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/>`
+  ];
+  const entries = [
+    { path: 'mimetype', bytes: enc.encode('application/vnd.oasis.opendocument.text'), date: now },
+    { path: 'content.xml', bytes: enc.encode(contentXml), date: now },
+    { path: 'styles.xml', bytes: enc.encode(stylesXml), date: now }
+  ];
+  if (brasaoBytes.length) {
+    entries.push({ path: 'Pictures/brasao_chm.png', bytes: brasaoBytes, date: now });
+    manifestEntries.push(`<manifest:file-entry manifest:full-path="Pictures/brasao_chm.png" manifest:media-type="image/png"/>`);
+  }
+  const manifestXml = `<?xml version="1.0" encoding="UTF-8"?>
+<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2">
+  ${manifestEntries.join('\n  ')}
+</manifest:manifest>`;
+  entries.push({ path: 'META-INF/manifest.xml', bytes: enc.encode(manifestXml), date: now });
+  const zipBlob = gerarBlobZip(entries);
+  return new Blob([zipBlob], { type: 'application/vnd.oasis.opendocument.text' });
+}
+
+function encontrarOsVinculadaAOsSMM_Compat(sh) {
+  return encontrarOsVinculadaAPapeletaSMM(sh);
+}
+
+function baixarPapeletaOficialOdt(sheetId) {
+  const sh = (typeof adestData !== 'undefined' && Array.isArray(adestData?.sheets)) ? adestData.sheets.find(s => s.id === sheetId) : null;
+  if (!sh) return;
+  const blob = gerarBlobOdtPapeletaSMM(sh);
+  const ng = String(sh.nomeGuerra || 'MILITAR').replace(/\s+/g, '_');
+  const nome = `Papeleta_Capacitacao_${ng}.odt`;
+  if (typeof baixarBlobGenerico === 'function') baixarBlobGenerico(nome, blob);
+  if (typeof mostrarToast === 'function') mostrarToast(`📝 Documento ${nome} baixado em .ODT!`);
+}
+
+function imprimirDossieOsEPapeletaA4(orderOrObj, sheetId = '') {
+  const osObj = (typeof orderOrObj === 'string' && typeof adestData !== 'undefined')
+    ? (adestData.orders || []).find(o => o.id === orderOrObj) : orderOrObj;
+  let sh = sheetId && typeof adestData !== 'undefined'
+    ? (adestData.sheets || []).find(s => s.id === sheetId) : null;
+  if (!sh && osObj) sh = encontrarPapeletaVinculadaAOsSMM(osObj);
+  if (!osObj && !sh) return;
+
+  const pa = document.getElementById('printArea');
+  if (!pa) return;
+  pa.classList.add('is-multipage-print');
+  const parts = [];
+  if (osObj && typeof montarHtmlOsOficialA4 === 'function') {
+    parts.push(`<div class="smm-a4-page-break">${montarHtmlOsOficialA4(osObj)}</div>`);
+  }
+  if (sh && typeof montarHtmlPapeletaA4 === 'function') {
+    parts.push(`<div>${montarHtmlPapeletaA4(sh, { osVinculada: osObj || null })}</div>`);
+  }
+  pa.innerHTML = parts.join('');
+  setTimeout(() => { window.print(); }, 80);
+}
+
+function imprimirOsMaisPapeletaModalActual() {
+  const osObj = typeof lerDadosModalOs === 'function' ? lerDadosModalOs() : null;
+  if (!osObj) return;
+  const sh = encontrarPapeletaVinculadaAOsSMM(osObj);
+  if (!sh) {
+    if (typeof mostrarToast === 'function') mostrarToast('ℹ️ Nenhuma Papeleta vinculada a este militar/OS ainda — imprimindo somente a OS.');
+    if (typeof imprimirOsAdestA4 === 'function') imprimirOsAdestA4();
+    return;
+  }
+  imprimirDossieOsEPapeletaA4(osObj, sh.id);
+}
+
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('afterprint', () => {
+    document.getElementById('printArea')?.classList.remove('is-multipage-print');
+  });
+}
+if (typeof renderizarLotesAvisosTransmissoes === 'function') renderizarLotesAvisosTransmissoes();
+if (typeof verificarLembreteApresentacaoComando === 'function') verificarLembreteApresentacaoComando();
+

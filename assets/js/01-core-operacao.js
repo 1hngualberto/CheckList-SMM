@@ -1149,6 +1149,20 @@
       const r = remoteMap && typeof remoteMap === 'object' ? remoteMap : {};
       const allKeys = new Set([...Object.keys(l), ...Object.keys(r)]);
       allKeys.forEach(k => {
+        if (k === '__subMouraOverrides') {
+          const lo = (l[k] && typeof l[k] === 'object') ? l[k] : {};
+          const ro = (r[k] && typeof r[k] === 'object') ? r[k] : {};
+          const mergedOv = {};
+          new Set([...Object.keys(lo), ...Object.keys(ro)]).forEach(dt => {
+            if (!lo[dt]) { mergedOv[dt] = ro[dt]; return; }
+            if (!ro[dt]) { mergedOv[dt] = lo[dt]; return; }
+            const tl = Date.parse(lo[dt].updatedAt || '') || 0;
+            const tr = Date.parse(ro[dt].updatedAt || '') || 0;
+            mergedOv[dt] = tr >= tl ? ro[dt] : lo[dt];
+          });
+          out[k] = mergedOv;
+          return;
+        }
         if (!l[k]) { out[k] = r[k]; return; }
         if (!r[k]) { out[k] = l[k]; return; }
         const tl = Date.parse(l[k].savedAt || '') || 0;
@@ -3996,6 +4010,7 @@
       state.txMeta[k] = v;
       if (k === 'avisos') state.avisosEmitidos = v === 'NIL.' ? '' : v;
       salvarEstado();
+      if (typeof registrarDiaAtualNoLivroSubMoura === 'function') registrarDiaAtualNoLivroSubMoura();
       if (k === 'met12' || k === 'met18' || k === 'met00') agendarVerificacaoAtrasoTx(k, v, false);
     }
     function carimbarHoraPort(campo, prefixo) {
@@ -4007,6 +4022,7 @@
       if (el) el.value = val;
       tocarSomConfirmacao();
       salvarEstado();
+      if (typeof registrarDiaAtualNoLivroSubMoura === 'function') registrarDiaAtualNoLivroSubMoura();
       mostrarToast(`📡 PORT ${prefixo} carimbado às ${z}!`);
       agendarVerificacaoAtrasoTx(campo, val, true);
     }
@@ -4043,19 +4059,23 @@
     function garantirSafetyData() {
       if (!state.txMeta) state.txMeta = {};
       if (!state.txMeta.delayReasons || typeof state.txMeta.delayReasons !== 'object') state.txMeta.delayReasons = {};
+      if (!Array.isArray(state.txMeta.avisosTxList)) state.txMeta.avisosTxList = [];
       ['1930', '0730'].forEach(slot => {
         const key = `safety${slot}Data`;
         const cur = state.txMeta[key];
-        const vazio = !cur || (!cur.snHora && !cur.snId && !cur.irHora && !cur.irId && !cur.irKb);
+        const vazio = !cur || (!cur.snHora && !cur.snTrm && !cur.snId && !cur.snEgc && !cur.irHora && !cur.irTrm && !cur.irId && !cur.irKb);
         if (!cur || typeof cur !== 'object') {
-          state.txMeta[key] = parseLegadoSafetyTexto(state.txMeta[`safety${slot}`]);
+          state.txMeta[key] = Object.assign({ snTrm: '', snEgc: '', irTrm: '' }, parseLegadoSafetyTexto(state.txMeta[`safety${slot}`]));
         } else if (vazio && state.txMeta[`safety${slot}`]) {
-          state.txMeta[key] = parseLegadoSafetyTexto(state.txMeta[`safety${slot}`]);
+          state.txMeta[key] = Object.assign({ snTrm: '', snEgc: '', irTrm: '' }, parseLegadoSafetyTexto(state.txMeta[`safety${slot}`]));
         } else {
           state.txMeta[key] = {
             snHora: cur.snHora || '',
+            snTrm: cur.snTrm || '',
             snId: cur.snId || '',
+            snEgc: cur.snEgc || '',
             irHora: cur.irHora || '',
+            irTrm: cur.irTrm || '',
             irId: cur.irId || '',
             irKb: cur.irKb || ''
           };
@@ -4086,10 +4106,12 @@
 
     function atualizarCampoSafety(slot, campo, val) {
       const d = garantirSafetyData()[slot];
-      d[campo] = (campo === 'snHora' || campo === 'irHora') ? String(val || '').trim() : String(val || '');
+      const timeCampos = new Set(['snHora', 'snTrm', 'irHora', 'irTrm']);
+      d[campo] = timeCampos.has(campo) ? String(val || '').trim() : String(val || '');
       state.txMeta[`safety${slot}`] = formatarTextoSafetyIridium(slot, d);
       atualizarPreviaSafety(slot, d);
       salvarEstado();
+      if (typeof registrarDiaAtualNoLivroSubMoura === 'function') registrarDiaAtualNoLivroSubMoura();
       if (campo === 'snHora' || campo === 'irHora') {
         agendarVerificacaoAtrasoTx((campo === 'snHora' ? 'sn' : 'ir') + slot, d[campo], false);
       }
@@ -4100,7 +4122,9 @@
       const hhmm = z.replace('Z', '');
       const d = garantirSafetyData()[slot];
       const fieldKey = tipo === 'sn' ? 'snHora' : 'irHora';
+      const trmKey = tipo === 'sn' ? 'snTrm' : 'irTrm';
       d[fieldKey] = hhmm;
+      if (!String(d[trmKey] || '').trim()) d[trmKey] = slot === '1930' ? '19:30' : '07:30';
       state.txMeta[`safety${slot}`] = formatarTextoSafetyIridium(slot, d);
 
       // Sincroniza automaticamente a etapa correspondente no Meteoromarinha e Passagem
@@ -4116,6 +4140,7 @@
 
       tocarSomConfirmacao();
       salvarEstado();
+      if (typeof registrarDiaAtualNoLivroSubMoura === 'function') registrarDiaAtualNoLivroSubMoura();
       renderizarTudo();
       const labelSlot = slot === '1930' ? '19:30' : '07:30';
       const labelTipo = tipo === 'sn' ? 'SafetyNET' : 'Iridium';
@@ -4150,13 +4175,16 @@
         state.txMeta = {
           met12: '', met18: '', met00: '',
           safety1930: '', safety0730: '',
-          safety1930Data: { snHora: '', snId: '', irHora: '', irId: '', irKb: '' },
-          safety0730Data: { snHora: '', snId: '', irHora: '', irId: '', irKb: '' },
+          safety1930Data: { snHora: '', snTrm: '', snId: '', snEgc: '', irHora: '', irTrm: '', irId: '', irKb: '' },
+          safety0730Data: { snHora: '', snTrm: '', snId: '', snEgc: '', irHora: '', irTrm: '', irId: '', irKb: '' },
+          avisosTxList: [],
           delayReasons: {},
           rioRadio: '', avisos: 'NIL.'
         };
         txDelayLastPrompted = {};
-        salvarEstado(); renderizarTudo(); mostrarToast('🔄 Horários de transmissão zerados.');
+        salvarEstado();
+        if (typeof registrarDiaAtualNoLivroSubMoura === 'function') registrarDiaAtualNoLivroSubMoura();
+        renderizarTudo(); mostrarToast('🔄 Horários de transmissão zerados.');
       }, 'Zerar Horários', true);
     }
 
@@ -4171,8 +4199,11 @@
         const d = sd[slot];
         [
           [`txSn${slot}Hora`, d.snHora],
+          [`txSn${slot}Trm`, d.snTrm],
           [`txSn${slot}Id`, d.snId],
+          [`txSn${slot}Egc`, d.snEgc],
           [`txIr${slot}Hora`, d.irHora],
+          [`txIr${slot}Trm`, d.irTrm],
           [`txIr${slot}Id`, d.irId],
           [`txIr${slot}Kb`, d.irKb]
         ].forEach(([id, v]) => {
@@ -4181,6 +4212,7 @@
         });
         atualizarPreviaSafety(slot, d);
       });
+      if (typeof renderizarLotesAvisosTransmissoes === 'function') renderizarLotesAvisosTransmissoes();
       atualizarIndicadoresAtrasoTx();
 
       const lista = state.bpmes.filter(b => b.inControl);

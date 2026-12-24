@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="assets/css/smm-styles.css?v=41.1" />
+  <link rel="stylesheet" href="assets/css/smm-styles.css?v=42.0" />
 </head>
 <body>
 
@@ -284,6 +284,7 @@
             <div style="display:flex; flex-wrap:wrap; gap:5px; align-items:center;">
               <input id="txDateInput" class="inline-input" type="date" style="width:136px;" onchange="atualizarDataTransmissoes(this.value)" />
               <button class="btn btn-xs btn-purple" onclick="abrirModalUploadServico()" title="Anexar arquivos do dia (Meteoromarinha, Avisos, SHIP, Detalhe) para comparação pela Seção">📎 Anexos Comparação</button>
+              <button class="btn btn-xs btn-warn" style="font-weight:800;" onclick="abrirModalPlanilhasSubMoura()" title="Visualizar, conferir e baixar automaticamente as Planilhas do Sub (SafetyNET e SafetyCast-Iridium) em .ODS e .XLSX">📊 Planilhas do Sub (.ODS/.XLSX)</button>
               <button class="btn btn-xs btn-success" onclick="baixarDocTransmissoes(false)">📄 .DOC Cmt</button>
               <button class="btn btn-xs btn-info" onclick="baixarDocTransmissoes(true)">📄 .DOC Rádio</button>
               <button class="btn btn-xs btn-danger" onclick="zerarHorariosTransmissoes()">🔄 Zerar</button>
@@ -335,15 +336,18 @@
                 <div class="sf-stack">
                   <div class="sf-row">
                     <span class="sf-tag">19:30 SN</span>
-                    <button class="btn btn-xs btn-info" onclick="carimbarSafetyIridium('1930','sn')" title="Registrar hora Zulu atual do SafetyNET">⏱️ Z</button>
-                    <input id="txSn1930Hora" class="sf-in sf-in-time" type="text" placeholder="HH:MM" oninput="atualizarCampoSafety('1930','snHora',this.value)" />
-                    <input id="txSn1930Id" class="sf-in sf-in-id" type="text" placeholder="ID SafetyNET (ex.: 1320241)" oninput="atualizarCampoSafety('1930','snId',this.value)" />
+                    <button class="btn btn-xs btn-info" onclick="carimbarSafetyIridium('1930','sn')" title="Registrar hora Zulu atual de inserção do SafetyNET">⏱️ Z</button>
+                    <input id="txSn1930Hora" class="sf-in sf-in-time" type="text" placeholder="INS Z" title="Hora INS Sistema (Z)" oninput="atualizarCampoSafety('1930','snHora',this.value)" />
+                    <input id="txSn1930Trm" class="sf-in sf-in-time" type="text" placeholder="19:30" title="Hora TRM Inmarsat (Z) — padrão 19:30" oninput="atualizarCampoSafety('1930','snTrm',this.value)" />
+                    <input id="txSn1930Id" class="sf-in sf-in-id" type="text" placeholder="Reference (1320241)" oninput="atualizarCampoSafety('1930','snId',this.value)" />
+                    <input id="txSn1930Egc" class="sf-in sf-in-egc" type="text" placeholder="EGC ID" title="EGC ID Inmarsat" oninput="atualizarCampoSafety('1930','snEgc',this.value)" />
                   </div>
                   <div class="sf-row">
                     <span class="sf-tag is-ir">IRIDIUM</span>
-                    <button class="btn btn-xs btn-purple" onclick="carimbarSafetyIridium('1930','ir')" title="Registrar hora Zulu atual do Iridium">⏱️ Z</button>
-                    <input id="txIr1930Hora" class="sf-in sf-in-time" type="text" placeholder="HH:MM" oninput="atualizarCampoSafety('1930','irHora',this.value)" />
-                    <input id="txIr1930Id" class="sf-in sf-in-id" type="text" placeholder="ID Iridium (ex.: 6b05b30d_M...)" oninput="atualizarCampoSafety('1930','irId',this.value)" />
+                    <button class="btn btn-xs btn-purple" onclick="carimbarSafetyIridium('1930','ir')" title="Registrar hora Zulu atual de inserção do Iridium">⏱️ Z</button>
+                    <input id="txIr1930Hora" class="sf-in sf-in-time" type="text" placeholder="INS Z" title="Hora INS Sistema Iridium (Z)" oninput="atualizarCampoSafety('1930','irHora',this.value)" />
+                    <input id="txIr1930Trm" class="sf-in sf-in-time" type="text" placeholder="19:30" title="Hora TRM Iridium (Z) — padrão 19:30" oninput="atualizarCampoSafety('1930','irTrm',this.value)" />
+                    <input id="txIr1930Id" class="sf-in sf-in-id" type="text" placeholder="Reference (6b05b30d_M...)" oninput="atualizarCampoSafety('1930','irId',this.value)" />
                     <span class="sf-kb-wrap"><input id="txIr1930Kb" type="text" placeholder="2,568" oninput="atualizarCampoSafety('1930','irKb',this.value)" /><span class="sf-kb-unit">KB</span></span>
                   </div>
                   <div id="txSafety1930Preview" class="sf-preview">19:30 – —&#10;IRIDIUM – —</div>
@@ -358,15 +362,18 @@
                 <div class="sf-stack">
                   <div class="sf-row">
                     <span class="sf-tag">07:30 SN</span>
-                    <button class="btn btn-xs btn-info" onclick="carimbarSafetyIridium('0730','sn')" title="Registrar hora Zulu atual do SafetyNET">⏱️ Z</button>
-                    <input id="txSn0730Hora" class="sf-in sf-in-time" type="text" placeholder="HH:MM" oninput="atualizarCampoSafety('0730','snHora',this.value)" />
-                    <input id="txSn0730Id" class="sf-in sf-in-id" type="text" placeholder="ID SafetyNET (ex.: 1320358)" oninput="atualizarCampoSafety('0730','snId',this.value)" />
+                    <button class="btn btn-xs btn-info" onclick="carimbarSafetyIridium('0730','sn')" title="Registrar hora Zulu atual de inserção do SafetyNET">⏱️ Z</button>
+                    <input id="txSn0730Hora" class="sf-in sf-in-time" type="text" placeholder="INS Z" title="Hora INS Sistema (Z)" oninput="atualizarCampoSafety('0730','snHora',this.value)" />
+                    <input id="txSn0730Trm" class="sf-in sf-in-time" type="text" placeholder="07:30" title="Hora TRM Inmarsat (Z) — padrão 07:30" oninput="atualizarCampoSafety('0730','snTrm',this.value)" />
+                    <input id="txSn0730Id" class="sf-in sf-in-id" type="text" placeholder="Reference (1320358)" oninput="atualizarCampoSafety('0730','snId',this.value)" />
+                    <input id="txSn0730Egc" class="sf-in sf-in-egc" type="text" placeholder="EGC ID" title="EGC ID Inmarsat" oninput="atualizarCampoSafety('0730','snEgc',this.value)" />
                   </div>
                   <div class="sf-row">
                     <span class="sf-tag is-ir">IRIDIUM</span>
-                    <button class="btn btn-xs btn-purple" onclick="carimbarSafetyIridium('0730','ir')" title="Registrar hora Zulu atual do Iridium">⏱️ Z</button>
-                    <input id="txIr0730Hora" class="sf-in sf-in-time" type="text" placeholder="HH:MM" oninput="atualizarCampoSafety('0730','irHora',this.value)" />
-                    <input id="txIr0730Id" class="sf-in sf-in-id" type="text" placeholder="ID Iridium (ex.: 6b0659ff_8d3d)" oninput="atualizarCampoSafety('0730','irId',this.value)" />
+                    <button class="btn btn-xs btn-purple" onclick="carimbarSafetyIridium('0730','ir')" title="Registrar hora Zulu atual de inserção do Iridium">⏱️ Z</button>
+                    <input id="txIr0730Hora" class="sf-in sf-in-time" type="text" placeholder="INS Z" title="Hora INS Sistema Iridium (Z)" oninput="atualizarCampoSafety('0730','irHora',this.value)" />
+                    <input id="txIr0730Trm" class="sf-in sf-in-time" type="text" placeholder="07:30" title="Hora TRM Iridium (Z) — padrão 07:30" oninput="atualizarCampoSafety('0730','irTrm',this.value)" />
+                    <input id="txIr0730Id" class="sf-in sf-in-id" type="text" placeholder="Reference (6b0659ff_8d3d)" oninput="atualizarCampoSafety('0730','irId',this.value)" />
                     <span class="sf-kb-wrap"><input id="txIr0730Kb" type="text" placeholder="2,548" oninput="atualizarCampoSafety('0730','irKb',this.value)" /><span class="sf-kb-unit">KB</span></span>
                   </div>
                   <div id="txSafety0730Preview" class="sf-preview">07:30 – —&#10;IRIDIUM – —</div>
@@ -386,8 +393,13 @@
               <div class="tx-port-box">
                 <div class="tx-port-box-head">
                   <label for="txMetaAvisos">⚠️ AVISOS EMITIDOS (ou NIL.)</label>
+                  <div style="display:flex;gap:3px;">
+                    <button type="button" class="btn btn-xs btn-success" onclick="adicionarLoteAvisoTxSubMoura()" title="Registrar lote de Avisos transmitido no SafetyNET e Iridium">+ Lote SN/IR</button>
+                    <button type="button" class="btn btn-xs" onclick="marcarAvisosNilDiaTxSubMoura()" title="Marcar sem avisos (NIL)">NIL.</button>
+                  </div>
                 </div>
-                <textarea id="txMetaAvisos" class="tx-port-textarea" placeholder="Ex.: 811 – 813 ou NIL." oninput="atualizarTxMeta('avisos', this.value)"></textarea>
+                <textarea id="txMetaAvisos" class="tx-port-textarea" style="min-height:46px;" placeholder="Ex.: 811 – 813 ou NIL." oninput="atualizarTxMeta('avisos', this.value)"></textarea>
+                <div id="txAvisosSubMouraList" class="tx-av-lotes-list"></div>
               </div>
             </div>
           </div>
@@ -2356,6 +2368,8 @@
             </div>
             <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
               <span class="badge badge-muted" title="Os gráficos são exibidos em 3D estilizado na tela e convertidos automaticamente para plano 2D ao copiar ou exportar para Word/HTML">✨ Tela: 3D • Cópia/Word: Plano 2D</span>
+              <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="abrirApresentacaoSgqNoComando()" title="Abrir a geração das 6 Fichas Oficiais Apresentação dos Indicadores de Desempenho - ID (PDF A4 / .ODT)">📄 Fichas Oficiais SGQ (ID)</button>
+              <button type="button" class="btn btn-xs btn-success" onclick="abrirModalPlanilhasSubMoura()" title="Abrir e exportar as planilhas SafetyNET e SafetyCast-Iridium">📊 Planilhas do Sub</button>
               <button class="btn btn-xs btn-success" onclick="exportarTabelasSgqXLS()">📊 Exportar Tabelas SGQ (.XLS)</button>
               <button class="btn btn-xs btn-info" onclick="exportarRelatorioGraficoHTML()">🌐 Exportar Relatório Gráfico (.HTML)</button>
             </div>
@@ -2997,6 +3011,7 @@
               <div style="display:flex;gap:5px;flex-wrap:wrap;">
                 <button type="button" class="btn btn-xs btn-success" style="font-weight:800;" onclick="copiarTextoOsSigad()">📋 Copiar p/ SIGAD</button>
                 <button type="button" class="btn btn-xs btn-primary" onclick="imprimirOsAdestA4()">🖨️ Imprimir A4</button>
+                <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="imprimirOsMaisPapeletaModalAtual()" title="Imprimir ou gerar PDF A4 da OS acompanhada da Papeleta de Capacitação assinada">📑 OS + Papeleta</button>
                 <button type="button" class="btn btn-xs btn-info" onclick="baixarOsAdestDOC()">📄 Baixar .DOC</button>
               </div>
             </div>
@@ -3333,6 +3348,32 @@
     <button type="button" class="smm-mnav-btn" data-mtab="secao" onclick="abrirLoginSecao()"><span class="m-ico">🏛️</span><span class="m-lbl">Seção</span></button>
   </nav>
 
+  <!-- MODAL: PLANILHAS AUTOMÁTICAS DO SUB MOURA (SAFETYNET INMARSAT & SAFETYCAST IRIDIUM) -->
+  <div id="subMouraSheetsBackdrop" class="modal-backdrop" style="z-index:9685;" role="dialog" aria-modal="true" onclick="if(event.target===this)fecharModal('subMouraSheetsBackdrop')">
+    <div class="std-modal" style="max-width:1280px;width:98vw;max-height:94vh;display:flex;flex-direction:column;">
+      <div class="std-modal-head">
+        <h3 id="subMouraSheetsTitle">📊 Planilhas Automáticas de Transmissão (SafetyNET &amp; SafetyCast-Iridium)</h3>
+        <button class="btn btn-xs" onclick="fecharModal('subMouraSheetsBackdrop')">✕</button>
+      </div>
+      <div id="subMouraSheetsBody" class="std-modal-body" style="overflow:auto;display:flex;flex-direction:column;gap:10px;"></div>
+      <div id="subMouraSheetsFoot" class="std-modal-foot">
+        <button class="btn" onclick="fecharModal('subMouraSheetsBackdrop')">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PRÉVIA A4 FIEL — APRESENTAÇÃO DOS INDICADORES DE DESEMPENHO (ID) -->
+  <div id="sgqIdPreviewBackdrop" class="modal-backdrop" style="z-index:9690;" role="dialog" aria-modal="true" onclick="if(event.target===this)fecharModal('sgqIdPreviewBackdrop')">
+    <div class="std-modal" style="max-width:960px;width:98vw;max-height:95vh;display:flex;flex-direction:column;">
+      <div class="std-modal-head">
+        <h3 id="sgqIdPreviewTitle">📄 Prévia Fiel A4 — Apresentação dos Indicadores de Desempenho (ID)</h3>
+        <button class="btn btn-xs" onclick="fecharModal('sgqIdPreviewBackdrop')">✕</button>
+      </div>
+      <div id="sgqIdPreviewBody" class="std-modal-body" style="overflow:auto;background:#cbd5e1;padding:18px;display:flex;justify-content:center;"></div>
+      <div id="sgqIdPreviewFoot" class="std-modal-foot"></div>
+    </div>
+  </div>
+
   <!-- DROPDOWN ORGANIZADO DE USUÁRIOS ONLINE (ABRE LOGO ABAIXO DA BOLA VERDE) -->
   <div id="smmPresenceDropdown" class="smm-presence-dropdown" role="region" aria-label="Usuários online agora" aria-hidden="true"></div>
 
@@ -3345,15 +3386,17 @@
   <!-- =========================================================================
        MOTOR JAVASCRIPT COMPLETO
        ========================================================================= -->
-  <script src="assets/js/00-assets-b64.js?v=41.1"></script>
-  <script src="assets/js/01-core-operacao.js?v=41.1"></script>
-  <script src="assets/js/02-sync-chat-secao.js?v=41.1"></script>
-  <script src="assets/js/03-auditoria-sgq-comando.js?v=41.1"></script>
-  <script src="assets/js/04-secao122-sitrep.js?v=41.1"></script>
-  <script src="assets/js/05-usuarios-nav.js?v=41.1"></script>
-  <script src="assets/js/06-pwa-storage-audit.js?v=41.1"></script>
-  <script src="assets/js/07-collab-merge.js?v=41.1"></script>
-  <script src="assets/js/08-ai-gemini-preditivo.js?v=41.1"></script>
-  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=41.1"></script>
+  <script src="assets/js/00-assets-b64.js?v=42.0"></script>
+  <script src="assets/js/01-core-operacao.js?v=42.0"></script>
+  <script src="assets/js/02-sync-chat-secao.js?v=42.0"></script>
+  <script src="assets/js/03-auditoria-sgq-comando.js?v=42.0"></script>
+  <script src="assets/js/04-secao122-sitrep.js?v=42.0"></script>
+  <script src="assets/js/05-usuarios-nav.js?v=42.0"></script>
+  <script src="assets/js/06-pwa-storage-audit.js?v=42.0"></script>
+  <script src="assets/js/07-collab-merge.js?v=42.0"></script>
+  <script src="assets/js/08-ai-gemini-preditivo.js?v=42.0"></script>
+  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=42.0"></script>
+  <script src="assets/js/10-submoura-seed-2026.js?v=42.0"></script>
+  <script src="assets/js/11-submoura-sgq-docs.js?v=42.0"></script>
 </body>
 </html>

@@ -4292,6 +4292,16 @@
     }
 
     function verificarLembreteApresentacaoComando() {
+      if (typeof renderizarCentralApresentacaoSgqSubMoura === 'function') {
+        const bdgOk = document.getElementById('secCmdApresBadge');
+        if (bdgOk) {
+          bdgOk.textContent = 'Oficial SGQ';
+          bdgOk.className = 'badge badge-success';
+        }
+        const bannerOk = document.getElementById('secCmdApresReminderBanner');
+        if (bannerOk) bannerOk.style.display = 'none';
+        return;
+      }
       const ativo = lembreteApresentacaoEstaAtivo();
       const bdg = document.getElementById('secCmdApresBadge');
       if (bdg) {
@@ -4353,6 +4363,10 @@
     }
 
     function renderizarApresentacaoTrimestralComando() {
+      if (typeof renderizarCentralApresentacaoSgqSubMoura === 'function') {
+        renderizarCentralApresentacaoSgqSubMoura();
+        return;
+      }
       const box = document.getElementById('secCmdPanelApresentacao');
       if (!box) return;
       const dismissed = (() => { try { return localStorage.getItem(CMD_APRES_REMINDER_DISMISSED_KEY) === '1'; } catch (e) { return false; } })();
@@ -7482,7 +7496,8 @@
               <td style="white-space:nowrap;">
                 <button class="btn btn-xs btn-primary" onclick="abrirModalRevisarPapeleta('${sh.id}')">👁️ Revisar</button>
                 <button class="btn btn-xs btn-warn" onclick="gerarOsAPartirDePapeleta('${sh.id}')" title="Gerar Minuta da OS">📜 OS</button>
-                <button class="btn btn-xs" onclick="imprimirPapeletaPorId('${sh.id}')" title="Imprimir Ficha de Capacitação A4 (padrão CHM)">🖨️</button>
+                <button class="btn btn-xs" onclick="imprimirPapeletaPorId('${sh.id}')" title="Imprimir Ficha de Capacitação A4 c/ assinatura do Comandante (PDF)">🖨️</button>
+                <button class="btn btn-xs btn-info" onclick="baixarPapeletaOficialOdt('${sh.id}')" title="Baixar Documento Oficial da Papeleta em .ODT (LibreOffice Writer)">📝 .ODT</button>
                 <button class="btn btn-xs btn-danger" onclick="excluirPapeletaAdest('${sh.id}')" title="Excluir ficha de capacitação">🗑️</button>
               </td>
             </tr>`;
@@ -7526,6 +7541,7 @@
               <button class="btn btn-xs btn-success" onclick="abrirWhatsappPapeleta('${sh.id}')">📲 WhatsApp</button>
               <button class="btn btn-xs" onclick="copiarMsgWhatsappPapeleta('${sh.id}')" title="Copiar mensagem">💬</button>
               <button class="btn btn-xs" onclick="imprimirPapeletaPorId('${sh.id}')">🖨️ Imprimir A4</button>
+              <button class="btn btn-xs btn-success" onclick="baixarPapeletaOficialOdt('${sh.id}')">📝 Baixar .ODT</button>
             </div>
             <code style="font-size:0.67rem;color:var(--text-muted);max-width:340px;word-break:break-all;">${escapeHtml(url)}</code>
           </div>
@@ -7545,6 +7561,7 @@
         <button class="btn" onclick="fecharModal('adestReviewBackdrop')">Fechar</button>
         ${sh.status !== 'APROVADA' ? `<button class="btn btn-danger" onclick="devolverPapeletaSupervisor('${sh.id}')">↩️ Devolver p/ Ajustes</button>` : ''}
         <button class="btn btn-success" style="font-weight:800;" onclick="aprovarPapeletaSupervisor('${sh.id}')">${sh.status === 'APROVADA' ? '✅ Já Aprovada (Atualizar)' : '✅ Aprovar Capacitação'}</button>
+        <button class="btn btn-info" onclick="baixarPapeletaOficialOdt('${sh.id}')">📝 .ODT Oficial</button>
         <button class="btn btn-warn" style="font-weight:800;" onclick="gerarOsAPartirDePapeleta('${sh.id}')">📜 Gerar Minuta da OS</button>`;
       document.getElementById('adestReviewBackdrop').classList.add('open');
     }
@@ -7607,8 +7624,13 @@
       }, 'Mover p/ Lixeira', true);
     }
 
-    function montarHtmlPapeletaA4(sh) {
+    function montarHtmlPapeletaA4(sh, opts = {}) {
       const osCfg = adestData.osConfig || DEFAULT_ADEST_OS_CFG;
+      const osVinc = opts?.osVinculada || (typeof encontrarOsVinculadaAPapeletaSMM === 'function' ? encontrarOsVinculadaAPapeletaSMM(sh) : null);
+      const brasaoSrc = (typeof BRASAO_CHM_SGQ_DATA_URL === 'string' && BRASAO_CHM_SGQ_DATA_URL)
+        ? BRASAO_CHM_SGQ_DATA_URL
+        : ((typeof BRASAO_CH122_DATA_URL === 'string' && BRASAO_CH122_DATA_URL) ? BRASAO_CH122_DATA_URL : '');
+      const brasaoImg = brasaoSrc ? `<img src="${brasaoSrc}" alt="Brasão CHM" style="height:56px;width:auto;" />` : '';
       const foto = (sh.photoDataUrl && sh.photoDataUrl.startsWith('data:image/'))
         ? `<img src="${sh.photoDataUrl}" alt="Foto" style="width:54px;height:54px;border-radius:6px;object-fit:cover;border:1.5px solid #334155;" />` : '';
       const items = Array.isArray(sh.items) ? sh.items : [];
@@ -7649,22 +7671,31 @@
       const headName = osCfg.sectionHeadName || DEFAULT_ADEST_OS_CFG.sectionHeadName;
       const headRank = osCfg.sectionHeadRank || DEFAULT_ADEST_OS_CFG.sectionHeadRank;
       const headTitle = osCfg.sectionHeadTitle || DEFAULT_ADEST_OS_CFG.sectionHeadTitle;
+      const dirName = osCfg.directorName || DEFAULT_ADEST_OS_CFG.directorName;
+      const dirRank = osCfg.directorRank || DEFAULT_ADEST_OS_CFG.directorRank;
+      const dirTitle = osCfg.directorTitle || DEFAULT_ADEST_OS_CFG.directorTitle;
+      const osRefHtml = osVinc
+        ? `<div style="margin-bottom:5px;font-size:8.8pt;"><b>Documento vinculado:</b> Ordem de Serviço nº ${escapeHtml(osVinc.osNumber || '___')}/${escapeHtml(String(osVinc.osYear || new Date().getFullYear()))}${osVinc.nup ? ` (NUP ${escapeHtml(osVinc.nup)})` : ''}</div>` : '';
+      const parecerHtml = sh.supervisorNote
+        ? `<div style="border:1px solid #000;padding:5px 7px;margin-bottom:10px;font-size:8.6pt;"><b>Parecer / Observação do Supervisor CH-12.2:</b> ${escapeHtml(sh.supervisorNote)}</div>` : '';
 
       return `<div style="color:#000;font-family:'Times New Roman',Times,Arial,sans-serif;font-size:9.2pt;line-height:1.28;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;">
+          <div style="width:58px;text-align:left;">${brasaoImg}</div>
           <div style="flex:1;text-align:center;">
             <div style="font-size:10.5pt;font-weight:700;">MARINHA DO BRASIL</div>
             <div style="font-size:10pt;font-weight:700;">CENTRO DE HIDROGRAFIA DA MARINHA</div>
             <div style="font-size:9.5pt;font-weight:700;">DIVISÃO DE PREVISÕES METEOCEANOGRÁFICAS</div>
             <div style="font-size:10.5pt;font-weight:900;margin-top:4px;text-decoration:underline;">CAPACITAÇÃO PARA O SERVIÇO METEOROLÓGICO MARINHO (SMM)</div>
           </div>
-          ${foto}
+          <div style="width:58px;text-align:right;">${foto}</div>
         </div>
         <div style="display:flex;justify-content:space-between;gap:12px;margin-bottom:4px;font-size:9.2pt;">
           <div><b>Função:</b> ${escapeHtml(roleTitle)}</div>
           <div><b>Início da avaliação:</b> ${escapeHtml(inicioTxt)}</div>
         </div>
-        <div style="margin-bottom:7px;font-size:9.2pt;"><b>Avaliado:</b> ${escapeHtml(sh.rank || '')} ${escapeHtml(sh.nomeGuerra || '')}</div>
+        <div style="margin-bottom:5px;font-size:9.2pt;"><b>Avaliado:</b> ${escapeHtml(sh.rank || '')} ${escapeHtml(sh.nomeGuerra || '')}</div>
+        ${osRefHtml}
         <div style="font-size:8.6pt;text-align:justify;margin-bottom:8px;">
           Solicita-se aos responsáveis pela avaliação, indicar como <b>APTO</b> ou <b>NÃO APTO</b> ao lado dos itens a seguir, de acordo com as tarefas atribuídas à função pretendida, conforme a Ordem Interna 40-03D do CHM.
         </div>
@@ -7678,7 +7709,7 @@
           <tbody>${taskRows}</tbody>
         </table>
         ${leituras.length ? `
-          <table style="width:100%;border-collapse:collapse;margin-bottom:14px;font-size:8.6pt;">
+          <table style="width:100%;border-collapse:collapse;margin-bottom:10px;font-size:8.6pt;">
             <thead><tr>
               <th style="border:1px solid #000;background:#e2e8f0;padding:4px 6px;text-align:left;">Adestramentos e leituras necessárias</th>
               <th style="border:1px solid #000;background:#e2e8f0;padding:4px 5px;width:72px;">Situação</th>
@@ -7686,12 +7717,19 @@
             </tr></thead>
             <tbody>${leitRows}</tbody>
           </table>` : ''}
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:34px;margin-top:24px;text-align:center;font-size:8.8pt;">
+        ${parecerHtml}
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:34px;margin-top:20px;text-align:center;font-size:8.8pt;">
           <div>
             <div style="border-top:1px solid #000;padding-top:4px;"><b>${isBlank ? 'MIL avaliado' : `${escapeHtml(sh.rank || '')} ${escapeHtml(sh.nomeGuerra || '')}`}</b><br/>Militar Avaliado</div>
           </div>
           <div>
             <div style="border-top:1px solid #000;padding-top:4px;"><b>${escapeHtml(headName)}</b><br/>${escapeHtml(headRank)}<br/>${escapeHtml(headTitle)}</div>
+          </div>
+        </div>
+        <div style="margin-top:20px;text-align:center;font-size:8.9pt;">
+          <div style="font-weight:700;margin-bottom:22px;">APROVO A CAPACITAÇÃO PARA CONSTAR NA ORDEM DE SERVIÇO DO SMM.</div>
+          <div style="display:inline-block;min-width:290px;border-top:1px solid #000;padding-top:4px;">
+            <b>${escapeHtml(dirName)}</b><br/>${escapeHtml(dirRank)} — ${escapeHtml(dirTitle)} do CHM
           </div>
         </div>
       </div>`;
@@ -7700,7 +7738,10 @@
     function imprimirPapeletaPorId(sheetId) {
       const sh = (adestData.sheets || []).find(s => s.id === sheetId);
       if (!sh) return;
-      document.getElementById('printArea').innerHTML = montarHtmlPapeletaA4(sh);
+      const pa = document.getElementById('printArea');
+      if (!pa) return;
+      pa.classList.remove('is-multipage-print');
+      pa.innerHTML = montarHtmlPapeletaA4(sh);
       window.print();
     }
 
