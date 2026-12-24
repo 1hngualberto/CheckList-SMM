@@ -300,6 +300,9 @@ function instalarMotorMergeColaborativoSMM() {
       if (typeof adestData !== 'undefined' && typeof ADEST_ROOM_ID !== 'undefined') {
         registrarBaseSnapshotSalaSMM(ADEST_ROOM_ID, adestData, adestData.updatedAt);
       }
+      if (typeof atualizarPresencaTelaAtualSMM === 'function') {
+        setTimeout(atualizarPresencaTelaAtualSMM, 30);
+      }
       return res;
     };
     wrappedSyncAdest.__smmCollabWrapped = true;
@@ -332,21 +335,208 @@ function instalarMotorMergeColaborativoSMM() {
 }
 
 // -----------------------------------------------------------------------------
-// PRESENÇA AO VIVO ("🟢 X online • Fulano em Auditoria") + REALTIME ADESTRAMENTO
+// PRESENÇA AO VIVO NOMINAL + DROPDOWN ORGANIZADO (v40.1) + REALTIME ADESTRAMENTO
 // -----------------------------------------------------------------------------
+let smmPresUsersPreloadTried = false;
+const smmPresenceDropState = {
+  open: false,
+  pinned: false,
+  anchorEl: null,
+  closeTimer: null,
+  listenersReady: false
+};
+
+function ehNomePresencaGenericoSMM(txt) {
+  const s = String(txt || '').trim();
+  if (!s) return true;
+  return /^(terminal(\b|\s|_|-)|militar\s|cli_|anon\b|usu[aá]rio(\s|$)|guest\b|sem nome)/i.test(s);
+}
+
+function formatarLocalPartEmailPresencaSMM(email) {
+  const e = String(email || '').trim().toLowerCase();
+  if (!e || !e.includes('@')) return '';
+  const local = e.split('@')[0].replace(/[._-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!local) return '';
+  return local.split(' ').map(w => w ? (w.charAt(0).toUpperCase() + w.slice(1)) : '').join(' ');
+}
+
+function formatarNomeCurtoPresencaSMM(displayName, nomeGuerra = '') {
+  const ng = String(nomeGuerra || '').trim();
+  if (ng && !ehNomePresencaGenericoSMM(ng)) {
+    const isAllUpper = ng === ng.toUpperCase() && ng.length > 3;
+    return isAllUpper ? ng.split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ') : ng;
+  }
+  const dn = String(displayName || '').trim();
+  if (!dn) return 'Online';
+  const tokens = dn.split(/\s+/).filter(Boolean);
+  if (tokens.length === 1) return tokens[0].slice(0, 18);
+  const rankRe = /^([123][º°o]?\s*(SG|TEN|T|SGT)|SO|CB|MN|GM|CT|CC|CF|CMG|AE|VA|CA|SC|SUB|SGT|TEN|CAP)([-–][A-Z0-9]+)?$/i;
+  if (rankRe.test(tokens[0]) && tokens.length >= 2) {
+    const resto = tokens.slice(1).join(' ');
+    const isAllUpper = resto === resto.toUpperCase() && resto.length > 3;
+    const cleanRest = isAllUpper ? resto.split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ') : resto;
+    return cleanRest.slice(0, 18);
+  }
+  return tokens[0].slice(0, 18);
+}
+
+function obterIniciaisPresencaSMM(displayName) {
+  const dn = String(displayName || '').trim();
+  if (!dn) return 'SM';
+  const rankRe = /^([123][º°o]?\s*(SG|TEN|T|SGT)|SO|CB|MN|GM|CT|CC|CF|CMG|AE|VA|CA|SC|SUB|SGT|TEN|CAP)([-–][A-Z0-9]+)?$/i;
+  let tokens = dn.split(/\s+/).filter(Boolean);
+  if (tokens.length > 1 && rankRe.test(tokens[0])) tokens = tokens.slice(1);
+  if (!tokens.length) return 'SM';
+  if (tokens.length === 1) return tokens[0].slice(0, 2).toUpperCase();
+  return (tokens[0].charAt(0) + tokens[tokens.length - 1].charAt(0)).toUpperCase();
+}
+
+function normalizarTextoPresencaSMM(txt) {
+  return String(txt || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+}
+
+function resolverPerfilUsuarioCadastradoPresenca({ userId = '', email = '', fullName = '', rawName = '', role = '', isSelf = false } = {}) {
+  const emailLow = String(email || '').trim().toLowerCase();
+  const localPart = emailLow.includes('@') ? emailLow.split('@')[0] : '';
+
+  // 1) Diretório oficial de usuários cadastrados no Supabase Auth (secUsersState.users)
+  let userCadName = '';
+  let userCadRole = '';
+  const usersDir = (typeof secUsersState !== 'undefined' && Array.isArray(secUsersState?.users)) ? secUsersState.users : [];
+  if (usersDir.length && (userId || emailLow)) {
+    const matchedUsr = usersDir.find(u =>
+      (userId && u.id && String(u.id) === String(userId)) ||
+      (emailLow && u.email && String(u.email).trim().toLowerCase() === emailLow)
+    );
+    if (matchedUsr) {
+      if (!ehNomePresencaGenericoSMM(matchedUsr.full_name)) {
+        userCadName = String(matchedUsr.full_name).trim();
+      }
+      if (matchedUsr.is_supervisor || String(matchedUsr.role || '').toLowerCase() === 'supervisor') {
+        userCadRole = 'Supervisor';
+      } else if (matchedUsr.role) {
+        userCadRole = 'Operador';
+      }
+    }
+  }
+
+  // 2) Efetivo cadastrado da Seção / SMM (adestData.people) — cruza e-mail, prefixo ou nome de guerra p/ nome e foto
+  let matchedPerson = null;
+  const peopleDir = (typeof adestData !== 'undefined' && Array.isArray(adestData?.people)) ? adestData.people : [];
+  if (peopleDir.length) {
+    if (emailLow) {
+      matchedPerson = peopleDir.find(p => {
+        const pr = p.sectionProfile || {};
+        const ez = String(pr.emailZimbra || '').trim().toLowerCase();
+        const ep = String(pr.emailPessoal || '').trim().toLowerCase();
+        const pe = String(p.email || '').trim().toLowerCase();
+        if (ez === emailLow || ep === emailLow || pe === emailLow) return true;
+        if (localPart.length >= 4) {
+          const zPre = ez.includes('@') ? ez.split('@')[0] : '';
+          const pPre = ep.includes('@') ? ep.split('@')[0] : '';
+          if ((zPre && zPre === localPart) || (pPre && pPre === localPart)) return true;
+        }
+        return false;
+      }) || null;
+    }
+    // Se ainda não achou por e-mail, tenta cruzar pelo nome oficial ou prefixo do e-mail para aproveitar posto/nome de guerra e foto
+    if (!matchedPerson) {
+      const refNome = normalizarTextoPresencaSMM(userCadName || fullName || rawName || localPart);
+      const refLocal = normalizarTextoPresencaSMM(localPart);
+      if (refNome.length >= 4 || refLocal.length >= 4) {
+        matchedPerson = peopleDir.find(p => {
+          const ng = normalizarTextoPresencaSMM(p.nomeGuerra);
+          return ng.length >= 4 && ((refNome && refNome.includes(ng)) || (refLocal && refLocal.includes(ng)));
+        }) || null;
+      }
+    }
+  }
+
+  const personDisplay = matchedPerson
+    ? [matchedPerson.rank, matchedPerson.nomeGuerra || matchedPerson.nomeCompleto].filter(Boolean).join(' ').trim()
+    : '';
+  const photoDataUrl = (matchedPerson?.photoDataUrl && String(matchedPerson.photoDataUrl).startsWith('data:image/'))
+    ? matchedPerson.photoDataUrl
+    : '';
+  const personNomeGuerra = matchedPerson?.nomeGuerra || '';
+
+  // 3) fullName da sessão / payload do Realtime
+  const cleanFullName = !ehNomePresencaGenericoSMM(fullName) ? String(fullName).trim() : '';
+
+  // 4) Perfil de chat do próprio usuário (corrigindo bug anterior: função real é carregarPerfilChat().nome)
+  let chatNome = '';
+  if (isSelf && typeof carregarPerfilChat === 'function') {
+    try {
+      const cp = carregarPerfilChat();
+      const cn = String(cp?.nome || cp?.name || '').trim();
+      if (!ehNomePresencaGenericoSMM(cn)) chatNome = cn;
+    } catch (e) {}
+  }
+
+  // 5) rawName não genérico ou prefixo do e-mail formatado (jamais "Terminal ...")
+  const cleanRaw = !ehNomePresencaGenericoSMM(rawName) ? String(rawName).trim() : '';
+  const emailNice = formatarLocalPartEmailPresencaSMM(emailLow);
+  const cadIgualLocal = Boolean(userCadName && localPart && normalizarTextoPresencaSMM(userCadName) === normalizarTextoPresencaSMM(localPart));
+
+  let displayName = 'Usuário conectado';
+  let nameQuality = 0;
+  if (userCadName && !(cadIgualLocal && personDisplay)) {
+    displayName = userCadName;
+    nameQuality = 5;
+  } else if (personDisplay) {
+    displayName = personDisplay;
+    nameQuality = 4;
+  } else if (cleanFullName && !(localPart && normalizarTextoPresencaSMM(cleanFullName) === normalizarTextoPresencaSMM(localPart))) {
+    displayName = cleanFullName;
+    nameQuality = 3;
+  } else if (chatNome) {
+    displayName = chatNome;
+    nameQuality = 2;
+  } else if (cleanRaw && !(localPart && normalizarTextoPresencaSMM(cleanRaw) === normalizarTextoPresencaSMM(localPart))) {
+    displayName = cleanRaw;
+    nameQuality = 1;
+  } else if (emailNice) {
+    displayName = emailNice;
+    nameQuality = 0;
+  }
+
+  const shortName = formatarNomeCurtoPresencaSMM(displayName, personNomeGuerra);
+  const resolvedRole = (role === 'Supervisor' || userCadRole === 'Supervisor') ? 'Supervisor' : 'Operador';
+
+  return {
+    displayName,
+    shortName,
+    nameQuality,
+    email: emailLow,
+    role: resolvedRole,
+    photoDataUrl,
+    initials: obterIniciaisPresencaSMM(displayName)
+  };
+}
+
 function obterIdentidadePresencaSMM() {
   const loc = typeof capturarEstadoNavegacaoAtual === 'function'
     ? capturarEstadoNavegacaoAtual()
     : { scope: 'common', mainTab: 'checklist', secTab: '', secInner: '', label: 'Checklist' };
+  const userId = smmAuthSession?.userId || '';
   const email = smmAuthSession?.email || '';
-  const chatPerf = typeof obterPerfilChat === 'function' ? obterPerfilChat() : { name: '' };
-  const shortEmail = email ? email.split('@')[0] : '';
-  const name = chatPerf.name && !chatPerf.name.startsWith('Militar ') ? chatPerf.name : (shortEmail || cloudSyncCfg?.terminal || 'Terminal');
+  const fullName = smmAuthSession?.fullName || '';
+  const role = smmAuthSession?.isSupervisor ? 'Supervisor' : 'Operador';
+  const resolved = resolverPerfilUsuarioCadastradoPresenca({
+    userId,
+    email,
+    fullName,
+    rawName: fullName,
+    role,
+    isSelf: true
+  });
   return {
     clientId: typeof SYNC_CLIENT_ID !== 'undefined' ? SYNC_CLIENT_ID : ('cli_' + Math.random().toString(36).slice(2, 7)),
-    name,
+    userId,
     email,
-    role: smmAuthSession?.isSupervisor ? 'Supervisor' : 'Operador',
+    fullName: fullName || resolved.displayName,
+    name: resolved.displayName,
+    role: resolved.role,
     scope: loc.scope,
     screenKey: `${loc.scope}|${loc.mainTab}|${loc.secTab}|${loc.secInner}`,
     screenLabel: loc.label || 'Checklist',
@@ -354,65 +544,411 @@ function obterIdentidadePresencaSMM() {
   };
 }
 
+function consolidarUsuariosOnlineSMM() {
+  const selfId = typeof SYNC_CLIENT_ID !== 'undefined' ? SYNC_CLIENT_ID : '';
+  const myLoc = obterIdentidadePresencaSMM();
+  const myEmail = String(smmAuthSession?.email || myLoc.email || '').trim().toLowerCase();
+  const myUserId = String(smmAuthSession?.userId || myLoc.userId || '').trim();
+
+  const rawList = Array.isArray(smmPresencePeers) && smmPresencePeers.length
+    ? smmPresencePeers.slice()
+    : [];
+
+  // Garante que o usuário atual autenticado apareça mesmo antes do 1º evento sync do WebSocket
+  if (smmAuthSession?.access_token) {
+    const hasSelf = rawList.some(p =>
+      (selfId && p.clientId === selfId) ||
+      (myEmail && String(p.email || '').trim().toLowerCase() === myEmail) ||
+      (myUserId && p.userId && String(p.userId) === myUserId)
+    );
+    if (!hasSelf) rawList.push(myLoc);
+  }
+
+  const byUser = new Map();
+  rawList.forEach(p => {
+    if (!p) return;
+    const pEmail = String(p.email || '').trim().toLowerCase();
+    const pUserId = String(p.userId || '').trim();
+    const pClientId = String(p.clientId || '').trim();
+    const isSelf = Boolean(
+      (selfId && pClientId === selfId) ||
+      (myEmail && pEmail === myEmail) ||
+      (myUserId && pUserId && pUserId === myUserId)
+    );
+    const groupKey = pEmail ? `e:${pEmail}` : (pUserId ? `u:${pUserId}` : `c:${pClientId || Math.random()}`);
+
+    const profile = resolverPerfilUsuarioCadastradoPresenca({
+      userId: pUserId || (isSelf ? myUserId : ''),
+      email: pEmail || (isSelf ? myEmail : ''),
+      fullName: p.fullName || (isSelf ? smmAuthSession?.fullName : ''),
+      rawName: p.name || '',
+      role: p.role || (isSelf && smmAuthSession?.isSupervisor ? 'Supervisor' : 'Operador'),
+      isSelf
+    });
+
+    const screenLabel = String(p.screenLabel || 'Checklist').trim() || 'Checklist';
+    const screenKey = String(p.screenKey || '').trim();
+
+    if (!byUser.has(groupKey)) {
+      byUser.set(groupKey, {
+        key: groupKey,
+        userId: pUserId || (isSelf ? myUserId : ''),
+        email: profile.email,
+        displayName: profile.displayName,
+        shortName: profile.shortName,
+        nameQuality: profile.nameQuality || 0,
+        role: profile.role,
+        photoDataUrl: profile.photoDataUrl,
+        initials: profile.initials,
+        isSelf,
+        tabsCount: 1,
+        screens: [screenLabel],
+        screenKeys: screenKey ? [screenKey] : [],
+        clientIds: pClientId ? [pClientId] : [],
+        at: p.at || ''
+      });
+    } else {
+      const cur = byUser.get(groupKey);
+      cur.isSelf = cur.isSelf || isSelf;
+      if (!pClientId || !cur.clientIds.includes(pClientId)) {
+        cur.tabsCount += 1;
+        if (pClientId) cur.clientIds.push(pClientId);
+      }
+      if (screenLabel && !cur.screens.includes(screenLabel)) cur.screens.push(screenLabel);
+      if (screenKey && !cur.screenKeys.includes(screenKey)) cur.screenKeys.push(screenKey);
+      if (profile.role === 'Supervisor') cur.role = 'Supervisor';
+      if (!cur.photoDataUrl && profile.photoDataUrl) cur.photoDataUrl = profile.photoDataUrl;
+      if ((profile.nameQuality || 0) > (cur.nameQuality || 0) || (ehNomePresencaGenericoSMM(cur.displayName) && !ehNomePresencaGenericoSMM(profile.displayName))) {
+        cur.displayName = profile.displayName;
+        cur.shortName = profile.shortName;
+        cur.nameQuality = profile.nameQuality || 0;
+        cur.initials = profile.initials;
+      }
+      if (p.at && (!cur.at || p.at > cur.at)) cur.at = p.at;
+    }
+  });
+
+  const list = Array.from(byUser.values());
+  list.sort((a, b) => {
+    const ra = a.role === 'Supervisor' ? 0 : 1;
+    const rb = b.role === 'Supervisor' ? 0 : 1;
+    if (ra !== rb) return ra - rb;
+    if (a.isSelf !== b.isSelf) return a.isSelf ? -1 : 1;
+    return a.displayName.localeCompare(b.displayName, 'pt-BR', { sensitivity: 'base' });
+  });
+  return list;
+}
+
+function formatarTextoBotaoPresencaSMM(users) {
+  const list = Array.isArray(users) ? users : [];
+  const n = list.length;
+  if (n <= 0) return '🟢 Online ▾';
+  if (n === 1) {
+    const u0 = list[0];
+    const lbl = u0.displayName.length > 24
+      ? (u0.shortName || (u0.displayName.slice(0, 22) + '…'))
+      : u0.displayName;
+    return `🟢 ${lbl} ▾`;
+  }
+  if (n === 2) {
+    return `🟢 ${list[0].shortName}, ${list[1].shortName} (2) ▾`;
+  }
+  return `🟢 ${list[0].shortName}, ${list[1].shortName} +${n - 2} (${n}) ▾`;
+}
+
 function atualizarPresencaTelaAtualSMM() {
-  if (!smmPresenceChannel) return;
-  try {
-    smmPresenceChannel.track(obterIdentidadePresencaSMM());
-  } catch (e) {}
+  if (smmPresenceChannel) {
+    try {
+      smmPresenceChannel.track(obterIdentidadePresencaSMM());
+    } catch (e) {}
+  }
   renderizarIndicadoresPresencaSMM();
 }
 
 function renderizarIndicadoresPresencaSMM() {
-  const selfId = typeof SYNC_CLIENT_ID !== 'undefined' ? SYNC_CLIENT_ID : '';
-  const peers = Array.isArray(smmPresencePeers) ? smmPresencePeers : [];
-  const total = Math.max(1, peers.length);
-  const others = peers.filter(p => p.clientId !== selfId);
+  const users = consolidarUsuariosOnlineSMM();
   const myLoc = obterIdentidadePresencaSMM();
-  const sameScreen = others.filter(p => p.screenKey === myLoc.screenKey);
-
-  const tooltip = peers.length
-    ? 'Online agora:\n' + peers.map(p => `• ${p.name} (${p.role}) — ${p.screenLabel}${p.clientId === selfId ? ' [você]' : ''}`).join('\n')
-    : 'Você está online';
+  const btnText = formatarTextoBotaoPresencaSMM(users);
+  const ariaSummary = users.length
+    ? `Usuários online agora (${users.length}): ${users.map(u => u.displayName).join(', ')}`
+    : 'Ver usuários online agora';
 
   ['smmOnlinePresencePill', 'secOnlinePresencePill'].forEach(id => {
     const el = document.getElementById(id);
     if (!el) return;
-    if (!smmAuthSession?.access_token) { el.style.display = 'none'; return; }
+    if (!smmAuthSession?.access_token) {
+      el.style.display = 'none';
+      return;
+    }
     el.style.display = 'inline-flex';
-    el.textContent = total > 1 ? `🟢 ${total} online` : `🟢 Online`;
-    el.title = tooltip;
+    el.textContent = btnText;
+    el.removeAttribute('title');
+    el.setAttribute('aria-label', ariaSummary);
   });
 
+  if (!smmAuthSession?.access_token && smmPresenceDropState.open) {
+    fecharDropdownPresencaOnline(true);
+  }
+
+  const othersSameScreen = users.filter(u => !u.isSelf && u.screenKeys.includes(myLoc.screenKey));
   const banner = document.getElementById('secCollabSameScreenBanner');
   if (banner) {
-    if (sameScreen.length && myLoc.scope === 'section') {
-      const nomes = sameScreen.map(p => `<b>${escapeHtml(p.name)}</b>`).join(', ');
+    if (othersSameScreen.length && myLoc.scope === 'section') {
+      const nomes = othersSameScreen.map(u => `<b>${escapeHtml(u.displayName)}</b>`).join(', ');
       banner.style.display = 'flex';
       banner.innerHTML = `<span>👀 ${nomes} também está em <b>${escapeHtml(myLoc.screenLabel)}</b> agora — alterações em itens/campos diferentes são mescladas automaticamente (Merge 3-Way).</span>
-        <button type="button" class="btn btn-xs btn-ghost" onclick="mostrarDetalhesPresencaOnline()">Ver equipe online</button>`;
+        <button type="button" class="btn btn-xs btn-ghost" onclick="alternarDropdownPresencaOnline(document.getElementById('secOnlinePresencePill') || this, event)">Ver equipe online</button>`;
     } else {
       banner.style.display = 'none';
       banner.innerHTML = '';
     }
   }
+
+  if (smmPresenceDropState.open) {
+    renderizarConteudoDropdownPresenca();
+    if (smmPresenceDropState.anchorEl) posicionarDropdownPresenca(smmPresenceDropState.anchorEl);
+  }
+}
+
+function renderizarConteudoDropdownPresenca() {
+  const drop = document.getElementById('smmPresenceDropdown');
+  if (!drop) return;
+  const users = consolidarUsuariosOnlineSMM();
+  const supervisores = users.filter(u => u.role === 'Supervisor');
+  const operadores = users.filter(u => u.role !== 'Supervisor');
+
+  const renderItem = (u) => {
+    const avatarHtml = u.photoDataUrl
+      ? `<img class="smm-pres-avatar" src="${u.photoDataUrl}" alt="${escapeHtml(u.displayName)}" />`
+      : `<span class="smm-pres-avatar">${escapeHtml(u.initials)}</span>`;
+    const selfBadge = u.isSelf ? `<span class="smm-pres-self-badge">Você</span>` : '';
+    const tabsBadge = u.tabsCount > 1 ? `<span class="smm-pres-tabs-badge">${u.tabsCount} abas</span>` : '';
+    const emailHtml = u.email ? `<div class="smm-pres-email" title="${escapeHtml(u.email)}">${escapeHtml(u.email)}</div>` : '';
+    const screensTxt = (u.screens && u.screens.length) ? u.screens.join(' • ') : 'Checklist';
+    return `<div class="smm-pres-item${u.isSelf ? ' is-self' : ''}">
+      <div class="smm-pres-avatar-wrap">${avatarHtml}<span class="smm-pres-dot" aria-hidden="true"></span></div>
+      <div class="smm-pres-meta">
+        <div class="smm-pres-name-row">
+          <span class="smm-pres-name">${escapeHtml(u.displayName)}</span>
+          ${selfBadge}${tabsBadge}
+        </div>
+        ${emailHtml}
+        <div class="smm-pres-screen">📍 ${escapeHtml(screensTxt)}</div>
+      </div>
+    </div>`;
+  };
+
+  const renderGroup = (title, icon, list) => {
+    if (!list.length) return '';
+    return `<div class="smm-pres-group">
+      <div class="smm-pres-group-title"><span>${icon} ${escapeHtml(title)}</span><span>${list.length}</span></div>
+      <div class="smm-pres-list">${list.map(renderItem).join('')}</div>
+    </div>`;
+  };
+
+  const bodyHtml = users.length
+    ? (renderGroup('Supervisores CH-12.2', '🛡️', supervisores) + renderGroup('Operadores / Serviço SMM', '⚓', operadores))
+    : `<div style="padding:14px;text-align:center;font-size:0.78rem;color:var(--text-muted);">Nenhum usuário conectado no momento.</div>`;
+
+  const countLabel = users.length === 1 ? '1 usuário' : `${users.length} usuários`;
+  drop.innerHTML = `
+    <div class="smm-pres-head">
+      <div class="smm-pres-head-title">
+        <span>🟢 Online agora</span>
+        <span class="smm-pres-head-count">${countLabel}</span>
+      </div>
+      <button type="button" class="btn btn-xs btn-ghost" style="padding:2px 6px;" onclick="fecharDropdownPresencaOnline(true)" aria-label="Fechar lista de usuários online">✕</button>
+    </div>
+    <div class="smm-pres-body">${bodyHtml}</div>
+    <div class="smm-pres-foot">
+      <span>🤝 Merge 3-Way ativo — alterações simultâneas preservadas</span>
+    </div>`;
+}
+
+function posicionarDropdownPresenca(anchorEl) {
+  const drop = document.getElementById('smmPresenceDropdown');
+  if (!drop || !anchorEl) return;
+  const rect = anchorEl.getBoundingClientRect();
+  if (!rect || (rect.width === 0 && rect.height === 0)) return;
+  const vw = window.innerWidth || document.documentElement.clientWidth || 1280;
+  const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+  const dropW = Math.min(360, Math.floor(vw * 0.94));
+  const top = Math.max(8, Math.round(rect.bottom + 8));
+
+  // Se a bola verde estiver na metade direita da tela, alinha pela direita dela; caso contrário pela esquerda
+  const preferRight = (rect.left + rect.width / 2) > (vw * 0.55);
+  let left = preferRight ? Math.round(rect.right - dropW) : Math.round(rect.left);
+  left = Math.max(8, Math.min(left, vw - dropW - 8));
+
+  drop.style.width = `${dropW}px`;
+  drop.style.top = `${top}px`;
+  drop.style.left = `${left}px`;
+  drop.style.maxHeight = `${Math.max(180, Math.min(Math.round(vh * 0.72), vh - top - 12))}px`;
+}
+
+function sincronizarAriaExpandedPresenca(expanded) {
+  ['smmOnlinePresencePill', 'secOnlinePresencePill'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+  });
+}
+
+function abrirDropdownPresencaOnline(anchorEl, pinned = false) {
+  const drop = document.getElementById('smmPresenceDropdown');
+  if (!drop) return;
+  if (smmPresenceDropState.closeTimer) {
+    clearTimeout(smmPresenceDropState.closeTimer);
+    smmPresenceDropState.closeTimer = null;
+  }
+  const targetAnchor = anchorEl || obterBotaoPresencaVisivelSMM();
+  if (!targetAnchor) return;
+
+  if (typeof esconderTooltipGuiaSMM === 'function') esconderTooltipGuiaSMM();
+
+  smmPresenceDropState.anchorEl = targetAnchor;
+  smmPresenceDropState.open = true;
+  if (pinned) smmPresenceDropState.pinned = true;
+
+  renderizarConteudoDropdownPresenca();
+  drop.classList.add('open');
+  drop.setAttribute('aria-hidden', 'false');
+  posicionarDropdownPresenca(targetAnchor);
+  sincronizarAriaExpandedPresenca(true);
+}
+
+function fecharDropdownPresencaOnline(force = false) {
+  if (!force && smmPresenceDropState.pinned) return;
+  const drop = document.getElementById('smmPresenceDropdown');
+  if (smmPresenceDropState.closeTimer) {
+    clearTimeout(smmPresenceDropState.closeTimer);
+    smmPresenceDropState.closeTimer = null;
+  }
+  smmPresenceDropState.open = false;
+  smmPresenceDropState.pinned = false;
+  smmPresenceDropState.anchorEl = null;
+  if (drop) {
+    drop.classList.remove('open');
+    drop.setAttribute('aria-hidden', 'true');
+  }
+  sincronizarAriaExpandedPresenca(false);
+}
+
+function agendarFechamentoHoverPresenca() {
+  if (smmPresenceDropState.pinned) return;
+  if (smmPresenceDropState.closeTimer) clearTimeout(smmPresenceDropState.closeTimer);
+  smmPresenceDropState.closeTimer = setTimeout(() => {
+    fecharDropdownPresencaOnline(false);
+  }, 260);
+}
+
+function obterBotaoPresencaVisivelSMM() {
+  const secBack = document.getElementById('sectionWorkspaceBackdrop');
+  const secOpen = secBack && secBack.classList.contains('open');
+  const pref = secOpen
+    ? document.getElementById('secOnlinePresencePill')
+    : document.getElementById('smmOnlinePresencePill');
+  if (pref && pref.style.display !== 'none') return pref;
+  const alt = secOpen
+    ? document.getElementById('smmOnlinePresencePill')
+    : document.getElementById('secOnlinePresencePill');
+  return (alt && alt.style.display !== 'none') ? alt : (pref || alt);
+}
+
+function alternarDropdownPresencaOnline(anchorEl, ev) {
+  if (ev) {
+    ev.preventDefault();
+    ev.stopPropagation();
+  }
+  const target = anchorEl || obterBotaoPresencaVisivelSMM();
+  if (smmPresenceDropState.open && smmPresenceDropState.pinned && smmPresenceDropState.anchorEl === target) {
+    fecharDropdownPresencaOnline(true);
+    return;
+  }
+  abrirDropdownPresencaOnline(target, true);
 }
 
 function mostrarDetalhesPresencaOnline() {
-  const selfId = typeof SYNC_CLIENT_ID !== 'undefined' ? SYNC_CLIENT_ID : '';
-  const peers = smmPresencePeers.length ? smmPresencePeers : [obterIdentidadePresencaSMM()];
-  const linhas = peers.map(p => `• ${p.name} (${p.role})${p.clientId === selfId ? ' [você]' : ''} → ${p.screenLabel}`).join('\n');
-  abrirConfirmacao(
-    `🟢 Equipe Conectada Agora (${peers.length})`,
-    `${linhas}\n\nProteção ativa: quando duas pessoas salvam ao mesmo tempo, o sistema mescla automaticamente por item e campo (Merge 3-Way) para evitar perda de alterações.`,
-    () => {},
-    'Fechar',
-    false
-  );
+  const target = obterBotaoPresencaVisivelSMM();
+  abrirDropdownPresencaOnline(target, true);
+}
+
+function instalarInteracaoDropdownPresencaSMM() {
+  if (smmPresenceDropState.listenersReady) return;
+  smmPresenceDropState.listenersReady = true;
+
+  ['smmOnlinePresencePill', 'secOnlinePresencePill'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('mouseenter', () => {
+      if (window.matchMedia && window.matchMedia('(hover: none)').matches) return;
+      abrirDropdownPresencaOnline(el, false);
+    });
+    el.addEventListener('mouseleave', () => {
+      agendarFechamentoHoverPresenca();
+    });
+  });
+
+  const drop = document.getElementById('smmPresenceDropdown');
+  if (drop) {
+    drop.addEventListener('mouseenter', () => {
+      if (smmPresenceDropState.closeTimer) {
+        clearTimeout(smmPresenceDropState.closeTimer);
+        smmPresenceDropState.closeTimer = null;
+      }
+    });
+    drop.addEventListener('mouseleave', () => {
+      agendarFechamentoHoverPresenca();
+    });
+  }
+
+  document.addEventListener('click', (ev) => {
+    if (!smmPresenceDropState.open) return;
+    const t = ev.target;
+    if (t && (t.closest?.('#smmPresenceDropdown') || t.closest?.('#smmOnlinePresencePill') || t.closest?.('#secOnlinePresencePill'))) {
+      return;
+    }
+    fecharDropdownPresencaOnline(true);
+  });
+
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape' && smmPresenceDropState.open) {
+      fecharDropdownPresencaOnline(true);
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    if (smmPresenceDropState.open && smmPresenceDropState.anchorEl) {
+      posicionarDropdownPresenca(smmPresenceDropState.anchorEl);
+    }
+  });
+}
+
+async function precarregarDiretorioUsuariosPresencaSMM() {
+  if (smmPresUsersPreloadTried) return;
+  if (!smmAuthSession?.access_token || !smmAuthSession?.isSupervisor) return;
+  if (typeof secUsersState !== 'undefined' && Array.isArray(secUsersState.users) && secUsersState.users.length) return;
+  if (typeof chamarEdgeGerenciarUsuarios !== 'function') return;
+  smmPresUsersPreloadTried = true;
+  try {
+    const res = await chamarEdgeGerenciarUsuarios('list');
+    if (res?.ok && Array.isArray(res.data?.users) && typeof secUsersState !== 'undefined') {
+      secUsersState.users = res.data.users;
+      secUsersState.loaded = true;
+      secUsersState.edgeReady = true;
+      const badge = document.getElementById('secUsersCountBadge');
+      if (badge) {
+        badge.textContent = String(secUsersState.users.length);
+        badge.style.display = secUsersState.users.length ? '' : 'none';
+      }
+      atualizarPresencaTelaAtualSMM();
+    }
+  } catch (e) {}
 }
 
 let smmAdestRealtimeTimer = null;
 
 async function iniciarPresencaERealtimeCollabSMM() {
+  instalarInteracaoDropdownPresencaSMM();
   if (!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey) return;
   if (smmPresenceChannel) return;
   // Aguarda o cliente Realtime estar disponível (ou cria quando necessário)
@@ -421,6 +957,9 @@ async function iniciarPresencaERealtimeCollabSMM() {
       if (tentativa < 12) setTimeout(() => tentar(tentativa + 1), 2500);
       return;
     }
+    renderizarIndicadoresPresencaSMM();
+    precarregarDiretorioUsuariosPresencaSMM();
+
     let client = typeof cloudSyncRealtimeClient !== 'undefined' ? cloudSyncRealtimeClient : null;
     if (!client && typeof carregarSdkSupabaseDinamico === 'function') {
       try {
@@ -477,6 +1016,7 @@ function instalarHooksPresencaNavegacaoSMM() {
     const orig = window[fnName];
     if (typeof orig !== 'function' || orig.__smmPresWrapped) return;
     const wrapped = function (...args) {
+      if (smmPresenceDropState.open) fecharDropdownPresencaOnline(true);
       const r = orig.apply(this, args);
       setTimeout(atualizarPresencaTelaAtualSMM, 60);
       return r;
@@ -486,8 +1026,9 @@ function instalarHooksPresencaNavegacaoSMM() {
   });
 }
 
-// Boot final unificado (v39.2)
+// Boot final unificado (v40.1)
 instalarMotorMergeColaborativoSMM();
 instalarHooksPresencaNavegacaoSMM();
+instalarInteracaoDropdownPresencaSMM();
 iniciarAplicacao();
 iniciarPresencaERealtimeCollabSMM();

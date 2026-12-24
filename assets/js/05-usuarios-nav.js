@@ -216,6 +216,7 @@
         if (showFeedback) mostrarToast(`⚠️ ${secUsersState.errorMsg}`);
       }
       renderizarPainelUsuariosSecao();
+      if (typeof renderizarIndicadoresPresencaSMM === 'function') renderizarIndicadoresPresencaSMM();
     }
 
     function gerarSenhaForteUsuario(inputId = 'secUsrNewPwd') {

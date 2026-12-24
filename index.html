@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="assets/css/smm-styles.css?v=40.0" />
+  <link rel="stylesheet" href="assets/css/smm-styles.css?v=40.1" />
 </head>
 <body>
 
@@ -120,7 +120,7 @@
     </div>
 
     <div class="tb-right">
-      <button id="smmOnlinePresencePill" type="button" class="btn btn-sm btn-ghost" style="display:none;padding:3px 8px;font-size:0.72rem;font-weight:700;border-color:rgba(16,185,129,0.45);color:#34d399;" onclick="mostrarDetalhesPresencaOnline()" title="Ver quem está online agora no sistema">🟢 1 online</button>
+      <button id="smmOnlinePresencePill" type="button" class="btn btn-sm btn-ghost smm-presence-pill" style="display:none;padding:3px 9px;font-size:0.72rem;font-weight:700;border-color:rgba(16,185,129,0.45);color:#34d399;gap:5px;align-items:center;" aria-haspopup="true" aria-expanded="false" aria-controls="smmPresenceDropdown" aria-label="Ver usuários online agora" onclick="alternarDropdownPresencaOnline(this, event)">🟢 Online ▾</button>
       <button id="btnPwaInstall" type="button" class="btn btn-success btn-sm" style="display:none;padding:4px 8px;font-size:0.73rem;font-weight:800;" onclick="acionarInstalacaoPwaSMM()" title="Instalar o Sistema SMM como aplicativo no celular ou computador">📲 Instalar App</button>
       <button id="btnAudioToggle" class="btn btn-warn btn-sm" style="padding:4px 8px;font-size:0.74rem;display:inline-flex;align-items:center;gap:4px;" onclick="ativarOuAlternarAudio()" title="Ativar ou silenciar alertas sonoros"></button>
       <button id="btnChatEquipe" class="btn btn-info btn-sm" style="padding:4px 7px;font-size:0.74rem;font-weight:800;" onclick="abrirChatEquipe()" title="Chat em tempo real com a equipe de serviço e outras salas">💬 Chat<span id="chatUnreadBadge" class="chat-unread-badge">0</span></button>
@@ -2058,7 +2058,7 @@
             <div style="font-size:0.70rem;color:var(--text-muted);line-height:1.2;">Gestão Operacional, SGQ &amp; Controle Permanente</div>
           </div>
           <span id="sectionWsSyncBadge" class="badge badge-success">☁️ Conectado</span>
-          <button id="secOnlinePresencePill" type="button" class="btn btn-xs btn-ghost" style="display:none;border-color:rgba(16,185,129,0.45);color:#34d399;font-weight:700;" onclick="mostrarDetalhesPresencaOnline()" title="Ver quem está atuando online agora">🟢 1 online</button>
+          <button id="secOnlinePresencePill" type="button" class="btn btn-xs btn-ghost smm-presence-pill" style="display:none;border-color:rgba(16,185,129,0.45);color:#34d399;font-weight:700;gap:5px;align-items:center;" aria-haspopup="true" aria-expanded="false" aria-controls="smmPresenceDropdown" aria-label="Ver usuários online agora" onclick="alternarDropdownPresencaOnline(this, event)">🟢 Online ▾</button>
         </div>
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
           <button id="btnSecNavBack" type="button" class="btn btn-xs btn-info" style="font-weight:800;opacity:0.45;" disabled onclick="navegarVoltarHistorico()" title="Voltar para a tela anterior (Alt + ←)">⬅️ Voltar</button>
@@ -3222,6 +3222,9 @@
   <!-- CARTÃO FLUTUANTE (HOVER PREVIEW) DE MILITAR DA SEÇÃO CH-12.2 -->
   <div id="sec122HoverCard" class="sec122-hover-card" aria-hidden="true"></div>
 
+  <!-- DROPDOWN ORGANIZADO DE USUÁRIOS ONLINE (ABRE LOGO ABAIXO DA BOLA VERDE) -->
+  <div id="smmPresenceDropdown" class="smm-presence-dropdown" role="region" aria-label="Usuários online agora" aria-hidden="true"></div>
+
   <!-- TOOLTIP FLUTUANTE DO MODO GUIA ("Para que serve?") -->
   <div id="smmGuideTooltip" class="smm-guide-tooltip" role="tooltip" aria-hidden="true"></div>
 
@@ -3231,14 +3234,14 @@
   <!-- =========================================================================
        MOTOR JAVASCRIPT COMPLETO
        ========================================================================= -->
-  <script src="assets/js/00-assets-b64.js?v=40.0"></script>
-  <script src="assets/js/01-core-operacao.js?v=40.0"></script>
-  <script src="assets/js/02-sync-chat-secao.js?v=40.0"></script>
-  <script src="assets/js/03-auditoria-sgq-comando.js?v=40.0"></script>
-  <script src="assets/js/04-secao122-sitrep.js?v=40.0"></script>
-  <script src="assets/js/05-usuarios-nav.js?v=40.0"></script>
-  <script src="assets/js/06-pwa-storage-audit.js?v=40.0"></script>
-  <script src="assets/js/07-collab-merge.js?v=40.0"></script>
-  <script src="assets/js/08-ai-gemini-preditivo.js?v=40.0"></script>
+  <script src="assets/js/00-assets-b64.js?v=40.1"></script>
+  <script src="assets/js/01-core-operacao.js?v=40.1"></script>
+  <script src="assets/js/02-sync-chat-secao.js?v=40.1"></script>
+  <script src="assets/js/03-auditoria-sgq-comando.js?v=40.1"></script>
+  <script src="assets/js/04-secao122-sitrep.js?v=40.1"></script>
+  <script src="assets/js/05-usuarios-nav.js?v=40.1"></script>
+  <script src="assets/js/06-pwa-storage-audit.js?v=40.1"></script>
+  <script src="assets/js/07-collab-merge.js?v=40.1"></script>
+  <script src="assets/js/08-ai-gemini-preditivo.js?v=40.1"></script>
 </body>
 </html>

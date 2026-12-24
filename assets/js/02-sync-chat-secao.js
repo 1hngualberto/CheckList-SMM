@@ -1203,6 +1203,7 @@
                 if (fn) smmAuthSession.fullName = fn;
                 if (u?.email) smmAuthSession.email = u.email;
                 salvarSessaoSupabaseAuthLocal(smmAuthSession, persist);
+                if (typeof atualizarPresencaTelaAtualSMM === 'function') atualizarPresencaTelaAtualSMM();
               }
             } catch (e) {}
           }
@@ -1217,6 +1218,8 @@
               if (typeof renderizarBarraRevisorAuditoria === 'function') renderizarBarraRevisorAuditoria();
             }
           }
+          if (typeof atualizarPresencaTelaAtualSMM === 'function') atualizarPresencaTelaAtualSMM();
+          if (typeof precarregarDiretorioUsuariosPresencaSMM === 'function') precarregarDiretorioUsuariosPresencaSMM();
         });
         if (smmAuthSession.isSupervisor) {
           sectionUnlocked = true;
@@ -1284,6 +1287,8 @@
         document.getElementById('pinLockOverlay')?.classList.remove('open');
         mostrarToast(isSup ? `🔐 Bem-vindo, Supervisor (${email})! Área Exclusiva liberada.` : `🔓 Acesso liberado (${email}) — Equipe de Serviço SMM!`);
         iniciarMotorCloudSync(false);
+        if (typeof atualizarPresencaTelaAtualSMM === 'function') atualizarPresencaTelaAtualSMM();
+        if (typeof precarregarDiretorioUsuariosPresencaSMM === 'function') precarregarDiretorioUsuariosPresencaSMM();
       } catch (e) {
         if (errEl) errEl.textContent = 'Falha de conexão com o servidor de autenticação.';
       } finally {

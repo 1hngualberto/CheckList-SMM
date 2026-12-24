@@ -4718,3 +4718,225 @@ textarea:focus,
     padding: 10px 10px !important;
   }
 }
+
+/* ============================================================================
+   PRESENÇA ONLINE NOMINAL + DROPDOWN ORGANIZADO (v40.1)
+   ============================================================================ */
+.smm-presence-pill {
+  max-width: 245px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.smm-presence-pill:hover,
+.smm-presence-pill[aria-expanded="true"] {
+  background: rgba(16, 185, 129, 0.15) !important;
+  border-color: rgba(16, 185, 129, 0.78) !important;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.16);
+}
+
+.smm-presence-dropdown {
+  position: fixed;
+  z-index: 10055;
+  display: none;
+  flex-direction: column;
+  width: min(360px, 94vw);
+  max-height: 72vh;
+  overflow-y: auto;
+  background: var(--bg-panel, #0c1c28);
+  color: var(--text, #e2e8f0);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  border-radius: 12px;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(16, 185, 129, 0.14);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  animation: smmPresDropIn 0.15s ease-out;
+}
+.smm-presence-dropdown.open {
+  display: flex;
+}
+
+@keyframes smmPresDropIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes smmPresPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65); }
+  55% { box-shadow: 0 0 0 5px rgba(16, 185, 129, 0); }
+}
+
+.smm-pres-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border, rgba(148, 163, 184, 0.2));
+  background: linear-gradient(90deg, rgba(16, 185, 129, 0.15), rgba(56, 189, 248, 0.08));
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.smm-pres-head-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.80rem;
+  font-weight: 800;
+  color: #34d399;
+}
+.smm-pres-head-count {
+  font-size: 0.70rem;
+  font-weight: 800;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.2);
+  color: #6ee7b7;
+  border: 1px solid rgba(16, 185, 129, 0.42);
+}
+
+.smm-pres-body {
+  padding: 8px 10px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.smm-pres-group-title {
+  font-size: 0.67rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-muted, #94a3b8);
+  padding: 2px 4px 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px dashed rgba(148, 163, 184, 0.22);
+  margin-bottom: 4px;
+}
+
+.smm-pres-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.smm-pres-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 8px 9px;
+  border-radius: 9px;
+  background: var(--bg-subtle, rgba(15, 23, 42, 0.45));
+  border: 1px solid var(--border, rgba(148, 163, 184, 0.16));
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.smm-pres-item:hover {
+  border-color: rgba(16, 185, 129, 0.45);
+}
+.smm-pres-item.is-self {
+  border-color: rgba(16, 185, 129, 0.52);
+  background: rgba(16, 185, 129, 0.08);
+}
+
+.smm-pres-avatar-wrap {
+  position: relative;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+}
+.smm-pres-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  object-fit: cover;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #ecfdf5;
+  background: linear-gradient(135deg, #059669, #0284c7);
+  border: 1px solid rgba(52, 211, 153, 0.5);
+  overflow: hidden;
+  user-select: none;
+}
+.smm-pres-dot {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #10b981;
+  border: 2px solid var(--bg-panel, #0c1c28);
+  animation: smmPresPulse 2.1s infinite;
+}
+
+.smm-pres-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.smm-pres-name-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.smm-pres-name {
+  font-size: 0.81rem;
+  font-weight: 800;
+  color: var(--text, #f1f5f9);
+  line-height: 1.25;
+  word-break: break-word;
+}
+.smm-pres-self-badge {
+  font-size: 0.63rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.22);
+  color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.48);
+}
+.smm-pres-tabs-badge {
+  font-size: 0.63rem;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+}
+.smm-pres-email {
+  font-size: 0.69rem;
+  color: var(--text-muted, #94a3b8);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.smm-pres-screen {
+  font-size: 0.72rem;
+  color: #7dd3fc;
+  line-height: 1.3;
+  margin-top: 2px;
+  word-break: break-word;
+}
+
+.smm-pres-foot {
+  padding: 7px 11px;
+  border-top: 1px solid var(--border, rgba(148, 163, 184, 0.18));
+  font-size: 0.68rem;
+  color: var(--text-muted, #94a3b8);
+  background: rgba(15, 23, 42, 0.32);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
