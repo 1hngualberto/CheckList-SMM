@@ -6799,6 +6799,7 @@
     }
 
     function renderizarPainelAdestramento() {
+      if (typeof garantirSubMouraSeedCarregadoSMM === 'function') garantirSubMouraSeedCarregadoSMM();
       atualizarBadgesAdestramento();
       renderizarKpisAdestramento();
       if (adestInnerTab === 'smm') renderizarPainelAdestSmm();
@@ -8630,6 +8631,7 @@
     }
 
     function abrirModalOsAdest(osId = null, preset = null) {
+      if (typeof garantirSubMouraSeedCarregadoSMM === 'function') garantirSubMouraSeedCarregadoSMM();
       const o = osId ? (adestData.orders || []).find(x => x.id === osId) : null;
       const cfgOs = adestData.osConfig || DEFAULT_ADEST_OS_CFG;
       const pSel = document.getElementById('adestOsPersonSelect');

@@ -18,6 +18,11 @@
     let cloudSyncLastUpdatedAt = null;
     let cloudSyncOnlineState = 'local'; // local | syncing | online | error
     let cloudSyncLastActor = '';
+    let cloudSyncRealtimeConnected = false;
+    let _permRoomsBootLoaded = false;
+    let _lastPushedCnpaSig = '';
+    let _lastPushedHistVer = -1;
+    let _lastUiTickMinute = -1;
 
     function carregarConfigCloudSync() {
       let saved = {};
@@ -98,7 +103,8 @@
     }
 
     function pararMotorCloudSync() {
-      if (cloudSyncPollTimer) { clearInterval(cloudSyncPollTimer); cloudSyncPollTimer = null; }
+      if (cloudSyncPollTimer) { clearTimeout(cloudSyncPollTimer); clearInterval(cloudSyncPollTimer); cloudSyncPollTimer = null; }
+      cloudSyncRealtimeConnected = false;
       try { if (cloudSyncRealtimeChannel && cloudSyncRealtimeClient) cloudSyncRealtimeClient.removeChannel(cloudSyncRealtimeChannel); } catch (e) {}
       cloudSyncRealtimeChannel = null;
     }
@@ -107,7 +113,7 @@
       if (cloudSyncApplyingRemote) return;
       if (!cloudSyncCfg || !cloudSyncCfg.url || !cloudSyncCfg.anonKey) return;
       clearTimeout(cloudSyncTimer);
-      cloudSyncTimer = setTimeout(() => enviarEstadoParaNuvem(false), 450);
+      cloudSyncTimer = setTimeout(() => enviarEstadoParaNuvem(false), 1200);
     }
 
     function aplicarSnapshotRemoto(row) {
@@ -127,7 +133,8 @@
         }
         if (row.history_json && typeof row.history_json === 'object' && Object.keys(row.history_json).length) {
           const mergedHist = mesclarMapasHistorico(carregarMapaHistorico(), row.history_json);
-          try { localStorage.setItem(HISTORY_KEY, JSON.stringify(mergedHist)); } catch (e) {}
+          if (typeof salvarMapaHistoricoLocalSMM === 'function') salvarMapaHistoricoLocalSMM(mergedHist);
+          else { try { localStorage.setItem(HISTORY_KEY, JSON.stringify(mergedHist)); } catch (e) {} }
         }
         cloudSyncLastUpdatedAt = row.updated_at || new Date().toISOString();
         cloudSyncLastActor = String(row.updated_by || '').split('|')[1] || 'outro PC';
@@ -224,6 +231,25 @@
     async function buscarEstadoDaNuvem(avisar = false) {
       if (!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey) return null;
       try {
+        // Polling ultraleve: quando já sincronizado e não for consulta manual, checa apenas updated_at / updated_by (~120 bytes)
+        if (!avisar && cloudSyncLastUpdatedAt) {
+          const metaEndpoint = `${cloudSyncCfg.url}/rest/v1/smm_sync_rooms?room_id=eq.${encodeURIComponent(cloudSyncCfg.roomId)}&select=updated_at,updated_by`;
+          const rMeta = await fetch(metaEndpoint, {
+            headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Accept': 'application/json' })
+          });
+          if (rMeta.ok) {
+            const metaRows = await rMeta.json();
+            const meta = Array.isArray(metaRows) ? metaRows[0] : null;
+            const selfPrefix = `${SYNC_CLIENT_ID}|`;
+            if (meta && meta.updated_at && (meta.updated_at <= cloudSyncLastUpdatedAt || String(meta.updated_by || '').startsWith(selfPrefix))) {
+              if (meta.updated_at > cloudSyncLastUpdatedAt) cloudSyncLastUpdatedAt = meta.updated_at;
+              if (typeof smmPerfStats === 'object' && smmPerfStats) smmPerfStats.pollsSkipped++;
+              return null;
+            }
+          }
+        }
+
+        if (typeof smmPerfStats === 'object' && smmPerfStats) smmPerfStats.pollsFull++;
         const endpoint = `${cloudSyncCfg.url}/rest/v1/smm_sync_rooms?room_id=eq.${encodeURIComponent(cloudSyncCfg.roomId)}&select=room_id,state_json,cnpa_json,history_json,updated_by,updated_at`;
         const r = await fetch(endpoint, {
           headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Accept': 'application/json' })
@@ -234,26 +260,30 @@
         }
         const rows = await r.json();
         const row = Array.isArray(rows) ? rows[0] : null;
-        // Também puxa e mescla os arquivos permanentes (CNPA e Histórico Diário sem limite)
-        try {
-          const rPerm = await fetch(`${cloudSyncCfg.url}/rest/v1/smm_sync_rooms?room_id=in.(${encodeURIComponent(PERM_CNPA_ROOM_ID)},${encodeURIComponent(PERM_HISTORY_ROOM_ID)})&select=room_id,cnpa_json,history_json`, {
-            headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Accept': 'application/json' })
-          });
-          if (rPerm.ok) {
-            const pRows = await rPerm.json();
-            (pRows || []).forEach(pr => {
-              if (pr.room_id === PERM_CNPA_ROOM_ID && pr.cnpa_json?.items) {
-                const mc = mesclarAcervosCnpa(carregarAcervoCnpa(), pr.cnpa_json);
-                try { localStorage.setItem(CNPA_ARCHIVE_KEY, JSON.stringify(desidratarAcervoParaStorage(mc, 15))); } catch (e) {}
-                atualizarBadgeAcervoCnpa();
-              }
-              if (pr.room_id === PERM_HISTORY_ROOM_ID && pr.history_json) {
-                const mh = mesclarMapasHistorico(carregarMapaHistorico(), pr.history_json);
-                try { localStorage.setItem(HISTORY_KEY, JSON.stringify(mh)); } catch (e) {}
-              }
+        // Também puxa e mescla os arquivos permanentes (apenas no boot inicial, pedido manual ou quando houve atualização remota)
+        if (avisar || !_permRoomsBootLoaded || row) {
+          try {
+            const rPerm = await fetch(`${cloudSyncCfg.url}/rest/v1/smm_sync_rooms?room_id=in.(${encodeURIComponent(PERM_CNPA_ROOM_ID)},${encodeURIComponent(PERM_HISTORY_ROOM_ID)})&select=room_id,cnpa_json,history_json`, {
+              headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Accept': 'application/json' })
             });
-          }
-        } catch (e) {}
+            if (rPerm.ok) {
+              const pRows = await rPerm.json();
+              (pRows || []).forEach(pr => {
+                if (pr.room_id === PERM_CNPA_ROOM_ID && pr.cnpa_json?.items) {
+                  const mc = mesclarAcervosCnpa(carregarAcervoCnpa(), pr.cnpa_json);
+                  try { localStorage.setItem(CNPA_ARCHIVE_KEY, JSON.stringify(desidratarAcervoParaStorage(mc, 15))); } catch (e) {}
+                  atualizarBadgeAcervoCnpa();
+                }
+                if (pr.room_id === PERM_HISTORY_ROOM_ID && pr.history_json) {
+                  const mh = mesclarMapasHistorico(carregarMapaHistorico(), pr.history_json);
+                  if (typeof salvarMapaHistoricoLocalSMM === 'function') salvarMapaHistoricoLocalSMM(mh);
+                  else { try { localStorage.setItem(HISTORY_KEY, JSON.stringify(mh)); } catch (e) {} }
+                }
+              });
+              _permRoomsBootLoaded = true;
+            }
+          } catch (e) {}
+        }
         if (row) {
           const mudou = aplicarSnapshotRemoto(row);
           if (!mudou) atualizarIndicadorCloudSyncUI('online', `Conectado • Sala "${cloudSyncCfg.roomId}" (${formatTimeHMS(new Date())})`);
@@ -274,8 +304,11 @@
       atualizarIndicadorCloudSyncUI('syncing', 'Enviando alterações para a equipe...');
       try {
         const nowIso = new Date().toISOString();
-        const cnpaDesid = desidratarAcervoParaNuvem(carregarAcervoCnpa());
+        const rawCnpa = carregarAcervoCnpa();
+        const cnpaDesid = desidratarAcervoParaNuvem(rawCnpa);
+        const cnpaSig = `${rawCnpa?.lastNumber || 0}|${(rawCnpa?.items || []).length}|${rawCnpa?.items?.[0]?.updatedAt || ''}`;
         const histMap = carregarMapaHistorico();
+        const histVer = typeof _smmHistoryCacheVer === 'number' ? _smmHistoryCacheVer : -1;
         const payload = {
           room_id: cloudSyncCfg.roomId,
           state_json: state,
@@ -292,17 +325,27 @@
           }),
           body: JSON.stringify(payload)
         });
-        // Atualiza salas permanentes em paralelo (CNPA permanente + Histórico diário permanente)
-        fetch(`${cloudSyncCfg.url}/rest/v1/smm_sync_rooms?on_conflict=room_id`, {
-          method: 'POST',
-          headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates,return=minimal' }),
-          body: JSON.stringify({ room_id: PERM_CNPA_ROOM_ID, state_json: {}, cnpa_json: cnpaDesid, history_json: {}, updated_by: `${SYNC_CLIENT_ID}|${cloudSyncCfg.terminal}`, updated_at: nowIso })
-        }).catch(() => {});
-        fetch(`${cloudSyncCfg.url}/rest/v1/smm_sync_rooms?on_conflict=room_id`, {
-          method: 'POST',
-          headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates,return=minimal' }),
-          body: JSON.stringify({ room_id: PERM_HISTORY_ROOM_ID, state_json: {}, cnpa_json: {}, history_json: histMap, updated_by: `${SYNC_CLIENT_ID}|${cloudSyncCfg.terminal}`, updated_at: nowIso })
-        }).catch(() => {});
+        // Só envia salas permanentes quando CNPA ou Histórico realmente mudarem (poupando 2 POSTs por clique!)
+        if (avisar || !_lastPushedCnpaSig || cnpaSig !== _lastPushedCnpaSig) {
+          _lastPushedCnpaSig = cnpaSig;
+          fetch(`${cloudSyncCfg.url}/rest/v1/smm_sync_rooms?on_conflict=room_id`, {
+            method: 'POST',
+            headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates,return=minimal' }),
+            body: JSON.stringify({ room_id: PERM_CNPA_ROOM_ID, state_json: {}, cnpa_json: cnpaDesid, history_json: {}, updated_by: `${SYNC_CLIENT_ID}|${cloudSyncCfg.terminal}`, updated_at: nowIso })
+          }).catch(() => {});
+        } else if (typeof smmPerfStats === 'object' && smmPerfStats) {
+          smmPerfStats.postsAvoided++;
+        }
+        if (avisar || _lastPushedHistVer === -1 || histVer !== _lastPushedHistVer) {
+          _lastPushedHistVer = histVer;
+          fetch(`${cloudSyncCfg.url}/rest/v1/smm_sync_rooms?on_conflict=room_id`, {
+            method: 'POST',
+            headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates,return=minimal' }),
+            body: JSON.stringify({ room_id: PERM_HISTORY_ROOM_ID, state_json: {}, cnpa_json: {}, history_json: histMap, updated_by: `${SYNC_CLIENT_ID}|${cloudSyncCfg.terminal}`, updated_at: nowIso })
+          }).catch(() => {});
+        } else if (typeof smmPerfStats === 'object' && smmPerfStats) {
+          smmPerfStats.postsAvoided++;
+        }
         if (!r.ok) {
           atualizarIndicadorCloudSyncUI('error', `Falha ao enviar (HTTP ${r.status})`);
           return;
@@ -350,19 +393,25 @@
       await carregarMensagensChat(false);
       await carregarDadosSecaoNuvem(false);
 
-      // Polling leve de contingência (garante sync de estado, chat, PDF, SITREP e índice da Seção mesmo se firewall bloquear WebSocket)
+      // Polling adaptativo e leve (20s quando WebSocket ativo; 8s em contingência)
       let pollCycleCount = 0;
-      cloudSyncPollTimer = setInterval(() => {
-        if (!document.hidden) {
-          buscarEstadoDaNuvem(false);
-          carregarMensagensChat(false);
-          pollCycleCount++;
-          if (pollCycleCount % 2 === 0 && typeof sincronizarSitrepNuvem === 'function' && (sectionUnlocked || adestLoadedFromCloud)) {
-            sincronizarSitrepNuvem(formatDateISO(new Date()), true);
+      const agendarProximoPollNuvem = () => {
+        const intervaloMs = cloudSyncRealtimeConnected ? 20000 : 8000;
+        cloudSyncPollTimer = setTimeout(async () => {
+          cloudSyncPollTimer = null;
+          if (!document.hidden && cloudSyncCfg?.url && cloudSyncCfg?.anonKey) {
+            await buscarEstadoDaNuvem(false);
+            await carregarMensagensChat(false);
+            pollCycleCount++;
+            if (pollCycleCount % 2 === 0 && typeof sincronizarSitrepNuvem === 'function' && (sectionUnlocked || adestLoadedFromCloud)) {
+              sincronizarSitrepNuvem(formatDateISO(new Date()), true);
+            }
+            if (pollCycleCount % 3 === 0) verificarAtualizacaoSecaoNuvem();
           }
-          if (pollCycleCount % 3 === 0) verificarAtualizacaoSecaoNuvem();
-        }
-      }, 5000);
+          if (cloudSyncCfg?.url && cloudSyncCfg?.anonKey) agendarProximoPollNuvem();
+        }, intervaloMs);
+      };
+      agendarProximoPollNuvem();
 
       // WebSocket Realtime para atualização instantânea (< 0.5s) entre todos os PCs (Checklist + Chat + PDF Escala + Seção + SITREP)
       try {
@@ -394,6 +443,7 @@
               if (payload?.new) aplicarPdfEscalaRemoto(payload.new, true);
             })
             .subscribe(status => {
+              cloudSyncRealtimeConnected = (status === 'SUBSCRIBED');
               if (status === 'SUBSCRIBED') {
                 atualizarIndicadorCloudSyncUI('online', `Tempo real ativo (WebSocket) • Sala "${cloudSyncCfg.roomId}"`);
                 const sub = document.getElementById('chatOnlineSubtitle');
@@ -999,11 +1049,44 @@
     async function carregarMensagensChat(avisar = false) {
       if (!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey) return;
       try {
-        const endpoint = `${cloudSyncCfg.url}/rest/v1/smm_chat_messages?room_id=eq.${encodeURIComponent(cloudSyncCfg.roomId)}&order=created_at.desc&limit=180`;
+        const incremental = !avisar && chatLastSeenId > 0;
+        const endpoint = incremental
+          ? `${cloudSyncCfg.url}/rest/v1/smm_chat_messages?room_id=eq.${encodeURIComponent(cloudSyncCfg.roomId)}&id=gt.${chatLastSeenId}&order=id.asc&limit=50`
+          : `${cloudSyncCfg.url}/rest/v1/smm_chat_messages?room_id=eq.${encodeURIComponent(cloudSyncCfg.roomId)}&order=created_at.desc&limit=180`;
         const r = await fetch(endpoint, { headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Accept': 'application/json' }) });
         if (!r.ok) return;
         const rows = await r.json();
         if (!Array.isArray(rows)) return;
+        if (incremental) {
+          if (!rows.length) {
+            if (typeof smmPerfStats === 'object' && smmPerfStats) smmPerfStats.chatPollsSkipped++;
+            return;
+          }
+          const novas = rows.filter(x => x && !chatMessages.some(m => m.id === x.id));
+          if (!novas.length) {
+            chatLastSeenId = Math.max(chatLastSeenId, rows[rows.length - 1]?.id || chatLastSeenId);
+            return;
+          }
+          if (typeof smmPerfStats === 'object' && smmPerfStats) smmPerfStats.chatPollsDelta += novas.length;
+          chatMessages.push(...novas);
+          if (chatMessages.length > 260) chatMessages = chatMessages.slice(-260);
+          chatLastSeenId = Math.max(chatLastSeenId, novas[novas.length - 1].id || chatLastSeenId);
+          const visiveis = novas.filter(x => !String(x.message || '').startsWith('::WA_EVT::'));
+          const isOpen = document.getElementById('chatDrawerBackdrop')?.classList.contains('open');
+          if (isOpen) {
+            renderizarMensagensChat();
+          } else if (visiveis.length) {
+            const meuNome = obterPerfilChat().name.toLowerCase();
+            const deOutros = visiveis.filter(m => String(m.sender_name || '').trim().toLowerCase() !== meuNome);
+            if (deOutros.length) {
+              chatUnreadCount += deOutros.length;
+              atualizarBadgeChatUI();
+              const ult = deOutros[deOutros.length - 1];
+              tocarSomChat(!!ult.is_urgent);
+            }
+          }
+          return;
+        }
         const ordenadas = rows.reverse();
         const prevMax = chatLastSeenId;
         const newOnes = prevMax ? ordenadas.filter(x => x.id > prevMax && !String(x.message || '').startsWith('::WA_EVT::')) : [];
@@ -1446,7 +1529,22 @@
       }
 
       setInterval(atualizarRelogios, 1000);
-      setInterval(() => { verificarViradaDeDataAutomatica(false); verificarAlertasAgendados(); verificarBpmeAguardando(); if (typeof renderizarBannerAlertasValidade === 'function') renderizarBannerAlertasValidade(); if (typeof renderizarBannerMuralChecklist === 'function') renderizarBannerMuralChecklist(); if (typeof verificarAgendamentoPastasPC === 'function') verificarAgendamentoPastasPC(); renderizarFainasProgramadas(); atualizarContadoresTopo(); }, 10000);
+      setInterval(() => {
+        verificarViradaDeDataAutomatica(false);
+        verificarAlertasAgendados();
+        verificarBpmeAguardando();
+        if (typeof verificarAgendamentoPastasPC === 'function') verificarAgendamentoPastasPC();
+        const curMin = Math.floor(Date.now() / 60000);
+        if (curMin !== _lastUiTickMinute) {
+          _lastUiTickMinute = curMin;
+          if (document.getElementById('viewChecklist')?.classList.contains('active')) {
+            if (typeof renderizarBannerAlertasValidade === 'function') renderizarBannerAlertasValidade();
+            if (typeof renderizarBannerMuralChecklist === 'function') renderizarBannerMuralChecklist();
+            renderizarFainasProgramadas();
+          }
+          atualizarContadoresTopo();
+        }
+      }, 30000);
     }
 
     /* =========================================================================

@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="assets/css/smm-styles.css?v=42.0" />
+  <link rel="stylesheet" href="assets/css/smm-styles.css?v=43.0" />
 </head>
 <body>
 
@@ -285,8 +285,9 @@
               <input id="txDateInput" class="inline-input" type="date" style="width:136px;" onchange="atualizarDataTransmissoes(this.value)" />
               <button class="btn btn-xs btn-purple" onclick="abrirModalUploadServico()" title="Anexar arquivos do dia (Meteoromarinha, Avisos, SHIP, Detalhe) para comparação pela Seção">📎 Anexos Comparação</button>
               <button class="btn btn-xs btn-warn" style="font-weight:800;" onclick="abrirModalPlanilhasSubMoura()" title="Visualizar, conferir e baixar automaticamente as Planilhas do Sub (SafetyNET e SafetyCast-Iridium) em .ODS e .XLSX">📊 Planilhas do Sub (.ODS/.XLSX)</button>
-              <button class="btn btn-xs btn-success" onclick="baixarDocTransmissoes(false)">📄 .DOC Cmt</button>
-              <button class="btn btn-xs btn-info" onclick="baixarDocTransmissoes(true)">📄 .DOC Rádio</button>
+              <button class="btn btn-xs btn-success" onclick="baixarDocTransmissoes(false)" title="Baixar Controle de Transmissões preenchido em .ODT nativo (LibreOffice Writer)">📝 .ODT Cmt</button>
+              <button class="btn btn-xs btn-info" onclick="baixarDocTransmissoes(true)" title="Baixar modelo em branco para Rádio em .ODT nativo (LibreOffice Writer)">📝 .ODT Rádio</button>
+              <button class="btn btn-xs btn-primary" onclick="imprimirTransmissoes(false)" title="Imprimir ou Salvar Controle de Transmissões em PDF A4">🖨️ PDF A4</button>
               <button class="btn btn-xs btn-danger" onclick="zerarHorariosTransmissoes()">🔄 Zerar</button>
             </div>
           </div>
@@ -494,7 +495,8 @@
           <div class="panel-header">
             <h3>📄 Folha Oficial A4 — Sinais de Bandeira (CIS)</h3>
             <div style="display:flex; gap:5px; align-items:center;">
-              <button class="btn btn-xs btn-success" onclick="baixarFolhaBandeirasDoc()">💾 Extrair .DOC</button>
+              <button class="btn btn-xs btn-success" onclick="baixarFolhaBandeirasDoc()" title="Baixar Folha A4 de Sinais de Bandeira (CIS) em .ODT nativo (LibreOffice Writer)">📝 Baixar .ODT</button>
+              <button class="btn btn-xs btn-primary" onclick="imprimirFolhaBandeiras()" title="Imprimir ou Salvar Sinais de Bandeira em PDF A4">🖨️ Imprimir / PDF A4</button>
             </div>
           </div>
           <div class="a4-container">
@@ -1549,6 +1551,19 @@
             </div>
             <input id="cfgGuideModeEnabled" type="checkbox" style="width:18px;height:18px;accent-color:var(--success);flex-shrink:0;" onchange="alternarModoGuiaSMM(this.checked)" />
           </label>
+          <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:9px 11px;display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div>
+                <strong style="font-size:0.80rem;color:var(--accent);">⚡ Saúde &amp; Velocidade do Sistema (v43.0)</strong>
+                <div style="font-size:0.70rem;color:var(--text-muted);">Telemetria em tempo real dos cliques, economia de rede na nuvem e limpeza segura de cache temporário.</div>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-xs btn-info" onclick="if(typeof renderizarPainelPerfConfigSMM==='function')renderizarPainelPerfConfigSMM()">🔄 Atualizar Medição</button>
+                <button type="button" class="btn btn-xs btn-warn" onclick="if(typeof limparCacheTemporarioPerfSMM==='function')limparCacheTemporarioPerfSMM()">🧹 Limpar Cache Local Temporário</button>
+              </div>
+            </div>
+            <div id="cfgPerfMetricsBox"></div>
+          </div>
         </div>
         <div class="form-grid">
           <div class="field"><label for="cfgShiftStart">Início do serviço 24h</label><input id="cfgShiftStart" type="time" /></div>
@@ -3386,17 +3401,17 @@
   <!-- =========================================================================
        MOTOR JAVASCRIPT COMPLETO
        ========================================================================= -->
-  <script src="assets/js/00-assets-b64.js?v=42.0"></script>
-  <script src="assets/js/01-core-operacao.js?v=42.0"></script>
-  <script src="assets/js/02-sync-chat-secao.js?v=42.0"></script>
-  <script src="assets/js/03-auditoria-sgq-comando.js?v=42.0"></script>
-  <script src="assets/js/04-secao122-sitrep.js?v=42.0"></script>
-  <script src="assets/js/05-usuarios-nav.js?v=42.0"></script>
-  <script src="assets/js/06-pwa-storage-audit.js?v=42.0"></script>
-  <script src="assets/js/07-collab-merge.js?v=42.0"></script>
-  <script src="assets/js/08-ai-gemini-preditivo.js?v=42.0"></script>
-  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=42.0"></script>
-  <script src="assets/js/10-submoura-seed-2026.js?v=42.0"></script>
-  <script src="assets/js/11-submoura-sgq-docs.js?v=42.0"></script>
+  <script src="assets/js/00-assets-b64.js?v=43.0"></script>
+  <script src="assets/js/01-core-operacao.js?v=43.0"></script>
+  <script src="assets/js/02-sync-chat-secao.js?v=43.0"></script>
+  <script src="assets/js/03-auditoria-sgq-comando.js?v=43.0"></script>
+  <script src="assets/js/04-secao122-sitrep.js?v=43.0"></script>
+  <script src="assets/js/05-usuarios-nav.js?v=43.0"></script>
+  <script src="assets/js/06-pwa-storage-audit.js?v=43.0"></script>
+  <script src="assets/js/07-collab-merge.js?v=43.0"></script>
+  <script src="assets/js/08-ai-gemini-preditivo.js?v=43.0"></script>
+  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=43.0"></script>
+  <script src="assets/js/11-submoura-sgq-docs.js?v=43.0"></script>
+  <script src="assets/js/12-perf-odt-v43.js?v=43.0"></script>
 </body>
 </html>

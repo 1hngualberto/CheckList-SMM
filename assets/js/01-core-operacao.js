@@ -84,7 +84,7 @@
           </table>
           <div style="font-family:'Times New Roman',serif;font-size:9.5pt;margin:4px 0 18px;color:#000;">Referência: Código Internacional de Sinais.</div>`;
       };
-      return `<div>${makeBlock('0800', flagsState?.h0800)}${makeBlock('1300', flagsState?.h1300)}</div>`;
+      return `<div class="flags-a4-print-wrap">${makeBlock('0800', flagsState?.h0800)}${makeBlock('1300', flagsState?.h1300)}</div>`;
     }
 
     /* -------------------------------------------------------------------------
@@ -227,6 +227,12 @@
     let cnpaFilterStatus = 'ALL';
     let cnpaFilterFen = 'ALL';
     let historySaveTimer = null;
+    let stateSaveLocalTimer = null;
+    let _smmHistoryCache = null;
+    let _smmHistoryCacheVer = 0;
+    let _smmDirtyViews = { bandeiras: true, ramaisBizu: true };
+    let _lastAppliedTheme = null;
+    let _lastAppliedScale = null;
     let ldmAutoCloseTimer = null;
     let ldmCountdownInterval = null;
     let briefingScrollRaf = null;
@@ -443,10 +449,39 @@
       } catch (e) { state = criarEstadoInicial(null); }
     }
 
-    function salvarEstado() {
+    function salvarEstadoLocalImediatoSMM() {
+      if (stateSaveLocalTimer) { clearTimeout(stateSaveLocalTimer); stateSaveLocalTimer = null; }
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+
+    function flushEstadoEHistoricoLocalSMM() {
+      if (stateSaveLocalTimer) salvarEstadoLocalImediatoSMM();
+      if (historySaveTimer) {
+        clearTimeout(historySaveTimer);
+        historySaveTimer = null;
+        try { salvarDiaNoHistorico(false); } catch (e) {}
+      }
+    }
+
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('beforeunload', flushEstadoEHistoricoLocalSMM);
+      window.addEventListener('pagehide', flushEstadoEHistoricoLocalSMM);
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) flushEstadoEHistoricoLocalSMM();
+      });
+    }
+
+    function salvarEstado() {
+      if (stateSaveLocalTimer) clearTimeout(stateSaveLocalTimer);
+      stateSaveLocalTimer = setTimeout(() => {
+        stateSaveLocalTimer = null;
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      }, 120);
       clearTimeout(historySaveTimer);
-      historySaveTimer = setTimeout(() => salvarDiaNoHistorico(false), 900);
+      historySaveTimer = setTimeout(() => {
+        historySaveTimer = null;
+        salvarDiaNoHistorico(false);
+      }, 2500);
       agendarPushCloudSync();
     }
     function registrarLog(text) { state.logs.unshift({ at: formatTimeHMS(new Date()), text }); if (state.logs.length > 160) state.logs.length = 160; }
@@ -596,12 +631,16 @@
     }
     function aplicarTemaUI() {
       const theme = state.settings.theme || 'dhn', scale = state.settings.scale || 'normal';
+      if (theme === _lastAppliedTheme && scale === _lastAppliedScale) return;
+      _lastAppliedTheme = theme;
+      _lastAppliedScale = scale;
       document.documentElement.setAttribute('data-theme', theme);
       document.documentElement.setAttribute('data-scale', scale);
       const curT = THEME_ORDER.find(t => t.id === theme) || THEME_ORDER[0];
       const btnT = document.getElementById('btnTheme');
       if (btnT) { btnT.textContent = '🎨'; btnT.title = `Tema atual: ${curT.label} (clique para trocar)`; }
-      document.getElementById('btnTvScale').className = scale === 'tv' ? 'btn btn-icon btn-primary smm-desktop-tool' : 'btn btn-icon btn-info smm-desktop-tool';
+      const btnTv = document.getElementById('btnTvScale');
+      if (btnTv) btnTv.className = scale === 'tv' ? 'btn btn-icon btn-primary smm-desktop-tool' : 'btn btn-icon btn-info smm-desktop-tool';
     }
 
     function abrirInlineInput(titulo, label, valorInicial, placeholder, cb) {
@@ -894,6 +933,7 @@
        7. CHECKLIST 24H
        ------------------------------------------------------------------------- */
     function marcarTarefaAgendada(id, status, noteOverride) {
+      const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
       const task = getAllScheduledTasks().find(t => t.id === id), st = state.taskStates[id];
       if (!task || !st) return;
       st.status = status; st.snoozeUntil = null;
@@ -905,7 +945,12 @@
         tocarSomConfirmacao();
       } else if (status === 'na') { st.completedAt = formatTimeHM(new Date()); }
       else { st.completedAt = null; }
-      salvarEstado(); renderizarTudo();
+      salvarEstado();
+      renderizarFainasProgramadas();
+      atualizarContadoresTopo();
+      if (typeof registrarMetricaCliqueChecklistSMM === 'function' && t0) {
+        registrarMetricaCliqueChecklistSMM(performance.now() - t0);
+      }
     }
 
     function marcarPrevCnpaComparado() {
@@ -2945,12 +2990,18 @@
 
     function atualizarTituloEvento(id, v) { const e = state.events.find(x => x.id === id); if (e) { e.title = v; e.num = v; salvarEstado(); regenerarFolhaPassagemA4(false); } }
     function alternarEtapaEvento(eId, sId) {
+      const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
       const e = state.events.find(x => x.id === eId), s = e?.steps.find(x => x.id === sId);
       if (!s) return;
       s.done = !s.done; s.at = s.done ? formatTimeHM(new Date()) : null;
       e.completedAt = e.steps.every(x => x.done) ? formatTimeHM(new Date()) : null;
       if (s.done) tocarSomConfirmacao();
-      salvarEstado(); renderizarTudo();
+      salvarEstado();
+      renderizarFainasEventuais();
+      atualizarContadoresTopo();
+      if (typeof registrarMetricaCliqueChecklistSMM === 'function' && t0) {
+        registrarMetricaCliqueChecklistSMM(performance.now() - t0);
+      }
     }
     function removerEvento(id) {
       abrirConfirmacao('🗑️ Remover Ocorrência', 'Deseja remover este checklist de ocorrência do serviço atual?', () => {
@@ -3544,6 +3595,7 @@
     }
 
     function alternarEtapaMM(rId, sId) {
+      const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
       const r = state.mmRounds.find(x => x.id === rId), def = METEOROMARINHA_STEPS.find(s => s.id === sId);
       if (!r || !def) return;
       const ck = r.checks[sId];
@@ -3556,7 +3608,14 @@
         registrarLog(`Meteoromarinha (${r.name}): ${def.label} — OK (${ck.at})`);
         sincronizarMeteoroComTransmissoesEPassagem(r, sId, true);
       }
-      salvarEstado(); renderizarTudo();
+      salvarEstado();
+      renderizarMeteoromarinha();
+      atualizarContadoresTopo();
+      if (document.getElementById('viewTransmissoes')?.classList.contains('active')) renderizarTransmissoes();
+      if (document.getElementById('viewPassagem')?.classList.contains('active')) renderizarPassagem();
+      if (typeof registrarMetricaCliqueChecklistSMM === 'function' && t0) {
+        registrarMetricaCliqueChecklistSMM(performance.now() - t0);
+      }
     }
 
     function renderizarMeteoromarinha() {
@@ -3641,6 +3700,7 @@
       document.getElementById('cFlag13Preview').innerHTML = renderizarBlocoCisHtml(f.h1300);
       document.getElementById('inpeStatusLine').innerHTML = f.sourceMsg || '';
       document.getElementById('flagsA4Sheet').innerHTML = buildFlagsDocHtml(f);
+      _smmDirtyViews.bandeiras = false;
     }
 
     function grausParaCisDir(deg, kt) {
@@ -3721,12 +3781,28 @@
     }
 
     function baixarFolhaBandeirasDoc() {
-      const html = document.getElementById('flagsA4Sheet').innerHTML;
-      const doc = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="UTF-8"></head><body>${html}</body></html>`;
-      baixarArquivo(`Sinais_Bandeira_${state.flags.date}.doc`, doc, 'application/msword');
-      mostrarToast('💾 Folha de Sinais de Bandeira (.DOC) baixada!');
+      try {
+        if (typeof gerarBlobOdtBandeirasNativoSMM === 'function') {
+          const blob = gerarBlobOdtBandeirasNativoSMM(state.flags);
+          const nome = `Sinais_Bandeira_${state.flags.date || formatDateISO(new Date())}.odt`;
+          if (baixarBlobGenerico(nome, blob)) {
+            mostrarToast(`📝 Folha de Sinais de Bandeira (${nome}) baixada!`);
+          }
+          return;
+        }
+        const html = document.getElementById('flagsA4Sheet').innerHTML;
+        const doc = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="UTF-8"></head><body>${html}</body></html>`;
+        baixarArquivo(`Sinais_Bandeira_${state.flags.date}.doc`, doc, 'application/msword');
+        mostrarToast('💾 Folha de Sinais de Bandeira (.DOC) baixada!');
+      } catch (err) {
+        mostrarToast('❌ Erro ao gerar Sinais de Bandeira (.ODT): ' + (err?.message || err));
+      }
     }
-    function imprimirFolhaBandeiras() { document.getElementById('printArea').innerHTML = document.getElementById('flagsA4Sheet').innerHTML; window.print(); }
+    function imprimirFolhaBandeiras() {
+      const html = document.getElementById('flagsA4Sheet')?.innerHTML || buildFlagsDocHtml(state.flags);
+      document.getElementById('printArea').innerHTML = `<div class="flags-a4-print-wrap">${html}</div>`;
+      window.print();
+    }
     function copiarFolhaBandeiras() { copiarTexto(document.getElementById('flagsA4Sheet').innerText, '📋 Sinais de Bandeira copiados!'); }
 
     /* -------------------------------------------------------------------------
@@ -4244,7 +4320,7 @@
     // Layout 100% fiel ao documento original CONTROLE DE TRANSMISSÕES (20dez2026.odt — sem coluna OF!)
     function gerarHtmlDocTransmissoes(emBranco) {
       const lista = state.bpmes.filter(b => b.inControl), m = state.txMeta || {};
-      return `
+      return `<div class="tx-a4-print-wrap">
         <table border="1" cellspacing="0" cellpadding="4" style="width:100%;border-collapse:collapse;font-family:Arial,sans-serif;font-size:8.3pt;color:#000;">
           <thead>
             <tr style="background:#595959;color:#ffffff;">
@@ -4298,11 +4374,23 @@
             <td style="border:1px solid #000;vertical-align:top;">${emBranco ? '07:30 –<br/>IRIDIUM –' : escapeHtml(m.safety0730 || '07:30 –\nIRIDIUM –').replace(/\n/g, '<br/>')}</td>
             <td style="border:1px solid #000;text-align:center;vertical-align:middle;font-weight:bold;">${emBranco ? '' : escapeHtml(m.avisos || 'NIL.')}</td>
           </tr>
-        </table>`;
+        </table></div>`;
     }
     function baixarDocTransmissoes(emBranco) {
-      const doc = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="UTF-8"></head><body>${gerarHtmlDocTransmissoes(emBranco)}</body></html>`;
-      baixarArquivo(`controle-transmissoes-${state.txDate}${emBranco ? '-radio' : '-cmt'}.doc`, doc, 'application/msword');
+      try {
+        if (typeof gerarBlobOdtTransmissoesNativoSMM === 'function') {
+          const blob = gerarBlobOdtTransmissoesNativoSMM(Boolean(emBranco));
+          const nome = `controle-transmissoes-${state.txDate}${emBranco ? '-radio' : '-cmt'}.odt`;
+          if (baixarBlobGenerico(nome, blob)) {
+            mostrarToast(`📝 Controle de Transmissões (${nome}) baixado em .ODT!`);
+          }
+          return;
+        }
+        const doc = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="UTF-8"></head><body>${gerarHtmlDocTransmissoes(emBranco)}</body></html>`;
+        baixarArquivo(`controle-transmissoes-${state.txDate}${emBranco ? '-radio' : '-cmt'}.doc`, doc, 'application/msword');
+      } catch (err) {
+        mostrarToast('❌ Erro ao gerar Controle de Transmissões (.ODT): ' + (err?.message || err));
+      }
     }
     function imprimirTransmissoes(emBranco) { document.getElementById('printArea').innerHTML = gerarHtmlDocTransmissoes(emBranco); window.print(); }
     function copiarResumoTransmissoes() {
@@ -4784,9 +4872,27 @@
     }
 
     // --- HISTÓRICO DIÁRIO + PASTA NO COMPUTADOR ---
+    function invalidarCacheHistoricoSMM() {
+      _smmHistoryCache = null;
+      _smmHistoryCacheVer++;
+    }
+
+    function salvarMapaHistoricoLocalSMM(map) {
+      const clean = (map && typeof map === 'object') ? map : {};
+      _smmHistoryCache = clean;
+      _smmHistoryCacheVer++;
+      try { localStorage.setItem(HISTORY_KEY, JSON.stringify(clean)); } catch (e) {}
+    }
+
     function carregarMapaHistorico() {
-      try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || '{}') || {}; }
-      catch (e) { return {}; }
+      if (_smmHistoryCache && typeof _smmHistoryCache === 'object') return _smmHistoryCache;
+      try {
+        _smmHistoryCache = JSON.parse(localStorage.getItem(HISTORY_KEY) || '{}') || {};
+        return _smmHistoryCache;
+      } catch (e) {
+        _smmHistoryCache = {};
+        return _smmHistoryCache;
+      }
     }
 
     function montarResumoTextoSnapshot(snap) {
@@ -4859,7 +4965,7 @@
           flags: state.flags,
           logs: (state.logs || []).slice(0, 80)
         };
-        localStorage.setItem(HISTORY_KEY, JSON.stringify(map));
+        salvarMapaHistoricoLocalSMM(map);
         if (historyDirHandle) gravarDiaNaPastaVinculada(true);
         if (avisar) {
           mostrarToast(`💾 Dia ${formatDateBR(dt)} salvo no Histórico${historyDirHandle ? ' e na Pasta do PC' : ''}!`);
@@ -4965,7 +5071,7 @@
           const dt = snap.serviceDate || snap.txDate || formatDateISO(new Date());
           const map = carregarMapaHistorico();
           map[dt] = snap;
-          localStorage.setItem(HISTORY_KEY, JSON.stringify(map));
+          salvarMapaHistoricoLocalSMM(map);
           renderizarModalHistorico(dt);
           mostrarToast(`📂 Histórico do dia ${formatDateBR(dt)} carregado!`);
         } catch (e) { mostrarToast('⚠️ Arquivo JSON de histórico inválido.'); }
@@ -5065,8 +5171,21 @@
     function renderizarTudo() {
       aplicarTemaUI(); renderizarCabecalhoInfo(); renderizarFainasProgramadas();
       renderizarBpmeChecklist(); renderizarMeteoromarinha(); renderizarFainasEventuais();
-      renderizarBandeiras(); atualizarContadoresTopo(); atualizarBadgeAcervoCnpa();
-      renderizarRamaisNoBizu();
+      const bandActive = document.getElementById('viewBandeiras')?.classList.contains('active');
+      if (bandActive) renderizarBandeiras();
+      else {
+        _smmDirtyViews.bandeiras = true;
+        if (typeof smmPerfStats === 'object' && smmPerfStats) smmPerfStats.hiddenRendersSkipped++;
+      }
+      atualizarContadoresTopo(); atualizarBadgeAcervoCnpa();
+      const bizuUl = document.getElementById('bizuRamaisList');
+      if (document.getElementById('bizuBackdrop')?.classList.contains('open') || (bizuUl && !bizuUl.children.length)) {
+        renderizarRamaisNoBizu();
+        _smmDirtyViews.ramaisBizu = false;
+      } else {
+        _smmDirtyViews.ramaisBizu = true;
+        if (typeof smmPerfStats === 'object' && smmPerfStats) smmPerfStats.hiddenRendersSkipped++;
+      }
       if (typeof renderizarBannerAlertasValidade === 'function') renderizarBannerAlertasValidade();
       if (typeof renderizarBannerMuralChecklist === 'function') renderizarBannerMuralChecklist();
       if (document.getElementById('muralBackdrop')?.classList.contains('open') && typeof renderizarMuralRecados === 'function') renderizarMuralRecados();
@@ -5616,6 +5735,7 @@
       if (guideEl) guideEl.checked = obterEstadoModoGuiaSMM();
       atualizarBotoesTemaConfig();
       atualizarBadgeLixeiraSMM();
+      if (typeof renderizarPainelPerfConfigSMM === 'function') renderizarPainelPerfConfigSMM();
       const thSel = document.getElementById('cfgThemeSelect');
       if (thSel) thSel.value = state.settings.theme || 'dhn';
       const vgSel = document.getElementById('cfgVoiceGender');
@@ -5731,7 +5851,7 @@
                 state = p.state;
                 if (!Array.isArray(state.muralRecados)) state.muralRecados = [];
                 if (p.cnpaArchive && typeof salvarAcervoCnpa === 'function') salvarAcervoCnpa(p.cnpaArchive);
-                if (Array.isArray(p.historyDays)) { try { localStorage.setItem(HISTORY_KEY, JSON.stringify(p.historyDays)); } catch (e) {} }
+                if (Array.isArray(p.historyDays)) { salvarMapaHistoricoLocalSMM(p.historyDays); }
                 if (p.sectionData && typeof p.sectionData === 'object') {
                   sectionData = {
                     ...sectionData,
@@ -6227,6 +6347,28 @@
         } catch (e2) {
           mostrarToast('⚠️ O navegador bloqueou o download neste modo (abra o arquivo fora da prévia do Drive).');
         }
+      }
+    }
+    function baixarBlobGenerico(name, blob) {
+      try {
+        if (!(blob instanceof Blob) || blob.size <= 0) {
+          mostrarToast('❌ Erro: o arquivo gerado está vazio ou inválido.');
+          return false;
+        }
+        const u = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = u;
+        a.download = String(name || 'documento.odt');
+        a.rel = 'noopener';
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => { try { a.remove(); } catch (e) {} }, 400);
+        setTimeout(() => { try { URL.revokeObjectURL(u); } catch (e) {} }, 15000);
+        return true;
+      } catch (err) {
+        mostrarToast('❌ Erro ao iniciar o download: ' + (err?.message || err));
+        return false;
       }
     }
     function mostrarToast(msg) { const w = document.getElementById('toastWrap'), el = document.createElement('div'); el.className = 'toast'; el.textContent = msg; w.appendChild(el); setTimeout(() => el.remove(), 3400); }

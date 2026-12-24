@@ -2570,7 +2570,9 @@ function baixarJson(){
     function inicializarModoGuiaSMM() {
       document.body.classList.toggle('guide-mode-off', !obterEstadoModoGuiaSMM());
       sincronizarBotoesModoGuiaUI();
-      decorarAjudaCamposDOM(document);
+      const agendarDecorInicial = () => decorarAjudaCamposDOM(document);
+      if (typeof requestIdleCallback === 'function') requestIdleCallback(agendarDecorInicial, { timeout: 700 });
+      else setTimeout(agendarDecorInicial, 250);
       if (smmGuideInitDone) return;
       smmGuideInitDone = true;
 
@@ -2644,10 +2646,36 @@ function baixarJson(){
         }
       });
 
-      const obs = new MutationObserver(() => {
+      const smmGuidePendingRoots = new Set();
+      const obs = new MutationObserver((mutations) => {
         if (!obterEstadoModoGuiaSMM() || smmGuideDecorating) return;
+        let hasAdded = false;
+        for (let i = 0; i < mutations.length; i++) {
+          const mut = mutations[i];
+          const tgt = mut.target;
+          if (tgt && tgt.closest && tgt.closest('#scheduledList, #mmContent, #eventsList, #chatMessages, #toastWrap, #smmTaskProgressHud, #smmGuideTooltip, #clockLocal, #clockZulu')) {
+            continue;
+          }
+          const added = mut.addedNodes;
+          for (let j = 0; j < added.length; j++) {
+            const node = added[j];
+            if (!node || node.nodeType !== 1) continue;
+            if (node.tagName === 'LABEL' || (node.querySelector && node.querySelector('label'))) {
+              smmGuidePendingRoots.add(node.tagName === 'LABEL' ? (node.parentElement || node) : node);
+              hasAdded = true;
+            }
+          }
+        }
+        if (!hasAdded && !smmGuidePendingRoots.size) return;
         if (smmGuideDecorTimer) clearTimeout(smmGuideDecorTimer);
-        smmGuideDecorTimer = setTimeout(() => decorarAjudaCamposDOM(document), 90);
+        smmGuideDecorTimer = setTimeout(() => {
+          smmGuideDecorTimer = null;
+          const batch = Array.from(smmGuidePendingRoots);
+          smmGuidePendingRoots.clear();
+          batch.forEach(r => {
+            if (r && r.isConnected) decorarAjudaCamposDOM(r);
+          });
+        }, 350);
       });
       obs.observe(document.body, { childList: true, subtree: true });
     }

@@ -261,20 +261,22 @@ function aplicarDebounceEmInputPorIdSMM(id, delayMs = 140) {
 
 let smmDebounceObserverStarted = false;
 function instalarDebounceFiltrosPesadosSMM() {
-  const ids = ['secFilesSearch', 'secAuditSearch', 'adestSmmSearch', 'licSearchIn', 'ramaisSearchInput'];
-  const aplicar = () => ids.forEach(id => aplicarDebounceEmInputPorIdSMM(id, 140));
-  aplicar();
-  if (smmDebounceObserverStarted || typeof MutationObserver === 'undefined' || !document.body) return;
+  if (smmDebounceObserverStarted) return;
   smmDebounceObserverStarted = true;
-  let obsTimer = null;
-  const obs = new MutationObserver(() => {
-    if (obsTimer) return;
-    obsTimer = setTimeout(() => {
-      obsTimer = null;
-      aplicar();
-    }, 180);
+  const ids = ['secFilesSearch', 'secAuditSearch', 'adestSmmSearch', 'licSearchIn', 'ramaisSearchInput'];
+  ids.forEach(id => aplicarDebounceEmInputPorIdSMM(id, 140));
+  ['renderizarLicoesAprendidas', 'renderizarPainelAdestSmm'].forEach(fnName => {
+    const orig = window[fnName];
+    if (typeof orig !== 'function' || orig.__smmDebHook) return;
+    const wrapped = function (...args) {
+      const r = orig.apply(this, args);
+      aplicarDebounceEmInputPorIdSMM('licSearchIn', 140);
+      aplicarDebounceEmInputPorIdSMM('adestSmmSearch', 140);
+      return r;
+    };
+    wrapped.__smmDebHook = true;
+    window[fnName] = wrapped;
   });
-  obs.observe(document.body, { childList: true, subtree: true });
 }
 
 // Navegação Mobile Estilo Aplicativo

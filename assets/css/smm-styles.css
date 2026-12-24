@@ -5893,3 +5893,62 @@ button, .nav-tab, .pill-btn, .sec-inner-tab, .btn {
     color: #000000 !important;
   }
 }
+
+/* ============================================================================
+   v43.0 — CONTENÇÃO DE LAYOUT (ARQUITETURA TURBO) & IMPRESSÃO BANDEIRAS / TX A4
+   ============================================================================ */
+.task-list,
+.sec-files-table tbody,
+.audit-table tbody {
+  contain: layout style;
+}
+
+@media print {
+  #printArea .flags-a4-print-wrap {
+    width: 100%;
+    max-width: 184mm;
+    margin: 0 auto;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+  #printArea .flags-a4-print-wrap table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    margin-bottom: 4px !important;
+  }
+  #printArea .flags-a4-print-wrap th {
+    background: #ffffff !important;
+    color: #000000 !important;
+    border: 1px solid #000000 !important;
+    padding: 4px !important;
+    font-size: 11pt !important;
+  }
+  #printArea .flags-a4-print-wrap td {
+    background: #ffffff !important;
+    color: #000000 !important;
+    border: 1px solid #000000 !important;
+    padding: 6px 8px !important;
+  }
+  #printArea .tx-a4-print-wrap {
+    width: 100%;
+    max-width: 186mm;
+    margin: 0 auto;
+  }
+  #printArea .tx-a4-print-wrap table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    margin-bottom: 0 !important;
+  }
+  #printArea .tx-a4-print-wrap tr[style*="#595959"] th,
+  #printArea .tx-a4-print-wrap th[style*="#595959"] {
+    background: #595959 !important;
+    color: #ffffff !important;
+    border: 1px solid #000000 !important;
+  }
+  #printArea .tx-a4-print-wrap tr[style*="#b7b7b7"] th,
+  #printArea .tx-a4-print-wrap th[style*="#b7b7b7"] {
+    background: #b7b7b7 !important;
+    color: #000000 !important;
+    border: 1px solid #000000 !important;
+  }
+}
