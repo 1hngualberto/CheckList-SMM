@@ -92,6 +92,74 @@ END; $$;
 REVOKE ALL ON FUNCTION public.smm_log_audit(TEXT, TEXT, TEXT, TEXT, JSONB) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.smm_log_audit(TEXT, TEXT, TEXT, TEXT, JSONB) TO authenticated;`;
 
+const SMM_BLINDAGEM_V39_3_SQL = `-- BLINDAGEM DE SEGURANÇA v39.3 — SEÇÃO CH-12.2 / SMM (CHM)
+CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
+
+CREATE OR REPLACE FUNCTION public.smm_get_portal_config()
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT coalesce((
+    SELECT (state_json - 'portalCodeHash')
+           || jsonb_build_object('hasCode', coalesce(state_json ->> 'portalCodeHash', '') <> '')
+    FROM public.smm_sync_rooms WHERE room_id = 'smm-chm-portal-publico' LIMIT 1
+  ), '{}'::jsonb);
+$$;
+
+CREATE OR REPLACE FUNCTION public.smm_verify_portal_code(p_code text)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions AS $$
+DECLARE v_expected_hash text; v_input_hash text;
+BEGIN
+  SELECT coalesce(state_json ->> 'portalCodeHash', '') INTO v_expected_hash
+  FROM public.smm_sync_rooms WHERE room_id = 'smm-chm-portal-publico' LIMIT 1;
+  IF coalesce(v_expected_hash, '') = '' THEN RETURN true; END IF;
+  v_input_hash := encode(extensions.digest(upper(trim(coalesce(p_code, ''))), 'sha256'), 'hex');
+  IF v_input_hash = v_expected_hash THEN RETURN true; END IF;
+  PERFORM pg_sleep(0.35);
+  RETURN false;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.smm_submit_portal_inbox(p_code_hash text, p_room_id text, p_state_json jsonb)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE v_pub jsonb; v_expected_hash text;
+BEGIN
+  IF p_room_id IS NULL OR p_room_id NOT LIKE 'smm-inbox-%' THEN RAISE EXCEPTION 'Destino inválido'; END IF;
+  IF octet_length(coalesce(p_state_json::text, '')) > 524288 THEN RAISE EXCEPTION 'Payload excede o limite permitido (512 KB)'; END IF;
+  SELECT state_json INTO v_pub FROM public.smm_sync_rooms WHERE room_id = 'smm-chm-portal-publico' LIMIT 1;
+  v_expected_hash := coalesce(v_pub ->> 'portalCodeHash', '');
+  IF v_expected_hash <> '' AND coalesce(p_code_hash, '') <> v_expected_hash THEN
+    PERFORM pg_sleep(0.35); RAISE EXCEPTION 'Código da Seção inválido';
+  END IF;
+  INSERT INTO public.smm_sync_rooms (room_id, state_json, cnpa_json, history_json, updated_by, updated_at)
+  VALUES (p_room_id, p_state_json, '{}'::jsonb, '{}'::jsonb, 'rpc_portal_inbox', now())
+  ON CONFLICT (room_id) DO NOTHING;
+  RETURN true;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.smm_save_public_sheet(p_room_id text, p_state_json jsonb)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE v_cur_status text;
+BEGIN
+  IF p_room_id IS NULL OR (p_room_id NOT LIKE 'smm-adest-%' AND p_room_id NOT LIKE 'smm-ficha-%') THEN RAISE EXCEPTION 'Token inválido'; END IF;
+  IF octet_length(coalesce(p_state_json::text, '')) > 524288 THEN RAISE EXCEPTION 'Payload excede o limite permitido (512 KB)'; END IF;
+  SELECT coalesce(state_json ->> 'status', '') INTO v_cur_status FROM public.smm_sync_rooms WHERE room_id = p_room_id LIMIT 1;
+  IF upper(coalesce(v_cur_status, '')) IN ('APROVADA', 'REVOGADA') THEN RAISE EXCEPTION 'Este link já foi concluído/encerrado pela Seção CH-12.2'; END IF;
+  INSERT INTO public.smm_sync_rooms (room_id, state_json, cnpa_json, history_json, updated_by, updated_at)
+  VALUES (p_room_id, p_state_json, '{}'::jsonb, '{}'::jsonb, 'rpc_pub_sheet', now())
+  ON CONFLICT (room_id) DO UPDATE SET state_json = EXCLUDED.state_json, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at;
+  RETURN true;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.smm_get_portal_config() TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.smm_verify_portal_code(text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.smm_submit_portal_inbox(text, text, jsonb) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.smm_save_public_sheet(text, text, jsonb) TO anon, authenticated;`;
+
+function copiarSqlBlindagemV393() {
+  copiarTexto(SMM_BLINDAGEM_V39_3_SQL, '📋 SQL Blindagem v39.3 (Portal & Links) copiado! Cole no SQL Editor do Supabase e clique em RUN.');
+}
+
 // -----------------------------------------------------------------------------
 // 1) PWA — SERVICE WORKER & BOTÃO INSTALAR APP
 // -----------------------------------------------------------------------------
@@ -637,6 +705,7 @@ function renderizarPainelAuditStorage() {
     </div>
     <div style="display:flex;gap:7px;flex-wrap:wrap;">
       <button type="button" class="btn btn-xs btn-primary" style="font-weight:800;" onclick="copiarSqlFase1Supabase()">📋 Copiar SQL da Fase 1</button>
+      <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="copiarSqlBlindagemV393()">🛡️ Copiar SQL Blindagem v39.3 (Portal &amp; Links)</button>
       <a class="btn btn-xs btn-info" href="${escapeHtml(sqlUrl)}" target="_blank" rel="noopener">🌐 Abrir SQL Editor ↗</a>
       <button type="button" class="btn btn-xs btn-success" style="font-weight:800;" onclick="carregarDiagnosticoAuditStorage(true)">🔄 Verificar Status</button>
     </div>
@@ -681,16 +750,17 @@ function renderizarPainelAuditStorage() {
 
       <div class="gov-card" style="display:flex;flex-direction:column;gap:8px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-          <strong style="color:var(--accent);font-size:0.86rem;">📲 App Instalável (PWA) &amp; Modularização v39.0</strong>
+          <strong style="color:var(--accent);font-size:0.86rem;">📲 App Instalável (PWA) &amp; Blindagem v39.3</strong>
           <span class="badge badge-success">✅ Ativo</span>
         </div>
         <div style="font-size:0.74rem;color:var(--text-muted);line-height:1.45;">
-          • Código modularizado em <code>assets/css/</code> e <code>assets/js/</code> (carregamento rápido no celular).<br/>
-          • Service Worker ativo (resiliência a oscilações de rede) + Ícone oficial do Brasão CH-12.2.<br/>
-          • Atalhos diretos no ícone do celular para <b>SITREP 09:30</b> e <b>Portal Geral</b>.
+          • Código modularizado em <code>assets/css/</code> e <code>assets/js/</code> + Service Worker ativo.<br/>
+          • CSP ativa, cache volátil para Área Exclusiva, tokens de 16 chars e auto-bloqueio em <b>${obterTempoAutoBloqueioSecao() ? `${obterTempoAutoBloqueioSecao()} min` : 'Desativado'}</b>.<br/>
+          • Auditoria SGQ travada exclusivamente para contas autenticadas da Seção CH-12.2.
         </div>
-        <div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button type="button" class="btn btn-xs btn-primary" style="font-weight:800;" onclick="acionarInstalacaoPwaSMM()">📲 Instalar App neste Dispositivo</button>
+          <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="copiarSqlBlindagemV393()">🛡️ Copiar SQL Blindagem v39.3</button>
         </div>
       </div>
     </div>
@@ -753,7 +823,89 @@ function restaurarEstadoSidebarSecaoSMM() {
   } catch (e) {}
 }
 
-// Inicialização da Fase 1 + UI v39.1 (boot principal disparado ao final de 07-collab-merge.js)
+// -----------------------------------------------------------------------------
+// 6) AUTO-BLOQUEIO POR INATIVIDADE (ÁREA EXCLUSIVA & SENHA DOS OFICIAIS — v39.3)
+// -----------------------------------------------------------------------------
+const SMM_IDLE_LOCK_MINUTES_KEY = 'smm_idle_lock_minutes_v1';
+let smmLastUserActivityAt = Date.now();
+let smmIdleLockTimerId = null;
+
+function obterTempoAutoBloqueioSecao() {
+  try {
+    const raw = localStorage.getItem(SMM_IDLE_LOCK_MINUTES_KEY);
+    if (raw === null || raw === '') return 60; // Padrão: 60 minutos
+    const n = parseInt(raw, 10);
+    if (!Number.isFinite(n) || n < 0 || n > 240) return 60;
+    return n;
+  } catch (e) {
+    return 60;
+  }
+}
+
+function sincronizarSelectAutoBloqueioUI() {
+  const sel = document.getElementById('secIdleLockSelect');
+  if (!sel) return;
+  const mins = obterTempoAutoBloqueioSecao();
+  const str = String(mins);
+  if ([...sel.options].some(o => o.value === str)) sel.value = str;
+  else sel.value = '60';
+}
+
+function salvarTempoAutoBloqueioSecao(val) {
+  const n = parseInt(val, 10);
+  const mins = (!Number.isFinite(n) || n < 0 || n > 240) ? 60 : n;
+  try { localStorage.setItem(SMM_IDLE_LOCK_MINUTES_KEY, String(mins)); } catch (e) {}
+  smmLastUserActivityAt = Date.now();
+  sincronizarSelectAutoBloqueioUI();
+  registrarAuditLogSMM(
+    'SEGURANCA',
+    'CONFIG_AUTO_BLOQUEIO',
+    mins > 0 ? `${mins} min` : 'DESATIVADO',
+    mins > 0 ? `Auto-bloqueio da Área Exclusiva ajustado para ${mins} min` : 'Auto-bloqueio por inatividade desativado'
+  );
+  mostrarToast(mins > 0
+    ? `⏱️ Auto-bloqueio configurado para ${mins} minutos de inatividade.`
+    : '⏱️ Auto-bloqueio por inatividade desativado.');
+}
+
+function registrarAtividadeUsuarioSMM() {
+  const now = Date.now();
+  if (now - smmLastUserActivityAt >= 5000) {
+    smmLastUserActivityAt = now;
+  }
+}
+
+function iniciarMonitorInatividadeSecao() {
+  if (smmIdleLockTimerId) return;
+  ['pointerdown', 'keydown', 'mousemove', 'touchstart', 'scroll'].forEach(ev => {
+    window.addEventListener(ev, registrarAtividadeUsuarioSMM, { passive: true });
+  });
+  smmIdleLockTimerId = setInterval(() => {
+    const mins = obterTempoAutoBloqueioSecao();
+    if (mins <= 0) return;
+    const areaAberta = Boolean(typeof sectionUnlocked !== 'undefined' && sectionUnlocked);
+    const oficiaisAbertos = Boolean(typeof secOfficerAesObj !== 'undefined' && secOfficerAesObj);
+    if (!areaAberta && !oficiaisAbertos) return;
+    if (Date.now() - smmLastUserActivityAt >= mins * 60000) {
+      smmLastUserActivityAt = Date.now();
+      registrarAuditLogSMM(
+        'SEGURANCA',
+        'AUTO_BLOQUEIO_INATIVIDADE',
+        'Área Exclusiva CH-12.2',
+        `Bloqueio automático acionado após ${mins} min sem atividade`
+      );
+      if (typeof fecharAreaSecao === 'function') {
+        fecharAreaSecao(`⏱️ Área Exclusiva e fichas dos Oficiais bloqueadas automaticamente após ${mins} min de inatividade.`);
+      } else if (typeof bloquearSenhaOficiaisSecao === 'function') {
+        bloquearSenhaOficiaisSecao(true);
+      }
+    }
+  }, 30000);
+}
+
+// Inicialização da Fase 1 + UI v39.1 + Blindagem v39.3 (boot principal disparado ao final de 07-collab-merge.js)
 restaurarEstadoSidebarSecaoSMM();
+sincronizarSelectAutoBloqueioUI();
 instalarHooksAuditLogSMM();
+iniciarMonitorInatividadeSecao();
 iniciarPwaSMM();

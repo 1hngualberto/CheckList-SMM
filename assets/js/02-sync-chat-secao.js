@@ -186,6 +186,8 @@
           access_token: j.access_token,
           refresh_token: j.refresh_token || smmAuthSession.refresh_token,
           expires_at: Date.now() + (Number(j.expires_in || 3600) * 1000),
+          userId: j.user?.id || smmAuthSession.userId || '',
+          fullName: String(j.user?.user_metadata?.full_name || j.user?.user_metadata?.name || smmAuthSession.fullName || '').trim(),
           email: j.user?.email || smmAuthSession.email || '',
           isSupervisor: ehEmailSupervisorAuth(j.user?.email || smmAuthSession.email, j.user?.app_metadata)
         }, persist);
@@ -1148,19 +1150,71 @@
       } catch (e) {}
     }
 
+    function limparCachesExclusivosNavegador(zerarMemoria = false) {
+      try {
+        localStorage.removeItem(SECTION_CACHE_KEY);
+        sessionStorage.removeItem(SECTION_CACHE_KEY);
+        localStorage.removeItem('smm_adestramento_v1');
+        sessionStorage.removeItem('smm_adestramento_v1');
+        if (typeof ADEST_CACHE_KEY !== 'undefined') {
+          localStorage.removeItem(ADEST_CACHE_KEY);
+          sessionStorage.removeItem(ADEST_CACHE_KEY);
+        }
+        localStorage.removeItem('smm_last_audit_reviewer_v1');
+        sessionStorage.removeItem('smm_last_audit_reviewer_v1');
+        sessionStorage.removeItem(SMM_TRANSITION_BYPASS_KEY);
+      } catch (e) {}
+      if (zerarMemoria) {
+        try {
+          sectionData = { pinHash: DEFAULT_SECTION_PIN_HASH, files: [], runs: [], tasks: [], auditoriaIncorretos: [], manualSgq: { avisos: {}, meteoro: {} }, aprovacoesComando: [], licoesAprendidas: [], historicoRegras: [], pcFoldersRemoteLog: [], pcFoldersRemoteMeta: {}, clientStats: [], sgqLabelOverrides: {}, updatedAt: '' };
+          if (typeof adestData !== 'undefined' && adestData) {
+            adestData.people = [];
+            adestData.sheets = [];
+            adestData.orders = [];
+            adestData.sitrepDays = {};
+          }
+        } catch (e) {}
+      }
+    }
+
     function verificarBloqueioPinSecao() {
       cloudSyncCfg = carregarConfigCloudSync();
+      // Blindagem v39.3: limpa quaisquer resíduos legados em localStorage / bypass de transição
+      try {
+        localStorage.removeItem(SECTION_CACHE_KEY);
+        localStorage.removeItem('smm_adestramento_v1');
+        localStorage.removeItem('smm_last_audit_reviewer_v1');
+        sessionStorage.removeItem(SMM_TRANSITION_BYPASS_KEY);
+      } catch (e) {}
       carregarSessaoSupabaseAuthLocal();
       if (smmAuthSession?.access_token) {
         renovarTokenSupabaseAuthSePreciso().then(async () => {
+          const persist = Boolean(localStorage.getItem(SMM_AUTH_SESSION_KEY));
+          // Hidrata userId e fullName caso a sessão salva seja anterior à v39.3
+          if (!smmAuthSession.fullName || !smmAuthSession.userId) {
+            try {
+              const rUser = await fetch(`${cloudSyncCfg.url}/auth/v1/user`, {
+                headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Accept': 'application/json' })
+              });
+              if (rUser.ok) {
+                const u = await rUser.json().catch(() => ({}));
+                if (u?.id) smmAuthSession.userId = u.id;
+                const fn = String(u?.user_metadata?.full_name || u?.user_metadata?.name || '').trim();
+                if (fn) smmAuthSession.fullName = fn;
+                if (u?.email) smmAuthSession.email = u.email;
+                salvarSessaoSupabaseAuthLocal(smmAuthSession, persist);
+              }
+            } catch (e) {}
+          }
           const rpcSup = await chamarRpcSupabase('smm_is_supervisor', {});
           if (rpcSup.ok && typeof rpcSup.data === 'boolean') {
             smmAuthSession.isSupervisor = rpcSup.data;
-            salvarSessaoSupabaseAuthLocal(smmAuthSession, Boolean(localStorage.getItem(SMM_AUTH_SESSION_KEY)));
+            salvarSessaoSupabaseAuthLocal(smmAuthSession, persist);
             if (rpcSup.data) {
               sectionUnlocked = true;
               try { sessionStorage.setItem(SECTION_UNLOCKED_SESSION_KEY, '1'); } catch (e) {}
               atualizarBotaoSecaoUI();
+              if (typeof renderizarBarraRevisorAuditoria === 'function') renderizarBarraRevisorAuditoria();
             }
           }
         });
@@ -1171,7 +1225,6 @@
         }
         return false;
       }
-      try { if (sessionStorage.getItem(SMM_TRANSITION_BYPASS_KEY) === '1') return false; } catch (e) {}
       document.getElementById('pinLockOverlay').classList.add('open');
       setTimeout(() => document.getElementById('authLoginEmail')?.focus(), 80);
       return true;
@@ -1206,6 +1259,8 @@
           access_token: j.access_token,
           refresh_token: j.refresh_token || '',
           expires_at: Date.now() + (Number(j.expires_in || 3600) * 1000),
+          userId: j.user?.id || '',
+          fullName: String(j.user?.user_metadata?.full_name || j.user?.user_metadata?.name || '').trim(),
           email: j.user?.email || email,
           isSupervisor: isSup
         }, keep);
@@ -1223,6 +1278,7 @@
         } else {
           sectionUnlocked = false;
           try { sessionStorage.removeItem(SECTION_UNLOCKED_SESSION_KEY); } catch (e) {}
+          limparCachesExclusivosNavegador(true);
         }
         atualizarBotaoSecaoUI();
         document.getElementById('pinLockOverlay')?.classList.remove('open');
@@ -1236,38 +1292,26 @@
     }
 
     async function entrarModoTransicaoSemRls() {
-      cloudSyncCfg = carregarConfigCloudSync();
       const errEl = document.getElementById('pinLockErr');
-      try {
-        const r = await fetch(`${cloudSyncCfg.url}/rest/v1/smm_sync_rooms?room_id=eq.${encodeURIComponent(cloudSyncCfg.roomId)}&select=room_id`, {
-          headers: { 'apikey': cloudSyncCfg.anonKey, 'Accept': 'application/json' }
-        });
-        const rows = r.ok ? await r.json() : [];
-        if (!r.ok || !Array.isArray(rows) || !rows.length) {
-          if (errEl) errEl.textContent = '🛡️ A Blindagem RLS já está ativa no servidor! Faça login com e-mail e senha acima.';
-          return;
-        }
-      } catch (e) {}
-      try { sessionStorage.setItem(SMM_TRANSITION_BYPASS_KEY, '1'); } catch (e) {}
-      document.getElementById('pinLockOverlay')?.classList.remove('open');
-      mostrarToast('⚠️ Modo transição ativo. Crie os logins e rode supabase_blindagem_v38.sql no Supabase para fechar o banco!');
-      iniciarMotorCloudSync(false);
+      if (errEl) errEl.textContent = '🛡️ O modo transição foi removido por segurança (v39.3). Faça login com seu e-mail e senha cadastrados.';
+      mostrarToast('🛡️ Acesso exige autenticação individual via Supabase Auth.');
     }
 
     async function sairContaSupabaseAuth() {
       salvarSessaoSupabaseAuthLocal(null);
       sectionUnlocked = false;
-      try {
-        sessionStorage.removeItem(SECTION_UNLOCKED_SESSION_KEY);
-        sessionStorage.removeItem(SMM_TRANSITION_BYPASS_KEY);
-      } catch (e) {}
+      try { sessionStorage.removeItem(SECTION_UNLOCKED_SESSION_KEY); } catch (e) {}
+      if (typeof auditReviewerSession !== 'undefined') {
+        auditReviewerSession = { ativo: false, nome: '', drafts: {} };
+      }
+      limparCachesExclusivosNavegador(true);
+      if (typeof bloquearSenhaOficiaisSecao === 'function') bloquearSenhaOficiaisSecao(true);
       if (typeof bloquearSessaoOficiais === 'function') bloquearSessaoOficiais();
       pararMotorCloudSync();
       atualizarBotaoSecaoUI();
-      fecharModal('sectionWorkspaceBackdrop');
-      fecharModal('configBackdrop');
+      ['sectionWorkspaceBackdrop', 'configBackdrop', 'secFichaBackdrop', 'adestPersonBackdrop', 'secOfficerPinBackdrop', 'secUserPwdBackdrop', 'secCursosBackdrop', 'secCustomFieldsBackdrop', 'secCryptoSetupBackdrop'].forEach(id => fecharModal(id));
       document.getElementById('pinLockOverlay')?.classList.add('open');
-      mostrarToast('🚪 Sessão encerrada com segurança.');
+      mostrarToast('🚪 Sessão encerrada e caches exclusivos limpos com segurança.');
     }
 
     function validarPinSecao() {
@@ -1476,7 +1520,10 @@
 
     function carregarDadosSecaoLocal() {
       try {
-        const raw = localStorage.getItem(SECTION_CACHE_KEY);
+        // Blindagem v39.3: nunca persistir dados da Área Exclusiva em localStorage
+        localStorage.removeItem(SECTION_CACHE_KEY);
+        const sessAtiva = Boolean(smmAuthSession?.isSupervisor) || sessionStorage.getItem(SECTION_UNLOCKED_SESSION_KEY) === '1';
+        const raw = sessAtiva ? sessionStorage.getItem(SECTION_CACHE_KEY) : null;
         if (raw) {
           const p = JSON.parse(raw);
           if (p && typeof p === 'object') {
@@ -1503,19 +1550,24 @@
     }
 
     function salvarDadosSecaoLocal() {
-      try {
-        localStorage.setItem(SECTION_CACHE_KEY, JSON.stringify(sectionData));
-      } catch (e) {
+      try { localStorage.removeItem(SECTION_CACHE_KEY); } catch (e) {}
+      if (smmAuthSession?.isSupervisor && sectionUnlocked) {
         try {
-          const slim = {
-            ...sectionData,
-            files: (sectionData.files || []).map(f => ({ ...f, text: String(f.text || '').slice(0, 4000) })),
-            runs: (sectionData.runs || []).slice(0, 4).map(r => ({ ...r, rows: (r.rows || []).slice(0, 100) })),
-            auditoriaIncorretos: (sectionData.auditoriaIncorretos || []).slice(0, 150),
-            historicoRegras: (sectionData.historicoRegras || []).slice(0, 150)
-          };
-          localStorage.setItem(SECTION_CACHE_KEY, JSON.stringify(slim));
-        } catch (e2) {}
+          sessionStorage.setItem(SECTION_CACHE_KEY, JSON.stringify(sectionData));
+        } catch (e) {
+          try {
+            const slim = {
+              ...sectionData,
+              files: (sectionData.files || []).map(f => ({ ...f, text: String(f.text || '').slice(0, 4000) })),
+              runs: (sectionData.runs || []).slice(0, 4).map(r => ({ ...r, rows: (r.rows || []).slice(0, 100) })),
+              auditoriaIncorretos: (sectionData.auditoriaIncorretos || []).slice(0, 150),
+              historicoRegras: (sectionData.historicoRegras || []).slice(0, 150)
+            };
+            sessionStorage.setItem(SECTION_CACHE_KEY, JSON.stringify(slim));
+          } catch (e2) {}
+        }
+      } else {
+        try { sessionStorage.removeItem(SECTION_CACHE_KEY); } catch (e) {}
       }
       atualizarBadgeAnexosServico();
       if (typeof atualizarBadgeAuditoriaIncorretos === 'function') atualizarBadgeAuditoriaIncorretos();
@@ -2619,16 +2671,17 @@
       mostrarToast('↩️ Área Comum aberta — sessão da Seção segue ativa. Clique em "🔓 Seção (Ativa)" para retornar.');
     }
 
-    function fecharAreaSecao() {
+    function fecharAreaSecao(motivoAuto = '') {
       sectionUnlocked = false;
       try { sessionStorage.removeItem(SECTION_UNLOCKED_SESSION_KEY); } catch (e) {}
       if (typeof auditReviewerSession !== 'undefined') {
         auditReviewerSession = { ativo: false, nome: '', drafts: {} };
       }
+      limparCachesExclusivosNavegador(false);
       if (typeof bloquearSenhaOficiaisSecao === 'function') bloquearSenhaOficiaisSecao(true);
       atualizarBotaoSecaoUI();
-      fecharModal('sectionWorkspaceBackdrop');
-      mostrarToast('🔒 Sessão encerrada — Área da Seção e fichas dos Oficiais bloqueadas.');
+      ['sectionWorkspaceBackdrop', 'secFichaBackdrop', 'adestPersonBackdrop', 'secOfficerPinBackdrop', 'secUserPwdBackdrop', 'secCursosBackdrop', 'secCustomFieldsBackdrop', 'secCryptoSetupBackdrop'].forEach(id => fecharModal(id));
+      mostrarToast(motivoAuto || '🔒 Sessão encerrada — Área da Seção e fichas dos Oficiais bloqueadas.');
     }
 
     function trocarSubAbaSecao(aba, _skipHist = false) {

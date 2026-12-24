@@ -2,11 +2,59 @@
     // MÓDULO: AUDITORIA DE INCORRETOS (REVISOES_TECNICAS_AUDITORIA.xlsx)
     // =========================================================================
     const AUDIT_LAST_REVIEWER_KEY = 'smm_last_audit_reviewer_v1';
-    let auditReviewerSession = { ativo: false, nome: '', drafts: {} };
+    let auditReviewerSession = { ativo: false, nome: '', email: '', drafts: {} };
     let secAuditDiagFilter = 'ALL';
     let secAuditShowAll = false;
     let secGrafModo = 'AVISOS';
     let secMeteoroShowAllTris = false;
+
+    function obterRevisorAutenticadoCH122() {
+      const temSessao = Boolean(typeof smmAuthSession !== 'undefined' && smmAuthSession?.access_token);
+      const ehSup = Boolean(temSessao && smmAuthSession?.isSupervisor);
+      const areaAberta = Boolean(typeof sectionUnlocked !== 'undefined' && sectionUnlocked);
+      if (!temSessao || !ehSup || !areaAberta) {
+        return {
+          autorizado: false,
+          nome: '',
+          email: String(typeof smmAuthSession !== 'undefined' ? (smmAuthSession?.email || '') : '').trim().toLowerCase(),
+          motivo: 'A Auditoria SGQ é exclusiva para contas autenticadas da Seção CH-12.2 (perfil Supervisor).'
+        };
+      }
+      const email = String(smmAuthSession.email || '').trim().toLowerCase();
+      const localPart = email.split('@')[0] || '';
+      const normEmail = (v) => String(v || '').trim().toLowerCase();
+      const people = (typeof adestData !== 'undefined' && Array.isArray(adestData?.people))
+        ? adestData.people.filter(p => p && p.isSectionMember)
+        : [];
+
+      let nomeResolvido = '';
+      if (email && people.length) {
+        const match = people.find(p => {
+          const sp = p.sectionProfile || {};
+          const zRaw = normEmail(sp.emailZimbra);
+          const zFull = zRaw && !zRaw.includes('@') ? `${zRaw}@marinha.mil.br` : zRaw;
+          const pMail = normEmail(sp.emailPessoal);
+          const dMail = normEmail(p.email);
+          if (zFull === email || pMail === email || dMail === email) return true;
+          if (localPart.length >= 4) {
+            const zLocal = zFull.split('@')[0] || '';
+            const pLocal = pMail.split('@')[0] || '';
+            if (zLocal === localPart || pLocal === localPart) return true;
+          }
+          return false;
+        });
+        if (match) {
+          nomeResolvido = [match.rank, match.nomeGuerra || match.fullName].filter(Boolean).join(' ').trim();
+        }
+      }
+      if (!nomeResolvido) {
+        nomeResolvido = String(smmAuthSession.fullName || '').trim();
+      }
+      if (!nomeResolvido) {
+        nomeResolvido = localPart ? `${localPart.toUpperCase()} (CH-12.2)` : 'Membro CH-12.2';
+      }
+      return { autorizado: true, nome: nomeResolvido, email, motivo: '' };
+    }
 
     function abrirVerificarIncorretos(modulo) {
       const modSel = document.getElementById('secAuditModuleFilter');
@@ -33,26 +81,38 @@
     function renderizarBarraRevisorAuditoria() {
       const bar = document.getElementById('secAuditReviewerBar');
       if (!bar) return;
-      if (!auditReviewerSession.ativo) {
-        const ultimo = (() => {
-          try { return localStorage.getItem(AUDIT_LAST_REVIEWER_KEY) || ''; } catch (e) { return ''; }
-        })() || (typeof carregarPerfilChat === 'function' ? (carregarPerfilChat()?.nome || '') : '');
-        const valAtual = document.getElementById('secAuditReviewerInput')?.value || ultimo;
+      try { localStorage.removeItem(AUDIT_LAST_REVIEWER_KEY); } catch (e) {}
+      const revAuth = obterRevisorAutenticadoCH122();
+      if (!revAuth.autorizado) {
+        auditReviewerSession = { ativo: false, nome: '', email: '', drafts: {} };
         bar.className = 'audit-reviewer-bar is-locked';
         bar.innerHTML = `
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <span style="font-size:0.80rem;font-weight:800;color:#fbbf24;">🔒 Modo Consulta — Identifique-se para revisar</span>
-            <input id="secAuditReviewerInput" class="inline-input" style="width:210px;font-weight:700;" type="text" placeholder="Ex.: Juliana / SG Gualberto" value="${escapeHtml(valAtual)}" onkeydown="if(event.key==='Enter')iniciarSessaoRevisaoAuditoria()" />
-            <button class="btn btn-sm btn-primary" onclick="iniciarSessaoRevisaoAuditoria()">👤 Iniciar Revisão</button>
+            <span style="font-size:0.80rem;font-weight:800;color:#f87171;">🔒 Auditoria restrita à Seção CH-12.2</span>
+            <span class="badge badge-danger">Somente conta Supervisor CH-12.2</span>
           </div>
-          <span style="font-size:0.72rem;color:var(--text-muted);">Informe seu nome uma única vez: a coluna <b>Revisor</b> ficará preenchida e travada em todas as linhas pendentes até você fechar a sessão.</span>`;
+          <span style="font-size:0.72rem;color:var(--text-muted);">${escapeHtml(revAuth.motivo)}</span>`;
+        return;
+      }
+      if (!auditReviewerSession.ativo) {
+        bar.className = 'audit-reviewer-bar is-locked';
+        bar.innerHTML = `
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span style="font-size:0.80rem;font-weight:800;color:#fbbf24;">🛡️ Modo Consulta — Revisor CH-12.2 autenticado: <u style="color:var(--text);">${escapeHtml(revAuth.nome)}</u></span>
+            <span class="badge badge-info">${escapeHtml(revAuth.email)}</span>
+            <button class="btn btn-sm btn-primary" onclick="iniciarSessaoRevisaoAuditoria()">✍️ Iniciar Revisão Técnica</button>
+          </div>
+          <span style="font-size:0.72rem;color:var(--text-muted);">Identificação vinculada automaticamente à sua conta CH-12.2: a coluna <b>Revisor</b> ficará preenchida e travada com seu nome oficial e registrada na Trilha de Auditoria.</span>`;
       } else {
+        auditReviewerSession.nome = revAuth.nome;
+        auditReviewerSession.email = revAuth.email;
         const nDrafts = contarRascunhosAuditoria();
         bar.className = 'audit-reviewer-bar is-active';
         bar.innerHTML = `
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <span style="font-size:0.82rem;font-weight:800;color:var(--success);">✍️ Revisando como: <u style="color:var(--text);">${escapeHtml(auditReviewerSession.nome)}</u></span>
-            <span class="badge badge-success">🔒 Revisor travado</span>
+            <span style="font-size:0.82rem;font-weight:800;color:var(--success);">✍️ Revisando como: <u style="color:var(--text);">${escapeHtml(revAuth.nome)}</u></span>
+            <span class="badge badge-success">🔒 Conta CH-12.2 travada</span>
+            <span class="badge badge-info">${escapeHtml(revAuth.email)}</span>
             <span class="badge ${nDrafts > 0 ? 'badge-warn' : 'badge-muted'}">${nDrafts} alteração(ões) pronta(s)</span>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -64,17 +124,16 @@
     }
 
     function iniciarSessaoRevisaoAuditoria() {
-      const inp = document.getElementById('secAuditReviewerInput');
-      const nome = String(inp?.value || '').trim();
-      if (nome.length < 2) {
-        mostrarToast('⚠️ Informe seu nome (mín. 2 caracteres) para iniciar a sessão de revisão.');
-        inp?.focus();
+      const revAuth = obterRevisorAutenticadoCH122();
+      if (!revAuth.autorizado) {
+        mostrarToast(`🔒 ${revAuth.motivo}`);
+        renderizarBarraRevisorAuditoria();
         return;
       }
-      try { localStorage.setItem(AUDIT_LAST_REVIEWER_KEY, nome); } catch (e) {}
-      auditReviewerSession = { ativo: true, nome, drafts: {} };
+      try { localStorage.removeItem(AUDIT_LAST_REVIEWER_KEY); } catch (e) {}
+      auditReviewerSession = { ativo: true, nome: revAuth.nome, email: revAuth.email, drafts: {} };
       renderizarAuditoriaIncorretos();
-      mostrarToast(`✍️ Sessão iniciada para ${nome}! A coluna Revisor está preenchida e travada em todas as linhas pendentes.`);
+      mostrarToast(`✍️ Sessão iniciada para ${revAuth.nome} (${revAuth.email})! A coluna Revisor está preenchida e travada com sua conta CH-12.2.`);
     }
 
     function registrarRascunhoAuditoria(itemId) {
@@ -523,10 +582,11 @@
         : '');
     }
 
-    function aplicarRevisaoEmMemoria(it, cls, jusIn, eviIn, revIn) {
+    function aplicarRevisaoEmMemoria(it, cls, jusIn, eviIn, revIn, revEmailIn = '') {
       let jus = String(jusIn || '').trim();
       let evi = String(eviIn || '').trim();
       const rev = String(revIn || '').trim() || auditReviewerSession.nome || 'CH-12.2';
+      const revEmail = String(revEmailIn || auditReviewerSession.email || (typeof smmAuthSession !== 'undefined' ? smmAuthSession?.email : '') || '').trim().toLowerCase();
       if (!cls) return { ok: false, erro: 'Selecione uma Classificação Revisada.' };
       if (it.modulo === 'METEOROMARINHA' && cls !== 'INCORRETO') {
         if (jus.length < 5 || evi.length < 3) {
@@ -540,6 +600,7 @@
       it.justificativa = jus;
       it.evidencia = evi;
       it.revisor = rev;
+      it.revisorEmail = revEmail;
       it.statusAtual = cls === 'INCORRETO' ? 'INCORRETO' : `REVISADO (${cls})`;
       it.revisadoEm = new Date().toISOString();
 
@@ -597,8 +658,13 @@
     }
 
     async function aplicarRevisaoAuditoriaIncorreto(id) {
+      const revAuth = obterRevisorAutenticadoCH122();
+      if (!revAuth.autorizado) {
+        mostrarToast(`🔒 ${revAuth.motivo}`);
+        return;
+      }
       if (!auditReviewerSession.ativo) {
-        mostrarToast('🔒 Informe seu nome e clique em "👤 Iniciar Revisão" primeiro.');
+        mostrarToast('🔒 Clique em "✍️ Iniciar Revisão Técnica" primeiro.');
         return;
       }
       const it = (sectionData.auditoriaIncorretos || []).find(x => x.id === id);
@@ -606,7 +672,7 @@
       const cls = (document.getElementById(`aud_cls_${id}`)?.value || '').trim().toUpperCase();
       const jus = (document.getElementById(`aud_jus_${id}`)?.value || '').trim();
       const evi = (document.getElementById(`aud_evi_${id}`)?.value || '').trim();
-      const res = aplicarRevisaoEmMemoria(it, cls, jus, evi, auditReviewerSession.nome);
+      const res = aplicarRevisaoEmMemoria(it, cls, jus, evi, revAuth.nome, revAuth.email);
       if (!res.ok) {
         mostrarToast(`⚠️ ${res.erro}`);
         return;
@@ -616,18 +682,23 @@
       renderizarAuditoriaIncorretos();
       renderizarHistoricoRodadasSecao();
       if (document.getElementById('secSubGraficos')?.classList.contains('active')) renderizarGraficosSgq();
-      mostrarToast(`✅ Revisão de ${auditReviewerSession.nome} aplicada (${cls})${res.runAtualizada ? ' e IAAMT/SGQ recalculados!' : '!'}`);
+      mostrarToast(`✅ Revisão de ${revAuth.nome} aplicada (${cls})${res.runAtualizada ? ' e IAAMT/SGQ recalculados!' : '!'}`);
     }
 
     async function aplicarLoteAuditoriaIncorretos(fecharApos = false) {
+      const revAuth = obterRevisorAutenticadoCH122();
+      if (!revAuth.autorizado) {
+        mostrarToast(`🔒 ${revAuth.motivo}`);
+        return;
+      }
       if (!auditReviewerSession.ativo) {
-        mostrarToast('🔒 Informe seu nome e clique em "👤 Iniciar Revisão" primeiro.');
+        mostrarToast('🔒 Clique em "✍️ Iniciar Revisão Técnica" primeiro.');
         return;
       }
       const entradas = Object.entries(auditReviewerSession.drafts || {}).filter(([, d]) => d && d.cls);
       if (!entradas.length) {
         garantirListaAuditoriaIncorretos();
-        if (fecharApos) auditReviewerSession = { ativo: false, nome: '', drafts: {} };
+        if (fecharApos) auditReviewerSession = { ativo: false, nome: '', email: '', drafts: {} };
         renderizarAuditoriaIncorretos();
         renderizarHistoricoRodadasSecao();
         if (document.getElementById('secSubGraficos')?.classList.contains('active')) renderizarGraficosSgq();
@@ -639,7 +710,7 @@
       entradas.forEach(([itemId, d]) => {
         const it = (sectionData.auditoriaIncorretos || []).find(x => x.id === itemId);
         if (!it) { delete auditReviewerSession.drafts[itemId]; return; }
-        const res = aplicarRevisaoEmMemoria(it, d.cls, d.jus, d.evi, auditReviewerSession.nome);
+        const res = aplicarRevisaoEmMemoria(it, d.cls, d.jus, d.evi, revAuth.nome, revAuth.email);
         if (res.ok) {
           aplicados++;
           delete auditReviewerSession.drafts[itemId];
@@ -649,12 +720,15 @@
       });
       if (aplicados > 0) {
         await salvarDadosSecaoNuvem();
+        if (typeof registrarAuditLogSMM === 'function') {
+          registrarAuditLogSMM('AUDITORIA_SGQ', 'APLICAR_LOTE', `${aplicados} item(ns)`, `Aplicou ${aplicados} revisão(ões) em lote por ${revAuth.nome} (${revAuth.email})`);
+        }
         renderizarHistoricoRodadasSecao();
         if (document.getElementById('secSubGraficos')?.classList.contains('active')) renderizarGraficosSgq();
       }
-      const nomeSalvo = auditReviewerSession.nome;
+      const nomeSalvo = revAuth.nome;
       if (fecharApos && erros.length === 0) {
-        auditReviewerSession = { ativo: false, nome: '', drafts: {} };
+        auditReviewerSession = { ativo: false, nome: '', email: '', drafts: {} };
       }
       renderizarAuditoriaIncorretos();
       if (erros.length) {
@@ -665,6 +739,15 @@
     }
 
     async function reverterRevisaoAuditoriaIncorreto(id) {
+      const revAuth = obterRevisorAutenticadoCH122();
+      if (!revAuth.autorizado) {
+        mostrarToast(`🔒 ${revAuth.motivo}`);
+        return;
+      }
+      if (!auditReviewerSession.ativo) {
+        mostrarToast('🔒 Clique em "✍️ Iniciar Revisão Técnica" primeiro.');
+        return;
+      }
       const it = (sectionData.auditoriaIncorretos || []).find(x => x.id === id);
       if (!it) return;
       it.statusAtual = 'INCORRETO';
@@ -672,6 +755,7 @@
       it.justificativa = '';
       it.evidencia = '';
       it.revisor = '';
+      it.revisorEmail = '';
       it.revisadoEm = '';
 
       const run = (sectionData.runs || []).find(r =>
@@ -707,10 +791,13 @@
       }
 
       await salvarDadosSecaoNuvem();
+      if (typeof registrarAuditLogSMM === 'function') {
+        registrarAuditLogSMM('AUDITORIA_SGQ', 'REVERTER_REVISAO', String(it.numAviso || it.data || id), `Reverteu revisão para INCORRETO original por ${revAuth.nome} (${revAuth.email})`);
+      }
       renderizarAuditoriaIncorretos();
       renderizarHistoricoRodadasSecao();
       if (document.getElementById('secSubGraficos')?.classList.contains('active')) renderizarGraficosSgq();
-      mostrarToast('↩️ Revisão revertida para INCORRETO original.');
+      mostrarToast(`↩️ Revisão revertida para INCORRETO original por ${revAuth.nome}.`);
     }
 
     function exportarRevisoesTecnicasXLS(modulo) {
@@ -6085,7 +6172,11 @@
 
     function carregarAdestLocal() {
       try {
-        const raw = localStorage.getItem(ADEST_CACHE_KEY);
+        // Blindagem v39.3: nunca persistir dados pessoais/efetivo da Seção em localStorage
+        localStorage.removeItem(ADEST_CACHE_KEY);
+        const sessAtiva = Boolean(typeof smmAuthSession !== 'undefined' && smmAuthSession?.isSupervisor)
+          || sessionStorage.getItem(SECTION_UNLOCKED_SESSION_KEY) === '1';
+        const raw = sessAtiva ? sessionStorage.getItem(ADEST_CACHE_KEY) : null;
         if (raw) {
           const p = JSON.parse(raw);
           if (p && typeof p === 'object') {
@@ -6120,7 +6211,12 @@
     }
 
     function salvarAdestLocal() {
-      try { localStorage.setItem(ADEST_CACHE_KEY, JSON.stringify(adestData)); } catch (e) {}
+      try { localStorage.removeItem(ADEST_CACHE_KEY); } catch (e) {}
+      if (typeof smmAuthSession !== 'undefined' && smmAuthSession?.isSupervisor && typeof sectionUnlocked !== 'undefined' && sectionUnlocked) {
+        try { sessionStorage.setItem(ADEST_CACHE_KEY, JSON.stringify(adestData)); } catch (e) {}
+      } else {
+        try { sessionStorage.removeItem(ADEST_CACHE_KEY); } catch (e) {}
+      }
       atualizarBadgesAdestramento();
     }
 
@@ -6132,9 +6228,15 @@
       const p1 = slugify(rank).slice(0, 10);
       const p2 = slugify(nomeGuerra).slice(0, 16);
       const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+      const bytes = new Uint8Array(16);
+      if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+        crypto.getRandomValues(bytes);
+      } else {
+        for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+      }
       let rand = '';
-      for (let i = 0; i < 4; i++) rand += chars[Math.floor(Math.random() * chars.length)];
-      return [p1, p2, rand].filter(Boolean).join('-').slice(0, 34);
+      for (let i = 0; i < bytes.length; i++) rand += chars[bytes[i] % chars.length];
+      return [p1, p2, rand].filter(Boolean).join('-').slice(0, 48);
     }
 
     function obterUrlPublicaPapeleta(token) {

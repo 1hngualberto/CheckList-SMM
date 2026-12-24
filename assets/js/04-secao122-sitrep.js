@@ -5783,16 +5783,39 @@ function baixarJson(){
       }
     }
 
-    function validarCodigoPortalPublico() {
+    async function validarCodigoPortalPublico() {
       const val = (document.getElementById('portalCodeInp')?.value || '').trim().toUpperCase();
       if (!val) { mostrarToast('⚠️ Digite o código da Seção CH-12.2.'); return; }
-      const h = sha256Hex(val);
-      if (h === portalPubConfig?.portalCodeHash) {
-        portalPubState.unlocked = true;
-        portalPubState.enteredCodeHash = h;
-        renderizarPortalGeralPublico();
-      } else {
-        mostrarToast('❌ Código incorreto. Peça o código atual ao Supervisor da Seção CH-12.2.');
+      const btn = document.getElementById('portalCodeSubmitBtn');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ Verificando no servidor...'; }
+      try {
+        // Blindagem v39.3: validação 100% server-side (hash nunca trafega no payload público)
+        const rpc = await chamarRpcSupabase('smm_verify_portal_code', { p_code: val });
+        if (rpc.ok) {
+          if (rpc.data === true) {
+            portalPubState.unlocked = true;
+            portalPubState.enteredCodeHash = sha256Hex(val);
+            renderizarPortalGeralPublico();
+            return;
+          }
+          mostrarToast('❌ Código incorreto. Peça o código atual ao Supervisor da Seção CH-12.2.');
+          return;
+        }
+        // Fallback retrocompatível apenas enquanto supabase_blindagem_v39_3.sql não for executado
+        if (portalPubConfig?.portalCodeHash) {
+          const h = sha256Hex(val);
+          if (h === portalPubConfig.portalCodeHash) {
+            portalPubState.unlocked = true;
+            portalPubState.enteredCodeHash = h;
+            renderizarPortalGeralPublico();
+            return;
+          }
+          mostrarToast('❌ Código incorreto. Peça o código atual ao Supervisor da Seção CH-12.2.');
+          return;
+        }
+        mostrarToast('⚠️ Não foi possível validar o código no servidor no momento. Tente novamente.');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '🔓 Entrar'; }
       }
     }
 
@@ -5884,7 +5907,7 @@ function baixarJson(){
           <strong style="font-size:1.02rem;color:#fff;">Digite o Código da Seção CH-12.2</strong>
           <span style="font-size:0.82rem;color:#94a3b8;">Informe o código curto de 4 dígitos divulgado pelo Supervisor da Seção.</span>
           <input id="portalCodeInp" class="adest-pub-input mono" style="max-width:210px;margin:0 auto;text-align:center;font-size:1.35rem;letter-spacing:0.22em;font-weight:900;" inputmode="numeric" maxlength="6" placeholder="••••" onkeydown="if(event.key==='Enter')validarCodigoPortalPublico()" />
-          <button type="button" class="adest-pub-btn" style="background:#10b981;color:#042f2e;max-width:240px;margin:0 auto;width:100%;" onclick="validarCodigoPortalPublico()">🔓 Entrar</button>
+          <button id="portalCodeSubmitBtn" type="button" class="adest-pub-btn" style="background:#10b981;color:#042f2e;max-width:240px;margin:0 auto;width:100%;" onclick="validarCodigoPortalPublico()">🔓 Entrar</button>
         </div></div>`;
         return;
       }

@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://unpkg.com https://esm.sh; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; img-src 'self' data: blob: https://a.espncdn.com https://api.qrserver.com https://*.nesdis.noaa.gov https://satelite.cptec.inpe.br https://*.supabase.co; font-src 'self' data:; media-src 'self' data: blob:; worker-src 'self' blob: https://cdn.jsdelivr.net; frame-src 'self' blob: data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.open-meteo.com https://marine-api.open-meteo.com https://viacep.com.br https://aviationweather.gov https://www.redemet.decea.mil.br https://metar.vatsim.net https://simcosta.furg.br https://alertas2.inmet.gov.br https://apiprevmet3.inmet.gov.br https://cdn.jsdelivr.net https://unpkg.com https://esm.sh https://a.espncdn.com; object-src 'none'; base-uri 'self';" />
   <title>Sistema de Gestão Operacional — SMM (CHM)</title>
   <meta name="theme-color" content="#071923" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -11,7 +12,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="assets/css/smm-styles.css?v=39.2" />
+  <link rel="stylesheet" href="assets/css/smm-styles.css?v=39.3" />
 </head>
 <body>
 
@@ -1858,8 +1859,8 @@
       </div>
       <div id="pinLockErr" style="font-size:0.76rem;color:var(--danger);min-height:18px;"></div>
       <button id="btnAuthLoginSubmit" class="btn btn-primary" style="padding:10px;font-weight:800;width:100%;" onclick="entrarComSupabaseAuth()">🔐 Entrar com Segurança</button>
-      <div style="border-top:1px solid var(--border);margin-top:6px;padding-top:8px;width:100%;display:flex;flex-direction:column;gap:5px;align-items:center;">
-        <button type="button" class="btn btn-xs btn-ghost" style="font-size:0.72rem;color:var(--text-muted);" onclick="entrarModoTransicaoSemRls()">⚙️ Ainda não criei os logins no Supabase (entrar em modo transição)</button>
+      <div style="border-top:1px solid var(--border);margin-top:6px;padding-top:8px;width:100%;font-size:0.71rem;color:var(--text-muted);text-align:center;">
+        🛡️ Blindagem RLS ativa — acesso restrito exclusivamente a contas cadastradas pela Seção CH-12.2.
       </div>
     </div>
   </div>
@@ -2564,6 +2565,17 @@
                 <p style="font-size:0.78rem;color:var(--text-muted);margin:0;line-height:1.5;">
                   O antigo PIN único da seção foi <b>aposentado</b>. Agora o acesso à Área Exclusiva é protegido individualmente por <b>e-mail + senha real</b> e regras de banco (RLS) exclusivas para contas <b>Supervisor</b>.
                 </p>
+                <div style="background:rgba(15,23,42,0.45);border:1px solid var(--border);border-radius:8px;padding:9px 10px;display:flex;flex-direction:column;gap:6px;">
+                  <label for="secIdleLockSelect" style="font-size:0.76rem;font-weight:800;color:var(--text);">⏱️ Auto-bloqueio por inatividade (Área Exclusiva &amp; Oficiais)</label>
+                  <select id="secIdleLockSelect" class="inline-input" style="font-size:0.80rem;font-weight:700;" onchange="salvarTempoAutoBloqueioSecao(this.value)">
+                    <option value="20">20 minutos</option>
+                    <option value="30">30 minutos</option>
+                    <option value="60" selected>60 minutos (Padrão)</option>
+                    <option value="120">120 minutos (2 horas)</option>
+                    <option value="0">Desativado (não bloquear automaticamente)</option>
+                  </select>
+                  <span style="font-size:0.71rem;color:var(--text-muted);line-height:1.35;">Se ficar sem atividade neste computador pelo tempo acima, a Área Exclusiva e a Senha dos Oficiais são bloqueadas automaticamente.</span>
+                </div>
                 <div style="display:flex;flex-direction:column;gap:7px;">
                   <button type="button" class="btn btn-sm btn-primary" style="justify-content:flex-start;" onclick="trocarSubAbaSecao('usuarios')">👥 Gerenciar Usuários, Perfis e Senhas</button>
                   <button type="button" class="btn btn-sm btn-info" style="justify-content:flex-start;" onclick="trocarSubPainelTarefas('audit')">📜 Abrir Trilha de Auditoria &amp; Storage</button>
@@ -3156,13 +3168,13 @@
   <!-- =========================================================================
        MOTOR JAVASCRIPT COMPLETO
        ========================================================================= -->
-  <script src="assets/js/00-assets-b64.js?v=39.2"></script>
-  <script src="assets/js/01-core-operacao.js?v=39.2"></script>
-  <script src="assets/js/02-sync-chat-secao.js?v=39.2"></script>
-  <script src="assets/js/03-auditoria-sgq-comando.js?v=39.2"></script>
-  <script src="assets/js/04-secao122-sitrep.js?v=39.2"></script>
-  <script src="assets/js/05-usuarios-nav.js?v=39.2"></script>
-  <script src="assets/js/06-pwa-storage-audit.js?v=39.2"></script>
-  <script src="assets/js/07-collab-merge.js?v=39.2"></script>
+  <script src="assets/js/00-assets-b64.js?v=39.3"></script>
+  <script src="assets/js/01-core-operacao.js?v=39.3"></script>
+  <script src="assets/js/02-sync-chat-secao.js?v=39.3"></script>
+  <script src="assets/js/03-auditoria-sgq-comando.js?v=39.3"></script>
+  <script src="assets/js/04-secao122-sitrep.js?v=39.3"></script>
+  <script src="assets/js/05-usuarios-nav.js?v=39.3"></script>
+  <script src="assets/js/06-pwa-storage-audit.js?v=39.3"></script>
+  <script src="assets/js/07-collab-merge.js?v=39.3"></script>
 </body>
 </html>
