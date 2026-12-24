@@ -449,6 +449,39 @@ function instalarHooksAuditLogSMM() {
 // -----------------------------------------------------------------------------
 // 4) PAINEL UNIFICADO: AUDIT LOG IMUTÁVEL & MIGRAÇÃO PARA SUPABASE STORAGE
 // -----------------------------------------------------------------------------
+function extrairTotalContentRangeSMM(headerVal) {
+  const m = String(headerVal || '').match(/\/(\d+)$/);
+  return m ? Number(m[1]) : null;
+}
+
+async function contarObjetosBucketPaginadoSMM(baseUrl) {
+  const prefixes = ['secao', 'comum', 'adest'];
+  let ready = false;
+  let total = 0;
+  for (let p = 0; p < prefixes.length; p++) {
+    const prefix = prefixes[p];
+    let offset = 0;
+    while (offset < 20000) {
+      const rSt = await fetch(`${baseUrl}/storage/v1/object/list/${SMM_STORAGE_BUCKET}`, {
+        method: 'POST',
+        headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ prefix, limit: 500, offset })
+      });
+      if (!rSt.ok) {
+        if (prefix === 'secao') return { ready: false, count: 0 };
+        break;
+      }
+      if (prefix === 'secao') ready = true;
+      const list = await rSt.json();
+      if (!Array.isArray(list) || !list.length) break;
+      total += list.filter(x => x && x.name && !x.name.endsWith('.emptyFolderPlaceholder')).length;
+      if (list.length < 500) break;
+      offset += 500;
+    }
+  }
+  return { ready, count: total };
+}
+
 function abrirPainelAuditLogStorage() {
   if (!document.getElementById('sectionWorkspaceBackdrop')?.classList.contains('open')) {
     abrirWorkspaceSecao();
@@ -485,34 +518,38 @@ async function carregarDiagnosticoAuditStorage(showToastFeedback = false) {
     smmAuditState.auditTableReady = false;
   }
 
-  // 2) Testar bucket privado smm-arquivos (listagem da pasta secao/)
+  // 2) Testar bucket privado smm-arquivos com listagem paginada (secao, comum, adest)
   try {
-    const rSt = await fetch(`${baseUrl}/storage/v1/object/list/${SMM_STORAGE_BUCKET}`, {
-      method: 'POST',
-      headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ prefix: 'secao', limit: 1000, offset: 0 })
-    });
-    if (rSt.ok) {
-      const list = await rSt.json();
-      smmAuditState.storageReady = true;
-      smmStorageBucketReady = true;
-      smmAuditState.storageFilesCount = Array.isArray(list) ? list.filter(x => x && x.name && !x.name.endsWith('.emptyFolderPlaceholder')).length : 0;
-    } else {
-      smmAuditState.storageReady = false;
-      smmStorageBucketReady = false;
-    }
+    const stInfo = await contarObjetosBucketPaginadoSMM(baseUrl);
+    smmAuditState.storageReady = stInfo.ready;
+    smmStorageBucketReady = stInfo.ready;
+    smmAuditState.storageFilesCount = stInfo.count;
   } catch (e) {
     smmAuditState.storageReady = false;
   }
 
-  // 3) Contar arquivos ainda no legado smm_shared_docs (sem baixar data_base64!)
+  // 3) Contar arquivos reais no legado smm_shared_docs via Content-Range (sem teto de 1000)
   try {
-    const rLeg = await fetch(`${baseUrl}/rest/v1/smm_shared_docs?select=doc_key`, { headers: hdrs });
+    const rLeg = await fetch(`${baseUrl}/rest/v1/smm_shared_docs?select=doc_key&limit=1`, {
+      headers: montarHeadersSupabase(cloudSyncCfg.anonKey, {
+        'Accept': 'application/json',
+        'Prefer': 'count=exact'
+      })
+    });
     if (rLeg.ok) {
-      const rowsLeg = await rLeg.json();
-      smmAuditState.legacyDocsCount = Array.isArray(rowsLeg) ? rowsLeg.length : 0;
+      const exactTotal = extrairTotalContentRangeSMM(rLeg.headers?.get?.('content-range'));
+      if (exactTotal !== null) {
+        smmAuditState.legacyDocsCount = exactTotal;
+      } else {
+        const rowsLeg = await rLeg.json();
+        smmAuditState.legacyDocsCount = Array.isArray(rowsLeg) ? rowsLeg.length : 0;
+      }
     }
   } catch (e) {}
+
+  smmAuditState.indexInfo = typeof estimarTamanhoIndiceSecaoMB === 'function'
+    ? estimarTamanhoIndiceSecaoMB()
+    : { bytes: 0, mb: 0, totalFiles: 0, deferredCount: 0, compactableCount: 0 };
 
   smmAuditState.loading = false;
   smmAuditState.loaded = true;
@@ -545,6 +582,79 @@ async function migrarAnexosLegadosParaStorageSMM() {
   );
 }
 
+async function otimizarIndiceMultiAnoSMM() {
+  if (typeof aplicarCompactacaoMultiAnoEmSectionDataSMM !== 'function') return;
+  const antes = typeof estimarTamanhoIndiceSecaoMB === 'function' ? estimarTamanhoIndiceSecaoMB() : null;
+  const res = aplicarCompactacaoMultiAnoEmSectionDataSMM(true);
+  if (!res.compactedCount) {
+    mostrarToast('ℹ️ Índice já otimizado ou há itens pendentes de cópia confirmada na nuvem.');
+    return;
+  }
+  if (typeof salvarDadosSecaoNuvem === 'function') {
+    const ok = await salvarDadosSecaoNuvem();
+    if (!ok) {
+      mostrarToast('⚠️ Compactação aplicada localmente, mas a gravação na nuvem falhou. Tente atualizar.');
+      return;
+    }
+  }
+  const depois = typeof estimarTamanhoIndiceSecaoMB === 'function' ? estimarTamanhoIndiceSecaoMB() : null;
+  smmAuditState.indexInfo = depois;
+  registrarAuditLogSMM('STORAGE', 'OTIMIZAR_INDICE_MULTIANO', `${res.compactedCount} arq.`, `Reduzido de ${antes ? antes.mb.toFixed(2) : '?'} MB para ${depois ? depois.mb.toFixed(2) : '?'} MB sem perda de arquivos`);
+  mostrarToast(`🗜️ ${res.compactedCount} registro(s) enxugado(s) sem perda (${(res.savedChars / 1024).toFixed(0)} KB economizados).`);
+  if (typeof renderizarArquivosSecao === 'function') renderizarArquivosSecao();
+  renderizarPainelAuditStorage();
+}
+
+function resolverPastaStorageParaDocSMM(roomId) {
+  const s = String(roomId || '');
+  if (s.includes('principal')) return 'comum';
+  if (s.includes('adest')) return 'adest';
+  return 'secao';
+}
+
+function vincularStoragePathEmEstadoLocalSMM(docKey, storagePath) {
+  let secMod = false;
+  let adestMod = false;
+  (sectionData?.files || []).forEach(f => {
+    if (f && f.docKey === docKey && f.storagePath !== storagePath) {
+      f.storagePath = storagePath;
+      secMod = true;
+    }
+  });
+  (adestData?.people || []).forEach(p => {
+    (p?.sectionProfile?.docs || []).forEach(d => {
+      if (d && d.docKey === docKey && d.storagePath !== storagePath) {
+        d.storagePath = storagePath;
+        adestMod = true;
+      }
+    });
+    (p?.secProfile?.attachments || []).forEach(a => {
+      if (a && a.docKey === docKey && a.storagePath !== storagePath) {
+        a.storagePath = storagePath;
+        adestMod = true;
+      }
+    });
+    (p?.secProfile?.absences || []).forEach(ab => {
+      if (ab && ab.docKey === docKey && ab.storagePath !== storagePath) {
+        ab.storagePath = storagePath;
+        adestMod = true;
+      }
+    });
+  });
+  (adestData?.orders || []).forEach(o => {
+    if (!o) return;
+    if (o.docKey === docKey && o.storagePath !== storagePath) {
+      o.storagePath = storagePath;
+      adestMod = true;
+    }
+    if (o.pdfDocKey === docKey && o.pdfStoragePath !== storagePath) {
+      o.pdfStoragePath = storagePath;
+      adestMod = true;
+    }
+  });
+  return { secMod, adestMod };
+}
+
 async function executarMigracaoStorageSMM() {
   smmAuditState.migrating = true;
   smmAuditState.migrateLog = '🔎 Listando anexos legados em smm_shared_docs...';
@@ -553,78 +663,123 @@ async function executarMigracaoStorageSMM() {
   const baseUrl = cloudSyncCfg.url.replace(/\/+$/, '');
   const hdrs = montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Accept': 'application/json' });
   let migrados = 0, falhas = 0, bytesLiberados = 0;
+  const maxPorExecucao = 2000;
+  const batchSize = 25;
+  const skipFailedKeys = new Set();
+  let abortReason = '';
 
   try {
-    const rList = await fetch(`${baseUrl}/rest/v1/smm_shared_docs?select=doc_key,room_id,file_name,mime_type&order=uploaded_at.desc&limit=500`, { headers: hdrs });
-    if (!rList.ok) throw new Error(`HTTP ${rList.status} ao listar smm_shared_docs`);
-    const list = await rList.json();
-    if (!Array.isArray(list) || !list.length) {
-      smmAuditState.migrateLog = '✅ Nenhum arquivo legado restante em smm_shared_docs — banco 100% enxuto!';
-      mostrarToast('✅ Banco já está 100% migrado para o Storage!');
+    while (migrados + falhas < maxPorExecucao && !abortReason) {
+      const fetchLimit = Math.min(250, batchSize + skipFailedKeys.size);
+      const rList = await fetch(`${baseUrl}/rest/v1/smm_shared_docs?select=doc_key,room_id,file_name,mime_type&order=uploaded_at.desc&limit=${fetchLimit}`, { headers: hdrs });
+      if (!rList.ok) throw new Error(`HTTP ${rList.status} ao listar smm_shared_docs`);
+      const rawList = await rList.json();
+      const list = (Array.isArray(rawList) ? rawList : []).filter(x => x && x.doc_key && !skipFailedKeys.has(x.doc_key)).slice(0, batchSize);
+      if (!list.length) {
+        if (migrados === 0 && falhas === 0) {
+          smmAuditState.migrateLog = '✅ Nenhum arquivo legado restante em smm_shared_docs — banco 100% enxuto!';
+          mostrarToast('✅ Banco já está 100% migrado para o Storage!');
+          return;
+        }
+        break;
+      }
+
+      const batchSuccess = [];
+      let secBatchMod = false;
+      let adBatchMod = false;
+
+      for (let i = 0; i < list.length; i++) {
+        const it = list[i];
+        const totalDone = migrados + falhas;
+        smmAuditState.migrateLog = `⏳ Lote Storage (${totalDone + i + 1}): ${it.file_name || it.doc_key} (${(bytesLiberados / 1048576).toFixed(1)} MB liberados)...`;
+        if (i % 5 === 0 || i === list.length - 1) renderizarPainelAuditStorage();
+
+        try {
+          const rOne = await fetch(`${baseUrl}/rest/v1/smm_shared_docs?doc_key=eq.${encodeURIComponent(it.doc_key)}&select=data_base64,mime_type,file_name`, { headers: hdrs });
+          if (!rOne.ok) { falhas++; skipFailedKeys.add(it.doc_key); continue; }
+          const rowsOne = await rOne.json();
+          const b64 = rowsOne?.[0]?.data_base64;
+          if (!b64) { falhas++; skipFailedKeys.add(it.doc_key); continue; }
+
+          const bin = atob(b64);
+          const bytes = new Uint8Array(bin.length);
+          for (let k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
+
+          const folder = resolverPastaStorageParaDocSMM(it.room_id);
+          const storagePath = sanitizarPathStorageSMM(folder, it.doc_key);
+          const rUp = await fetch(`${baseUrl}/storage/v1/object/${SMM_STORAGE_BUCKET}/${encodeStorageObjectPath(storagePath)}`, {
+            method: 'POST',
+            headers: {
+              'apikey': cloudSyncCfg.anonKey,
+              'Authorization': `Bearer ${smmAuthSession.access_token}`,
+              'Content-Type': it.mime_type || 'application/octet-stream',
+              'x-upsert': 'true'
+            },
+            body: bytes
+          });
+          if (rUp.status === 401 || rUp.status === 403) {
+            abortReason = 'Permissão RLS do Storage ainda pendente (HTTP ' + rUp.status + '). Execute o SQL da Fase 1 no Supabase antes de migrar. Nenhum arquivo foi apagado.';
+            smmAuditState.showSqlGuide = true;
+            break;
+          }
+          if (!rUp.ok) { falhas++; skipFailedKeys.add(it.doc_key); continue; }
+
+          const links = vincularStoragePathEmEstadoLocalSMM(it.doc_key, storagePath);
+          if (links.secMod) secBatchMod = true;
+          if (links.adestMod) adBatchMod = true;
+          batchSuccess.push({ docKey: it.doc_key, bytesLen: b64.length });
+        } catch (e) {
+          falhas++;
+          skipFailedKeys.add(it.doc_key);
+        }
+      }
+
+      if (abortReason) break;
+
+      if (batchSuccess.length > 0) {
+        // REGRA ANTI-PERDA: só remove Base64 legado após salvar e confirmar os ponteiros no índice da nuvem!
+        let okSec = true;
+        let okAd = true;
+        if (secBatchMod && typeof salvarDadosSecaoNuvem === 'function') {
+          okSec = Boolean(await salvarDadosSecaoNuvem());
+        }
+        if (adBatchMod && typeof salvarAdestNuvem === 'function') {
+          okAd = Boolean(await salvarAdestNuvem());
+        }
+        if (!okSec || !okAd) {
+          abortReason = 'Falha ao salvar ponteiros storagePath no índice na nuvem. Exclusão do Base64 abortada com segurança — 0 arquivos apagados.';
+          break;
+        }
+
+        for (let j = 0; j < batchSuccess.length; j++) {
+          const s = batchSuccess[j];
+          try {
+            const rDel = await fetch(`${baseUrl}/rest/v1/smm_shared_docs?doc_key=eq.${encodeURIComponent(s.docKey)}`, {
+              method: 'DELETE',
+              headers: montarHeadersSupabase(cloudSyncCfg.anonKey)
+            });
+            if (rDel.ok) {
+              migrados++;
+              bytesLiberados += s.bytesLen;
+            } else {
+              falhas++;
+              skipFailedKeys.add(s.docKey);
+            }
+          } catch (eDel) {
+            falhas++;
+            skipFailedKeys.add(s.docKey);
+          }
+        }
+      }
+
+      if (typeof smmYieldMainThread === 'function') await smmYieldMainThread();
+    }
+
+    if (abortReason) {
+      smmAuditState.migrateLog = `⚠️ ${abortReason} (${migrados} migrados antes da pausa).`;
+      mostrarToast(`⚠️ ${abortReason}`);
       return;
     }
-
-    let secMod = false;
-    let adestMod = false;
-    for (let i = 0; i < list.length; i++) {
-      const it = list[i];
-      smmAuditState.migrateLog = `⏳ Migrando ${i + 1}/${list.length}: ${it.file_name || it.doc_key} (${(bytesLiberados / 1048576).toFixed(1)} MB liberados)...`;
-      if (i % 3 === 0 || i === list.length - 1) renderizarPainelAuditStorage();
-
-      try {
-        const rOne = await fetch(`${baseUrl}/rest/v1/smm_shared_docs?doc_key=eq.${encodeURIComponent(it.doc_key)}&select=data_base64,mime_type,file_name`, { headers: hdrs });
-        if (!rOne.ok) { falhas++; continue; }
-        const rowsOne = await rOne.json();
-        const b64 = rowsOne?.[0]?.data_base64;
-        if (!b64) { falhas++; continue; }
-
-        const bin = atob(b64);
-        const bytes = new Uint8Array(bin.length);
-        for (let k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
-
-        const folder = String(it.room_id || '').includes('principal') ? 'comum' : 'secao';
-        const storagePath = sanitizarPathStorageSMM(folder, it.doc_key);
-        const rUp = await fetch(`${baseUrl}/storage/v1/object/${SMM_STORAGE_BUCKET}/${encodeStorageObjectPath(storagePath)}`, {
-          method: 'POST',
-          headers: {
-            'apikey': cloudSyncCfg.anonKey,
-            'Authorization': `Bearer ${smmAuthSession.access_token}`,
-            'Content-Type': it.mime_type || 'application/octet-stream',
-            'x-upsert': 'true'
-          },
-          body: bytes
-        });
-        if (!rUp.ok) { falhas++; continue; }
-
-        // Vincula storagePath nos registros locais da Seção / Efetivo
-        (sectionData?.files || []).forEach(f => {
-          if (f.docKey === it.doc_key) { f.storagePath = storagePath; secMod = true; }
-        });
-        (adestData?.people || []).forEach(p => {
-          (p.sectionProfile?.docs || []).forEach(d => {
-            if (d.docKey === it.doc_key) { d.storagePath = storagePath; adestMod = true; }
-          });
-        });
-        (adestData?.orders || []).forEach(o => {
-          if (o.docKey === it.doc_key) { o.storagePath = storagePath; adestMod = true; }
-        });
-
-        // Remove Base64 pesado somente após confirmar HTTP 200 no Storage
-        const rDel = await fetch(`${baseUrl}/rest/v1/smm_shared_docs?doc_key=eq.${encodeURIComponent(it.doc_key)}`, {
-          method: 'DELETE',
-          headers: montarHeadersSupabase(cloudSyncCfg.anonKey)
-        });
-        if (rDel.ok) {
-          migrados++;
-          bytesLiberados += b64.length;
-        }
-      } catch (e) {
-        falhas++;
-      }
-    }
-
-    if (secMod && typeof salvarDadosSecaoNuvem === 'function') await salvarDadosSecaoNuvem();
-    if (adestMod && typeof salvarAdestNuvem === 'function') await salvarAdestNuvem();
     registrarAuditLogSMM('STORAGE', 'MIGRACAO_LEGADO', SMM_STORAGE_BUCKET, `Migrados ${migrados} arquivo(s) (${(bytesLiberados / 1048576).toFixed(1)} MB liberados do Postgres)`);
     smmAuditState.migrateLog = `✅ Migração concluída! ${migrados} arquivo(s) movidos para o Storage (${(bytesLiberados / 1048576).toFixed(1)} MB liberados do Postgres)${falhas ? ` • ${falhas} falha(s)` : ''}.`;
     mostrarToast(smmAuditState.migrateLog);
@@ -736,12 +891,19 @@ function renderizarPainelAuditStorage() {
         <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:0.76rem;">
           <span class="badge badge-info">☁️ No Storage: <b>${smmAuditState.storageFilesCount}</b></span>
           <span class="badge ${(smmAuditState.legacyDocsCount || 0) > 0 ? 'badge-warn' : 'badge-success'}">🗄️ Legado Base64 (DB): <b>${smmAuditState.legacyDocsCount ?? '—'}</b></span>
+          ${(() => {
+            const idxInfo = smmAuditState.indexInfo || (typeof estimarTamanhoIndiceSecaoMB === 'function' ? estimarTamanhoIndiceSecaoMB() : null);
+            if (!idxInfo) return '';
+            const cls = idxInfo.mb > 4.5 ? 'badge-warn' : 'badge-info';
+            return `<span class="badge ${cls}">📦 Índice: <b>${idxInfo.mb.toFixed(2)} MB</b> • ${idxInfo.totalFiles} arq. (${idxInfo.deferredCount} leves)</span>`;
+          })()}
         </div>
         <div style="font-size:0.73rem;color:var(--text-muted);line-height:1.4;">
-          Novos anexos já vão automaticamente para o bucket privado <code>smm-arquivos</code>. Use o botão abaixo para mover os arquivos antigos do banco para o Storage com segurança.
+          Novos anexos já vão automaticamente para o bucket privado <code>smm-arquivos</code> quando o SQL da Fase 1 está ativo. A migração salva os ponteiros na nuvem antes de apagar qualquer Base64 legado.
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button type="button" class="btn btn-xs btn-success" style="font-weight:800;" ${smmAuditState.migrating || !smmAuditState.storageReady ? 'disabled' : ''} onclick="migrarAnexosLegadosParaStorageSMM()">${smmAuditState.migrating ? '⏳ Migrando...' : '📦 Migrar Anexos Antigos p/ Storage'}</button>
+          <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" ${smmAuditState.migrating ? 'disabled' : ''} onclick="otimizarIndiceMultiAnoSMM()">🗜️ Otimizar Índice Multi-Ano</button>
           <button type="button" class="btn btn-xs btn-info" onclick="carregarDiagnosticoAuditStorage(true)">🔄 Atualizar</button>
           <button type="button" class="btn btn-xs" onclick="smmAuditState.showSqlGuide=!smmAuditState.showSqlGuide;renderizarPainelAuditStorage()">📄 Ver SQL</button>
         </div>

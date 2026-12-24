@@ -1627,20 +1627,128 @@
       return sectionData;
     }
 
+    const smmHydratedTextCache = new Map();
+
+    function ehArquivoCicloVigenteSMM(f, refNow = new Date()) {
+      if (!f || !f.refDate) return true;
+      const anoAtual = refNow.getFullYear();
+      const anoArq = Number(String(f.refDate).slice(0, 4)) || 0;
+      if (!anoArq) return true;
+      return anoArq >= anoAtual;
+    }
+
+    function aplicarCompactacaoMultiAnoEmSectionDataSMM(forceAggressive = false) {
+      if (!Array.isArray(sectionData?.files) || !sectionData.files.length) {
+        return { compactedCount: 0, savedChars: 0 };
+      }
+      const files = sectionData.files;
+      const keepRecentSet = new Set();
+      if (forceAggressive) {
+        const vigentes = files.filter(f => f && ehArquivoCicloVigenteSMM(f));
+        vigentes.slice(-120).forEach(f => { if (f.id) keepRecentSet.add(f.id); });
+      }
+      let compactedCount = 0;
+      let savedChars = 0;
+      files.forEach(f => {
+        if (!f) return;
+        const temCopiaNuvem = Boolean(f.cloudSaved && (f.storagePath || f.docKey));
+        if (!temCopiaNuvem) return;
+        const isVigente = ehArquivoCicloVigenteSMM(f);
+        const deveCompactar = !isVigente || (forceAggressive && !keepRecentSet.has(f.id));
+        if (!deveCompactar) return;
+        const txt = String(f.text || '');
+        const maxKeep = forceAggressive ? 0 : 180;
+        if (!f.textDeferred && txt.length > maxKeep) {
+          if (f.id && !smmHydratedTextCache.has(f.id)) {
+            if (smmHydratedTextCache.size > 400) {
+              const firstKey = smmHydratedTextCache.keys().next().value;
+              if (firstKey) smmHydratedTextCache.delete(firstKey);
+            }
+            smmHydratedTextCache.set(f.id, txt);
+          }
+          const resumo = maxKeep > 0 ? sanitizarTextoJsonb(txt, maxKeep) : '';
+          savedChars += Math.max(0, txt.length - resumo.length);
+          f.text = resumo;
+          f.textDeferred = true;
+          compactedCount++;
+        } else if (f.textDeferred && forceAggressive && txt.length > 0) {
+          savedChars += txt.length;
+          f.text = '';
+          compactedCount++;
+        }
+      });
+      return { compactedCount, savedChars };
+    }
+
+    async function garantirTextoCompletoArquivoSecaoSMM(f) {
+      if (!f) return '';
+      if (f.id && smmHydratedTextCache.has(f.id)) {
+        return smmHydratedTextCache.get(f.id) || '';
+      }
+      if (!f.textDeferred && f.text) {
+        return String(f.text);
+      }
+      if (typeof baixarArquivoStorageOuLegadoSMM === 'function' && (f.docKey || f.storagePath)) {
+        try {
+          const downloaded = await baixarArquivoStorageOuLegadoSMM(f.docKey || '', f.storagePath || '');
+          if (downloaded && downloaded.bytes) {
+            let txt = '';
+            const mime = downloaded.mimeType || (/\.pdf$/i.test(f.fileName || f.originalName || '') ? 'application/pdf' : 'text/plain');
+            if (typeof extrairTextoDeArquivoAnexado === 'function' && typeof File !== 'undefined') {
+              const fakeFile = new File([downloaded.bytes], f.fileName || f.originalName || 'arquivo', { type: mime });
+              txt = await extrairTextoDeArquivoAnexado(fakeFile);
+            } else if (typeof TextDecoder !== 'undefined') {
+              txt = new TextDecoder('utf-8', { fatal: false }).decode(downloaded.bytes);
+            }
+            txt = sanitizarTextoJsonb(txt || '', 16000);
+            if (txt && f.id) {
+              if (smmHydratedTextCache.size > 400) {
+                const firstKey = smmHydratedTextCache.keys().next().value;
+                if (firstKey) smmHydratedTextCache.delete(firstKey);
+              }
+              smmHydratedTextCache.set(f.id, txt);
+            }
+            return txt || String(f.text || '');
+          }
+        } catch (errHyd) {
+          console.warn('[SMM Hydrate] Erro ao hidratar arquivo sob demanda:', f.fileName || f.id, errHyd);
+        }
+      }
+      return String(f.text || '');
+    }
+
+    function estimarTamanhoIndiceSecaoMB() {
+      try {
+        const json = JSON.stringify(sectionData || {});
+        const mb = json.length / (1024 * 1024);
+        const files = Array.isArray(sectionData?.files) ? sectionData.files : [];
+        const deferredCount = files.filter(f => f && f.textDeferred).length;
+        const compactableCount = files.filter(f => f && !f.textDeferred && f.cloudSaved && (f.storagePath || f.docKey) && (f.text || '').length > 180).length;
+        return { bytes: json.length, mb, totalFiles: files.length, deferredCount, compactableCount };
+      } catch (e) {
+        return { bytes: 0, mb: 0, totalFiles: 0, deferredCount: 0, compactableCount: 0 };
+      }
+    }
+
     async function salvarDadosSecaoNuvem() {
       sectionData.updatedAt = new Date().toISOString();
       if (Array.isArray(sectionData.files)) {
         sectionData.files.forEach(f => {
           if (!f) return;
-          f.text = sanitizarTextoJsonb(f.text || '', f.category === 'carta_sinotica' ? 600 : 16000);
+          if (!f.textDeferred) {
+            f.text = sanitizarTextoJsonb(f.text || '', f.category === 'carta_sinotica' ? 600 : 16000);
+          } else {
+            f.text = sanitizarTextoJsonb(f.text || '', 180);
+          }
           f.fileName = sanitizarTextoJsonb(f.fileName || '', 260);
           f.originalName = sanitizarTextoJsonb(f.originalName || '', 260);
         });
+        aplicarCompactacaoMultiAnoEmSectionDataSMM(false);
       }
       salvarDadosSecaoLocal();
       if (!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey) return false;
       try {
-        const bodyStr = JSON.stringify({
+        let bodyStr = JSON.stringify({
           room_id: SECTION_ROOM_ID,
           state_json: sectionData,
           cnpa_json: {},
@@ -1648,6 +1756,18 @@
           updated_by: `${SYNC_CLIENT_ID}|${cloudSyncCfg.terminal}`,
           updated_at: sectionData.updatedAt
         }).replace(/\\u0000/g, '');
+        if (bodyStr.length > 5.8 * 1024 * 1024) {
+          aplicarCompactacaoMultiAnoEmSectionDataSMM(true);
+          salvarDadosSecaoLocal();
+          bodyStr = JSON.stringify({
+            room_id: SECTION_ROOM_ID,
+            state_json: sectionData,
+            cnpa_json: {},
+            history_json: {},
+            updated_by: `${SYNC_CLIENT_ID}|${cloudSyncCfg.terminal}`,
+            updated_at: sectionData.updatedAt
+          }).replace(/\\u0000/g, '');
+        }
         const r = await fetch(`${cloudSyncCfg.url}/rest/v1/smm_sync_rooms?on_conflict=room_id`, {
           method: 'POST',
           headers: montarHeadersSupabase(cloudSyncCfg.anonKey, {
@@ -2524,13 +2644,14 @@
         for (let idxItem = 0; idxItem < items.length; idxItem++) {
           const it = items[idxItem];
           const { file, texto, info } = it;
-          if (typeof atualizarHudProgressoSMM === 'function') {
-            atualizarHudProgressoSMM('upload_nuvem', {
-              current: idxItem + 1,
-              total: items.length,
-              step: info.sourceSubfolder ? `${info.sourceSubfolder}/${info.fileName}` : info.fileName
-            });
-          }
+          try {
+            if (typeof atualizarHudProgressoSMM === 'function') {
+              atualizarHudProgressoSMM('upload_nuvem', {
+                current: idxItem + 1,
+                total: items.length,
+                step: info.sourceSubfolder ? `${info.sourceSubfolder}/${info.fileName}` : info.fileName
+              });
+            }
           const ts = Date.now() + Math.floor(Math.random() * 999);
           const slug = info.fileName.replace(/[^\w.\-]/g, '_').slice(0, 60);
           const docKey = `sec-${info.category}-${info.refDate}-${slug}-${ts}`;
@@ -2614,11 +2735,25 @@
           } else {
             sectionData.files.unshift(novoObj);
           }
-          resumoNomes.push(info.fileName);
-          const anoP = String(info.refDate || '').slice(0, 4);
-          const mesP = String(info.refDate || '').slice(5, 7);
-          if (anoP && mesP) pastasDestinoSet.add(`${anoP}/${PASTAS_MESES_OFICIAIS[mesP] || mesP}`);
-          okCount++;
+            resumoNomes.push(info.fileName);
+            const anoP = String(info.refDate || '').slice(0, 4);
+            const mesP = String(info.refDate || '').slice(5, 7);
+            if (anoP && mesP) pastasDestinoSet.add(`${anoP}/${PASTAS_MESES_OFICIAIS[mesP] || mesP}`);
+            okCount++;
+            if (okCount > 0 && okCount % 10 === 0) {
+              if (typeof atualizarHudProgressoSMM === 'function') {
+                atualizarHudProgressoSMM('upload_nuvem', {
+                  current: idxItem + 1,
+                  total: items.length,
+                  step: `Checkpoint na nuvem (${okCount}/${items.length})...`
+                });
+              }
+              await salvarDadosSecaoNuvem();
+              if (typeof smmYieldMainThread === 'function') await smmYieldMainThread();
+            }
+          } catch (errItem) {
+            console.warn('[SMM Upload] Falha no arquivo:', info?.fileName, errItem);
+          }
         }
 
         await salvarDadosSecaoNuvem();
@@ -2964,7 +3099,7 @@
       const unified = [];
       files.forEach(f => {
         const mt = getMetaTriDt(f.refDate);
-        unified.push({ kind: 'FILE', refDate: f.refDate || '', category: f.category, fileName: f.fileName, originalName: f.originalName, numAviso: f.numAviso || '', targetFolder: f.targetFolder || '', sourceSubfolder: f.sourceSubfolder || '', detectedMeta: f.detectedMeta || '', size: f.size || 0, uploadedBy: f.uploadedBy || 'Serviço', id: f.id, tri: mt.tri, ciclo: mt.ciclo, anoCal: mt.anoCal, mesNum: mt.mesNum });
+        unified.push({ kind: 'FILE', refDate: f.refDate || '', category: f.category, fileName: f.fileName, originalName: f.originalName, numAviso: f.numAviso || '', targetFolder: f.targetFolder || '', sourceSubfolder: f.sourceSubfolder || '', detectedMeta: f.detectedMeta || '', size: f.size || 0, uploadedBy: f.uploadedBy || 'Serviço', id: f.id, textDeferred: Boolean(f.textDeferred), tri: mt.tri, ciclo: mt.ciclo, anoCal: mt.anoCal, mesNum: mt.mesNum });
       });
       driveRuns.forEach(r => {
         const per = String(r.periodo || '');
@@ -3098,6 +3233,13 @@
         return;
       }
 
+      const pagState = globalThis.__secFilesPag || (globalThis.__secFilesPag = { limit: 200, sig: '' });
+      const sigFiltro = `${secFilesSelectedYear}|${fTri}|${fMes}|${fCat}|${q}|${secAvisosSortDir}`;
+      if (pagState.sig !== sigFiltro) {
+        pagState.sig = sigFiltro;
+        pagState.limit = 200;
+      }
+
       const grupos = {};
       filtered.forEach(u => {
         const key = `${u.anoCal}|${u.mesNum}`;
@@ -3110,7 +3252,12 @@
         return Number(mb) - Number(ma);
       });
 
-      tb.innerHTML = sortedKeys.map(k => {
+      let remainingRows = pagState.limit;
+      let renderedCount = 0;
+      const chunksHtml = [];
+      for (let ki = 0; ki < sortedKeys.length; ki++) {
+        if (remainingRows <= 0) break;
+        const k = sortedKeys[ki];
         const g = grupos[k];
         // Ordenação numérica real para Avisos + cronológica para Meteoromarinha/Cartas/SHIP
         const mult = secAvisosSortDir === 'asc' ? 1 : -1;
@@ -3128,9 +3275,15 @@
           if (da !== db) return da.localeCompare(db) * mult;
           return String(a.fileName || '').localeCompare(String(b.fileName || ''), 'pt-BR', { numeric: true }) * mult;
         });
+        const sliceItems = g.items.slice(0, remainingRows);
+        remainingRows -= sliceItems.length;
+        renderedCount += sliceItems.length;
         const pastaMesLbl = PASTAS_MESES_OFICIAIS[g.mesNum] || g.mesNum;
-        const headerRow = `<tr class="files-tri-group-row"><td colspan="6">📁 PASTA ${escapeHtml(g.anoCal)} / ${escapeHtml(pastaMesLbl)} &nbsp;•&nbsp; ${escapeHtml(g.tri)} (Ciclo SGQ ${escapeHtml(g.ciclo)}) — ${g.items.length} documento(s)</td></tr>`;
-        const rowsHtml = g.items.map(u => {
+        const countLbl = sliceItems.length < g.items.length
+          ? `${sliceItems.length} de ${g.items.length} documento(s)`
+          : `${g.items.length} documento(s)`;
+        const headerRow = `<tr class="files-tri-group-row"><td colspan="6">📁 PASTA ${escapeHtml(g.anoCal)} / ${escapeHtml(pastaMesLbl)} &nbsp;•&nbsp; ${escapeHtml(g.tri)} (Ciclo SGQ ${escapeHtml(g.ciclo)}) — ${countLbl}</td></tr>`;
+        const rowsHtml = sliceItems.map(u => {
           if (u.kind === 'HIST_RUN' || u.kind === 'DRIVE_RUN') {
             return `<tr style="background:rgba(16,185,129,0.06);">
               <td class="mono">${escapeHtml(u.mesNum)}/${escapeHtml(u.anoCal)}</td>
@@ -3147,9 +3300,10 @@
             </tr>`;
           }
           const renomeado = u.originalName && u.originalName !== u.fileName;
+          const badgeLeve = u.textDeferred ? ` <span class="badge badge-info" style="font-size:0.62rem;" title="Texto integral compactado do índice; carregado da nuvem ao abrir/comparar">🗜️ Leve</span>` : '';
           return `<tr>
             <td class="mono">${escapeHtml(formatDateBR(u.refDate || ''))}</td>
-            <td><span class="badge badge-info">${escapeHtml(formatarCategoriaAnexo(u.category))}</span></td>
+            <td><span class="badge badge-info">${escapeHtml(formatarCategoriaAnexo(u.category))}</span>${badgeLeve}</td>
             <td>
               <strong style="color:var(--accent);">${escapeHtml(u.fileName)}</strong>
               <div style="font-size:0.69rem;color:var(--text-muted);">📁 <code>${escapeHtml(u.targetFolder || '')}</code>${u.sourceSubfolder ? ` • 🗂️ Origem: <code>${escapeHtml(u.sourceSubfolder)}</code>` : ''}${u.detectedMeta ? ` • ${escapeHtml(u.detectedMeta)}` : ''}${renomeado ? ` • <i>← original: ${escapeHtml(u.originalName)}</i>` : ''}</div>
@@ -3163,16 +3317,43 @@
             </td>
           </tr>`;
         }).join('');
-        return headerRow + rowsHtml;
-      }).join('');
+        chunksHtml.push(headerRow + rowsHtml);
+      }
+      if (filtered.length > renderedCount) {
+        chunksHtml.push(`<tr><td colspan="6" style="text-align:center;padding:14px;background:rgba(14,165,233,0.06);">
+          <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:8px;">Exibindo <strong>${renderedCount}</strong> de <strong>${filtered.length}</strong> registro(s) nesta visão (paginação automática para fluidez do navegador).</div>
+          <button type="button" class="btn btn-xs btn-primary" onclick="carregarMaisArquivosSecaoSMM()">📄 Carregar mais 200</button>
+          <button type="button" class="btn btn-xs" style="margin-left:6px;" onclick="mostrarTodosArquivosSecaoSMM(${filtered.length})">📚 Mostrar todos (${filtered.length})</button>
+        </td></tr>`);
+      }
+      tb.innerHTML = chunksHtml.join('');
     }
 
-    function visualizarTextoAnexoSecao(id) {
+    function carregarMaisArquivosSecaoSMM() {
+      const pagState = globalThis.__secFilesPag || (globalThis.__secFilesPag = { limit: 200, sig: '' });
+      pagState.limit += 200;
+      renderizarArquivosSecao();
+    }
+
+    function mostrarTodosArquivosSecaoSMM(total) {
+      const pagState = globalThis.__secFilesPag || (globalThis.__secFilesPag = { limit: 200, sig: '' });
+      pagState.limit = Math.max(200, Number(total) || 50000);
+      renderizarArquivosSecao();
+    }
+
+    async function visualizarTextoAnexoSecao(id) {
       const f = (sectionData.files || []).find(x => x.id === id);
       if (!f) return;
       document.getElementById('secFilePreviewTitle').textContent = `👁️ ${f.fileName} (${formatarCategoriaAnexo(f.category)} • ${formatDateBR(f.refDate)})`;
-      document.getElementById('secFilePreviewText').textContent = f.text || '(Sem texto extraído)';
+      const prevEl = document.getElementById('secFilePreviewText');
       document.getElementById('secFilePreviewBox').style.display = 'block';
+      if (f.textDeferred || !f.text) {
+        prevEl.textContent = '⏳ Carregando texto completo do arquivo na nuvem...';
+        const txt = await garantirTextoCompletoArquivoSecaoSMM(f);
+        prevEl.textContent = txt || '(Sem texto extraído)';
+      } else {
+        prevEl.textContent = f.text || '(Sem texto extraído)';
+      }
     }
 
     async function baixarAnexoSecaoNuvem(id) {
@@ -3657,6 +3838,29 @@
       if (el) el.textContent = `${mets.length} boletim(ns) • ${ships.length} SHIP`;
     }
 
+    async function hidratarListaArquivosParaLeituraSMM(lista, progEl, label) {
+      const out = [];
+      const arr = Array.isArray(lista) ? lista : [];
+      const deferCount = arr.filter(f => f && (f.textDeferred || !f.text)).length;
+      let hydrated = 0;
+      for (let i = 0; i < arr.length; i++) {
+        const f = arr[i];
+        if (!f) continue;
+        if (!f.textDeferred && f.text) {
+          out.push(f);
+          continue;
+        }
+        hydrated++;
+        if (progEl && (hydrated === 1 || hydrated % 5 === 0 || hydrated === deferCount)) {
+          progEl.textContent = `⏳ Hidratando ${label} da nuvem (${hydrated}/${deferCount})...`;
+        }
+        const fullTxt = await garantirTextoCompletoArquivoSecaoSMM(f);
+        out.push({ ...f, text: fullTxt || f.text || '' });
+        if (hydrated % 10 === 0 && typeof smmYieldMainThread === 'function') await smmYieldMainThread();
+      }
+      return out;
+    }
+
     async function executarComparacaoAvisosWeb(silencioso = false) {
       if (autoCompRunning.avisos) return;
       const per = document.getElementById('secAvisosPeriod')?.value || '';
@@ -3676,8 +3880,10 @@
         prog.textContent = `⏳ Decodificando ${avisosFiles.length} aviso(s) e ${shipFiles.length} arquivo(s) SHIP...`;
       }
       try {
-        const shipObs = decodificarMensagensShip(shipFiles.map(s => s.text));
-        const linhas = avisosFiles.flatMap(parsearAvisoWeb);
+        const shipHidratados = await hidratarListaArquivosParaLeituraSMM(shipFiles, prog, 'SHIP');
+        const avisosHidratados = await hidratarListaArquivosParaLeituraSMM(avisosFiles, prog, 'Avisos');
+        const shipObs = decodificarMensagensShip(shipHidratados.map(s => s.text));
+        const linhas = avisosHidratados.flatMap(parsearAvisoWeb);
         if (!silencioso && typeof iniciarHudProgressoSMM === 'function') {
           iniciarHudProgressoSMM('comp_avisos', {
             title: '⚠️ Comparando Avisos de Mau Tempo',
@@ -3890,8 +4096,10 @@
         prog.textContent = `⏳ Processando ${metFiles.length} boletim(ns) e ${shipFiles.length} arquivo(s) SHIP...`;
       }
       try {
-        const shipObs = decodificarMensagensShip(shipFiles.map(s => s.text));
-        const linhas = metFiles.flatMap(parsearBoletimMeteoroWeb);
+        const shipHidratados = await hidratarListaArquivosParaLeituraSMM(shipFiles, prog, 'SHIP');
+        const metHidratados = await hidratarListaArquivosParaLeituraSMM(metFiles, prog, 'Meteoromarinha');
+        const shipObs = decodificarMensagensShip(shipHidratados.map(s => s.text));
+        const linhas = metHidratados.flatMap(parsearBoletimMeteoroWeb);
         if (!silencioso && typeof iniciarHudProgressoSMM === 'function') {
           iniciarHudProgressoSMM('comp_meteoro', {
             title: '🌊 Comparando Meteoromarinha',
