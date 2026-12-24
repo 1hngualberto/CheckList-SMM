@@ -1,0 +1,40 @@
+{
+  "name": "Sistema de Gestão Operacional — CH12.2 / SMM",
+  "short_name": "SMM CH-12.2",
+  "description": "Sistema de Gestão Operacional do Serviço Meteorológico Marinho (CHM / Seção CH-12.2).",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#071923",
+  "theme_color": "#071923",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "SITREP Diário (09:30)",
+      "short_name": "SITREP",
+      "url": "./index.html?sitrep=1",
+      "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Portal Geral CH-12.2",
+      "short_name": "Portal CH-12.2",
+      "url": "./index.html?cadastro=1",
+      "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

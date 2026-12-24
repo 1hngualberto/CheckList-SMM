@@ -1,8 +1,17 @@
 # Bloqueia TUDO por padrão para impedir vazamento de documentos internos (.odt, .pdf, .xls, etc.)
 *
 
-# Permite apenas os arquivos públicos do painel web
+# Permite apenas os arquivos públicos do painel web (v39 modular + PWA)
 !.gitignore
 !.nojekyll
 !README.md
 !index.html
+!manifest.webmanifest
+!sw.js
+!assets/
+!assets/css/
+!assets/css/*.css
+!assets/js/
+!assets/js/*.js
+!assets/icons/
+!assets/icons/*.png

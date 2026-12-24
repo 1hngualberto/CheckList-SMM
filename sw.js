@@ -1,0 +1,86 @@
+// Service Worker — Sistema de Gestão Operacional SMM (CH-12.2 / CHM)
+// Estratégia segura: Network-First para HTML/CSS/JS (sempre busca atualizações quando online)
+// e fallback automático do cache se a internet oscilar; NUNCA intercepta APIs externas nem Supabase.
+const SMM_SW_CACHE = 'smm-ch122-shell-v39.0';
+const SMM_SHELL_ASSETS = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './assets/icons/icon-192.png',
+  './assets/icons/icon-512.png',
+  './assets/icons/apple-touch-icon.png',
+  './assets/css/smm-styles.css?v=39.0',
+  './assets/js/00-assets-b64.js?v=39.0',
+  './assets/js/01-core-operacao.js?v=39.0',
+  './assets/js/02-sync-chat-secao.js?v=39.0',
+  './assets/js/03-auditoria-sgq-comando.js?v=39.0',
+  './assets/js/04-secao122-sitrep.js?v=39.0',
+  './assets/js/05-usuarios-nav.js?v=39.0',
+  './assets/js/06-pwa-storage-audit.js?v=39.0'
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(SMM_SW_CACHE)
+      .then((cache) => cache.addAll(SMM_SHELL_ASSETS).catch(() => {}))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== SMM_SW_CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+
+  // Nunca intercepta origens externas (Supabase, Open-Meteo, ViaCEP, CDNs, ESPN, METAR, etc.)
+  if (url.origin !== self.location.origin) return;
+
+  // Para ícones PNG estáticos: Cache-First com atualização em fundo
+  if (url.pathname.includes('/assets/icons/')) {
+    event.respondWith(
+      caches.match(req).then((cached) => {
+        const net = fetch(req).then((res) => {
+          if (res && res.ok) {
+            const clone = res.clone();
+            caches.open(SMM_SW_CACHE).then((c) => c.put(req, clone));
+          }
+          return res;
+        }).catch(() => cached);
+        return cached || net;
+      })
+    );
+    return;
+  }
+
+  // Para HTML, CSS e JS da aplicação: Network-First (sempre atualizado quando online; resiliente offline)
+  event.respondWith(
+    fetch(req)
+      .then((res) => {
+        if (res && res.ok) {
+          const clone = res.clone();
+          caches.open(SMM_SW_CACHE).then((c) => c.put(req, clone));
+        }
+        return res;
+      })
+      .catch(async () => {
+        const exact = await caches.match(req);
+        if (exact) return exact;
+        if (req.mode === 'navigate') {
+          const fallback = await caches.match('./index.html');
+          if (fallback) return fallback;
+        }
+        return new Response('Sem conexão no momento. Recarregue quando a rede voltar.', {
+          status: 503,
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+        });
+      })
+  );
+});

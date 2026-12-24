@@ -1,0 +1,730 @@
+// =============================================================================
+// MÓDULO 34 (v39.0 — FASE 1):
+// 1. PWA INSTALÁVEL (Service Worker + Botão Instalar no Celular/PC)
+// 2. SUPABASE STORAGE PRIVADO ('smm-arquivos') + MIGRADOR 1-CLIQUE DO LEGADO
+// 3. TRILHA DE AUDITORIA IMUTÁVEL ('smm_audit_log' via RPC smm_log_audit)
+// =============================================================================
+
+const SMM_STORAGE_BUCKET = 'smm-arquivos';
+let smmPwaDeferredPrompt = null;
+let smmStorageBucketReady = null; // null = desconhecido, true/false = testado
+let smmAuditState = {
+  loaded: false,
+  loading: false,
+  auditTableReady: null,
+  storageReady: null,
+  legacyDocsCount: null,
+  storageFilesCount: 0,
+  migrating: false,
+  migrateLog: '',
+  rows: [],
+  filterModule: 'ALL',
+  filterActor: 'ALL',
+  search: '',
+  showSqlGuide: false
+};
+
+const SMM_FASE1_SQL_SNIPPET = `-- FASE 1 (v39.0): Bucket privado smm-arquivos + Tabela imutável smm_audit_log
+INSERT INTO storage.buckets (id, name, public, file_size_limit)
+VALUES ('smm-arquivos', 'smm-arquivos', false, 20971520)
+ON CONFLICT (id) DO UPDATE SET public = false, file_size_limit = 20971520;
+
+DROP POLICY IF EXISTS "smm_storage_comum_select" ON storage.objects;
+DROP POLICY IF EXISTS "smm_storage_comum_insert" ON storage.objects;
+DROP POLICY IF EXISTS "smm_storage_comum_update" ON storage.objects;
+DROP POLICY IF EXISTS "smm_storage_secao_all_supervisor" ON storage.objects;
+
+CREATE POLICY "smm_storage_comum_select" ON storage.objects FOR SELECT TO authenticated
+USING (bucket_id = 'smm-arquivos' AND (storage.foldername(name))[1] = 'comum');
+
+CREATE POLICY "smm_storage_comum_insert" ON storage.objects FOR INSERT TO authenticated
+WITH CHECK (bucket_id = 'smm-arquivos' AND (storage.foldername(name))[1] = 'comum');
+
+CREATE POLICY "smm_storage_comum_update" ON storage.objects FOR UPDATE TO authenticated
+USING (bucket_id = 'smm-arquivos' AND (storage.foldername(name))[1] = 'comum')
+WITH CHECK (bucket_id = 'smm-arquivos' AND (storage.foldername(name))[1] = 'comum');
+
+CREATE POLICY "smm_storage_secao_all_supervisor" ON storage.objects FOR ALL TO authenticated
+USING (bucket_id = 'smm-arquivos' AND public.smm_is_supervisor())
+WITH CHECK (bucket_id = 'smm-arquivos' AND public.smm_is_supervisor());
+
+CREATE TABLE IF NOT EXISTS public.smm_audit_log (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  actor_uid UUID,
+  actor_email TEXT NOT NULL,
+  actor_role TEXT NOT NULL DEFAULT 'operador',
+  module TEXT NOT NULL,
+  action TEXT NOT NULL,
+  target TEXT NOT NULL DEFAULT '',
+  summary TEXT NOT NULL DEFAULT '',
+  details JSONB NOT NULL DEFAULT '{}'::jsonb
+);
+
+CREATE INDEX IF NOT EXISTS idx_smm_audit_log_created_at ON public.smm_audit_log (created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_smm_audit_log_module ON public.smm_audit_log (module);
+ALTER TABLE public.smm_audit_log ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "smm_audit_log_select_supervisor" ON public.smm_audit_log;
+CREATE POLICY "smm_audit_log_select_supervisor" ON public.smm_audit_log FOR SELECT TO authenticated
+USING (public.smm_is_supervisor());
+
+REVOKE INSERT, UPDATE, DELETE ON public.smm_audit_log FROM anon, authenticated;
+GRANT SELECT ON public.smm_audit_log TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.smm_log_audit(
+  p_module TEXT, p_action TEXT, p_target TEXT DEFAULT '', p_summary TEXT DEFAULT '', p_details JSONB DEFAULT '{}'::jsonb
+) RETURNS BIGINT LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE v_uid UUID; v_email TEXT; v_role TEXT; v_id BIGINT;
+BEGIN
+  v_uid := auth.uid();
+  IF v_uid IS NULL THEN RAISE EXCEPTION 'Autenticação obrigatória'; END IF;
+  v_email := COALESCE(NULLIF(auth.jwt() ->> 'email', ''), v_uid::text);
+  v_role  := CASE WHEN public.smm_is_supervisor() THEN 'supervisor' ELSE 'operador' END;
+  INSERT INTO public.smm_audit_log (actor_uid, actor_email, actor_role, module, action, target, summary, details)
+  VALUES (v_uid, left(v_email,160), v_role, left(COALESCE(NULLIF(trim(p_module),''),'GERAL'),64),
+    left(COALESCE(NULLIF(trim(p_action),''),'EVENTO'),64), left(COALESCE(p_target,''),180),
+    left(COALESCE(p_summary,''),500), COALESCE(p_details,'{}'::jsonb))
+  RETURNING id INTO v_id;
+  RETURN v_id;
+END; $$;
+
+REVOKE ALL ON FUNCTION public.smm_log_audit(TEXT, TEXT, TEXT, TEXT, JSONB) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.smm_log_audit(TEXT, TEXT, TEXT, TEXT, JSONB) TO authenticated;`;
+
+// -----------------------------------------------------------------------------
+// 1) PWA — SERVICE WORKER & BOTÃO INSTALAR APP
+// -----------------------------------------------------------------------------
+function iniciarPwaSMM() {
+  const isStandalone = window.matchMedia?.('(display-mode: standalone)')?.matches || window.navigator.standalone === true;
+  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent || '');
+
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    smmPwaDeferredPrompt = e;
+    const btn = document.getElementById('btnPwaInstall');
+    if (btn && !isStandalone) btn.style.display = 'inline-flex';
+  });
+
+  window.addEventListener('appinstalled', () => {
+    smmPwaDeferredPrompt = null;
+    const btn = document.getElementById('btnPwaInstall');
+    if (btn) btn.style.display = 'none';
+    mostrarToast('📲 App SMM CH-12.2 instalado com sucesso na tela inicial!');
+  });
+
+  // No iPhone/iPad (Safari), mostra o botão se ainda não estiver instalado
+  if (isIos && !isStandalone) {
+    const btn = document.getElementById('btnPwaInstall');
+    if (btn) btn.style.display = 'inline-flex';
+  }
+}
+
+async function acionarInstalacaoPwaSMM() {
+  if (smmPwaDeferredPrompt) {
+    try {
+      smmPwaDeferredPrompt.prompt();
+      const choice = await smmPwaDeferredPrompt.userChoice;
+      if (choice?.outcome === 'accepted') {
+        mostrarToast('📲 Instalando o App SMM CH-12.2...');
+      }
+      smmPwaDeferredPrompt = null;
+      const btn = document.getElementById('btnPwaInstall');
+      if (btn) btn.style.display = 'none';
+      return;
+    } catch (e) {}
+  }
+  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent || '');
+  if (isIos) {
+    abrirConfirmacao(
+      '📲 Instalar App no iPhone / iPad',
+      'No Safari do iPhone/iPad:\n\n1. Toque no ícone de Compartilhar (quadrado com seta para cima ⬆️) na barra inferior.\n2. Role e toque em "Adicionar à Tela de Início".\n3. Toque em "Adicionar".\n\nO ícone oficial do Brasão CH-12.2 aparecerá na sua tela inicial como um aplicativo!',
+      () => {},
+      'Entendi',
+      false
+    );
+  } else {
+    mostrarToast('📲 No menu do navegador (⋮), escolha "Instalar aplicativo" ou "Adicionar à tela inicial".');
+  }
+}
+
+// -----------------------------------------------------------------------------
+// 2) SUPABASE STORAGE PRIVADO ('smm-arquivos') + FALLBACK RETROCOMPATÍVEL
+// -----------------------------------------------------------------------------
+function sanitizarPathStorageSMM(folder, docKey) {
+  const safeFolder = String(folder || 'secao').replace(/[^a-z0-9_-]/gi, '') || 'secao';
+  const safeKey = String(docKey || ('doc_' + Date.now())).replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 140);
+  return `${safeFolder}/${safeKey}`;
+}
+
+function encodeStorageObjectPath(pathStr) {
+  return String(pathStr || '').split('/').map(seg => encodeURIComponent(seg)).join('/');
+}
+
+async function uploadArquivoStorageOuLegadoSMM(folder, docKey, abOrBytes, fileName, mimeType, roomId, uploadedBy) {
+  if (!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey) {
+    return { ok: false, storagePath: '', storageMode: 'none', error: 'Supabase não configurado' };
+  }
+  await renovarTokenSupabaseAuthSePreciso();
+  const bytes = abOrBytes instanceof Uint8Array ? abOrBytes : new Uint8Array(abOrBytes);
+  const mime = mimeType || 'application/octet-stream';
+  const storagePath = sanitizarPathStorageSMM(folder, docKey);
+
+  // 1) Tenta gravar diretamente no Supabase Storage privado (evita Base64 no Postgres)
+  if (smmAuthSession?.access_token && smmStorageBucketReady !== false) {
+    try {
+      const rUp = await fetch(
+        `${cloudSyncCfg.url.replace(/\/+$/, '')}/storage/v1/object/${SMM_STORAGE_BUCKET}/${encodeStorageObjectPath(storagePath)}`,
+        {
+          method: 'POST',
+          headers: {
+            'apikey': cloudSyncCfg.anonKey,
+            'Authorization': `Bearer ${smmAuthSession.access_token}`,
+            'Content-Type': mime,
+            'x-upsert': 'true'
+          },
+          body: bytes
+        }
+      );
+      if (rUp.ok) {
+        smmStorageBucketReady = true;
+        return { ok: true, storagePath, storageMode: 'storage' };
+      }
+      if (rUp.status === 400 || rUp.status === 404) {
+        const errTxt = await rUp.text().catch(() => '');
+        if (/bucket.*not found|not_found/i.test(errTxt)) smmStorageBucketReady = false;
+      }
+    } catch (e) {}
+  }
+
+  // 2) Fallback transparente para smm_shared_docs (garante zero quebra antes do SQL ser executado)
+  try {
+    const b64 = arrayBufferParaBase64(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+    const rDoc = await fetch(`${cloudSyncCfg.url}/rest/v1/smm_shared_docs?on_conflict=doc_key`, {
+      method: 'POST',
+      headers: montarHeadersSupabase(cloudSyncCfg.anonKey, {
+        'Content-Type': 'application/json',
+        'Prefer': 'resolution=merge-duplicates,return=minimal'
+      }),
+      body: JSON.stringify({
+        doc_key: docKey,
+        room_id: roomId || SECTION_ROOM_ID,
+        file_name: fileName || docKey,
+        mime_type: mime,
+        data_base64: b64,
+        uploaded_by: uploadedBy || smmAuthSession?.email || 'SMM',
+        uploaded_at: new Date().toISOString()
+      })
+    });
+    return {
+      ok: rDoc.ok,
+      storagePath: '',
+      storageMode: 'legacy_db',
+      error: rDoc.ok ? '' : `HTTP ${rDoc.status}`
+    };
+  } catch (e) {
+    return { ok: false, storagePath: '', storageMode: 'none', error: String(e?.message || e) };
+  }
+}
+
+async function baixarArquivoStorageOuLegadoSMM(docKey, storagePath = '') {
+  if (!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey) return null;
+  await renovarTokenSupabaseAuthSePreciso();
+
+  // 1) Se tiver storagePath, baixa binário nativo do bucket privado smm-arquivos
+  if (storagePath && smmAuthSession?.access_token) {
+    try {
+      const r = await fetch(
+        `${cloudSyncCfg.url.replace(/\/+$/, '')}/storage/v1/object/authenticated/${SMM_STORAGE_BUCKET}/${encodeStorageObjectPath(storagePath)}`,
+        {
+          headers: {
+            'apikey': cloudSyncCfg.anonKey,
+            'Authorization': `Bearer ${smmAuthSession.access_token}`
+          }
+        }
+      );
+      if (r.ok) {
+        const ab = await r.arrayBuffer();
+        return {
+          bytes: new Uint8Array(ab),
+          mimeType: r.headers.get('content-type') || 'application/octet-stream',
+          fileName: storagePath.split('/').pop() || docKey,
+          source: 'storage'
+        };
+      }
+    } catch (e) {}
+  }
+
+  // 2) Fallback retrocompatível para smm_shared_docs
+  if (docKey) {
+    try {
+      const r = await fetch(
+        `${cloudSyncCfg.url}/rest/v1/smm_shared_docs?doc_key=eq.${encodeURIComponent(docKey)}&select=file_name,mime_type,data_base64`,
+        { headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Accept': 'application/json' }) }
+      );
+      if (r.ok) {
+        const rows = await r.json();
+        const b64 = rows?.[0]?.data_base64;
+        if (b64) {
+          const bin = atob(b64);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          return {
+            bytes,
+            mimeType: rows[0].mime_type || 'application/octet-stream',
+            fileName: rows[0].file_name || docKey,
+            source: 'legacy_db'
+          };
+        }
+      }
+    } catch (e) {}
+  }
+  return null;
+}
+
+async function excluirArquivoStorageOuLegadoSMM(docKey, storagePath = '') {
+  if (!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey) return;
+  await renovarTokenSupabaseAuthSePreciso();
+  if (storagePath && smmAuthSession?.access_token) {
+    fetch(`${cloudSyncCfg.url.replace(/\/+$/, '')}/storage/v1/object/${SMM_STORAGE_BUCKET}`, {
+      method: 'DELETE',
+      headers: {
+        'apikey': cloudSyncCfg.anonKey,
+        'Authorization': `Bearer ${smmAuthSession.access_token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ prefixes: [storagePath] })
+    }).catch(() => {});
+  }
+  if (docKey) {
+    fetch(`${cloudSyncCfg.url}/rest/v1/smm_shared_docs?doc_key=eq.${encodeURIComponent(docKey)}`, {
+      method: 'DELETE',
+      headers: montarHeadersSupabase(cloudSyncCfg.anonKey)
+    }).catch(() => {});
+  }
+}
+
+// -----------------------------------------------------------------------------
+// 3) TRILHA DE AUDITORIA IMUTÁVEL (smm_audit_log)
+// -----------------------------------------------------------------------------
+function registrarAuditLogSMM(moduleName, actionName, target = '', summary = '', details = {}) {
+  if (!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey || !smmAuthSession?.access_token) return;
+  try {
+    chamarRpcSupabase('smm_log_audit', {
+      p_module: String(moduleName || 'GERAL').slice(0, 64),
+      p_action: String(actionName || 'EVENTO').slice(0, 64),
+      p_target: String(target || '').slice(0, 180),
+      p_summary: String(summary || '').slice(0, 500),
+      p_details: (details && typeof details === 'object') ? details : {}
+    }).catch(() => {});
+  } catch (e) {}
+}
+
+function instalarHooksAuditLogSMM() {
+  const wrap = (fnName, onCall) => {
+    const orig = window[fnName];
+    if (typeof orig !== 'function' || orig.__smmAuditWrapped) return;
+    const wrapped = function (...args) {
+      try { onCall(args); } catch (e) {}
+      return orig.apply(this, args);
+    };
+    wrapped.__smmAuditWrapped = true;
+    window[fnName] = wrapped;
+  };
+
+  wrap('abrirWorkspaceSecao', (args) => {
+    if (!args?.[0]) registrarAuditLogSMM('SECAO', 'ACESSO_AREA_EXCLUSIVA', 'Área Exclusiva CH-12.2', 'Supervisor acessou a Área Exclusiva da Seção');
+  });
+  wrap('salvarBpmeModal', () => {
+    const nome = document.getElementById('bpmeName')?.value || '';
+    registrarAuditLogSMM('BPME', 'SALVAR', nome, `Salvou BPME ${nome}`);
+  });
+  wrap('excluirBpme', (args) => {
+    registrarAuditLogSMM('BPME', 'EXCLUIR', String(args?.[0] || ''), `Excluiu BPME id=${args?.[0] || ''}`);
+  });
+  wrap('criarNovoUsuarioSistema', () => {
+    const em = document.getElementById('secUsrNewEmail')?.value || '';
+    const rl = document.getElementById('secUsrNewRole')?.value || 'operador';
+    if (em) registrarAuditLogSMM('USUARIOS', 'CRIAR', em, `Criou conta ${em} (${rl})`);
+  });
+  wrap('alternarPerfilUsuarioSistema', (args) => {
+    registrarAuditLogSMM('USUARIOS', 'SOLICITAR_PERFIL', String(args?.[1] || ''), `Alteração de perfil para ${args?.[2] || ''}`);
+  });
+  wrap('salvarNovaSenhaUsuarioSistema', () => {
+    const em = document.getElementById('secUsrPwdTargetEmail')?.value || '';
+    if (em) registrarAuditLogSMM('USUARIOS', 'REDEFINIR_SENHA', em, `Redefiniu senha da conta ${em}`);
+  });
+  wrap('excluirUsuarioSistema', (args) => {
+    registrarAuditLogSMM('USUARIOS', 'SOLICITAR_EXCLUSAO', String(args?.[1] || ''), `Solicitou exclusão do usuário ${args?.[1] || ''}`);
+  });
+  wrap('aplicarRevisaoAuditoriaIncorreto', (args) => {
+    registrarAuditLogSMM('AUDITORIA_SGQ', 'APLICAR_REVISAO', String(args?.[0] || ''), `Aplicou revisão técnica na Auditoria (${auditReviewerSession?.nome || ''})`);
+  });
+  wrap('reanalisarAvisosExistentesSecao', () => {
+    registrarAuditLogSMM('ARQUIVOS', 'REANALISAR_AVISOS_SN', 'Avisos S/N', 'Iniciou reanálise de textos internos dos Avisos S/N');
+  });
+  wrap('salvarPessoaAdest', () => {
+    const g = document.getElementById('adestPersonNomeGuerra')?.value || '';
+    registrarAuditLogSMM('EFETIVO', 'SALVAR_MILITAR', g, `Salvou cadastro de militar (${g})`);
+  });
+  wrap('salvarFichaSecaoModal', () => {
+    registrarAuditLogSMM('SECAO_CH122', 'SALVAR_FICHA', String(secFichaCurrentPersonId || ''), 'Atualizou ficha individual na Seção CH-12.2');
+  });
+}
+
+// -----------------------------------------------------------------------------
+// 4) PAINEL UNIFICADO: AUDIT LOG IMUTÁVEL & MIGRAÇÃO PARA SUPABASE STORAGE
+// -----------------------------------------------------------------------------
+function abrirPainelAuditLogStorage() {
+  if (!document.getElementById('sectionWorkspaceBackdrop')?.classList.contains('open')) {
+    abrirWorkspaceSecao();
+  }
+  trocarSubAbaSecao('tarefas');
+  trocarSubPainelTarefas('audit');
+}
+
+async function abrirPainelAuditStorageConteudo() {
+  renderizarPainelAuditStorage();
+  await carregarDiagnosticoAuditStorage(false);
+}
+
+async function carregarDiagnosticoAuditStorage(showToastFeedback = false) {
+  if (!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey) return;
+  await renovarTokenSupabaseAuthSePreciso();
+  smmAuditState.loading = true;
+  renderizarPainelAuditStorage();
+
+  const baseUrl = cloudSyncCfg.url.replace(/\/+$/, '');
+  const hdrs = montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Accept': 'application/json' });
+
+  // 1) Testar tabela smm_audit_log
+  try {
+    const rLog = await fetch(`${baseUrl}/rest/v1/smm_audit_log?select=id,created_at,actor_email,actor_role,module,action,target,summary&order=created_at.desc&limit=200`, { headers: hdrs });
+    if (rLog.ok) {
+      smmAuditState.auditTableReady = true;
+      smmAuditState.rows = await rLog.json();
+    } else {
+      smmAuditState.auditTableReady = false;
+      smmAuditState.rows = [];
+    }
+  } catch (e) {
+    smmAuditState.auditTableReady = false;
+  }
+
+  // 2) Testar bucket privado smm-arquivos (listagem da pasta secao/)
+  try {
+    const rSt = await fetch(`${baseUrl}/storage/v1/object/list/${SMM_STORAGE_BUCKET}`, {
+      method: 'POST',
+      headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ prefix: 'secao', limit: 1000, offset: 0 })
+    });
+    if (rSt.ok) {
+      const list = await rSt.json();
+      smmAuditState.storageReady = true;
+      smmStorageBucketReady = true;
+      smmAuditState.storageFilesCount = Array.isArray(list) ? list.filter(x => x && x.name && !x.name.endsWith('.emptyFolderPlaceholder')).length : 0;
+    } else {
+      smmAuditState.storageReady = false;
+      smmStorageBucketReady = false;
+    }
+  } catch (e) {
+    smmAuditState.storageReady = false;
+  }
+
+  // 3) Contar arquivos ainda no legado smm_shared_docs (sem baixar data_base64!)
+  try {
+    const rLeg = await fetch(`${baseUrl}/rest/v1/smm_shared_docs?select=doc_key`, { headers: hdrs });
+    if (rLeg.ok) {
+      const rowsLeg = await rLeg.json();
+      smmAuditState.legacyDocsCount = Array.isArray(rowsLeg) ? rowsLeg.length : 0;
+    }
+  } catch (e) {}
+
+  smmAuditState.loading = false;
+  smmAuditState.loaded = true;
+  if (showToastFeedback) {
+    if (smmAuditState.storageReady && smmAuditState.auditTableReady) {
+      mostrarToast(`✅ Storage ativo (${smmAuditState.storageFilesCount} arq.) e Audit Log ativo (${smmAuditState.rows.length} registros)!`);
+    } else {
+      mostrarToast('⚠️ Rode o SQL da Fase 1 no Supabase para ativar o Storage privado e o Audit Log.');
+    }
+  }
+  renderizarPainelAuditStorage();
+}
+
+function copiarSqlFase1Supabase() {
+  copiarTexto(SMM_FASE1_SQL_SNIPPET, '📋 SQL da Fase 1 (Storage + Audit Log) copiado! Cole no SQL Editor do Supabase e clique em RUN.');
+}
+
+async function migrarAnexosLegadosParaStorageSMM() {
+  if (smmAuditState.migrating) return;
+  if (!smmAuditState.storageReady) {
+    mostrarToast('⚠️ Ative primeiro o bucket smm-arquivos rodando o SQL da Fase 1 no Supabase.');
+    return;
+  }
+  abrirConfirmacao(
+    '📦 Migrar Anexos Antigos para Supabase Storage',
+    'O sistema vai copiar cada arquivo de smm_shared_docs para o bucket privado smm-arquivos, vincular o novo caminho e só remover o Base64 antigo do banco após confirmar sucesso.\n\nNenhum arquivo será perdido. Deseja iniciar agora?',
+    executarMigracaoStorageSMM,
+    '📦 Iniciar Migração Segura',
+    false
+  );
+}
+
+async function executarMigracaoStorageSMM() {
+  smmAuditState.migrating = true;
+  smmAuditState.migrateLog = '🔎 Listando anexos legados em smm_shared_docs...';
+  renderizarPainelAuditStorage();
+
+  const baseUrl = cloudSyncCfg.url.replace(/\/+$/, '');
+  const hdrs = montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Accept': 'application/json' });
+  let migrados = 0, falhas = 0, bytesLiberados = 0;
+
+  try {
+    const rList = await fetch(`${baseUrl}/rest/v1/smm_shared_docs?select=doc_key,room_id,file_name,mime_type&order=uploaded_at.desc&limit=500`, { headers: hdrs });
+    if (!rList.ok) throw new Error(`HTTP ${rList.status} ao listar smm_shared_docs`);
+    const list = await rList.json();
+    if (!Array.isArray(list) || !list.length) {
+      smmAuditState.migrateLog = '✅ Nenhum arquivo legado restante em smm_shared_docs — banco 100% enxuto!';
+      mostrarToast('✅ Banco já está 100% migrado para o Storage!');
+      return;
+    }
+
+    let secMod = false;
+    let adestMod = false;
+    for (let i = 0; i < list.length; i++) {
+      const it = list[i];
+      smmAuditState.migrateLog = `⏳ Migrando ${i + 1}/${list.length}: ${it.file_name || it.doc_key} (${(bytesLiberados / 1048576).toFixed(1)} MB liberados)...`;
+      if (i % 3 === 0 || i === list.length - 1) renderizarPainelAuditStorage();
+
+      try {
+        const rOne = await fetch(`${baseUrl}/rest/v1/smm_shared_docs?doc_key=eq.${encodeURIComponent(it.doc_key)}&select=data_base64,mime_type,file_name`, { headers: hdrs });
+        if (!rOne.ok) { falhas++; continue; }
+        const rowsOne = await rOne.json();
+        const b64 = rowsOne?.[0]?.data_base64;
+        if (!b64) { falhas++; continue; }
+
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
+
+        const folder = String(it.room_id || '').includes('principal') ? 'comum' : 'secao';
+        const storagePath = sanitizarPathStorageSMM(folder, it.doc_key);
+        const rUp = await fetch(`${baseUrl}/storage/v1/object/${SMM_STORAGE_BUCKET}/${encodeStorageObjectPath(storagePath)}`, {
+          method: 'POST',
+          headers: {
+            'apikey': cloudSyncCfg.anonKey,
+            'Authorization': `Bearer ${smmAuthSession.access_token}`,
+            'Content-Type': it.mime_type || 'application/octet-stream',
+            'x-upsert': 'true'
+          },
+          body: bytes
+        });
+        if (!rUp.ok) { falhas++; continue; }
+
+        // Vincula storagePath nos registros locais da Seção / Efetivo
+        (sectionData?.files || []).forEach(f => {
+          if (f.docKey === it.doc_key) { f.storagePath = storagePath; secMod = true; }
+        });
+        (adestData?.people || []).forEach(p => {
+          (p.sectionProfile?.docs || []).forEach(d => {
+            if (d.docKey === it.doc_key) { d.storagePath = storagePath; adestMod = true; }
+          });
+        });
+        (adestData?.orders || []).forEach(o => {
+          if (o.docKey === it.doc_key) { o.storagePath = storagePath; adestMod = true; }
+        });
+
+        // Remove Base64 pesado somente após confirmar HTTP 200 no Storage
+        const rDel = await fetch(`${baseUrl}/rest/v1/smm_shared_docs?doc_key=eq.${encodeURIComponent(it.doc_key)}`, {
+          method: 'DELETE',
+          headers: montarHeadersSupabase(cloudSyncCfg.anonKey)
+        });
+        if (rDel.ok) {
+          migrados++;
+          bytesLiberados += b64.length;
+        }
+      } catch (e) {
+        falhas++;
+      }
+    }
+
+    if (secMod && typeof salvarDadosSecaoNuvem === 'function') await salvarDadosSecaoNuvem();
+    if (adestMod && typeof salvarAdestNuvem === 'function') await salvarAdestNuvem();
+    registrarAuditLogSMM('STORAGE', 'MIGRACAO_LEGADO', SMM_STORAGE_BUCKET, `Migrados ${migrados} arquivo(s) (${(bytesLiberados / 1048576).toFixed(1)} MB liberados do Postgres)`);
+    smmAuditState.migrateLog = `✅ Migração concluída! ${migrados} arquivo(s) movidos para o Storage (${(bytesLiberados / 1048576).toFixed(1)} MB liberados do Postgres)${falhas ? ` • ${falhas} falha(s)` : ''}.`;
+    mostrarToast(smmAuditState.migrateLog);
+  } catch (e) {
+    smmAuditState.migrateLog = `⚠️ Erro durante a migração: ${e?.message || e}`;
+    mostrarToast(smmAuditState.migrateLog);
+  } finally {
+    smmAuditState.migrating = false;
+    await carregarDiagnosticoAuditStorage(false);
+  }
+}
+
+function exportarAuditLogRelatorioA4() {
+  const rows = filtrarLinhasAuditLog();
+  const crest = (typeof BRASAO_CH122_DATA_URL === 'string' && BRASAO_CH122_DATA_URL)
+    ? `<img src="${BRASAO_CH122_DATA_URL}" style="width:46px;height:46px;border-radius:50%;object-fit:cover;" />` : '';
+  const trs = rows.map(r => `<tr>
+    <td style="white-space:nowrap;">${escapeHtml(new Date(r.created_at).toLocaleString('pt-BR'))}</td>
+    <td><b>${escapeHtml(r.actor_email)}</b> (${escapeHtml(r.actor_role)})</td>
+    <td>${escapeHtml(r.module)}</td>
+    <td>${escapeHtml(r.action)}</td>
+    <td>${escapeHtml(r.target || '—')}</td>
+    <td>${escapeHtml(r.summary || '—')}</td>
+  </tr>`).join('');
+  const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Trilha de Auditoria — CH12.2 SEÇÃO DE SERVIÇO</title>
+    <style>body{font-family:Arial,sans-serif;color:#0f172a;font-size:11px;padding:16px;}table{width:100%;border-collapse:collapse;}th,td{border:1px solid #cbd5e1;padding:5px 6px;text-align:left;}th{background:#e2e8f0;}</style>
+    </head><body>
+    <div style="display:flex;align-items:center;gap:12px;border-bottom:2px solid #0f172a;padding-bottom:8px;margin-bottom:10px;">
+      ${crest}
+      <div>
+        <div style="font-weight:800;font-size:12px;">MARINHA DO BRASIL — CENTRO DE HIDROGRAFIA DA MARINHA</div>
+        <div style="font-weight:900;font-size:14px;color:#0369a1;">CH12.2 SEÇÃO DE SERVIÇO</div>
+        <div style="color:#475569;font-size:11px;">Trilha de Auditoria Imutável (Audit Log) • Gerado em ${new Date().toLocaleString('pt-BR')} • ${rows.length} evento(s)</div>
+      </div>
+    </div>
+    <table><thead><tr><th>Data / Hora</th><th>Usuário</th><th>Módulo</th><th>Ação</th><th>Alvo</th><th>Resumo</th></tr></thead><tbody>${trs || '<tr><td colspan="6" style="text-align:center;">Nenhum registro encontrado.</td></tr>'}</tbody></table>
+    </body></html>`;
+  const w = window.open('', '_blank', 'width=1020,height=740');
+  if (w) { w.document.write(html); w.document.close(); setTimeout(() => w.print(), 300); }
+  else baixarArquivo(`AUDIT_LOG_CH122_${formatDateISO(new Date())}.html`, html, 'text/html;charset=utf-8');
+}
+
+function filtrarLinhasAuditLog() {
+  const q = smmAuditState.search.trim().toLowerCase();
+  return (smmAuditState.rows || []).filter(r => {
+    if (smmAuditState.filterModule !== 'ALL' && r.module !== smmAuditState.filterModule) return false;
+    if (smmAuditState.filterActor !== 'ALL' && r.actor_email !== smmAuditState.filterActor) return false;
+    if (!q) return true;
+    return `${r.actor_email} ${r.module} ${r.action} ${r.target} ${r.summary}`.toLowerCase().includes(q);
+  });
+}
+
+function renderizarPainelAuditStorage() {
+  const box = document.getElementById('secTarefasPanelAudit');
+  if (!box) return;
+
+  const refMatch = String(cloudSyncCfg?.url || '').match(/https?:\/\/([a-z0-9-]+)\.supabase\.co/i);
+  const sqlUrl = `https://supabase.com/dashboard/project/${refMatch ? refMatch[1] : 'koqwzipurkcxznxximfr'}/sql/new`;
+  const needsSql = smmAuditState.loaded && (!smmAuditState.storageReady || !smmAuditState.auditTableReady);
+  const showSql = smmAuditState.showSqlGuide || needsSql;
+
+  const mods = Array.from(new Set((smmAuditState.rows || []).map(r => r.module).filter(Boolean))).sort();
+  const actors = Array.from(new Set((smmAuditState.rows || []).map(r => r.actor_email).filter(Boolean))).sort();
+  const filtered = filtrarLinhasAuditLog();
+
+  const sqlCard = showSql ? `<div class="gov-card" style="border:1.5px solid rgba(245,158,11,0.65);background:linear-gradient(135deg,rgba(245,158,11,0.10),rgba(15,23,42,0.35));margin-bottom:10px;display:flex;flex-direction:column;gap:8px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+      <strong style="color:#fbbf24;font-size:0.88rem;">⚙️ Ativação Única no Supabase (Fase 1: Storage Privado + Audit Log Imutável)</strong>
+      ${!needsSql ? `<button type="button" class="btn btn-xs" onclick="smmAuditState.showSqlGuide=false;renderizarPainelAuditStorage()">✕ Ocultar</button>` : ''}
+    </div>
+    <div style="font-size:0.77rem;line-height:1.5;">
+      Para ativar o bucket privado <code>smm-arquivos</code> (reduz em ~80% o uso do banco Postgres) e a tabela imutável <code>smm_audit_log</code>:
+      <ol style="margin:5px 0 3px 18px;padding:0;">
+        <li>Clique em <b>📋 Copiar SQL da Fase 1</b> abaixo.</li>
+        <li>Abra o <a href="${escapeHtml(sqlUrl)}" target="_blank" rel="noopener" style="color:#38bdf8;font-weight:800;">SQL Editor do Supabase ↗</a>, cole e clique em <b>RUN</b>.</li>
+        <li>Volte aqui e clique em <b>🔄 Verificar Status</b>.</li>
+      </ol>
+    </div>
+    <div style="display:flex;gap:7px;flex-wrap:wrap;">
+      <button type="button" class="btn btn-xs btn-primary" style="font-weight:800;" onclick="copiarSqlFase1Supabase()">📋 Copiar SQL da Fase 1</button>
+      <a class="btn btn-xs btn-info" href="${escapeHtml(sqlUrl)}" target="_blank" rel="noopener">🌐 Abrir SQL Editor ↗</a>
+      <button type="button" class="btn btn-xs btn-success" style="font-weight:800;" onclick="carregarDiagnosticoAuditStorage(true)">🔄 Verificar Status</button>
+    </div>
+  </div>` : '';
+
+  const trs = smmAuditState.loading
+    ? `<tr><td colspan="5" style="text-align:center;padding:20px;color:var(--text-muted);">⏳ Consultando Supabase...</td></tr>`
+    : (filtered.length ? filtered.map(r => `<tr>
+        <td class="mono" style="white-space:nowrap;font-size:0.73rem;">${escapeHtml(new Date(r.created_at).toLocaleString('pt-BR'))}</td>
+        <td>
+          <div style="font-weight:700;font-size:0.76rem;">${escapeHtml(r.actor_email)}</div>
+          <span class="badge ${r.actor_role === 'supervisor' ? 'badge-warn' : 'badge-success'}" style="font-size:0.62rem;">${escapeHtml(r.actor_role)}</span>
+        </td>
+        <td><span class="badge badge-info" style="font-size:0.66rem;">${escapeHtml(r.module)}</span></td>
+        <td style="font-weight:800;font-size:0.75rem;">${escapeHtml(r.action)}</td>
+        <td style="font-size:0.75rem;"><b>${escapeHtml(r.target || '')}</b>${r.target && r.summary ? ' — ' : ''}${escapeHtml(r.summary || '')}</td>
+      </tr>`).join('')
+      : `<tr><td colspan="5" style="text-align:center;padding:18px;color:var(--text-muted);">${smmAuditState.auditTableReady ? 'Nenhum evento encontrado para este filtro.' : 'Ative o SQL da Fase 1 acima para começar a registrar a Trilha de Auditoria imutável.'}</td></tr>`);
+
+  box.innerHTML = `
+    ${sqlCard}
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:10px;margin-bottom:10px;">
+      <div class="gov-card" style="display:flex;flex-direction:column;gap:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+          <strong style="color:var(--accent);font-size:0.86rem;">📦 Saúde do Banco &amp; Supabase Storage</strong>
+          <span class="badge ${smmAuditState.storageReady ? 'badge-success' : 'badge-warn'}">${smmAuditState.storageReady ? '✅ Bucket Ativo' : '⏳ Pendente SQL'}</span>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:0.76rem;">
+          <span class="badge badge-info">☁️ No Storage: <b>${smmAuditState.storageFilesCount}</b></span>
+          <span class="badge ${(smmAuditState.legacyDocsCount || 0) > 0 ? 'badge-warn' : 'badge-success'}">🗄️ Legado Base64 (DB): <b>${smmAuditState.legacyDocsCount ?? '—'}</b></span>
+        </div>
+        <div style="font-size:0.73rem;color:var(--text-muted);line-height:1.4;">
+          Novos anexos já vão automaticamente para o bucket privado <code>smm-arquivos</code>. Use o botão abaixo para mover os arquivos antigos do banco para o Storage com segurança.
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-xs btn-success" style="font-weight:800;" ${smmAuditState.migrating || !smmAuditState.storageReady ? 'disabled' : ''} onclick="migrarAnexosLegadosParaStorageSMM()">${smmAuditState.migrating ? '⏳ Migrando...' : '📦 Migrar Anexos Antigos p/ Storage'}</button>
+          <button type="button" class="btn btn-xs btn-info" onclick="carregarDiagnosticoAuditStorage(true)">🔄 Atualizar</button>
+          <button type="button" class="btn btn-xs" onclick="smmAuditState.showSqlGuide=!smmAuditState.showSqlGuide;renderizarPainelAuditStorage()">📄 Ver SQL</button>
+        </div>
+        ${smmAuditState.migrateLog ? `<div style="font-size:0.74rem;padding:6px 8px;border-radius:6px;background:rgba(15,23,42,0.55);border:1px solid var(--border);">${escapeHtml(smmAuditState.migrateLog)}</div>` : ''}
+      </div>
+
+      <div class="gov-card" style="display:flex;flex-direction:column;gap:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+          <strong style="color:var(--accent);font-size:0.86rem;">📲 App Instalável (PWA) &amp; Modularização v39.0</strong>
+          <span class="badge badge-success">✅ Ativo</span>
+        </div>
+        <div style="font-size:0.74rem;color:var(--text-muted);line-height:1.45;">
+          • Código modularizado em <code>assets/css/</code> e <code>assets/js/</code> (carregamento rápido no celular).<br/>
+          • Service Worker ativo (resiliência a oscilações de rede) + Ícone oficial do Brasão CH-12.2.<br/>
+          • Atalhos diretos no ícone do celular para <b>SITREP 09:30</b> e <b>Portal Geral</b>.
+        </div>
+        <div>
+          <button type="button" class="btn btn-xs btn-primary" style="font-weight:800;" onclick="acionarInstalacaoPwaSMM()">📲 Instalar App neste Dispositivo</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="gov-card" style="display:flex;flex-direction:column;gap:9px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <strong style="color:var(--accent);font-size:0.88rem;">📜 Trilha de Auditoria Imutável (Audit Log — ${filtered.length} eventos)</strong>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <span class="badge ${smmAuditState.auditTableReady ? 'badge-success' : 'badge-warn'}">${smmAuditState.auditTableReady ? '🔒 Append-Only Ativo' : '⏳ Pendente SQL'}</span>
+          <button type="button" class="btn btn-xs btn-info" onclick="carregarDiagnosticoAuditStorage(true)">🔄 Atualizar</button>
+          <button type="button" class="btn btn-xs btn-primary" onclick="exportarAuditLogRelatorioA4()">🖨️ Relatório A4</button>
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <input type="search" class="inline-input" style="flex:1;min-width:180px;" placeholder="🔎 Buscar por usuário, ação, alvo..." value="${escapeHtml(smmAuditState.search)}" oninput="smmAuditState.search=this.value;renderizarPainelAuditStorage()" />
+        <select class="inline-input" style="width:155px;" onchange="smmAuditState.filterModule=this.value;renderizarPainelAuditStorage()">
+          <option value="ALL">Todos módulos</option>
+          ${mods.map(m => `<option value="${escapeHtml(m)}" ${smmAuditState.filterModule === m ? 'selected' : ''}>${escapeHtml(m)}</option>`).join('')}
+        </select>
+        <select class="inline-input" style="width:200px;" onchange="smmAuditState.filterActor=this.value;renderizarPainelAuditStorage()">
+          <option value="ALL">Todos usuários</option>
+          ${actors.map(a => `<option value="${escapeHtml(a)}" ${smmAuditState.filterActor === a ? 'selected' : ''}>${escapeHtml(a)}</option>`).join('')}
+        </select>
+      </div>
+      <div style="overflow:auto;max-height:46vh;border:1px solid var(--border);border-radius:8px;">
+        <table class="data-table" style="width:100%;">
+          <thead><tr><th>Data / Hora</th><th>Usuário</th><th>Módulo</th><th>Ação</th><th>Detalhe</th></tr></thead>
+          <tbody>${trs}</tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+// Inicialização da Fase 1 + Boot principal do Sistema SMM
+instalarHooksAuditLogSMM();
+iniciarPwaSMM();
+iniciarAplicacao();
