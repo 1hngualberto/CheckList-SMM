@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="assets/css/smm-styles.css?v=39.1" />
+  <link rel="stylesheet" href="assets/css/smm-styles.css?v=39.2" />
 </head>
 <body>
 
@@ -119,6 +119,7 @@
     </div>
 
     <div class="tb-right">
+      <button id="smmOnlinePresencePill" type="button" class="btn btn-sm btn-ghost" style="display:none;padding:3px 8px;font-size:0.72rem;font-weight:700;border-color:rgba(16,185,129,0.45);color:#34d399;" onclick="mostrarDetalhesPresencaOnline()" title="Ver quem está online agora no sistema">🟢 1 online</button>
       <button id="btnPwaInstall" type="button" class="btn btn-success btn-sm" style="display:none;padding:4px 8px;font-size:0.73rem;font-weight:800;" onclick="acionarInstalacaoPwaSMM()" title="Instalar o Sistema SMM como aplicativo no celular ou computador">📲 Instalar App</button>
       <button id="btnAudioToggle" class="btn btn-warn btn-sm" style="padding:4px 8px;font-size:0.74rem;display:inline-flex;align-items:center;gap:4px;" onclick="ativarOuAlternarAudio()" title="Ativar ou silenciar alertas sonoros"></button>
       <button id="btnChatEquipe" class="btn btn-info btn-sm" style="padding:4px 7px;font-size:0.74rem;font-weight:800;" onclick="abrirChatEquipe()" title="Chat em tempo real com a equipe de serviço e outras salas">💬 Chat<span id="chatUnreadBadge" class="chat-unread-badge">0</span></button>
@@ -2034,6 +2035,7 @@
             <div style="font-size:0.70rem;color:var(--text-muted);line-height:1.2;">Gestão Operacional, SGQ &amp; Controle Permanente</div>
           </div>
           <span id="sectionWsSyncBadge" class="badge badge-success">☁️ Conectado</span>
+          <button id="secOnlinePresencePill" type="button" class="btn btn-xs btn-ghost" style="display:none;border-color:rgba(16,185,129,0.45);color:#34d399;font-weight:700;" onclick="mostrarDetalhesPresencaOnline()" title="Ver quem está atuando online agora">🟢 1 online</button>
         </div>
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
           <button id="btnSecNavBack" type="button" class="btn btn-xs btn-info" style="font-weight:800;opacity:0.45;" disabled onclick="navegarVoltarHistorico()" title="Voltar para a tela anterior (Alt + ←)">⬅️ Voltar</button>
@@ -2045,6 +2047,7 @@
         </div>
       </div>
 
+      <div id="secCollabSameScreenBanner" style="display:none;padding:6px 14px;background:rgba(56,189,248,0.14);border-bottom:1px solid rgba(56,189,248,0.38);font-size:0.76rem;color:#7dd3fc;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;"></div>
       <div id="secWsShell" class="section-ws-shell">
       <nav class="section-ws-tabs" aria-label="Navegação da Área Exclusiva">
         <div class="sec-nav-group-title">Operação &amp; SGQ</div>
@@ -2092,7 +2095,8 @@
               <input id="secFilesSearch" class="inline-input" style="width:205px;" type="text" placeholder="🔍 Buscar arquivo, lote ou pasta..." oninput="renderizarArquivosSecao()" />
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-              <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="reanalisarAvisosExistentesSecao()" title="Lê o texto interno de todos os avisos salvos (PDF/DOC/ODT), identifica nº, tipo e área, renomeia os arquivos e remove modelos em branco da Auditoria">🔎 Ler/Corrigir Avisos S/N</button>
+              <button id="btnSecFilesSortDir" type="button" class="btn btn-xs" onclick="alternarOrdemNumericaAvisos()" title="Inverter ordenação numérica dos Avisos (Decrescente 865→1 / Crescente 1→865)">↕️ Ordem: Desc</button>
+              <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="lerECorrigirAbaAtivaSecao()" title="Lê o conteúdo interno dos arquivos da categoria selecionada (Avisos, Meteoromarinha ou Cartas Sinóticas), padroniza nomes, datas, tipos e áreas">🔎 Ler e Corrigir</button>
               <button type="button" class="btn btn-xs btn-info" style="font-weight:800;" onclick="abrirConfigPastasPC()" title="Vincular pastas fixas do computador do trabalho para puxar arquivos e comparar automaticamente">🖥️ Pastas do PC <span id="secPcFoldersBadge" class="badge badge-muted" style="margin-left:2px;">0/5</span></button>
               <button type="button" class="btn btn-xs btn-success" style="font-weight:800;" onclick="document.getElementById('secFilesFolderImport').click()" title="Importar uma pasta inteira do PC (ex.: Navios/SHIP, Avisos, Meteoromarinha, Detalhes de Serviço) direto para o banco interno Supabase">📁 Importar Pasta do PC</button>
               <input id="secFilesFolderImport" type="file" webkitdirectory multiple style="display:none" onchange="enviarAnexosServico('auto', this, true, { modoAcervo: true })" />
@@ -2129,6 +2133,8 @@
               <span id="secAvisosInputSummary" class="badge badge-info">0 aviso(s) • 0 SHIP</span>
             </div>
             <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="lerECorrigirAbaAtivaSecao('avisos')" title="Lê o texto interno dos Avisos salvos, corrige numeração, tipo e área e remove modelos em branco">🔎 Ler e Corrigir</button>
+              <button id="btnSecAvisosSortDir" type="button" class="btn btn-xs" onclick="alternarOrdemNumericaAvisos()" title="Inverter ordem numérica dos Avisos">↕️ Ordem: Desc</button>
               <button class="btn btn-xs" onclick="document.getElementById('secAvisosExtraInput').click()">📎 + Extra Local</button>
               <input id="secAvisosExtraInput" type="file" accept=".odt,.docx,.txt,.html,.htm" multiple style="display:none" onchange="enviarAnexosServico('avisos', this, true)" />
               <button id="btnRunAvisosComp" class="btn btn-sm btn-primary" onclick="executarComparacaoAvisosWeb()">▶️ Rodar Comparação de Avisos</button>
@@ -2177,6 +2183,7 @@
               <span id="secMeteoroInputSummary" class="badge badge-info">0 boletim(ns) • 0 SHIP</span>
             </div>
             <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="lerECorrigirAbaAtivaSecao('meteoromarinha')" title="Lê o texto interno dos boletins Meteoromarinha salvos, identifica data/rodada (12Z/00Z) e padroniza nomes/pastas">🔎 Ler e Corrigir</button>
               <button class="btn btn-xs" onclick="document.getElementById('secMeteoroExtraInput').click()">📎 + Extra Local</button>
               <input id="secMeteoroExtraInput" type="file" accept=".odt,.docx,.txt" multiple style="display:none" onchange="enviarAnexosServico('meteoromarinha', this, true)" />
               <button id="btnRunMeteoroComp" class="btn btn-sm btn-primary" onclick="executarComparacaoMeteoroWeb()">▶️ Rodar Comparação Meteoromarinha</button>
@@ -2244,7 +2251,8 @@
               <input id="secAuditSearch" class="inline-input" style="width:185px;" type="text" placeholder="🔍 Aviso, data, causa, fonte..." oninput="secAuditShowAll=false;renderizarAuditoriaIncorretos()" />
             </div>
             <div style="display:flex;gap:5px;flex-wrap:wrap;">
-              <button class="btn btn-xs btn-warn" style="font-weight:800;" onclick="reanalisarAvisosExistentesSecao()" title="Lê o texto interno dos avisos S/N salvos, identifica nº oficial, tipo e área, renomeia e limpa modelos em branco">🔎 Ler/Corrigir Avisos S/N</button>
+              <button id="btnSecAuditSortDir" type="button" class="btn btn-xs" onclick="alternarOrdemNumericaAvisos()" title="Inverter ordem numérica dos Avisos na Auditoria">↕️ Ordem: Desc</button>
+              <button class="btn btn-xs btn-warn" style="font-weight:800;" onclick="lerECorrigirAbaAtivaSecao()" title="Lê o texto interno dos arquivos do módulo selecionado (Avisos ou Meteoromarinha) e corrige numeração, tipo, área e datas">🔎 Ler e Corrigir</button>
               <button class="btn btn-xs btn-success" onclick="exportarRevisoesTecnicasXLS('AVISOS')">📊 REVISOES_TECNICAS Avisos (.XLS)</button>
               <button class="btn btn-xs btn-success" onclick="exportarRevisoesTecnicasXLS('METEOROMARINHA')">📊 REVISOES_TECNICAS Meteoro (.XLS)</button>
               <button class="btn btn-xs btn-info" onclick="exportarRelatorioGeralIncorretosHTML()">📋 Relatório Incorretos (.HTML)</button>
@@ -3148,12 +3156,13 @@
   <!-- =========================================================================
        MOTOR JAVASCRIPT COMPLETO
        ========================================================================= -->
-  <script src="assets/js/00-assets-b64.js?v=39.1"></script>
-  <script src="assets/js/01-core-operacao.js?v=39.1"></script>
-  <script src="assets/js/02-sync-chat-secao.js?v=39.1"></script>
-  <script src="assets/js/03-auditoria-sgq-comando.js?v=39.1"></script>
-  <script src="assets/js/04-secao122-sitrep.js?v=39.1"></script>
-  <script src="assets/js/05-usuarios-nav.js?v=39.1"></script>
-  <script src="assets/js/06-pwa-storage-audit.js?v=39.1"></script>
+  <script src="assets/js/00-assets-b64.js?v=39.2"></script>
+  <script src="assets/js/01-core-operacao.js?v=39.2"></script>
+  <script src="assets/js/02-sync-chat-secao.js?v=39.2"></script>
+  <script src="assets/js/03-auditoria-sgq-comando.js?v=39.2"></script>
+  <script src="assets/js/04-secao122-sitrep.js?v=39.2"></script>
+  <script src="assets/js/05-usuarios-nav.js?v=39.2"></script>
+  <script src="assets/js/06-pwa-storage-audit.js?v=39.2"></script>
+  <script src="assets/js/07-collab-merge.js?v=39.2"></script>
 </body>
 </html>

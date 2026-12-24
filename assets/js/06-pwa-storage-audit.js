@@ -753,8 +753,7 @@ function restaurarEstadoSidebarSecaoSMM() {
   } catch (e) {}
 }
 
-// Inicialização da Fase 1 + UI v39.1 + Boot principal do Sistema SMM
+// Inicialização da Fase 1 + UI v39.1 (boot principal disparado ao final de 07-collab-merge.js)
 restaurarEstadoSidebarSecaoSMM();
 instalarHooksAuditLogSMM();
 iniciarPwaSMM();
-iniciarAplicacao();

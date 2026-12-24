@@ -2709,7 +2709,65 @@
       renderizarArquivosSecao();
     }
 
+    let secAvisosSortDir = 'desc';
+
+    function extrairChaveNumericaAviso(numOuFileName, refDate = '') {
+      const s = String(numOuFileName || '').trim();
+      const anoRef = parseInt(String(refDate || '').slice(0, 4), 10) || 0;
+      const mSlash = s.match(/(\d{1,4})\s*\/\s*(\d{2,4})/);
+      if (mSlash) {
+        let yr = parseInt(mSlash[2], 10);
+        if (yr < 100) yr += 2000;
+        return { hasNum: true, ano: yr, num: parseInt(mSlash[1], 10) };
+      }
+      const mFile = s.match(/^(\d{1,4})[_\-\s]+(\d{2,4})\b/);
+      if (mFile) {
+        let yr = parseInt(mFile[2], 10);
+        if (yr < 100) yr += 2000;
+        if (yr >= 2000 && yr <= 2100) return { hasNum: true, ano: yr, num: parseInt(mFile[1], 10) };
+      }
+      const mLead = s.match(/^(\d{1,4})(?=[\s_\-A-Za-zÀ-ÿ]|$)/);
+      if (mLead && !/^SN_/i.test(s) && !/^MODELO_/i.test(s)) {
+        return { hasNum: true, ano: anoRef || 2026, num: parseInt(mLead[1], 10) };
+      }
+      return { hasNum: false, ano: anoRef || 0, num: -1 };
+    }
+
+    function compararAvisosNumerico(itemA, itemB, dir = secAvisosSortDir) {
+      const ka = extrairChaveNumericaAviso(itemA.numAviso || itemA.fileName || itemA.originalName, itemA.refDate || itemA.periodo || itemA.dtIniISO);
+      const kb = extrairChaveNumericaAviso(itemB.numAviso || itemB.fileName || itemB.originalName, itemB.refDate || itemB.periodo || itemB.dtIniISO);
+      // Itens numerados sempre antes dos S/N ou Modelos
+      if (ka.hasNum !== kb.hasNum) return ka.hasNum ? -1 : 1;
+      const mult = dir === 'asc' ? 1 : -1;
+      if (ka.hasNum && kb.hasNum) {
+        if (ka.ano !== kb.ano) return (ka.ano - kb.ano) * mult;
+        if (ka.num !== kb.num) return (ka.num - kb.num) * mult;
+      }
+      const da = String(itemA.refDate || itemA.dtIniISO || itemA.periodo || '');
+      const db = String(itemB.refDate || itemB.dtIniISO || itemB.periodo || '');
+      if (da !== db) return da.localeCompare(db) * mult;
+      return String(itemA.area || itemA.fileName || '').localeCompare(String(itemB.area || itemB.fileName || ''), 'pt-BR');
+    }
+
+    function atualizarLabelsOrdemAvisos() {
+      const lbl = secAvisosSortDir === 'asc' ? '↕️ Ordem: Cresc' : '↕️ Ordem: Desc';
+      ['btnSecFilesSortDir', 'btnSecAvisosSortDir', 'btnSecAuditSortDir'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = lbl;
+      });
+    }
+
+    function alternarOrdemNumericaAvisos() {
+      secAvisosSortDir = secAvisosSortDir === 'desc' ? 'asc' : 'desc';
+      atualizarLabelsOrdemAvisos();
+      if (typeof renderizarArquivosSecao === 'function') renderizarArquivosSecao();
+      if (typeof currentAvisosRun !== 'undefined' && currentAvisosRun && typeof renderizarResultadoAvisos === 'function') renderizarResultadoAvisos(currentAvisosRun);
+      if (typeof renderizarAuditoriaIncorretos === 'function') renderizarAuditoriaIncorretos();
+      mostrarToast(secAvisosSortDir === 'asc' ? '🔢 Avisos ordenados em ordem crescente (1 → 999).' : '🔢 Avisos ordenados em ordem decrescente (mais recentes no topo).');
+    }
+
     function renderizarArquivosSecao() {
+      atualizarLabelsOrdemAvisos();
       const files = sectionData.files || [];
       const driveRuns = (sectionData.runs || []).filter(r => r.origem === 'DRIVE_COLAB' && (r.rows || []).length > 0);
       const getMetaTriDt = dtStr => {
@@ -2723,7 +2781,7 @@
       const unified = [];
       files.forEach(f => {
         const mt = getMetaTriDt(f.refDate);
-        unified.push({ kind: 'FILE', refDate: f.refDate || '', category: f.category, fileName: f.fileName, originalName: f.originalName, targetFolder: f.targetFolder || '', detectedMeta: f.detectedMeta || '', size: f.size || 0, uploadedBy: f.uploadedBy || 'Serviço', id: f.id, tri: mt.tri, ciclo: mt.ciclo, anoCal: mt.anoCal, mesNum: mt.mesNum });
+        unified.push({ kind: 'FILE', refDate: f.refDate || '', category: f.category, fileName: f.fileName, originalName: f.originalName, numAviso: f.numAviso || '', targetFolder: f.targetFolder || '', detectedMeta: f.detectedMeta || '', size: f.size || 0, uploadedBy: f.uploadedBy || 'Serviço', id: f.id, tri: mt.tri, ciclo: mt.ciclo, anoCal: mt.anoCal, mesNum: mt.mesNum });
       });
       driveRuns.forEach(r => {
         const per = String(r.periodo || '');
@@ -2852,6 +2910,22 @@
 
       tb.innerHTML = sortedKeys.map(k => {
         const g = grupos[k];
+        // Ordenação numérica real para Avisos + cronológica para Meteoromarinha/Cartas/SHIP
+        const mult = secAvisosSortDir === 'asc' ? 1 : -1;
+        g.items.sort((a, b) => {
+          if (a.category === 'avisos' && b.category === 'avisos') {
+            return compararAvisosNumerico(a, b, secAvisosSortDir);
+          }
+          if (fCat === 'ALL' && a.category !== b.category) {
+            const da = String(a.refDate || '');
+            const db = String(b.refDate || '');
+            if (da !== db) return da.localeCompare(db) * mult;
+          }
+          const da = String(a.refDate || '');
+          const db = String(b.refDate || '');
+          if (da !== db) return da.localeCompare(db) * mult;
+          return String(a.fileName || '').localeCompare(String(b.fileName || ''), 'pt-BR', { numeric: true }) * mult;
+        });
         const headerRow = `<tr class="files-tri-group-row"><td colspan="6">📅 CICLO SGQ ${escapeHtml(g.ciclo)} • 📁 ${escapeHtml(TRI_LABELS_LONG[g.tri] || g.tri)} — ${g.items.length} item(ns)</td></tr>`;
         const rowsHtml = g.items.map(u => {
           if (u.kind === 'HIST_RUN' || u.kind === 'DRIVE_RUN') {
@@ -3464,7 +3538,7 @@
         if (fVer !== 'ALL' && r.veredito !== fVer) return false;
         if (q && !`${r.numAviso} ${r.tipo} ${r.area} ${r.previsor} ${r.obsTexto} ${r.previsto || ''}`.toLowerCase().includes(q)) return false;
         return true;
-      });
+      }).sort((a, b) => compararAvisosNumerico(a.r, b.r, secAvisosSortDir));
 
       const baseKpi = filteredIdx.map(x => x.r);
       const c = baseKpi.filter(r => r.veredito === 'CORRETO').length;

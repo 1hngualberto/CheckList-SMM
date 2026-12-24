@@ -384,6 +384,21 @@
         return String(x.diagnostico || 'OUTROS').split('(')[0].trim() === secAuditDiagFilter;
       });
 
+      // Ordenação numérica real para Avisos (por ano e nº inteiro) e cronológica para Meteoromarinha
+      if (typeof compararAvisosNumerico === 'function') {
+        const dir = typeof secAvisosSortDir !== 'undefined' ? secAvisosSortDir : 'desc';
+        const mult = dir === 'asc' ? 1 : -1;
+        filtered.sort((a, b) => {
+          if (a.modulo === 'AVISOS' && b.modulo === 'AVISOS') {
+            return compararAvisosNumerico(a, b, dir);
+          }
+          const da = String(a.data || a.periodo || '');
+          const db = String(b.data || b.periodo || '');
+          if (da !== db) return da.localeCompare(db) * mult;
+          return String(a.area || '').localeCompare(String(b.area || ''), 'pt-BR');
+        });
+      }
+
       // KPIs
       const kpiEl = document.getElementById('secAuditKpis');
       const totPend = filtered.filter(x => !String(x.statusAtual || '').startsWith('REVISADO')).length;

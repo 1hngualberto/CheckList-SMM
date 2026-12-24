@@ -871,3 +871,237 @@
         reanalisandoAvisosEmCurso = false;
       }
     }
+
+    // -------------------------------------------------------------------------
+    // BOTÃO CONTEXTUAL "🔎 Ler e Corrigir" (Avisos, Meteoromarinha & Carta Sinótica)
+    // -------------------------------------------------------------------------
+    async function lerECorrigirAbaAtivaSecao(categoriaForcada = '') {
+      let cat = String(categoriaForcada || '').trim().toLowerCase();
+      if (!cat) {
+        const activeSecId = document.querySelector('.section-subview.active')?.id || '';
+        if (activeSecId === 'secSubAvisos') cat = 'avisos';
+        else if (activeSecId === 'secSubMeteoro') cat = 'meteoromarinha';
+        else if (activeSecId === 'secSubAuditoria') {
+          const mod = document.getElementById('secAuditModuleFilter')?.value || 'AVISOS';
+          if (mod === 'AVISOS') cat = 'avisos';
+          else if (mod === 'METEOROMARINHA') cat = 'meteoromarinha';
+          else {
+            mostrarToast('⚠️ Na Auditoria, filtre primeiro por "⚠️ Avisos (IAAMT)" ou "🌊 Meteoromarinha" antes de clicar em Ler e Corrigir.');
+            return;
+          }
+        } else if (activeSecId === 'secSubArquivos') {
+          const fCat = document.getElementById('secFilterCat')?.value || 'ALL';
+          if (fCat === 'avisos' || fCat === 'meteoromarinha' || fCat === 'carta_sinotica') {
+            cat = fCat;
+          } else {
+            mostrarToast('⚠️ Selecione primeiro a pasta ⚠️ Avisos, 🌊 Meteoromarinha ou 🗺️ Cartas Sinóticas acima antes de clicar em 🔎 Ler e Corrigir.');
+            return;
+          }
+        }
+      }
+
+      if (cat === 'avisos') return reanalisarAvisosExistentesSecao();
+      if (cat === 'meteoromarinha') return reanalisarMeteoromarinhaExistentesSecao();
+      if (cat === 'carta_sinotica') return reanalisarCartasSinoticasExistentesSecao();
+      mostrarToast('⚠️ Selecione uma pasta compatível (Avisos, Meteoromarinha ou Cartas Sinóticas) para usar Ler e Corrigir.');
+    }
+
+    function extrairMetadadosMeteoromarinhaCompleto(txtRaw, origName = '', refDateFallback = '') {
+      const raw = String(txtRaw || '');
+      const txtNorm = normTxtSemAcento(raw);
+      const nameNorm = normTxtSemAcento(origName);
+      const ext = (String(origName || '').split('.').pop() || 'odt').toLowerCase();
+
+      let refDate = String(refDateFallback || formatDateISO(new Date())).slice(0, 10);
+      let horaTurno = '12';
+
+      // 1) Nome oficial MYYMMDDHH (ex.: M26122212.odt ou M26122200.doc)
+      const mCode = nameNorm.match(/\bM(\d{2})(\d{2})(\d{2})(00|12)?\b/);
+      if (mCode) {
+        const y = 2000 + parseInt(mCode[1], 10);
+        const mo = parseInt(mCode[2], 10);
+        const d = parseInt(mCode[3], 10);
+        if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
+          refDate = `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        }
+        if (mCode[4]) horaTurno = mCode[4];
+      }
+
+      // 2) Texto interno do boletim (ex.: "1200Z - 22/DEZ/2026", "EMITIDO AS 0000Z - 22/12/2026", "22 DEZ 2026")
+      const mTurnoTxt = txtNorm.match(/\b(00|12)00\s*Z\b/) || txtNorm.match(/\bRODADA\s*(00|12)Z\b/) || nameNorm.match(/\b(00|12)Z\b/);
+      if (mTurnoTxt) horaTurno = mTurnoTxt[1];
+
+      const mNav = txtNorm.match(/\b(\d{2})(00|12)(\d{2})\s*Z\s*[\/\-\s]*\s*(JAN|FEV|FEB|MAR|ABR|APR|MAI|MAY|JUN|JUL|AGO|AUG|SET|SEP|OUT|OCT|NOV|DEZ|DEC)\s*[\/\-\s]*\s*(\d{2,4})\b/);
+      const mTxtMes = txtNorm.match(/\b(\d{1,2})\s*[\/\-\s]+(JAN|FEV|FEB|MAR|ABR|APR|MAI|MAY|JUN|JUL|AGO|AUG|SET|SEP|OUT|OCT|NOV|DEZ|DEC)[A-Z]*\s*[\/\-\s]+(\d{2,4})\b/);
+      const mBr = txtNorm.match(/\b(\d{2})\/(\d{2})\/(20\d{2})\b/);
+      const mIso = (txtNorm + ' ' + nameNorm).match(/\b(20\d{2})[\-_](\d{2})[\-_](\d{2})\b/);
+
+      if (mNav && typeof MESES_NAVAL_MAP !== 'undefined' && MESES_NAVAL_MAP[mNav[4]] !== undefined) {
+        let yy = parseInt(mNav[5], 10); if (yy < 100) yy += 2000;
+        const mm = String(MESES_NAVAL_MAP[mNav[4]] + 1).padStart(2, '0');
+        refDate = `${yy}-${mm}-${mNav[1]}`;
+        horaTurno = mNav[2];
+      } else if (mTxtMes && typeof MESES_NAVAL_MAP !== 'undefined' && MESES_NAVAL_MAP[mTxtMes[2]] !== undefined) {
+        let yy = parseInt(mTxtMes[3], 10); if (yy < 100) yy += 2000;
+        const mm = String(MESES_NAVAL_MAP[mTxtMes[2]] + 1).padStart(2, '0');
+        const dd = String(parseInt(mTxtMes[1], 10)).padStart(2, '0');
+        if (parseInt(dd, 10) >= 1 && parseInt(dd, 10) <= 31) refDate = `${yy}-${mm}-${dd}`;
+      } else if (mBr) {
+        refDate = `${mBr[3]}-${mBr[2]}-${mBr[1]}`;
+      } else if (mIso) {
+        refDate = `${mIso[1]}-${mIso[2]}-${mIso[3]}`;
+      }
+
+      const ano = refDate.slice(0, 4);
+      const yy2 = ano.slice(-2);
+      const mesNum = refDate.slice(5, 7);
+      const dd = refDate.slice(8, 10);
+      const pastaMes = (typeof PASTAS_MESES_OFICIAIS !== 'undefined' && PASTAS_MESES_OFICIAIS[mesNum]) || `${mesNum}_MES`;
+      const tem24 = /24\s*H/.test(txtNorm);
+      const tem48 = /48\s*H/.test(txtNorm);
+      const prazoTag = (tem24 && tem48) ? ' • 24H/48H' : (tem24 ? ' • 24H' : (tem48 ? ' • 48H' : ''));
+      const areas = typeof identificarAreasNoTexto === 'function' ? identificarAreasNoTexto(txtNorm) : [];
+
+      return {
+        refDate,
+        horaTurno,
+        fileName: `M${yy2}${mesNum}${dd}${horaTurno}.${ext}`,
+        targetFolder: `validacao_chm/METEOROMARINHA/${ano}/${pastaMes}/`,
+        detectedMeta: `Boletim ${dd}/${mesNum}/${ano} • ${horaTurno}Z${prazoTag}${areas.length ? ` • ${areas.length} área(s)` : ''}`,
+        areasDetectadas: areas
+      };
+    }
+
+    function extrairMetadadosCartaSinoticaCompleto(txtRaw, origName = '', refDateFallback = '') {
+      const nameRaw = String(origName || '');
+      const nameNorm = normTxtSemAcento(nameRaw);
+      const txtNorm = normTxtSemAcento(String(txtRaw || ''));
+      const comb = `${nameNorm} ${txtNorm}`;
+      const ext = (nameRaw.split('.').pop() || 'png').toLowerCase();
+
+      let refDate = String(refDateFallback || formatDateISO(new Date())).slice(0, 10);
+      let hora = '';
+
+      // Padrão oficial CHM: C.2026.12.22.12 ou C.2026.22.12 ou C2026122212 ou CS_20261222_12Z
+      const mDotFull = nameNorm.match(/\bC[._\-]?(20\d{2})[._\-](\d{2})[._\-](\d{2})[._\-]?(00|06|12|18)?Z?\b/);
+      const mYmdH = comb.match(/\b(?:CS[_\-]?)?(20\d{2})[._\-]?(\d{2})[._\-]?(\d{2})[._\-T]?(00|06|12|18)?Z?\b/);
+      const mBrH = comb.match(/\b(\d{2})[./\-](\d{2})[./\-](20\d{2})(?:[\s_\-T]*(00|06|12|18)Z?)?\b/);
+
+      if (mDotFull) {
+        const y = mDotFull[1];
+        const p2 = parseInt(mDotFull[2], 10);
+        const p3 = parseInt(mDotFull[3], 10);
+        if (p2 >= 1 && p2 <= 12 && p3 >= 1 && p3 <= 31) {
+          refDate = `${y}-${String(p2).padStart(2, '0')}-${String(p3).padStart(2, '0')}`;
+        } else if (p3 >= 1 && p3 <= 12 && p2 >= 1 && p2 <= 31) {
+          refDate = `${y}-${String(p3).padStart(2, '0')}-${String(p2).padStart(2, '0')}`;
+        }
+        if (mDotFull[4]) hora = mDotFull[4];
+      } else if (mYmdH) {
+        const mo = parseInt(mYmdH[2], 10);
+        const d = parseInt(mYmdH[3], 10);
+        if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
+          refDate = `${mYmdH[1]}-${mYmdH[2]}-${mYmdH[3]}`;
+        }
+        if (mYmdH[4]) hora = mYmdH[4];
+      } else if (mBrH) {
+        refDate = `${mBrH[3]}-${mBrH[2]}-${mBrH[1]}`;
+        if (mBrH[4]) hora = mBrH[4];
+      }
+
+      if (!hora) {
+        const mH = comb.match(/\b(00|06|12|18)\s*Z\b/) || nameNorm.match(/[._\-](00|06|12|18)(?:\.[A-Z0-9]+)?$/);
+        if (mH) hora = mH[1];
+      }
+
+      const ano = refDate.slice(0, 4);
+      const mesNum = refDate.slice(5, 7);
+      const dd = refDate.slice(8, 10);
+      const pastaMes = (typeof PASTAS_MESES_OFICIAIS !== 'undefined' && PASTAS_MESES_OFICIAIS[mesNum]) || `${mesNum}_MES`;
+      const horaTag = hora ? `${hora}Z` : '';
+      const baseClean = nameRaw.replace(/\.[^.]+$/, '').replace(/[^\w\-]/g, '_').slice(0, 26);
+
+      return {
+        refDate,
+        hora: horaTag,
+        fileName: horaTag ? `CS_${ano}${mesNum}${dd}_${horaTag}.${ext}` : `CS_${ano}${mesNum}${dd}_${baseClean}.${ext}`,
+        targetFolder: `cartas_sinoticas/${ano}/${pastaMes}/`,
+        detectedMeta: `Carta Sinótica ${dd}/${mesNum}/${ano}${horaTag ? ` • ${horaTag}` : ''}`
+      };
+    }
+
+    async function reanalisarMeteoromarinhaExistentesSecao() {
+      if (reanalisandoAvisosEmCurso) return;
+      const lista = (sectionData?.files || []).filter(f => f.category === 'meteoromarinha');
+      if (!lista.length) {
+        mostrarToast('⚠️ Nenhum boletim Meteoromarinha salvo na Seção.');
+        return;
+      }
+      reanalisandoAvisosEmCurso = true;
+      mostrarToast(`🌊 Lendo e corrigindo ${lista.length} boletim(ns) Meteoromarinha...`);
+      let atualizados = 0;
+      try {
+        for (const f of lista) {
+          let txt = String(f.text || '');
+          if (ehTextoCorrompidoOuSemExtracao(txt) && (f.storagePath || f.docKey) && typeof baixarArquivoStorageOuLegadoSMM === 'function') {
+            try {
+              const dl = await baixarArquivoStorageOuLegadoSMM(f.docKey, f.storagePath || '');
+              if (dl?.bytes?.length) {
+                const fakeFile = new File([dl.bytes], f.originalName || f.fileName || 'boletim.odt', { type: f.mimeType || dl.mimeType || 'application/octet-stream' });
+                const novoTxt = await extrairTextoDeArquivoAnexado(fakeFile);
+                if (novoTxt && !ehTextoCorrompidoOuSemExtracao(novoTxt)) {
+                  txt = novoTxt;
+                  f.text = sanitizarTextoJsonb(novoTxt, 16000);
+                }
+              }
+            } catch (e) {}
+          }
+          const oldName = f.fileName;
+          const oldRef = f.refDate;
+          const info = extrairMetadadosMeteoromarinhaCompleto(txt, f.originalName || f.fileName, f.refDate);
+          f.fileName = info.fileName;
+          f.refDate = info.refDate;
+          f.targetFolder = info.targetFolder;
+          f.detectedMeta = info.detectedMeta;
+          if (info.areasDetectadas?.length) f.areasDetectadas = info.areasDetectadas;
+          if (f.fileName !== oldName || f.refDate !== oldRef) atualizados++;
+        }
+        await salvarDadosSecaoNuvem();
+        renderizarArquivosSecao();
+        if (typeof atualizarResumoEntradaMeteoro === 'function') atualizarResumoEntradaMeteoro();
+        if (typeof registrarAuditLogSMM === 'function') registrarAuditLogSMM('ARQUIVOS', 'LER_CORRIGIR_METEORO', 'Meteoromarinha', `Lidos ${lista.length} boletins (${atualizados} corrigido(s))`);
+        mostrarToast(`✅ Meteoromarinha verificado! ${lista.length} boletim(ns) analisado(s) • ${atualizados} nome(s)/data(s) corrigido(s).`);
+      } finally {
+        reanalisandoAvisosEmCurso = false;
+      }
+    }
+
+    async function reanalisarCartasSinoticasExistentesSecao() {
+      if (reanalisandoAvisosEmCurso) return;
+      const lista = (sectionData?.files || []).filter(f => f.category === 'carta_sinotica');
+      if (!lista.length) {
+        mostrarToast('⚠️ Nenhuma Carta Sinótica salva na Seção.');
+        return;
+      }
+      reanalisandoAvisosEmCurso = true;
+      mostrarToast(`🗺️ Lendo e corrigindo ${lista.length} Carta(s) Sinótica(s)...`);
+      let atualizados = 0;
+      try {
+        for (const f of lista) {
+          const oldName = f.fileName;
+          const oldRef = f.refDate;
+          const info = extrairMetadadosCartaSinoticaCompleto(f.text || '', f.originalName || f.fileName, f.refDate);
+          f.fileName = info.fileName;
+          f.refDate = info.refDate;
+          f.targetFolder = info.targetFolder;
+          f.detectedMeta = info.detectedMeta;
+          if (f.fileName !== oldName || f.refDate !== oldRef) atualizados++;
+        }
+        await salvarDadosSecaoNuvem();
+        renderizarArquivosSecao();
+        if (typeof registrarAuditLogSMM === 'function') registrarAuditLogSMM('ARQUIVOS', 'LER_CORRIGIR_CARTAS', 'Cartas Sinóticas', `Analisadas ${lista.length} cartas (${atualizados} corrigida(s))`);
+        mostrarToast(`✅ Cartas Sinóticas verificadas! ${lista.length} analisada(s) • ${atualizados} nome(s)/data(s)/hora(s) padronizado(s).`);
+      } finally {
+        reanalisandoAvisosEmCurso = false;
+      }
+    }
