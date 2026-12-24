@@ -903,7 +903,8 @@
         await salvarDadosSecaoNuvem();
         renderizarArquivosSecao();
         if (typeof renderizarAuditoriaIncorretos === 'function') renderizarAuditoriaIncorretos();
-        if (typeof atualizarBadgeAuditoriaIncorretos === 'function') atualizarBadgeAuditoriaIncorretos();
+        if (typeof atualizarGraficosEFichasSgqPosComparacaoSMM === 'function') atualizarGraficosEFichasSgqPosComparacaoSMM();
+        else if (typeof atualizarBadgeAuditoriaIncorretos === 'function') atualizarBadgeAuditoriaIncorretos();
         mostrarToast(`✅ Reanálise concluída! ${corrigidos} aviso(s) identificados/renomeados com nº, tipo e área • ${templatesMarcados} modelo(s) em branco removidos da Auditoria${aindaSemNum ? ` • ${aindaSemNum} ainda S/N (arquivo imagem/sem texto)` : ''}.`);
       } finally {
         if (typeof finalizarHudProgressoSMM === 'function') finalizarHudProgressoSMM('ler_corrigir');

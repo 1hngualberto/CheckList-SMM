@@ -988,54 +988,131 @@ function calcularAcertoIametNoSistemaSMM(prazo, ciclo, triNum) {
   return null;
 }
 
+function trimestreEstaEmAndamentoSgqSMM(cicloAno, triNum, nowDate = new Date()) {
+  const y = Number(cicloAno);
+  const t = Number(triNum);
+  const pad = v => String(v).padStart(2, '0');
+  const d = nowDate instanceof Date ? nowDate : new Date(nowDate);
+  const hojeIso = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  let iniIso = '';
+  let fimIso = '';
+  if (t === 1) {
+    iniIso = `${y - 1}-12-01`;
+    const lastFeb = new Date(y, 2, 0).getDate();
+    fimIso = `${y}-02-${pad(lastFeb)}`;
+  } else if (t === 2) {
+    iniIso = `${y}-03-01`;
+    fimIso = `${y}-05-31`;
+  } else if (t === 3) {
+    iniIso = `${y}-06-01`;
+    fimIso = `${y}-08-31`;
+  } else {
+    iniIso = `${y}-09-01`;
+    fimIso = `${y}-11-30`;
+  }
+  return hojeIso >= iniIso && hojeIso <= fimIso;
+}
+
+function ehTrimestreAssinadoCongeladoSMM(ciclo, triNum) {
+  const y = Number(ciclo);
+  const t = Number(triNum);
+  return (y < 2026) || (y === 2026 && t <= 3);
+}
+
+function alternarFonteOficialSistemaFichaIdSMM(indKey, ciclo, triNum) {
+  if (typeof sectionData === 'undefined' || !sectionData) return;
+  if (!sectionData.sgqIdForceSystem || typeof sectionData.sgqIdForceSystem !== 'object') sectionData.sgqIdForceSystem = {};
+  if (!sectionData.sgqIdForceSystem[indKey]) sectionData.sgqIdForceSystem[indKey] = {};
+  const seedKey = `${ciclo}|${triNum}`;
+  const nextVal = !Boolean(sectionData.sgqIdForceSystem[indKey][seedKey]);
+  if (nextVal) sectionData.sgqIdForceSystem[indKey][seedKey] = true;
+  else delete sectionData.sgqIdForceSystem[indKey][seedKey];
+  if (typeof salvarDadosSecaoNuvem === 'function') salvarDadosSecaoNuvem();
+  renderizarCentralApresentacaoSgqSubMoura();
+  if (typeof mostrarToast === 'function') {
+    mostrarToast(nextVal
+      ? `↻ ${indKey} (${triNum}TRIM${ciclo}) recalculado com os dados vivos do sistema.`
+      : `🔒 ${indKey} (${triNum}TRIM${ciclo}) voltou ao valor oficial assinado.`);
+  }
+}
+
 function obterPontoTrimestreIndicadorSMM(indKey, ciclo, triNum) {
   const seedKey = `${ciclo}|${triNum}`;
   const ov = (typeof sectionData !== 'undefined' && sectionData?.sgqIdOverrides?.[indKey]?.[seedKey])
     ? sectionData.sgqIdOverrides[indKey][seedKey] : null;
   const off = (typeof SMM_SGQ_ID_OFFICIAL_SEED === 'object' && SMM_SGQ_ID_OFFICIAL_SEED?.[indKey]?.[seedKey])
     ? SMM_SGQ_ID_OFFICIAL_SEED[indKey][seedKey] : null;
+  const isParcial = trimestreEstaEmAndamentoSgqSMM(ciclo, triNum);
+  const isAssinado = ehTrimestreAssinadoCongeladoSMM(ciclo, triNum);
+  const forceSys = Boolean(typeof sectionData !== 'undefined' && sectionData?.sgqIdForceSystem?.[indKey]?.[seedKey]);
 
   if (indKey === 'IAAMT' || indKey === 'IAMET24' || indKey === 'IAMET48') {
     if (ov && ov.c != null) {
-      return { s1: Number(ov.c), s2: Number((100 - Number(ov.c)).toFixed(1)), s3: 0, main: Number(ov.c), source: 'Ajuste na Ficha ID' };
+      return { s1: Number(ov.c), s2: Number((100 - Number(ov.c)).toFixed(1)), s3: 0, main: Number(ov.c), source: 'Ajuste na Ficha ID', isParcial };
     }
     const sys = indKey === 'IAAMT'
       ? calcularAcertoIaamtNoSistemaSMM(ciclo, triNum)
       : calcularAcertoIametNoSistemaSMM(indKey === 'IAMET48' ? 48 : 24, ciclo, triNum);
-    // Para trimestres até 3TRIM2026 já fechados e assinados, prioriza seed oficial salvo no acervo, exceto se usuário editou manualmente no Gráficos SGQ
-    const isTrimestreFechadoSeed = (ciclo < 2026) || (ciclo === 2026 && triNum <= 3);
-    if (!isTrimestreFechadoSeed && sys) {
-      return { s1: sys.val, s2: sys.err, s3: 0, main: sys.val, source: sys.source };
-    }
-    if (off) {
-      return { s1: Number(off.c), s2: Number(off.i), s3: 0, main: Number(off.c), source: 'Oficial 2026 (Acervo)' };
+    if (isAssinado && !forceSys && off) {
+      return {
+        s1: Number(off.c), s2: Number(off.i), s3: 0, main: Number(off.c),
+        source: 'Oficial Assinado (Congelado)',
+        isFrozenOfficial: true,
+        hasSystemAlt: Boolean(sys),
+        systemAltVal: sys ? sys.val : null,
+        isParcial: false
+      };
     }
     if (sys) {
-      return { s1: sys.val, s2: sys.err, s3: 0, main: sys.val, source: sys.source };
+      return {
+        s1: sys.val, s2: sys.err, s3: 0, main: sys.val,
+        source: isParcial ? `${sys.source} • Parcial` : sys.source,
+        isParcial,
+        canRevertOfficial: Boolean(isAssinado && off && forceSys)
+      };
     }
-    return { s1: null, s2: null, s3: 0, main: null, source: 'Sem dados no trimestre' };
+    if (off) {
+      return { s1: Number(off.c), s2: Number(off.i), s3: 0, main: Number(off.c), source: 'Oficial 2026 (Acervo)', isFrozenOfficial: isAssinado, isParcial: false };
+    }
+    return { s1: null, s2: null, s3: 0, main: null, source: 'Sem dados no trimestre', isParcial: false };
   }
 
   // ITRMET (INMARSAT, IRIDIUM, RECIM)
   if (ov && ov.n != null) {
     const n = Number(ov.n), a = Number(ov.a || 0), x = Number(ov.x ?? Math.max(0, 100 - n - a));
-    return { s1: n, s2: Number(a.toFixed(1)), s3: Number(x.toFixed(1)), main: n, source: 'Ajuste na Ficha ID' };
-  }
-  const isFechadoSeed = (ciclo < 2026) || (ciclo === 2026 && triNum <= 3);
-  if (isFechadoSeed && off) {
-    return { s1: Number(off.n), s2: Number(off.a), s3: Number(off.x), main: Number(off.n), source: 'Oficial 2026 (Acervo)' };
+    return { s1: n, s2: Number(a.toFixed(1)), s3: Number(x.toFixed(1)), main: n, source: 'Ajuste na Ficha ID', isParcial };
   }
   const canal = indKey.replace('ITRMET_', '');
   const auto = calcularItrmetTrimestreSMM(canal, ciclo, triNum);
-  if (auto && auto.normalPct !== null) {
-    return { s1: auto.normalPct, s2: auto.atrasadoPct, s3: auto.naoEnviadoPct, main: auto.normalPct, counts: auto.counts, source: 'Automático (Transmissões + Planilha)' };
+  const hasAuto = Boolean(auto && auto.normalPct !== null);
+  if (isAssinado && !forceSys && off) {
+    return {
+      s1: Number(off.n), s2: Number(off.a), s3: Number(off.x), main: Number(off.n),
+      source: 'Oficial Assinado (Congelado)',
+      isFrozenOfficial: true,
+      hasSystemAlt: hasAuto,
+      systemAltVal: hasAuto ? auto.normalPct : null,
+      isParcial: false
+    };
+  }
+  if (hasAuto) {
+    return {
+      s1: auto.normalPct, s2: auto.atrasadoPct, s3: auto.naoEnviadoPct, main: auto.normalPct,
+      counts: auto.counts,
+      source: isParcial ? 'Automático (Transmissões) • Parcial' : 'Automático (Transmissões + Planilha)',
+      isParcial,
+      canRevertOfficial: Boolean(isAssinado && off && forceSys)
+    };
+  }
+  if (off) {
+    return { s1: Number(off.n), s2: Number(off.a), s3: Number(off.x), main: Number(off.n), source: 'Oficial 2026 (Acervo)', isFrozenOfficial: isAssinado, isParcial: false };
   }
   const fb = (typeof SMM_SGQ_ID_OFFICIAL_SEED === 'object' && SMM_SGQ_ID_OFFICIAL_SEED?.[indKey]?.[`${ciclo}|${triNum}_FALLBACK`])
     ? SMM_SGQ_ID_OFFICIAL_SEED[indKey][`${ciclo}|${triNum}_FALLBACK`] : null;
   if (fb) {
-    return { s1: Number(fb.n), s2: Number(fb.a), s3: Number(fb.x), main: Number(fb.n), source: 'Histórico 4TRIM2026 (Pasta Sub Moura)' };
+    return { s1: Number(fb.n), s2: Number(fb.a), s3: Number(fb.x), main: Number(fb.n), source: 'Histórico 4TRIM2026 (Pasta Sub Moura)', isParcial: false };
   }
-  return { s1: null, s2: null, s3: null, main: null, source: 'Sem registros diários' };
+  return { s1: null, s2: null, s3: null, main: null, source: 'Sem registros diários', isParcial: false };
 }
 
 function resolverTrimestreEfetivoIndicadorSMM(indKey, cicloAno, triFinalNum) {
@@ -1630,12 +1707,26 @@ function detectarCicloTriSgqPadraoSMM() {
   const now = new Date();
   const y = now.getFullYear();
   const m = now.getMonth() + 1;
-  // Ciclo SGQ: DEZ(12)-FEV(2) = 1º TRI do ano seguinte (se dez) ou atual; MAR-MAI = 2; JUN-AGO = 3; SET-NOV = 4
-  if (m === 12) return { ciclo: y, tri: 4 }; // Em Dez/2026 o trimestre de fechamento imediato do Sub Moura é o 4º TRI 2026 (ou 1º TRI 2027)
-  if (m <= 2) return { ciclo: y, tri: 1 };
-  if (m <= 5) return { ciclo: y, tri: 2 };
-  if (m <= 8) return { ciclo: y, tri: 3 };
-  return { ciclo: y, tri: 4 };
+  let curCiclo = y;
+  let curTri = 4;
+  if (m === 12) { curCiclo = y + 1; curTri = 1; }
+  else if (m <= 2) { curCiclo = y; curTri = 1; }
+  else if (m <= 5) { curCiclo = y; curTri = 2; }
+  else if (m <= 8) { curCiclo = y; curTri = 3; }
+  else { curCiclo = y; curTri = 4; }
+
+  let cy = curCiclo;
+  let ct = curTri;
+  for (let steps = 0; steps < 8; steps++) {
+    const ptAv = obterPontoTrimestreIndicadorSMM('IAAMT', cy, ct);
+    const ptTx = obterPontoTrimestreIndicadorSMM('ITRMET_INMARSAT', cy, ct);
+    if ((ptAv && ptAv.main != null) || (ptTx && ptTx.main != null)) {
+      return { ciclo: cy, tri: ct };
+    }
+    ct -= 1;
+    if (ct < 1) { ct = 4; cy -= 1; }
+  }
+  return m === 12 ? { ciclo: y, tri: 4 } : { ciclo: curCiclo, tri: curTri };
 }
 
 function renderizarCentralApresentacaoSgqSubMoura() {
@@ -1657,7 +1748,7 @@ function renderizarCentralApresentacaoSgqSubMoura() {
     sgqIdModalTri = def.tri;
   }
   const cfg = obterCfgFichasIdSGQ();
-  const years = Array.from(new Set([2026, 2027, new Date().getFullYear(), sgqIdModalCiclo])).sort();
+  const years = Array.from(new Set([2025, 2026, 2027, new Date().getFullYear(), new Date().getFullYear() + 1, sgqIdModalCiclo])).sort();
 
   const cardsHtml = SMM_SGQ_INDICADORES_OFICIAIS.map(ind => {
     const { points, currentPt, effectiveCiclo, effectiveTri, recuou } = obterSerie4TrimestresIndicadorSMM(ind.key, sgqIdModalCiclo, sgqIdModalTri);
@@ -1670,12 +1761,20 @@ function renderizarCentralApresentacaoSgqSubMoura() {
     const recuoBanner = recuou
       ? `<div style="font-size:0.68rem;padding:4px 7px;border-radius:6px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.35);color:#bae6fd;">↩️ <b>${sgqIdModalTri}TRIM${sgqIdModalCiclo}</b> sem fechamento ainda → exibindo últimos 4 trimestres completos (<b>${effectiveTri}TRIM${effectiveCiclo}</b>). Ao lançar o dado de ${sgqIdModalTri}T no SGQ ou em "Ajuste %", avança sozinho.</div>`
       : '';
+    const parcialBadge = currentPt?.isParcial
+      ? ` <span class="badge badge-warn" style="font-size:0.60rem;">🟡 PARCIAL (atualiza todo dia)</span>`
+      : '';
+    const toggleFonteBtn = currentPt?.isFrozenOfficial && currentPt?.hasSystemAlt
+      ? `<button type="button" class="btn btn-xs" style="padding:1px 6px;font-size:0.65rem;" onclick="alternarFonteOficialSistemaFichaIdSMM('${ind.key}', ${effectiveCiclo}, ${effectiveTri})" title="Trocar este trimestre assinado pelo valor calculado pelas comparações do sistema">↻ Recalcular pelo sistema (${formatarPctBrSMM(currentPt.systemAltVal, 1)})</button>`
+      : (currentPt?.canRevertOfficial
+        ? `<button type="button" class="btn btn-xs btn-info" style="padding:1px 6px;font-size:0.65rem;" onclick="alternarFonteOficialSistemaFichaIdSMM('${ind.key}', ${effectiveCiclo}, ${effectiveTri})" title="Restaurar o valor oficial dos PDFs assinados">🔒 Voltar ao Oficial</button>`
+        : '');
 
     return `
       <div class="sgq-id-card ${!okMeta ? 'below-meta' : ''}">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
           <div>
-            <strong style="font-size:0.86rem;color:var(--accent);">${esc(ind.fileSlug)}${recuou ? ` <span class="badge badge-info" style="font-size:0.62rem;">${effectiveTri}T/${effectiveCiclo}</span>` : ''}</strong>
+            <strong style="font-size:0.86rem;color:var(--accent);">${esc(ind.fileSlug)}${recuou ? ` <span class="badge badge-info" style="font-size:0.62rem;">${effectiveTri}T/${effectiveCiclo}</span>` : ''}${parcialBadge}</strong>
             <div style="font-size:0.71rem;color:var(--text-muted);">${esc(ind.nome)}</div>
           </div>
           <span class="badge ${val == null ? 'badge-muted' : (okMeta ? 'badge-success' : 'badge-danger')}" style="font-size:0.76rem;">
@@ -1685,7 +1784,7 @@ function renderizarCentralApresentacaoSgqSubMoura() {
         ${recuoBanner}
         <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">${seriesBadges}</div>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;font-size:0.69rem;color:var(--text-muted);">
-          <span>Origem: <b>${esc(currentPt?.source || '—')}</b></span>
+          <span style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">Origem: <b>${esc(currentPt?.source || '—')}</b> ${toggleFonteBtn}</span>
           <div style="display:inline-flex;align-items:center;gap:4px;">
             <span>Ajuste ${sgqIdModalTri}T%:</span>
             <input class="inline-input mono" style="width:76px;text-align:center;" type="text" value="${hasOvReq && !recuou && val != null ? String(val).replace('.', ',') : ''}" placeholder="${recuou ? `Lançar ${sgqIdModalTri}T` : 'Auto'}" onchange="salvarOverrideFichaIdSMM('${ind.key}', ${sgqIdModalCiclo}, ${sgqIdModalTri}, this.value)" title="Informe um percentual para o ${sgqIdModalTri}º TRI/${sgqIdModalCiclo} ou deixe em branco para cálculo automático" />

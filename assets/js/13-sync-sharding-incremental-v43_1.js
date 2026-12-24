@@ -1,0 +1,957 @@
+// =============================================================================
+// MÓDULO 13 (v43.1): SINCRONIZAÇÃO PARTICIONADA POR ANO (SHARDING),
+// RECUPERAÇÃO UNIFICADA DE STORAGE + LEGADO, CONSOLIDAÇÃO DE RODADAS E
+// MOTOR DE COMPARAÇÃO INCREMENTAL DIÁRIA / AUTOMÁTICA
+// =============================================================================
+
+const SECTION_FILES_SHARD_PREFIX = 'smm-sec-files-';
+let smmSavedFileShardSigs = {};
+const smmOpenMeteoCache = new Map();
+let smmAutoCompTimer = null;
+let smmAutoCompPendingOpts = { avisos: false, meteoro: false, motivo: '' };
+let smmCompCancelRequested = false;
+
+function resetarCacheShardsArquivosSMM() {
+  smmSavedFileShardSigs = {};
+}
+
+// -----------------------------------------------------------------------------
+// 1.1 FETCH SUPABASE COM RENOVAÇÃO AUTOMÁTICA DE JWT (RETRY EM HTTP 401)
+// -----------------------------------------------------------------------------
+function descreverErroHttpSupabaseSMM(status, contexto = '') {
+  const s = Number(status || 0);
+  const ctx = contexto ? `${contexto} • ` : '';
+  if (s === 401) return `Sessão expirada (${ctx}HTTP 401) — faça login novamente com sua conta de Supervisor.`;
+  if (s === 403) return `Acesso negado (${ctx}HTTP 403) — confira se está logado como Supervisor (não Operador).`;
+  if (s === 413) return `Pacote muito grande (${ctx}HTTP 413) — use a sincronização particionada por ano.`;
+  if (s === 500 || s === 504 || s === 502 || s === 503) {
+    return `Tempo limite ou sobrecarga no servidor (${ctx}HTTP ${s}) — clique em "🚑 Recuperar da Nuvem" se o índice estiver grande.`;
+  }
+  if (s === 0) return `Sem conexão com o Supabase${contexto ? ` (${contexto})` : ''}.`;
+  return `Falha de comunicação (${ctx}HTTP ${s}).`;
+}
+
+async function fetchSupabaseComAuthRetrySMM(url, fetchOpts = {}, extraHeaders = {}) {
+  const anonKey = (typeof cloudSyncCfg !== 'undefined' && cloudSyncCfg?.anonKey) ? cloudSyncCfg.anonKey : '';
+  if (typeof renovarTokenSupabaseAuthSePreciso === 'function') {
+    await renovarTokenSupabaseAuthSePreciso(false).catch(() => false);
+  }
+  const buildHeaders = () => {
+    const base = typeof montarHeadersSupabase === 'function'
+      ? montarHeadersSupabase(anonKey, extraHeaders)
+      : { apikey: anonKey, ...extraHeaders };
+    return { ...base, ...extraHeaders };
+  };
+
+  let resp = await fetch(url, { ...fetchOpts, headers: buildHeaders() });
+  if (resp && resp.status === 401 && typeof smmAuthSession !== 'undefined' && smmAuthSession?.refresh_token && typeof renovarTokenSupabaseAuthSePreciso === 'function') {
+    const renewed = await renovarTokenSupabaseAuthSePreciso(true).catch(() => false);
+    if (renewed) {
+      resp = await fetch(url, { ...fetchOpts, headers: buildHeaders() });
+    }
+  }
+  return resp;
+}
+
+// -----------------------------------------------------------------------------
+// 1.2 SHARDING ANUAL DO ÍNDICE DE ARQUIVOS DA SEÇÃO (smm-sec-files-YYYY)
+// -----------------------------------------------------------------------------
+function obterAnoShardArquivoSecaoSMM(f) {
+  const ref = String(f?.refDate || '').slice(0, 4);
+  if (/^(19|20)\d{2}$/.test(ref)) return ref;
+  const up = String(f?.uploadedAt || '').slice(0, 4);
+  if (/^(19|20)\d{2}$/.test(up)) return up;
+  return 'other';
+}
+
+function sanitizarTextoShardSMM(txt, maxLen) {
+  if (typeof sanitizarTextoJsonb === 'function') return sanitizarTextoJsonb(txt, maxLen);
+  return String(txt || '').replace(/\u0000/g, '').slice(0, maxLen || 16000);
+}
+
+function compactarListaArquivosParaShardSMM(filesArr, anoKey, anoAtual = new Date().getFullYear()) {
+  const list = Array.isArray(filesArr) ? filesArr : [];
+  const isCurrentYear = String(anoKey) === String(anoAtual);
+  const compactItems = list.map(f => {
+    if (!f || typeof f !== 'object') return null;
+    const clone = { ...f };
+    clone.fileName = sanitizarTextoShardSMM(clone.fileName || '', 260);
+    clone.originalName = sanitizarTextoShardSMM(clone.originalName || '', 260);
+    const hasCloudCopy = Boolean(clone.cloudSaved && (clone.storagePath || clone.docKey));
+    if (hasCloudCopy) {
+      if (!isCurrentYear || list.length > 120) {
+        const rawTxt = String(clone.text || '');
+        if (rawTxt && !clone.textDeferred && clone.id && typeof smmHydratedTextCache !== 'undefined' && !smmHydratedTextCache.has(clone.id)) {
+          if (smmHydratedTextCache.size > 400) {
+            const firstKey = smmHydratedTextCache.keys().next().value;
+            if (firstKey) smmHydratedTextCache.delete(firstKey);
+          }
+          smmHydratedTextCache.set(clone.id, rawTxt);
+        }
+        clone.text = sanitizarTextoShardSMM(rawTxt, 160);
+        clone.textDeferred = true;
+      } else if (!clone.textDeferred) {
+        const maxLen = clone.category === 'carta_sinotica' ? 200 : 4000;
+        clone.text = sanitizarTextoShardSMM(clone.text || '', maxLen);
+      } else {
+        clone.text = sanitizarTextoShardSMM(clone.text || '', 160);
+      }
+    } else {
+      const maxLen = clone.category === 'carta_sinotica' ? 600 : 8000;
+      clone.text = sanitizarTextoShardSMM(clone.text || '', maxLen);
+    }
+    return clone;
+  }).filter(Boolean);
+
+  // Salvaguarda: se um único ano ficar > 1.8 MB, zera o texto inline dos itens que já estão no Storage/legado
+  try {
+    const rawSize = JSON.stringify(compactItems).length;
+    if (rawSize > 1.8 * 1024 * 1024) {
+      compactItems.forEach(c => {
+        if (c.cloudSaved && (c.storagePath || c.docKey)) {
+          c.text = '';
+          c.textDeferred = true;
+        }
+      });
+    }
+  } catch (e) {}
+
+  return compactItems;
+}
+
+function calcularAssinaturaShardArquivosSMM(list) {
+  const arr = Array.isArray(list) ? list : [];
+  if (!arr.length) return '0|0||';
+  let sumSize = 0;
+  let maxUp = '';
+  let cloudCnt = 0;
+  let revCnt = 0;
+  for (let i = 0; i < arr.length; i++) {
+    const f = arr[i];
+    if (!f) continue;
+    sumSize += Number(f.size || 0);
+    if (f.cloudSaved) cloudCnt++;
+    if (f.uploadedAt && f.uploadedAt > maxUp) maxUp = f.uploadedAt;
+    if (f.numAviso) revCnt++;
+  }
+  const first = arr[0];
+  const last = arr[arr.length - 1];
+  const firstKey = `${first?.id || ''}:${first?.fileName || ''}:${first?.refDate || ''}:${first?.category || ''}:${first?.textDeferred ? 1 : 0}`;
+  const lastKey = `${last?.id || ''}:${last?.fileName || ''}:${last?.refDate || ''}:${last?.category || ''}:${last?.textDeferred ? 1 : 0}`;
+  return `${arr.length}|${sumSize}|${cloudCnt}|${revCnt}|${maxUp}|${firstKey}|${lastKey}`;
+}
+
+async function salvarShardsArquivosSecaoSMM(filesArr, opts = {}) {
+  const baseUrl = (typeof cloudSyncCfg !== 'undefined' && cloudSyncCfg?.url) ? cloudSyncCfg.url.replace(/\/+$/, '') : '';
+  const all = Array.isArray(filesArr) ? filesArr : [];
+  const groups = {};
+  const inlineLocalOnly = [];
+
+  for (let i = 0; i < all.length; i++) {
+    const f = all[i];
+    if (!f || typeof f !== 'object') continue;
+    const yr = obterAnoShardArquivoSecaoSMM(f);
+    if (!groups[yr]) groups[yr] = [];
+    groups[yr].push(f);
+    if (!f.cloudSaved && inlineLocalOnly.length < 50) {
+      inlineLocalOnly.push({
+        ...f,
+        text: sanitizarTextoShardSMM(f.text || '', f.category === 'carta_sinotica' ? 400 : 4000)
+      });
+    }
+  }
+
+  const sortedYearsDesc = Object.keys(groups).sort((a, b) => b.localeCompare(a));
+  if (!baseUrl || !cloudSyncCfg?.anonKey) {
+    return { ok: false, status: 0, error: 'Supabase não configurado', years: sortedYearsDesc, inlineLocalOnly, totalCount: all.length, savedShardsCount: 0 };
+  }
+
+  const anoAtual = new Date().getFullYear();
+  const prevYears = Object.keys(smmSavedFileShardSigs);
+  const allYearsToCheck = Array.from(new Set([...sortedYearsDesc, ...prevYears]));
+  const dirtyTasks = [];
+  const pendingSigs = {};
+
+  for (let i = 0; i < allYearsToCheck.length; i++) {
+    const yr = allYearsToCheck[i];
+    const items = groups[yr] || [];
+    const compacted = items.length ? compactarListaArquivosParaShardSMM(items, yr, anoAtual) : [];
+    const sig = calcularAssinaturaShardArquivosSMM(compacted);
+    if (!opts?.forceAllShards && smmSavedFileShardSigs[yr] === sig) continue;
+    pendingSigs[yr] = sig;
+    dirtyTasks.push({ yr, compacted, sig });
+  }
+
+  if (!dirtyTasks.length) {
+    return { ok: true, status: 200, years: sortedYearsDesc, inlineLocalOnly, totalCount: all.length, savedShardsCount: 0 };
+  }
+
+  const actor = (typeof SYNC_CLIENT_ID !== 'undefined' ? SYNC_CLIENT_ID : 'web') + '|' + (cloudSyncCfg.terminal || 'SMM');
+  const nowIso = new Date().toISOString();
+  const failedYears = [];
+  let lastFailStatus = 0;
+  let lastFailText = '';
+  let savedShardsCount = 0;
+
+  for (let i = 0; i < dirtyTasks.length; i += 3) {
+    const batch = dirtyTasks.slice(i, i + 3);
+    const results = await Promise.all(batch.map(async (task) => {
+      const roomId = `${SECTION_FILES_SHARD_PREFIX}${task.yr}`;
+      const bodyStr = JSON.stringify({
+        room_id: roomId,
+        state_json: {
+          shardVersion: 1,
+          year: task.yr,
+          files: task.compacted,
+          updatedAt: nowIso
+        },
+        cnpa_json: {},
+        history_json: {},
+        updated_by: actor,
+        updated_at: nowIso
+      }).replace(/\\u0000/g, '');
+      try {
+        const r = await fetchSupabaseComAuthRetrySMM(`${baseUrl}/rest/v1/smm_sync_rooms?on_conflict=room_id`, {
+          method: 'POST',
+          body: bodyStr
+        }, {
+          'Content-Type': 'application/json',
+          'Prefer': 'resolution=merge-duplicates,return=minimal'
+        });
+        if (!r.ok) {
+          const errTxt = await r.text().catch(() => '');
+          return { ok: false, yr: task.yr, status: r.status, errTxt };
+        }
+        return { ok: true, yr: task.yr, sig: task.sig };
+      } catch (e) {
+        return { ok: false, yr: task.yr, status: 0, errTxt: String(e?.message || e) };
+      }
+    }));
+
+    results.forEach(res => {
+      if (res.ok) {
+        smmSavedFileShardSigs[res.yr] = res.sig;
+        savedShardsCount++;
+      } else {
+        failedYears.push(res.yr);
+        lastFailStatus = res.status;
+        lastFailText = res.errTxt || '';
+      }
+    });
+  }
+
+  if (failedYears.length) {
+    return {
+      ok: false,
+      status: lastFailStatus,
+      error: descreverErroHttpSupabaseSMM(lastFailStatus, `Shards ${failedYears.join(',')}`) + (lastFailText ? ` (${lastFailText.slice(0, 90)})` : ''),
+      years: sortedYearsDesc,
+      failedYears,
+      inlineLocalOnly,
+      totalCount: all.length,
+      savedShardsCount
+    };
+  }
+
+  return {
+    ok: true,
+    status: 200,
+    years: sortedYearsDesc,
+    inlineLocalOnly,
+    totalCount: all.length,
+    savedShardsCount
+  };
+}
+
+async function carregarShardsArquivosSecaoSMM(yearsList = null) {
+  const baseUrl = (typeof cloudSyncCfg !== 'undefined' && cloudSyncCfg?.url) ? cloudSyncCfg.url.replace(/\/+$/, '') : '';
+  if (!baseUrl || !cloudSyncCfg?.anonKey) return { ok: false, files: [], loadedYears: [], status: 0 };
+
+  const collected = [];
+  const loadedYears = [];
+  let lastStatus = 200;
+
+  if (!Array.isArray(yearsList) || !yearsList.length) {
+    try {
+      const rAll = await fetchSupabaseComAuthRetrySMM(
+        `${baseUrl}/rest/v1/smm_sync_rooms?room_id=like.${encodeURIComponent(SECTION_FILES_SHARD_PREFIX)}*&select=room_id,state_json,updated_at`,
+        {},
+        { Accept: 'application/json' }
+      );
+      lastStatus = rAll.status;
+      if (!rAll.ok) return { ok: false, files: [], loadedYears: [], status: rAll.status };
+      const rows = await rAll.json();
+      (rows || []).forEach(row => {
+        const yr = String(row.room_id || '').replace(SECTION_FILES_SHARD_PREFIX, '') || String(row.state_json?.year || 'other');
+        const arr = Array.isArray(row.state_json?.files) ? row.state_json.files : [];
+        smmSavedFileShardSigs[yr] = calcularAssinaturaShardArquivosSMM(arr);
+        loadedYears.push(yr);
+        collected.push(...arr);
+      });
+      return { ok: true, files: collected, loadedYears, status: 200 };
+    } catch (e) {
+      return { ok: false, files: [], loadedYears: [], status: 0 };
+    }
+  }
+
+  const cleanYears = Array.from(new Set(yearsList.map(y => String(y || '').trim()).filter(Boolean)));
+  for (let i = 0; i < cleanYears.length; i += 3) {
+    const batch = cleanYears.slice(i, i + 3);
+    const inList = batch.map(yr => encodeURIComponent(`${SECTION_FILES_SHARD_PREFIX}${yr}`)).join(',');
+    try {
+      const r = await fetchSupabaseComAuthRetrySMM(
+        `${baseUrl}/rest/v1/smm_sync_rooms?room_id=in.(${inList})&select=room_id,state_json,updated_at`,
+        {},
+        { Accept: 'application/json' }
+      );
+      lastStatus = r.status;
+      if (!r.ok) return { ok: false, files: collected, loadedYears, status: r.status };
+      const rows = await r.json();
+      (rows || []).forEach(row => {
+        const yr = String(row.room_id || '').replace(SECTION_FILES_SHARD_PREFIX, '') || String(row.state_json?.year || 'other');
+        const arr = Array.isArray(row.state_json?.files) ? row.state_json.files : [];
+        smmSavedFileShardSigs[yr] = calcularAssinaturaShardArquivosSMM(arr);
+        loadedYears.push(yr);
+        collected.push(...arr);
+      });
+    } catch (e) {
+      return { ok: false, files: collected, loadedYears, status: 0 };
+    }
+  }
+
+  return { ok: true, files: collected, loadedYears, status: lastStatus };
+}
+
+// -----------------------------------------------------------------------------
+// 1.3 RECUPERAÇÃO UNIFICADA DO STORAGE (smm-arquivos/secao) + LEGADO
+// -----------------------------------------------------------------------------
+function reconstruirMetaArquivoPorStorageKeySMM(docKey, storagePath = '', meta = {}) {
+  const rawKey = String(docKey || (storagePath ? storagePath.split('/').pop() : '') || '').trim();
+  const explicitName = String(meta.file_name || meta.fileName || '').trim();
+  const mKey = rawKey.match(/^sec-(avisos|meteoromarinha|ship|carta_sinotica|detalhe)-(\d{4}-\d{2}-\d{2})-(.+?)(?:-(\d{10,16}))?$/);
+  const mesesMap = (typeof PASTAS_MESES_OFICIAIS === 'object' && PASTAS_MESES_OFICIAIS) ? PASTAS_MESES_OFICIAIS : {
+    '01': '01_JANEIRO', '02': '02_FEVEREIRO', '03': '03_MARCO', '04': '04_ABRIL',
+    '05': '05_MAIO', '06': '06_JUNHO', '07': '07_JULHO', '08': '08_AGOSTO',
+    '09': '09_SETEMBRO', '10': '10_OUTUBRO', '11': '11_NOVEMBRO', '12': '12_DEZEMBRO'
+  };
+
+  let category = mKey ? mKey[1] : '';
+  let refDate = mKey ? mKey[2] : '';
+  let fileName = explicitName || (mKey ? mKey[3] : rawKey);
+
+  // Limpa sufixos de slug duplicados sem perder a extensão
+  fileName = String(fileName || 'arquivo.txt').replace(/^_+/, '') || 'arquivo.txt';
+  if (!refDate) {
+    const mDateInName = fileName.match(/(20\d{2})[-_]?(\d{2})[-_]?(\d{2})/);
+    if (mDateInName) refDate = `${mDateInName[1]}-${mDateInName[2]}-${mDateInName[3]}`;
+    else refDate = String(meta.uploaded_at || meta.created_at || new Date().toISOString()).slice(0, 10);
+  }
+  if (!category) {
+    const upper = fileName.toUpperCase();
+    if (/^M\d{6}|METEORO/.test(upper)) category = 'meteoromarinha';
+    else if (/SHIP|BBXX|NAVIO/.test(upper)) category = 'ship';
+    else if (/^CS_|^C\.?20\d{2}|CARTA|SINOT|\.(PNG|JPG|JPEG|GIF|TIF|TIFF|WEBP|BMP)$/i.test(upper)) category = 'carta_sinotica';
+    else if (/DETALHE|ESCALA/.test(upper)) category = 'detalhe';
+    else category = 'avisos';
+  }
+
+  const ano = refDate.slice(0, 4);
+  const mes = refDate.slice(5, 7);
+  const pm = mesesMap[mes] || `${mes}_MES`;
+  const targetFolder = category === 'meteoromarinha' ? `validacao_chm/METEOROMARINHA/${ano}/${pm}/`
+    : category === 'ship' ? `comparacao_avisos/navios/${ano}/${pm}/`
+      : category === 'carta_sinotica' ? `cartas_sinoticas/${ano}/${pm}/`
+        : category === 'detalhe' ? `validacao_chm/DETALHES_SERVICO/${ano}/${pm}/`
+          : `comparacao_avisos/avisos/${ano}/${pm}/`;
+
+  let numAviso = '';
+  if (category === 'avisos') {
+    const mNum = fileName.match(/^(\d{1,4})[_/\-](20\d{2})(?=[_.\-\/\s]|$)/);
+    if (mNum) numAviso = `${Number(mNum[1])}/${mNum[2]}`;
+  }
+
+  const ext = (fileName.split('.').pop() || '').toLowerCase();
+  const mimeGuess = meta.mime_type || meta.mimetype || (
+    ext === 'pdf' ? 'application/pdf'
+      : ext === 'odt' ? 'application/vnd.oasis.opendocument.text'
+        : ext === 'png' ? 'image/png'
+          : (ext === 'jpg' || ext === 'jpeg') ? 'image/jpeg'
+            : 'text/plain'
+  );
+
+  return {
+    id: 'sf_rec_' + Date.now() + '_' + Math.floor(Math.random() * 99999),
+    docKey: rawKey,
+    storagePath: storagePath || '',
+    refDate,
+    category,
+    fileName: sanitizarTextoShardSMM(fileName, 260),
+    originalName: sanitizarTextoShardSMM(fileName, 260),
+    targetFolder,
+    detectedMeta: storagePath ? `Recuperado do Storage (${refDate})` : `Recuperado da nuvem (${refDate})`,
+    numAviso,
+    areasDetectadas: [],
+    mimeType: mimeGuess,
+    size: Number(meta.size || 0),
+    text: '',
+    textDeferred: true,
+    cloudSaved: true,
+    uploadedBy: meta.uploaded_by ? `${meta.uploaded_by} (Recuperado)` : 'Nuvem (Recuperado)',
+    uploadedAt: meta.uploaded_at || meta.created_at || new Date().toISOString()
+  };
+}
+
+async function listarObjetosStorageSecaoPaginadoSMM(baseUrl, onProgress = null) {
+  const bucket = (typeof SMM_STORAGE_BUCKET === 'string' && SMM_STORAGE_BUCKET) ? SMM_STORAGE_BUCKET : 'smm-arquivos';
+  const cleanUrl = String(baseUrl || '').replace(/\/+$/, '');
+  const out = [];
+  let offset = 0;
+  let ready = false;
+
+  while (offset < 20000) {
+    if (typeof pcSyncCancelRequested !== 'undefined' && pcSyncCancelRequested) break;
+    const r = await fetchSupabaseComAuthRetrySMM(`${cleanUrl}/storage/v1/object/list/${bucket}`, {
+      method: 'POST',
+      body: JSON.stringify({ prefix: 'secao', limit: 500, offset, sortBy: { column: 'name', order: 'desc' } })
+    }, { 'Content-Type': 'application/json' });
+    if (!r.ok) {
+      return { ok: false, ready, status: r.status, items: out };
+    }
+    ready = true;
+    const rows = await r.json();
+    if (!Array.isArray(rows) || !rows.length) break;
+    rows.forEach(item => {
+      if (!item || !item.name || item.name.endsWith('.emptyFolderPlaceholder')) return;
+      out.push({
+        doc_key: item.name,
+        storage_path: `secao/${item.name}`,
+        size: Number(item.metadata?.size || 0),
+        mime_type: item.metadata?.mimetype || '',
+        created_at: item.created_at || item.updated_at || ''
+      });
+    });
+    if (onProgress) onProgress(out.length);
+    if (rows.length < 500) break;
+    offset += 500;
+  }
+
+  return { ok: true, ready, status: 200, items: out };
+}
+
+async function listarDocsLegadoSecaoPaginadoSMM(baseUrl, onProgress = null) {
+  const cleanUrl = String(baseUrl || '').replace(/\/+$/, '');
+  const room = typeof SECTION_ROOM_ID === 'string' ? SECTION_ROOM_ID : 'smm-chm-secao-comparacoes';
+  const out = [];
+  let offset = 0;
+
+  while (offset < 20000) {
+    if (typeof pcSyncCancelRequested !== 'undefined' && pcSyncCancelRequested) break;
+    const r = await fetchSupabaseComAuthRetrySMM(
+      `${cleanUrl}/rest/v1/smm_shared_docs?room_id=eq.${encodeURIComponent(room)}&select=doc_key,file_name,mime_type,uploaded_by,uploaded_at&order=uploaded_at.desc&limit=1000&offset=${offset}`,
+      {},
+      { Accept: 'application/json' }
+    );
+    if (!r.ok) return { ok: false, status: r.status, items: out };
+    const rows = await r.json();
+    if (!Array.isArray(rows) || !rows.length) break;
+    out.push(...rows);
+    if (onProgress) onProgress(out.length);
+    if (rows.length < 1000) break;
+    offset += 1000;
+  }
+
+  return { ok: true, status: 200, items: out };
+}
+
+// -----------------------------------------------------------------------------
+// 1.4 CONSOLIDAÇÃO DE RODADAS (ZERO DUPLICIDADE + REVISÕES + HISTÓRICO LEVE)
+// -----------------------------------------------------------------------------
+function _normAreaChaveSMM(s) {
+  if (typeof normTxtSemAcento === 'function') return normTxtSemAcento(s || '');
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
+}
+
+function _normNumAvisoChaveSMM(n) {
+  if (typeof normNumAvisoCurto === 'function') return normNumAvisoCurto(n);
+  const s = String(n || '').trim().toUpperCase();
+  const m = s.match(/^0*(\d{1,4})(?:\s*[\/_\-]\s*(\d{2,4}))?/);
+  if (m) return `${m[1]}/${m[2] ? (m[2].length === 2 ? '20' + m[2] : m[2]) : '2026'}`;
+  return s || 'S/N';
+}
+
+function extrairPeriodoRealLinhaAvisoSMM(rw, fallbackPeriodo = '') {
+  const candidates = [
+    String(rw?.dtIniISO || ''),
+    String(rw?.refDate || ''),
+    String(rw?.janela || ''),
+    String(rw?.dtFimISO || '')
+  ];
+  for (let i = 0; i < candidates.length; i++) {
+    const m = candidates[i].match(/(20\d{2}|19\d{2})-([01]\d)/);
+    if (m) return `${m[1]}-${m[2]}`;
+  }
+  const fb = String(fallbackPeriodo || '').trim();
+  if (/^\d{4}-\d{2}$/.test(fb)) return fb;
+  const mNum = String(rw?.numAviso || '').match(/\/(20\d{2})$/);
+  if (mNum) return `${mNum[1]}-01`;
+  return '2026-01';
+}
+
+function gerarChaveUnicaLinhaAvisoSMM(rw, fallbackPeriodo = '') {
+  const per = extrairPeriodoRealLinhaAvisoSMM(rw, fallbackPeriodo);
+  const numNorm = _normNumAvisoChaveSMM(rw?.numAviso);
+  const numKey = (!numNorm || numNorm === 'S/N' || numNorm === 'SN')
+    ? `SN_${String(rw?.dtIniISO || rw?.refDate || '').slice(0, 13)}_${_normAreaChaveSMM(rw?.tipo || '')}`
+    : numNorm;
+  return `AV|${per}|${numKey}|${_normAreaChaveSMM(rw?.area || '')}`;
+}
+
+function gerarChaveUnicaLinhaMeteoroSMM(rw, fallbackPeriodo = '') {
+  const fb = /^\d{4}-\d{2}$/.test(String(fallbackPeriodo || '')) ? `${fallbackPeriodo}-01` : '';
+  const dt = String(rw?.data || fb || '').slice(0, 10);
+  const prazo = String(rw?.prazo || '24H').toUpperCase();
+  return `MM|${dt}|${prazo}|${_normAreaChaveSMM(rw?.area || '')}`;
+}
+
+function linhaFoiRevisadaManualmenteSMM(rw) {
+  return Boolean(rw && (rw.manualEdited || rw.revisadoPor || rw.notaRevisao || rw.origVeredito));
+}
+
+function calcularTaxaBasicaRowsSMM(tipo, rows) {
+  const arr = Array.isArray(rows) ? rows : [];
+  if (!arr.length) return { c: 0, a: 0, i: 0, n: 0, taxaPct: null };
+  let c = 0, a = 0, i = 0, n = 0;
+  if (tipo === 'METEOROMARINHA' && arr.some(r => r.sgqC != null)) {
+    arr.forEach(r => { c += r.sgqC || 0; a += r.sgqA || 0; i += r.sgqI || 0; n += r.sgqN || 0; });
+  } else {
+    arr.forEach(r => {
+      const v = String(r?.veredito || '').toUpperCase();
+      if (v === 'CORRETO') c++;
+      else if (v === 'ACEITÁVEL') a++;
+      else if (v === 'INCORRETO') i++;
+      else n++;
+    });
+  }
+  const aval = c + a + i;
+  const taxaPct = aval > 0 ? Number((((c + a) * 100) / aval).toFixed(1)) : null;
+  return { c, a, i, n, taxaPct };
+}
+
+function reaplicarRevisoesAuditoriaNasRodadasSMM(runsArr, auditoriaArr) {
+  if (!Array.isArray(runsArr) || !Array.isArray(auditoriaArr) || !auditoriaArr.length) return 0;
+  let count = 0;
+  const avMap = new Map();
+  const mmMap = new Map();
+
+  runsArr.forEach(run => {
+    if (!run || !Array.isArray(run.rows)) return;
+    run.rows.forEach(rw => {
+      if (run.tipo === 'AVISOS') avMap.set(gerarChaveUnicaLinhaAvisoSMM(rw, run.periodo), rw);
+      else mmMap.set(gerarChaveUnicaLinhaMeteoroSMM(rw, run.periodo), rw);
+    });
+  });
+
+  auditoriaArr.forEach(it => {
+    if (!it || !it.classificacaoRevisada || !it.revisadoEm) return;
+    if (it.modulo === 'AVISOS') {
+      const key = `AV|${it.periodo}|${_normNumAvisoChaveSMM(it.numAviso)}|${_normAreaChaveSMM(it.area)}`;
+      const rw = avMap.get(key);
+      if (rw && rw.veredito !== it.classificacaoRevisada) {
+        if (!rw.origVeredito) rw.origVeredito = rw.veredito;
+        rw.veredito = it.classificacaoRevisada;
+        rw.revisadoPor = it.revisor || rw.revisadoPor || 'CH-12.2';
+        rw.nota = `REVISÃO TÉCNICA (${rw.revisadoPor}): ${it.justificativa || ''} [${it.evidencia || ''}]`;
+        rw.manualEdited = true;
+        count++;
+      }
+    } else if (it.modulo === 'METEOROMARINHA') {
+      const key = `MM|${String(it.data || '').slice(0, 10)}|${String(it.prazo || '24H').toUpperCase()}|${_normAreaChaveSMM(it.area)}`;
+      const rw = mmMap.get(key);
+      if (rw) {
+        if (it.parametro && it.parametro !== 'Geral' && typeof MAPA_PARAM_METEORO_SIGLA === 'object' && typeof MAPA_CLS_CONCEITO === 'object' && typeof parsearMapaParametrosMeteoro === 'function') {
+          const sigla = MAPA_PARAM_METEORO_SIGLA[_normAreaChaveSMM(it.parametro)];
+          const conc = MAPA_CLS_CONCEITO[it.classificacaoRevisada];
+          if (sigla && conc) {
+            const pMap = parsearMapaParametrosMeteoro(rw.previsao);
+            if (sigla in pMap && pMap[sigla] !== conc) {
+              if (!rw.origPrevisao) rw.origPrevisao = rw.previsao;
+              pMap[sigla] = conc;
+              rw.previsao = serializarMapaParametrosMeteoro(pMap);
+              if (typeof recalcularResumoLinhaMeteoro === 'function') recalcularResumoLinhaMeteoro(rw);
+              rw.manualEdited = true;
+              count++;
+            }
+          }
+        } else if (rw.veredito !== it.classificacaoRevisada) {
+          if (!rw.origVeredito) rw.origVeredito = rw.veredito;
+          rw.veredito = it.classificacaoRevisada;
+          rw.manualEdited = true;
+          count++;
+        }
+        rw.revisadoPor = it.revisor || rw.revisadoPor || 'CH-12.2';
+        rw.notaRevisao = rw.notaRevisao || `REVISÃO TÉCNICA (${rw.revisadoPor}): ${it.justificativa || ''} [${it.evidencia || ''}]`;
+      }
+    }
+  });
+  return count;
+}
+
+function consolidarRodadasSecaoSMM(runsArr, auditoriaArr = [], existingLog = []) {
+  const inputRuns = Array.isArray(runsArr) ? runsArr.filter(Boolean) : [];
+  const logOut = Array.isArray(existingLog) ? existingLog.slice(0, 120) : [];
+  const seenLogIds = new Set(logOut.map(l => l && l.id).filter(Boolean));
+  const buckets = new Map(); // `${tipo}|${YYYY-MM}` -> { tipo, periodo, createdAt, driveCount, webCount, rowMap: Map }
+  let rawRowsTotal = 0;
+
+  // Ordena cronologicamente do mais antigo para o mais novo para que o mais recente sobrescreva o automático anterior
+  const chrono = [...inputRuns].sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+  chrono.forEach(run => {
+    const tipo = run.tipo === 'METEOROMARINHA' ? 'METEOROMARINHA' : 'AVISOS';
+    const rows = Array.isArray(run.rows) ? run.rows : [];
+    rawRowsTotal += rows.length;
+
+    const runIdStr = String(run.id || '');
+    if (!runIdStr.startsWith('cons_') && !seenLogIds.has(runIdStr) && rows.length > 0) {
+      seenLogIds.add(runIdStr);
+      const st = calcularTaxaBasicaRowsSMM(tipo, rows);
+      logOut.unshift({
+        id: runIdStr || `log_${Date.now()}_${Math.floor(Math.random() * 999)}`,
+        tipo,
+        periodo: String(run.periodo || 'TODOS'),
+        modo: run.modo || (run.origem === 'DRIVE_COLAB' ? 'Histórica' : 'Completa'),
+        origem: run.origem || 'WEB',
+        createdAt: run.createdAt || new Date().toISOString(),
+        totalLinhas: rows.length,
+        corretos: st.c,
+        aceitaveis: st.a,
+        incorretos: st.i,
+        naoObs: st.n,
+        taxaPct: st.taxaPct
+      });
+    }
+
+    rows.forEach(rw => {
+      if (!rw || typeof rw !== 'object') return;
+      const per = tipo === 'AVISOS'
+        ? extrairPeriodoRealLinhaAvisoSMM(rw, run.periodo)
+        : (String(rw.data || '').match(/^\d{4}-\d{2}/)?.[0] || (/^\d{4}-\d{2}$/.test(String(run.periodo || '')) ? run.periodo : '2026-01'));
+      const bucketKey = `${tipo}|${per}`;
+      if (!buckets.has(bucketKey)) {
+        buckets.set(bucketKey, {
+          tipo,
+          periodo: per,
+          createdAt: run.createdAt || new Date().toISOString(),
+          driveCount: 0,
+          webCount: 0,
+          shipCount: 0,
+          rowMap: new Map()
+        });
+      }
+      const b = buckets.get(bucketKey);
+      if (run.createdAt && run.createdAt > b.createdAt) b.createdAt = run.createdAt;
+      if (run.origem === 'DRIVE_COLAB') b.driveCount++;
+      else b.webCount++;
+      if ((run.shipCount || 0) > b.shipCount) b.shipCount = run.shipCount || 0;
+
+      const rowKey = tipo === 'AVISOS'
+        ? gerarChaveUnicaLinhaAvisoSMM(rw, per)
+        : gerarChaveUnicaLinhaMeteoroSMM(rw, per);
+      const prev = b.rowMap.get(rowKey);
+      if (!prev) {
+        b.rowMap.set(rowKey, { ...rw, __ts: run.createdAt || '' });
+        return;
+      }
+
+      const prevManual = linhaFoiRevisadaManualmenteSMM(prev);
+      const curManual = linhaFoiRevisadaManualmenteSMM(rw);
+      if (prevManual && !curManual) return; // Revisão manual/Auditoria nunca é sobrescrita pelo automático!
+      if (!prevManual && curManual) {
+        b.rowMap.set(rowKey, { ...rw, __ts: run.createdAt || '' });
+        return;
+      }
+      // Para Meteoromarinha: não sobrescrever uma avaliação com sgqC preenchido por uma linha NÃO OBSERVADO vazia
+      if (tipo === 'METEOROMARINHA' && prev.sgqC != null && rw.sgqC == null && String(rw.veredito || '') === 'NÃO OBSERVADO') {
+        return;
+      }
+      b.rowMap.set(rowKey, { ...rw, __ts: run.createdAt || '' });
+    });
+  });
+
+  const outRuns = [];
+  let consRowsTotal = 0;
+  buckets.forEach(b => {
+    const cleanRows = Array.from(b.rowMap.values()).map(r => {
+      const copy = { ...r };
+      delete copy.__ts;
+      return copy;
+    });
+    consRowsTotal += cleanRows.length;
+    const slugTipo = b.tipo === 'AVISOS' ? 'AV' : 'MM';
+    outRuns.push({
+      id: `cons_${slugTipo}_${b.periodo}`,
+      tipo: b.tipo,
+      periodo: b.periodo,
+      origem: (b.driveCount > 0 && b.webCount === 0) ? 'DRIVE_COLAB' : 'CONSOLIDADA',
+      createdAt: b.createdAt,
+      shipCount: b.shipCount,
+      rows: cleanRows
+    });
+  });
+
+  outRuns.sort((a, b) => String(b.periodo || '').localeCompare(String(a.periodo || '')));
+  reaplicarRevisoesAuditoriaNasRodadasSMM(outRuns, auditoriaArr);
+  logOut.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+
+  const hadDuplicates = (inputRuns.length !== outRuns.length) || (rawRowsTotal > consRowsTotal);
+  return {
+    runs: outRuns,
+    runsHistoryLog: logOut.slice(0, 120),
+    hadDuplicates,
+    removedRowsCount: Math.max(0, rawRowsTotal - consRowsTotal)
+  };
+}
+
+function registrarExecucaoNoHistoricoLeveSMM(info) {
+  if (typeof sectionData === 'undefined' || !sectionData) return;
+  if (!Array.isArray(sectionData.runsHistoryLog)) sectionData.runsHistoryLog = [];
+  const entry = {
+    id: info?.id || `exec_${Date.now()}_${Math.floor(Math.random() * 999)}`,
+    tipo: info?.tipo || 'AVISOS',
+    periodo: String(info?.periodo || 'INCREMENTAL'),
+    modo: info?.modo || 'Incremental',
+    origem: info?.origem || 'WEB',
+    createdAt: info?.createdAt || new Date().toISOString(),
+    totalLinhas: Number(info?.totalLinhas || 0),
+    corretos: Number(info?.corretos || 0),
+    aceitaveis: Number(info?.aceitaveis || 0),
+    incorretos: Number(info?.incorretos || 0),
+    naoObs: Number(info?.naoObs || 0),
+    taxaPct: info?.taxaPct ?? null
+  };
+  sectionData.runsHistoryLog.unshift(entry);
+  sectionData.runsHistoryLog = sectionData.runsHistoryLog.slice(0, 120);
+}
+
+// -----------------------------------------------------------------------------
+// 1.5 COMPARAÇÃO INCREMENTAL AUTOMÁTICA (PÓS-UPLOAD + ROTINA DIÁRIA)
+// -----------------------------------------------------------------------------
+function solicitarParadaComparacaoAutoSMM() {
+  smmCompCancelRequested = true;
+  if (smmAutoCompTimer) { clearTimeout(smmAutoCompTimer); smmAutoCompTimer = null; }
+  if (typeof mostrarToast === 'function') mostrarToast('⏹️ Encerrando comparação após o item atual...');
+  renderizarBannerAutoComparacaoSMM();
+}
+
+function obterAssinaturaArquivoAvalSMM(f) {
+  return `${f?.size || 0}|${f?.uploadedAt || ''}|${f?.fileName || ''}`;
+}
+
+function listarArquivosPendentesComparacaoSMM(tipo, opts = {}) {
+  const isAv = tipo === 'AVISOS';
+  const cat = isAv ? 'avisos' : 'meteoromarinha';
+  const files = (typeof sectionData !== 'undefined' && Array.isArray(sectionData?.files)) ? sectionData.files : [];
+  const runs = (typeof sectionData !== 'undefined' && Array.isArray(sectionData?.runs)) ? sectionData.runs : [];
+  const evalMap = (typeof sectionData !== 'undefined' && sectionData?.autoCompareMeta?.evaluatedFiles && typeof sectionData.autoCompareMeta.evaluatedFiles === 'object')
+    ? sectionData.autoCompareMeta.evaluatedFiles : {};
+
+  // Monta índices rápidos das linhas já existentes nas rodadas consolidadas
+  const avNumsAval = new Set();
+  const avNumAreasAval = new Map();
+  const mmDatasAval = new Set();
+  runs.forEach(r => {
+    if (!r || r.tipo !== tipo || !Array.isArray(r.rows)) return;
+    r.rows.forEach(rw => {
+      if (isAv) {
+        const nk = _normNumAvisoChaveSMM(rw.numAviso);
+        if (nk && nk !== 'S/N') {
+          avNumsAval.add(nk);
+          if (!avNumAreasAval.has(nk)) avNumAreasAval.set(nk, new Set());
+          avNumAreasAval.get(nk).add(_normAreaChaveSMM(rw.area));
+        }
+      } else {
+        const dt = String(rw.data || '').slice(0, 10);
+        if (dt) mmDatasAval.add(dt);
+      }
+    });
+  });
+
+  const candidatos = files.filter(f => {
+    if (!f || f.category !== cat || f.isTemplate) return false;
+    if (!opts.allFiles && opts.periodo && !String(f.refDate || '').startsWith(opts.periodo)) return false;
+    return true;
+  });
+
+  const pendentes = [];
+  let jaAvaliados = 0;
+
+  candidatos.forEach(f => {
+    const fKey = f.docKey || f.id || `${cat}|${f.fileName}|${f.refDate}`;
+    const sig = obterAssinaturaArquivoAvalSMM(f);
+    const ev = evalMap[fKey];
+    if (ev && ev.hash === sig) {
+      jaAvaliados++;
+      return;
+    }
+    // Se já veio do histórico consolidado (DRIVE_COLAB) com a mesma numeração/data, considera avaliado
+    if (isAv && f.numAviso) {
+      const nk = _normNumAvisoChaveSMM(f.numAviso);
+      if (avNumsAval.has(nk)) {
+        const detAreas = Array.isArray(f.areasDetectadas) ? f.areasDetectadas : [];
+        const areasRun = avNumAreasAval.get(nk);
+        if (!detAreas.length || (areasRun && detAreas.every(a => areasRun.has(_normAreaChaveSMM(a))))) {
+          jaAvaliados++;
+          return;
+        }
+      }
+    } else if (!isAv && f.refDate && mmDatasAval.has(String(f.refDate).slice(0, 10))) {
+      jaAvaliados++;
+      return;
+    }
+    pendentes.push(f);
+  });
+
+  // Mais recentes primeiro (garante que o trimestre atual atualize na hora)
+  pendentes.sort((a, b) => String(b.refDate || '').localeCompare(String(a.refDate || '')));
+  return { pendentes, totalCategoria: candidatos.length, jaAvaliados };
+}
+
+function marcarArquivosComoAvaliadosSMM(tipo, filesList) {
+  if (typeof sectionData === 'undefined' || !sectionData) return;
+  if (!sectionData.autoCompareMeta || typeof sectionData.autoCompareMeta !== 'object') {
+    sectionData.autoCompareMeta = { enabled: true, lastDailyRunDate: '', lastRunAt: '', lastSummary: '', evaluatedFiles: {} };
+  }
+  if (!sectionData.autoCompareMeta.evaluatedFiles || typeof sectionData.autoCompareMeta.evaluatedFiles !== 'object') {
+    sectionData.autoCompareMeta.evaluatedFiles = {};
+  }
+  const nowIso = new Date().toISOString();
+  (filesList || []).forEach(f => {
+    if (!f) return;
+    const fKey = f.docKey || f.id || `${f.category}|${f.fileName}|${f.refDate}`;
+    sectionData.autoCompareMeta.evaluatedFiles[fKey] = {
+      hash: obterAssinaturaArquivoAvalSMM(f),
+      evaluatedAt: nowIso,
+      tipo
+    };
+  });
+}
+
+function alternarAutoComparacaoDiariaSMM(enabled) {
+  if (typeof sectionData === 'undefined' || !sectionData) return;
+  if (!sectionData.autoCompareMeta || typeof sectionData.autoCompareMeta !== 'object') {
+    sectionData.autoCompareMeta = { enabled: true, lastDailyRunDate: '', lastRunAt: '', lastSummary: '', evaluatedFiles: {} };
+  }
+  sectionData.autoCompareMeta.enabled = Boolean(enabled);
+  if (typeof salvarDadosSecaoNuvem === 'function') salvarDadosSecaoNuvem().catch(() => {});
+  renderizarBannerAutoComparacaoSMM();
+}
+
+function agendarComparacaoIncrementalAutoSMM(opts = {}) {
+  if (typeof sectionData !== 'undefined' && sectionData?.autoCompareMeta?.enabled === false) return;
+  if (opts.avisos) smmAutoCompPendingOpts.avisos = true;
+  if (opts.meteoro) smmAutoCompPendingOpts.meteoro = true;
+  if (opts.motivo) smmAutoCompPendingOpts.motivo = opts.motivo;
+  if (smmAutoCompTimer) clearTimeout(smmAutoCompTimer);
+
+  smmAutoCompTimer = setTimeout(async () => {
+    smmAutoCompTimer = null;
+    if (typeof pcSyncRunning !== 'undefined' && pcSyncRunning) {
+      agendarComparacaoIncrementalAutoSMM(smmAutoCompPendingOpts);
+      return;
+    }
+    const req = { ...smmAutoCompPendingOpts };
+    smmAutoCompPendingOpts = { avisos: false, meteoro: false, motivo: '' };
+    const maxLote = Number(opts.maxFiles || 30);
+
+    if (req.avisos && typeof executarComparacaoAvisosWeb === 'function') {
+      const pendAv = listarArquivosPendentesComparacaoSMM('AVISOS', { allFiles: true });
+      if (pendAv.pendentes.length) {
+        await executarComparacaoAvisosWeb(true, { incremental: true, maxFiles: pendAv.pendentes.length > 60 ? maxLote : 0, origemAuto: req.motivo || 'Automática' });
+      }
+    }
+    if (req.meteoro && typeof executarComparacaoMeteoroWeb === 'function') {
+      const pendMm = listarArquivosPendentesComparacaoSMM('METEOROMARINHA', { allFiles: true });
+      if (pendMm.pendentes.length) {
+        await executarComparacaoMeteoroWeb(true, { incremental: true, maxFiles: pendMm.pendentes.length > 60 ? maxLote : 0, origemAuto: req.motivo || 'Automática' });
+      }
+    }
+    renderizarBannerAutoComparacaoSMM();
+  }, 1600);
+}
+
+function verificarEDispararComparacaoDiariaSMM() {
+  if (typeof sectionData === 'undefined' || !sectionData) return;
+  if (!sectionData.autoCompareMeta || typeof sectionData.autoCompareMeta !== 'object') {
+    sectionData.autoCompareMeta = { enabled: true, lastDailyRunDate: '', lastRunAt: '', lastSummary: '', evaluatedFiles: {} };
+  }
+  if (sectionData.autoCompareMeta.enabled === false) {
+    renderizarBannerAutoComparacaoSMM();
+    return;
+  }
+  const pendAv = listarArquivosPendentesComparacaoSMM('AVISOS', { allFiles: true });
+  const pendMm = listarArquivosPendentesComparacaoSMM('METEOROMARINHA', { allFiles: true });
+  const hojeIso = typeof formatDateISO === 'function' ? formatDateISO(new Date()) : new Date().toISOString().slice(0, 10);
+
+  if (pendAv.pendentes.length > 0 || pendMm.pendentes.length > 0) {
+    sectionData.autoCompareMeta.lastDailyRunDate = hojeIso;
+    agendarComparacaoIncrementalAutoSMM({
+      avisos: pendAv.pendentes.length > 0,
+      meteoro: pendMm.pendentes.length > 0,
+      motivo: 'Rotina diária automática'
+    });
+  } else {
+    sectionData.autoCompareMeta.lastDailyRunDate = hojeIso;
+  }
+  renderizarBannerAutoComparacaoSMM();
+}
+
+function renderizarBannerAutoComparacaoSMM() {
+  if (typeof document === 'undefined') return;
+  const pendAv = listarArquivosPendentesComparacaoSMM('AVISOS', { allFiles: true });
+  const pendMm = listarArquivosPendentesComparacaoSMM('METEOROMARINHA', { allFiles: true });
+  const enabled = typeof sectionData !== 'undefined' && sectionData?.autoCompareMeta?.enabled !== false;
+  const lastAt = sectionData?.autoCompareMeta?.lastRunAt ? new Date(sectionData.autoCompareMeta.lastRunAt).toLocaleString('pt-BR') : 'Ainda não executada hoje';
+  const runningAv = typeof autoCompRunning !== 'undefined' && autoCompRunning.avisos;
+  const runningMm = typeof autoCompRunning !== 'undefined' && autoCompRunning.meteoro;
+
+  const fillEl = (elId, tipo, info, isRunning) => {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    const esc = s => (typeof escapeHtml === 'function' ? escapeHtml(s) : String(s || ''));
+    const statusBadge = isRunning
+      ? `<span class="badge badge-warn">⏳ Comparando novos em segundo plano...</span> <button type="button" class="btn btn-xs btn-danger" onclick="solicitarParadaComparacaoAutoSMM()">⏹️ Parar</button>`
+      : (info.pendentes.length > 0
+        ? `<span class="badge badge-info">🆕 ${info.pendentes.length} novo(s) pendente(s)</span> <button type="button" class="btn btn-xs btn-success" onclick="${tipo === 'AVISOS' ? 'executarComparacaoAvisosWeb(false,{incremental:true})' : 'executarComparacaoMeteoroWeb(false,{incremental:true})'}">⚡ Comparar Pendentes Agora</button>`
+        : `<span class="badge badge-success">✅ ${info.jaAvaliados}/${info.totalCategoria} já comparados</span>`);
+
+    el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:0.73rem;">
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+        <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;font-weight:700;">
+          <input type="checkbox" ${enabled ? 'checked' : ''} onchange="alternarAutoComparacaoDiariaSMM(this.checked)" /> 🤖 Auto-Comparação Diária (só novos)
+        </label>
+        ${statusBadge}
+      </div>
+      <span style="color:var(--text-muted);">Última auto: ${esc(lastAt)}</span>
+    </div>`;
+  };
+
+  fillEl('secAvisosAutoStatus', 'AVISOS', pendAv, runningAv);
+  fillEl('secMeteoroAutoStatus', 'METEOROMARINHA', pendMm, runningMm);
+}
+
+function atualizarGraficosEFichasSgqPosComparacaoSMM() {
+  if (typeof renderizarBannerAutoComparacaoSMM === 'function') renderizarBannerAutoComparacaoSMM();
+  if (typeof atualizarBadgeAuditoriaIncorretos === 'function') atualizarBadgeAuditoriaIncorretos();
+  if (typeof renderizarHistoricoRodadasSecao === 'function') renderizarHistoricoRodadasSecao();
+  if (typeof document === 'undefined') return;
+  if (document.getElementById('secSubGraficos')?.classList.contains('active') && typeof renderizarGraficosSgq === 'function') {
+    renderizarGraficosSgq();
+  }
+  if (document.getElementById('secSubComando')?.classList.contains('active') && typeof renderizarCentralApresentacaoSgqSubMoura === 'function') {
+    if (typeof secCmdInnerTab !== 'undefined' && secCmdInnerTab === 'apresentacao') {
+      renderizarCentralApresentacaoSgqSubMoura();
+    }
+  }
+  if (document.getElementById('sgqIdPreviewBackdrop')?.classList.contains('open') && typeof renderizarGraficoIdCanvasDataUrlSMM === 'function') {
+    // Prévia aberta atualiza junto se usuário clicar novamente; se quisermos manter estável sem flicker, apenas atualizamos painéis ativos
+  }
+}

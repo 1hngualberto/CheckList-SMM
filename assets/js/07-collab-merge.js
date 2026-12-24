@@ -259,12 +259,17 @@ function instalarMotorMergeColaborativoSMM() {
   }
 
   // 2) ÁREA EXCLUSIVA (smm-chm-secao-comparacoes)
+  const cloneSecaoSemFilesSMM = (sec) => {
+    if (!sec || typeof sec !== 'object') return sec;
+    const { files: _ignoredFiles, ...rest } = sec;
+    return rest;
+  };
   const origCarregarSec = window.carregarDadosSecaoNuvem;
   if (typeof origCarregarSec === 'function' && !origCarregarSec.__smmCollabWrapped) {
     const wrappedLoadSec = async function (...args) {
       const res = await origCarregarSec.apply(this, args);
       if (sectionData && typeof SECTION_ROOM_ID !== 'undefined') {
-        registrarBaseSnapshotSalaSMM(SECTION_ROOM_ID, sectionData, sectionData.updatedAt);
+        registrarBaseSnapshotSalaSMM(SECTION_ROOM_ID, cloneSecaoSemFilesSMM(sectionData), sectionData.updatedAt);
       }
       return res;
     };
@@ -274,14 +279,20 @@ function instalarMotorMergeColaborativoSMM() {
 
   const origSalvarSec = window.salvarDadosSecaoNuvem;
   if (typeof origSalvarSec === 'function' && !origSalvarSec.__smmCollabWrapped) {
-    const wrappedSaveSec = function () {
+    const wrappedSaveSec = function (opts = {}) {
       return enfileirarSalvamentoSalaSMM(SECTION_ROOM_ID, async () => {
-        const mRes = await verificarEMesclarAntesDeSalvarSMM(SECTION_ROOM_ID, sectionData, (merged) => {
-          sectionData = { ...sectionData, ...merged };
+        if (opts && (opts.skipMerge || opts.isCheckpoint)) {
+          const okFast = await origSalvarSec.call(this, opts);
+          if (okFast) registrarBaseSnapshotSalaSMM(SECTION_ROOM_ID, cloneSecaoSemFilesSMM(sectionData), sectionData.updatedAt);
+          return okFast;
+        }
+        const mRes = await verificarEMesclarAntesDeSalvarSMM(SECTION_ROOM_ID, cloneSecaoSemFilesSMM(sectionData), (merged) => {
+          const localFiles = sectionData.files;
+          sectionData = { ...sectionData, ...merged, files: Array.isArray(localFiles) && localFiles.length ? localFiles : (Array.isArray(merged?.files) ? merged.files : []) };
           if (typeof salvarDadosSecaoLocal === 'function') salvarDadosSecaoLocal();
         });
-        const ok = await origSalvarSec.call(this);
-        if (ok) registrarBaseSnapshotSalaSMM(SECTION_ROOM_ID, sectionData, sectionData.updatedAt);
+        const ok = await origSalvarSec.call(this, opts);
+        if (ok) registrarBaseSnapshotSalaSMM(SECTION_ROOM_ID, cloneSecaoSemFilesSMM(sectionData), sectionData.updatedAt);
         if (mRes.hadRemoteChange && sectionUnlocked && document.getElementById('sectionWorkspaceBackdrop')?.classList.contains('open')) {
           if (typeof renderizarWorkspaceSecao === 'function') renderizarWorkspaceSecao();
         }

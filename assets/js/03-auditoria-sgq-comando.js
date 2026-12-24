@@ -266,7 +266,9 @@
         (run.rows || []).forEach((rw, idx) => {
           if (String(rw.veredito || '').toUpperCase() !== 'INCORRETO') return;
           if (run.tipo === 'AVISOS') {
-            const per = String(run.periodo && run.periodo !== 'TODOS' ? run.periodo : (rw.dtIniISO || '').slice(0, 7));
+            const per = typeof extrairPeriodoRealLinhaAvisoSMM === 'function'
+              ? extrairPeriodoRealLinhaAvisoSMM(rw, run.periodo)
+              : String(run.periodo && run.periodo !== 'TODOS' ? run.periodo : (rw.dtIniISO || '').slice(0, 7));
             const mmIdx = parseInt(per.slice(5, 7), 10) - 1;
             const akey = `AV|${per}|${normNumAvisoCurto(rw.numAviso)}|${normTxtSemAcento(rw.area)}`;
             if (seen.has(akey)) return;
@@ -683,8 +685,11 @@
       delete auditReviewerSession.drafts[id];
       await salvarDadosSecaoNuvem();
       renderizarAuditoriaIncorretos();
-      renderizarHistoricoRodadasSecao();
-      if (document.getElementById('secSubGraficos')?.classList.contains('active')) renderizarGraficosSgq();
+      if (typeof atualizarGraficosEFichasSgqPosComparacaoSMM === 'function') atualizarGraficosEFichasSgqPosComparacaoSMM();
+      else {
+        renderizarHistoricoRodadasSecao();
+        if (document.getElementById('secSubGraficos')?.classList.contains('active')) renderizarGraficosSgq();
+      }
       mostrarToast(`✅ Revisão de ${revAuth.nome} aplicada (${cls})${res.runAtualizada ? ' e IAAMT/SGQ recalculados!' : '!'}`);
     }
 
@@ -726,8 +731,11 @@
         if (typeof registrarAuditLogSMM === 'function') {
           registrarAuditLogSMM('AUDITORIA_SGQ', 'APLICAR_LOTE', `${aplicados} item(ns)`, `Aplicou ${aplicados} revisão(ões) em lote por ${revAuth.nome} (${revAuth.email})`);
         }
-        renderizarHistoricoRodadasSecao();
-        if (document.getElementById('secSubGraficos')?.classList.contains('active')) renderizarGraficosSgq();
+        if (typeof atualizarGraficosEFichasSgqPosComparacaoSMM === 'function') atualizarGraficosEFichasSgqPosComparacaoSMM();
+        else {
+          renderizarHistoricoRodadasSecao();
+          if (document.getElementById('secSubGraficos')?.classList.contains('active')) renderizarGraficosSgq();
+        }
       }
       const nomeSalvo = revAuth.nome;
       if (fecharApos && erros.length === 0) {
@@ -1491,34 +1499,56 @@
     }
 
     function coletarLinhasAvisosConsolidadas() {
-      const out = [];
+      const seen = new Map();
       (sectionData.runs || []).filter(r => r.tipo === 'AVISOS').forEach(r => {
-        const per = String(r.periodo || '');
-        const anoCal = parseInt(per.slice(0, 4), 10) || 2026;
-        const mesNum = parseInt(per.slice(5, 7), 10) || 1;
-        const ciclo = obterAnoCicloSgq(anoCal, mesNum);
-        const tri = obterTrimestreSgq(mesNum);
+        const fbPer = String(r.periodo || '');
         (r.rows || []).forEach(rw => {
-          out.push({ ...rw, periodo: per, anoCal, mesNum, ciclo, tri, fen: classificarFenomenoAviso(rw.tipo) });
+          const per = typeof extrairPeriodoRealLinhaAvisoSMM === 'function'
+            ? extrairPeriodoRealLinhaAvisoSMM(rw, fbPer)
+            : (/^\d{4}-\d{2}$/.test(fbPer) ? fbPer : String(rw.dtIniISO || rw.refDate || '2026-01').slice(0, 7));
+          const anoCal = parseInt(per.slice(0, 4), 10) || 2026;
+          const mesNum = parseInt(per.slice(5, 7), 10) || 1;
+          const ciclo = obterAnoCicloSgq(anoCal, mesNum);
+          const tri = obterTrimestreSgq(mesNum);
+          const enriched = { ...rw, periodo: per, anoCal, mesNum, ciclo, tri, fen: classificarFenomenoAviso(rw.tipo) };
+          const key = typeof gerarChaveUnicaLinhaAvisoSMM === 'function'
+            ? gerarChaveUnicaLinhaAvisoSMM(rw, per)
+            : `${per}|${rw.numAviso || ''}|${rw.area || ''}`;
+          const prev = seen.get(key);
+          if (!prev) { seen.set(key, enriched); return; }
+          const prevMan = typeof linhaFoiRevisadaManualmenteSMM === 'function' && linhaFoiRevisadaManualmenteSMM(prev);
+          const curMan = typeof linhaFoiRevisadaManualmenteSMM === 'function' && linhaFoiRevisadaManualmenteSMM(rw);
+          if (prevMan && !curMan) return;
+          seen.set(key, enriched);
         });
       });
-      return out;
+      return Array.from(seen.values());
     }
 
     function coletarLinhasMeteoroConsolidadas() {
-      const out = [];
+      const seen = new Map();
       (sectionData.runs || []).filter(r => r.tipo === 'METEOROMARINHA').forEach(r => {
         const per = String(r.periodo || '');
         (r.rows || []).forEach(rw => {
-          const dt = String(rw.data || per + '-01');
-          const anoCal = parseInt(dt.slice(0, 4), 10) || parseInt(per.slice(0, 4), 10) || 2026;
-          const mesNum = parseInt(dt.slice(5, 7), 10) || parseInt(per.slice(5, 7), 10) || 1;
+          const dt = String(rw.data || (/^\d{4}-\d{2}$/.test(per) ? per + '-01' : '2026-01-01'));
+          const anoCal = parseInt(dt.slice(0, 4), 10) || 2026;
+          const mesNum = parseInt(dt.slice(5, 7), 10) || 1;
           const ciclo = obterAnoCicloSgq(anoCal, mesNum);
           const tri = obterTrimestreSgq(mesNum);
-          out.push({ ...rw, periodo: per, anoCal, mesNum, ciclo, tri });
+          const enriched = { ...rw, periodo: dt.slice(0, 7), anoCal, mesNum, ciclo, tri };
+          const key = typeof gerarChaveUnicaLinhaMeteoroSMM === 'function'
+            ? gerarChaveUnicaLinhaMeteoroSMM(rw, per)
+            : `${dt.slice(0, 10)}|${rw.prazo || ''}|${rw.area || ''}`;
+          const prev = seen.get(key);
+          if (!prev) { seen.set(key, enriched); return; }
+          const prevMan = typeof linhaFoiRevisadaManualmenteSMM === 'function' && linhaFoiRevisadaManualmenteSMM(prev);
+          const curMan = typeof linhaFoiRevisadaManualmenteSMM === 'function' && linhaFoiRevisadaManualmenteSMM(rw);
+          if (prevMan && !curMan) return;
+          if (prev.sgqC != null && rw.sgqC == null && String(rw.veredito || '') === 'NÃO OBSERVADO') return;
+          seen.set(key, enriched);
         });
       });
-      return out;
+      return Array.from(seen.values());
     }
 
     function obterCicloAlvoEdicaoSgq(fYear, allRows) {
@@ -1650,6 +1680,78 @@
     }
 
     let secGrafSelectedYear = null;
+    let secGrafWindowMode = 'ROLLING4';
+
+    function trocarModoJanelaSgq(mode) {
+      secGrafWindowMode = mode === 'FIXED_YEAR' ? 'FIXED_YEAR' : 'ROLLING4';
+      rerenderSgqPreservandoScroll();
+    }
+
+    function resolverJanela4TrimestresSgqUI(modo, cicloAlvo, allRows, manMap = {}) {
+      const trisOrd = ['1º TRI', '2º TRI', '3º TRI', '4º TRI'];
+      const hasSeedFor = (cNum, tNum) => {
+        if (typeof SMM_SGQ_ID_OFFICIAL_SEED !== 'object' || !SMM_SGQ_ID_OFFICIAL_SEED) return false;
+        const k = `${cNum}|${tNum}`;
+        if (modo === 'AVISOS') return Boolean(SMM_SGQ_ID_OFFICIAL_SEED.IAAMT?.[k]);
+        return Boolean(SMM_SGQ_ID_OFFICIAL_SEED.IAMET24?.[k] || SMM_SGQ_ID_OFFICIAL_SEED.IAMET48?.[k]);
+      };
+      const hasDataFor = (cNum, tNum) => {
+        const triCod = `${tNum}º TRI`;
+        if ((allRows || []).some(r => String(r.ciclo) === String(cNum) && r.tri === triCod)) return true;
+        const mObj = manMap?.[`${cNum}|${triCod}`];
+        if (mObj && Object.values(mObj).some(v => v != null)) return true;
+        if (hasSeedFor(cNum, tNum)) return true;
+        return false;
+      };
+      const isParcial = (cNum, tNum) => (typeof trimestreEstaEmAndamentoSgqSMM === 'function'
+        ? trimestreEstaEmAndamentoSgqSMM(cNum, tNum)
+        : false);
+
+      let endCiclo = Number(cicloAlvo) || new Date().getFullYear();
+      let endTriNum = 4;
+      if (secGrafWindowMode === 'FIXED_YEAR') {
+        return [1, 2, 3, 4].map(tNum => ({
+          ciclo: endCiclo,
+          triNum: tNum,
+          tri: trisOrd[tNum - 1],
+          isParcial: isParcial(endCiclo, tNum)
+        }));
+      }
+
+      let found = false;
+      let y = endCiclo;
+      let t = 4;
+      for (let steps = 0; steps < 8; steps++) {
+        if (hasDataFor(y, t)) {
+          endCiclo = y;
+          endTriNum = t;
+          found = true;
+          break;
+        }
+        t -= 1;
+        if (t < 1) { t = 4; y -= 1; }
+      }
+      if (!found) {
+        endCiclo = Number(cicloAlvo) || new Date().getFullYear();
+        endTriNum = 4;
+      }
+
+      const slots = [];
+      let cy = endCiclo;
+      let ct = endTriNum;
+      for (let k = 0; k < 4; k++) {
+        slots.unshift({
+          ciclo: cy,
+          triNum: ct,
+          tri: trisOrd[ct - 1],
+          isParcial: isParcial(cy, ct)
+        });
+        ct -= 1;
+        if (ct < 1) { ct = 4; cy -= 1; }
+      }
+      return slots;
+    }
+
     function selecionarAnoGraficosSgq(yr) {
       secGrafSelectedYear = yr || 'ALL';
       const yrSel = document.getElementById('secGrafYearFilter');
@@ -1669,6 +1771,14 @@
       const cont = document.getElementById('secGraficosContainer');
       if (!cont) return;
 
+      if (typeof SMM_SGQ_ID_OFFICIAL_SEED === 'undefined' && typeof garantirSubMouraSeedCarregadoSMM === 'function' && !renderizarGraficosSgq._seedLoading) {
+        renderizarGraficosSgq._seedLoading = true;
+        garantirSubMouraSeedCarregadoSMM().then(() => {
+          renderizarGraficosSgq._seedLoading = false;
+          if (document.getElementById('secSubGraficos')?.classList.contains('active')) renderizarGraficosSgq();
+        }).catch(() => { renderizarGraficosSgq._seedLoading = false; });
+      }
+
       sectionData.manualSgq = normalizarManualSgqObj(sectionData.manualSgq);
       const modoKey = secGrafModo === 'AVISOS' ? 'avisos' : 'meteoro';
       const allBase = secGrafModo === 'AVISOS' ? coletarLinhasAvisosConsolidadas() : coletarLinhasMeteoroConsolidadas();
@@ -1682,7 +1792,11 @@
       const ciclos = Array.from(ciclosSet).sort();
 
       if (secGrafSelectedYear === null || (secGrafSelectedYear !== 'ALL' && !ciclos.includes(secGrafSelectedYear))) {
-        secGrafSelectedYear = ciclos.includes(anoAtual) ? anoAtual : ciclos[ciclos.length - 1];
+        const latestWithData = ciclos.slice().reverse().find(c =>
+          allBase.some(x => String(x.ciclo) === c)
+          || Object.entries(sectionData.manualSgq[modoKey] || {}).some(([k, v]) => k.startsWith(`${c}|`) && v && Object.values(v).some(val => val != null))
+        );
+        secGrafSelectedYear = latestWithData || (ciclos.includes(anoAtual) ? anoAtual : ciclos[ciclos.length - 1]);
       }
       if (yrSel) {
         yrSel.innerHTML = `<option value="ALL">Todos os ciclos (${ciclos.length})</option>` + ciclos.map(c => `<option value="${c}">Ciclo SGQ ${c}</option>`).join('');
@@ -1730,13 +1844,14 @@
       const triLabels = ['1º TRI (DEZ–FEV)', '2º TRI (MAR–MAI)', '3º TRI (JUN–AGO)', '4º TRI (SET–NOV)'];
       const TD_BASE = 'border:1px solid #BFBFBF;padding:4px 8px;color:#000000;font-family:Calibri,Arial,sans-serif;font-size:11.5px;text-align:center;';
 
-      const calcTriAviso = (listRows, cicloRef, t) => {
-        const sub = listRows.filter(r => r.tri === t);
+      const calcTriAviso = (listRows, cicloRef, t, triNumOpt = null) => {
+        const sub = listRows.filter(r => r.tri === t && String(r.ciclo) === String(cicloRef));
         let c = sub.filter(r => r.veredito === 'CORRETO').length;
         let a = sub.filter(r => r.veredito === 'ACEITÁVEL').length;
         let i = sub.filter(r => r.veredito === 'INCORRETO').length;
         let n = sub.filter(r => r.veredito === 'NÃO OBSERVADO').length;
         let isManual = false;
+        let fromSeed = false;
         let iaamt = null, tae = null, incPct = null, score = null;
         const mObj = manAv[`${cicloRef}|${t}`];
         const hasManual = mObj && ['c', 'a', 'i', 'n', 'iaamtManual'].some(f => mObj[f] != null);
@@ -1754,34 +1869,55 @@
             incPct = Number((100 - iaamt).toFixed(1));
             tae = null; score = null;
           }
-          return { tri: t, c, a, i, n, aval, iaamt, tae, incPct, score, isManual };
+          return { cicloRef: String(cicloRef), tri: t, c, a, i, n, aval, iaamt, tae, incPct, score, isManual, fromSeed };
         }
         const aval = c + a + i;
+        if (aval === 0 && n === 0 && typeof SMM_SGQ_ID_OFFICIAL_SEED === 'object' && SMM_SGQ_ID_OFFICIAL_SEED?.IAAMT) {
+          const tn = triNumOpt || parseInt(String(t), 10) || 1;
+          const cyNum = Number(cicloRef);
+          const isAssinado = (cyNum < 2026) || (cyNum === 2026 && tn <= 3);
+          const off = isAssinado ? SMM_SGQ_ID_OFFICIAL_SEED.IAAMT[`${cyNum}|${tn}`] : null;
+          if (off) {
+            fromSeed = true;
+            iaamt = Number(off.c);
+            incPct = Number(off.i);
+            return { cicloRef: String(cicloRef), tri: t, c: 0, a: 0, i: 0, n: 0, aval: 0, iaamt, tae: null, incPct, score: null, isManual: false, fromSeed: true };
+          }
+        }
         iaamt = pct1(c + a, aval);
         tae = pct1(c, aval);
         incPct = pct1(i, aval);
         score = pct1(c + a * 0.5, aval);
-        return { tri: t, c, a, i, n, aval, iaamt, tae, incPct, score, isManual };
+        return { cicloRef: String(cicloRef), tri: t, c, a, i, n, aval, iaamt, tae, incPct, score, isManual, fromSeed };
       };
 
-      // Bloco 1: IAAMT Trimestral (editável manualmente por trimestre + auto-atualiza gráficos abaixo)
-      const triStats = tris.map(t => calcTriAviso(rows, cicloAlvo, t));
+      // Bloco 1: IAAMT Trimestral (Janela Móvel 4 Trimestres ou Ano Fixo + edição manual + auto-atualiza gráficos abaixo)
+      const rowsForWindowAv = fMonth === 'ALL' ? allRows : allRows.filter(r => String(r.mesNum).padStart(2, '0') === fMonth);
+      const winSlotsAv = resolverJanela4TrimestresSgqUI('AVISOS', cicloAlvo, rowsForWindowAv, manAv);
+      const triStats = winSlotsAv.map(sl => ({
+        ...calcTriAviso(rowsForWindowAv, sl.ciclo, sl.tri, sl.triNum),
+        slotCiclo: String(sl.ciclo),
+        triNum: sl.triNum,
+        isParcial: sl.isParcial,
+        colHeader: `${sl.triNum}TRIM${sl.ciclo}`,
+        barLabel: `${sl.triNum}TRIM${sl.ciclo}${sl.isParcial ? ' (PARC.)' : ''}`
+      }));
       const qtdManuaisAv = triStats.filter(s => s.isManual).length;
       const cellInpAv = (s, campo, val) => {
         const isEmpty = !s.isManual && s.aval === 0 && s.n === 0;
         const cls = isEmpty ? 'sgq-cell-input is-empty' : (s.isManual ? 'sgq-cell-input is-manual' : 'sgq-cell-input');
-        return `<input class="${cls}" type="text" inputmode="numeric" data-unit="" data-empty-text="0" value="${isEmpty ? '' : (val ?? '')}" placeholder="—" aria-label="${escapeHtml(s.tri)} ${campo}" onchange="editarCelulaSgqAvisos('${cicloAlvo}','${s.tri}','${campo}',this.value)" onkeydown="if(event.key==='Enter')this.blur()" />`;
+        return `<input class="${cls}" type="text" inputmode="numeric" data-unit="" data-empty-text="0" value="${isEmpty ? '' : (val ?? '')}" placeholder="—" aria-label="${escapeHtml(s.colHeader)} ${campo}" onchange="editarCelulaSgqAvisos('${s.slotCiclo}','${s.tri}','${campo}',this.value)" onkeydown="if(event.key==='Enter')this.blur()" />`;
       };
       const iaamtTblHtml = `<table id="tblExcelIaamt" class="excel-doc-table" border="1" cellspacing="0" cellpadding="4">
-        <tr><th colspan="5" style="background:#1B365D;color:#FFFFFF;font-size:12.5px;font-weight:bold;text-align:center;border:1px solid #BFBFBF;padding:6px;">IAAMT ${escapeHtml(fYear === 'ALL' ? 'CONSOLIDADO (edição: ciclo ' + cicloAlvo + ')' : fYear)} — FEID 12-01/2024 (META &gt;= ${META_IAAMT}% | PERIODICIDADE: TRIMESTRAL)</th></tr>
-        <tr><th style="background:#2A6099;color:#FFFFFF;text-align:center;border:1px solid #BFBFBF;padding:5px;">AVALIAÇÃO</th>${triStats.map((s, idx) => `<th style="background:#00A933;color:#FFFFFF;text-align:center;border:1px solid #BFBFBF;padding:5px;">${triShort[idx]}${s.isManual ? ` <button type="button" class="sgq-reset-tri-btn sgq-no-export" title="Voltar ao valor automático do script" onclick="limparManualSgqTrimestre('avisos','${cicloAlvo}','${s.tri}')">↺</button>` : ''}</th>`).join('')}</tr>
+        <tr><th colspan="5" style="background:#1B365D;color:#FFFFFF;font-size:12.5px;font-weight:bold;text-align:center;border:1px solid #BFBFBF;padding:6px;">IAAMT ${secGrafWindowMode === 'ROLLING4' ? escapeHtml(triStats.map(s => s.colHeader).join(' • ')) : escapeHtml(fYear === 'ALL' ? 'CONSOLIDADO (edição: ciclo ' + cicloAlvo + ')' : fYear)} — FEID 12-01/2024 (META &gt;= ${META_IAAMT}% | PERIODICIDADE: TRIMESTRAL)</th></tr>
+        <tr><th style="background:#2A6099;color:#FFFFFF;text-align:center;border:1px solid #BFBFBF;padding:5px;">AVALIAÇÃO</th>${triStats.map(s => `<th style="background:#00A933;color:#FFFFFF;text-align:center;border:1px solid #BFBFBF;padding:5px;">${escapeHtml(s.colHeader)}${s.isParcial ? ' <span style="font-size:9px;background:#fef08a;color:#713f12;padding:1px 4px;border-radius:3px;">PARC.</span>' : ''}${s.isManual ? ` <button type="button" class="sgq-reset-tri-btn sgq-no-export" title="Voltar ao valor automático do script" onclick="limparManualSgqTrimestre('avisos','${s.slotCiclo}','${s.tri}')">↺</button>` : ''}</th>`).join('')}</tr>
         <tr><td style="${TD_BASE}background:#FFFFFF;">CORRETO</td>${triStats.map(s => `<td style="${TD_BASE}background:#FFFFFF;">${cellInpAv(s, 'c', s.c)}</td>`).join('')}</tr>
         <tr><td style="${TD_BASE}background:#FFFFFF;">ACEITÁVEL</td>${triStats.map(s => `<td style="${TD_BASE}background:#FFFFFF;">${cellInpAv(s, 'a', s.a)}</td>`).join('')}</tr>
         <tr><td style="${TD_BASE}background:#FFFFFF;">INCORRETO</td>${triStats.map(s => `<td style="${TD_BASE}background:#FFFFFF;">${cellInpAv(s, 'i', s.i)}</td>`).join('')}</tr>
         <tr><td style="${TD_BASE}background:#FFFFFF;">NÃO OBSERVADO</td>${triStats.map(s => `<td style="${TD_BASE}background:#FFFFFF;">${cellInpAv(s, 'n', s.n)}</td>`).join('')}</tr>
         <tr><td colspan="5" style="background:#FFFFFF;height:8px;border:none;"></td></tr>
-        <tr><th style="background:#2A6099;color:#FFFFFF;text-align:center;border:1px solid #BFBFBF;padding:5px;">AVALIAÇÃO</th>${triStats.map((s, idx) => `<th style="background:#00A933;color:#FFFFFF;text-align:center;border:1px solid #BFBFBF;padding:5px;">${triShort[idx]}</th>`).join('')}</tr>
-        <tr><td style="${TD_BASE}background:#FFFFFF;">CORRETO + ACEITÁVEL</td>${triStats.map(s => `<td style="${TD_BASE}background:#FFFFFF;"><input class="sgq-cell-input ${s.iaamt == null ? 'is-empty' : (s.isManual && s.aval === 0 ? 'is-manual' : '')}" type="text" inputmode="decimal" data-unit="%" data-empty-text="" value="${s.iaamt != null ? s.iaamt.toFixed(1) : ''}" placeholder="—" aria-label="${escapeHtml(s.tri)} IAAMT %" onchange="editarCelulaSgqAvisos('${cicloAlvo}','${s.tri}','iaamtManual',this.value)" onkeydown="if(event.key==='Enter')this.blur()" /></td>`).join('')}</tr>
+        <tr><th style="background:#2A6099;color:#FFFFFF;text-align:center;border:1px solid #BFBFBF;padding:5px;">AVALIAÇÃO</th>${triStats.map(s => `<th style="background:#00A933;color:#FFFFFF;text-align:center;border:1px solid #BFBFBF;padding:5px;">${escapeHtml(s.colHeader)}</th>`).join('')}</tr>
+        <tr><td style="${TD_BASE}background:#FFFFFF;">CORRETO + ACEITÁVEL</td>${triStats.map(s => `<td style="${TD_BASE}background:#FFFFFF;"><input class="sgq-cell-input ${s.iaamt == null ? 'is-empty' : (s.isManual && s.aval === 0 ? 'is-manual' : '')}" type="text" inputmode="decimal" data-unit="%" data-empty-text="" value="${s.iaamt != null ? s.iaamt.toFixed(1) : ''}" placeholder="—" aria-label="${escapeHtml(s.colHeader)} IAAMT %" onchange="editarCelulaSgqAvisos('${s.slotCiclo}','${s.tri}','iaamtManual',this.value)" onkeydown="if(event.key==='Enter')this.blur()" /></td>`).join('')}</tr>
         <tr><td style="${TD_BASE}background:#FFFFFF;">INCORRETO</td>${triStats.map(s => `<td style="${TD_BASE}background:#FFFFFF;">${s.incPct != null ? s.incPct.toFixed(1) + '%' : ''}</td>`).join('')}</tr>
         <tr><td style="${TD_BASE}background:#800080;color:#FFFFFF;font-weight:bold;">IAAMT</td>${triStats.map(s => `<td style="${TD_BASE}background:#FFFFFF;font-weight:bold;">${s.iaamt != null ? s.iaamt.toFixed(1) + '%' : ''}</td>`).join('')}</tr>
         <tr><td style="${TD_BASE}background:#E8EEF5;font-weight:bold;">META FEID 12-01/2024 (&gt;= ${META_IAAMT}%)</td>${triStats.map(() => `<td style="${TD_BASE}background:#E8EEF5;">${META_IAAMT.toFixed(1)}%</td>`).join('')}</tr>
@@ -1792,15 +1928,19 @@
             : `<td style="${TD_BASE}background:#FCE4D6;color:#990000;font-weight:bold;">ABAIXO</td>`;
         }).join('')}</tr>
       </table>`;
-      const hintBarAv = `<div class="sgq-edit-hint sgq-no-export">
-        <span>✏️ <strong>Edição manual (${escapeHtml(cicloAlvo)}):</strong> clique nas células de <code>1TRIM</code>–<code>4TRIM</code> (destaque âmbar = pendente) para digitar contagens ou direto o % em <code>CORRETO + ACEITÁVEL</code>. Os gráficos abaixo e a nuvem atualizam na hora.</span>
-        ${qtdManuaisAv ? `<button type="button" class="btn btn-xs" onclick="limparTodosManuaisSgqCiclo('avisos','${cicloAlvo}')">↺ Limpar Manuais (${escapeHtml(cicloAlvo)})</button>` : ''}
+      const hintBarAv = `<div class="sgq-edit-hint sgq-no-export" style="justify-content:space-between;flex-wrap:wrap;gap:6px;">
+        <span>✏️ <strong>${secGrafWindowMode === 'ROLLING4' ? 'Janela Móvel (4 últimos trimestres)' : `Ano Fixo (${escapeHtml(cicloAlvo)})`}:</strong> atualiza automaticamente a cada comparação e preenche os trimestres anteriores (inclusive do ano passado).</span>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;">
+          <button type="button" class="pill-btn ${secGrafWindowMode === 'ROLLING4' ? 'active' : ''}" onclick="trocarModoJanelaSgq('ROLLING4')">📊 Últimos 4 Trimestres</button>
+          <button type="button" class="pill-btn ${secGrafWindowMode === 'FIXED_YEAR' ? 'active' : ''}" onclick="trocarModoJanelaSgq('FIXED_YEAR')">📅 Ano Fixo (${escapeHtml(cicloAlvo)})</button>
+          ${qtdManuaisAv ? `<button type="button" class="btn btn-xs" onclick="limparTodosManuaisSgqCiclo('avisos','${cicloAlvo}')">↺ Limpar Manuais (${escapeHtml(cicloAlvo)})</button>` : ''}
+        </div>
       </div>`;
 
       // Cores EXATAS do Colab (comparacao_avisos.py: CORES_FATIAS_HEX + ["004586", "FF420E"])
       const chTriVol = renderSvgGroupedBarChart({
         title: `AVALIAÇÃO QUANTITATIVA TRIMESTRAL (FEID)`,
-        categories: triLabels,
+        categories: triStats.map(s => s.barLabel),
         series: [
           { name: 'CORRETO', color: '#004586', values: triStats.map(s => s.c) },
           { name: 'ACEITÁVEL', color: '#FF420E', values: triStats.map(s => s.a) },
@@ -1812,7 +1952,7 @@
       const chTriPct = renderSvgGroupedBarChart({
         title: `CORRETO + ACEITÁVEL vs INCORRETO — IAAMT (%)`,
         subtitle: `Meta oficial FEID 12-01/2024: ≥ ${META_IAAMT}%`,
-        categories: triLabels,
+        categories: triStats.map(s => s.barLabel),
         series: [
           { name: 'CORRETO + ACEITÁVEL', color: '#004586', values: triStats.map(s => s.iaamt) },
           { name: 'INCORRETO', color: '#FF420E', values: triStats.map(s => s.incPct) }
@@ -2182,28 +2322,56 @@
       const fmtPOpt = v => v != null ? v.toFixed(1) + '%' : '—';
 
       const mmKeys = ['sgq24', 'sgq48', 'pc24', 'pc48', 'pa24', 'pa48', 'pi24', 'pi48'];
-      const calcTriMm = (listRows, cicloRef, tCod) => {
-        const s24 = somarContadoresSgq(listRows.filter(r => r.tri === tCod && r.prazo === '24H'));
-        const s48 = somarContadoresSgq(listRows.filter(r => r.tri === tCod && r.prazo === '48H'));
+      const calcTriMm = (listRows, cicloRef, tCod, triNumOpt = null) => {
+        const sub = listRows.filter(r => r.tri === tCod && String(r.ciclo) === String(cicloRef));
+        const s24 = somarContadoresSgq(sub.filter(r => r.prazo === '24H'));
+        const s48 = somarContadoresSgq(sub.filter(r => r.prazo === '48H'));
         const mObj = manMm[`${cicloRef}|${tCod}`];
         if (mObj && mmKeys.some(f => mObj[f] != null)) {
           return {
+            cicloRef: String(cicloRef),
             tri: tCod,
             isManual: true,
             s24: { ...s24, sgq: mObj.sgq24 ?? null, pc: mObj.pc24 ?? null, pa: mObj.pa24 ?? null, pi: mObj.pi24 ?? null },
             s48: { ...s48, sgq: mObj.sgq48 ?? null, pc: mObj.pc48 ?? null, pa: mObj.pa48 ?? null, pi: mObj.pi48 ?? null }
           };
         }
-        return { tri: tCod, isManual: false, s24, s48 };
+        if (s24.aval === 0 && s48.aval === 0 && typeof SMM_SGQ_ID_OFFICIAL_SEED === 'object' && SMM_SGQ_ID_OFFICIAL_SEED) {
+          const tn = triNumOpt || parseInt(String(tCod), 10) || 1;
+          const cyNum = Number(cicloRef);
+          const isAssinado = (cyNum < 2026) || (cyNum === 2026 && tn <= 3);
+          const off24 = isAssinado ? SMM_SGQ_ID_OFFICIAL_SEED.IAMET24?.[`${cyNum}|${tn}`] : null;
+          const off48 = isAssinado ? SMM_SGQ_ID_OFFICIAL_SEED.IAMET48?.[`${cyNum}|${tn}`] : null;
+          if (off24 || off48) {
+            return {
+              cicloRef: String(cicloRef),
+              tri: tCod,
+              isManual: false,
+              fromSeed: true,
+              s24: off24 ? { ...s24, sgq: Number(off24.c), pc: null, pa: null, pi: Number(off24.i) } : s24,
+              s48: off48 ? { ...s48, sgq: Number(off48.c), pc: null, pa: null, pi: Number(off48.i) } : s48
+            };
+          }
+        }
+        return { cicloRef: String(cicloRef), tri: tCod, isManual: false, s24, s48 };
       };
 
-      // Bloco 1: Grafico_SGQ (Trimestral 24H vs 48H — Meta 95% + edição manual)
-      const triData = trisCfg.map(t => calcTriMm(rows, cicloAlvo, t.cod));
+      // Bloco 1: Grafico_SGQ (Janela Móvel 4 Trimestres ou Ano Fixo 24H vs 48H — Meta 95% + edição manual)
+      const rowsForWindowMm = fMonth === 'ALL' ? allRows : allRows.filter(r => String(r.mesNum).padStart(2, '0') === fMonth);
+      const winSlotsMm = resolverJanela4TrimestresSgqUI('METEOROMARINHA', cicloAlvo, rowsForWindowMm, manMm);
+      const triData = winSlotsMm.map(sl => ({
+        ...calcTriMm(rowsForWindowMm, sl.ciclo, sl.tri, sl.triNum),
+        slotCiclo: String(sl.ciclo),
+        triNum: sl.triNum,
+        isParcial: sl.isParcial,
+        colHeader: `${sl.triNum}TRI${sl.ciclo}`,
+        barLabel: `${sl.triNum}TRI${sl.ciclo}${sl.isParcial ? ' (PARC.)' : ''}`
+      }));
       const qtdManuaisMm = triData.filter(x => x.isManual).length;
       const chTriMain = renderSvgGroupedBarChart({
         title: `Índice de Assertividade Trimestral SGQ (24H vs 48H - C, A e Incorreto)`,
         subtitle: `Meta oficial Meteoromarinha: ≥ ${META_SGQ_METEORO}%`,
-        categories: triLabels,
+        categories: triData.map(x => x.barLabel),
         series: [
           { name: 'SGQ 24H (C+A)', color: '#1B365D', values: triData.map(x => x.s24.sgq) },
           { name: 'SGQ 48H (C+A)', color: '#2874A6', values: triData.map(x => x.s48.sgq) },
@@ -2219,7 +2387,7 @@
       const chTri24 = renderSvgGroupedBarChart({
         title: `Boletim 24H por Trimestre - Correto (C+A) vs Incorreto${fMonthTag}`,
         subtitle: `Meta ≥ ${META_SGQ_METEORO}%`,
-        categories: triLabels,
+        categories: triData.map(x => x.barLabel),
         series: [
           { name: 'SGQ 24H (C+A)', color: '#1E8449', values: triData.map(x => x.s24.sgq) },
           { name: 'Incorreto 24H', color: '#C00000', values: triData.map(x => x.s24.pi) }
@@ -2229,7 +2397,7 @@
       const chTri48 = renderSvgGroupedBarChart({
         title: `Boletim 48H por Trimestre - Correto (C+A) vs Incorreto${fMonthTag}`,
         subtitle: `Meta ≥ ${META_SGQ_METEORO}%`,
-        categories: triLabels,
+        categories: triData.map(x => x.barLabel),
         series: [
           { name: 'SGQ 48H (C+A)', color: '#2874A6', values: triData.map(x => x.s48.sgq) },
           { name: 'Incorreto 48H', color: '#C00000', values: triData.map(x => x.s48.pi) }
@@ -2238,7 +2406,7 @@
       });
       const cellInpMm = (x, campo, val) => {
         const cls = val == null ? 'sgq-cell-input is-empty' : (x.isManual ? 'sgq-cell-input is-manual' : 'sgq-cell-input');
-        return `<input class="${cls}" type="text" inputmode="decimal" data-unit="%" data-empty-text="—" value="${val != null ? Number(val).toFixed(1) : ''}" placeholder="—" aria-label="${escapeHtml(x.tri)} ${campo}" onchange="editarCelulaSgqMeteoro('${cicloAlvo}','${x.tri}','${campo}',this.value)" onkeydown="if(event.key==='Enter')this.blur()" />`;
+        return `<input class="${cls}" type="text" inputmode="decimal" data-unit="%" data-empty-text="—" value="${val != null ? Number(val).toFixed(1) : ''}" placeholder="—" aria-label="${escapeHtml(x.colHeader)} ${campo}" onchange="editarCelulaSgqMeteoro('${x.slotCiclo}','${x.tri}','${campo}',this.value)" onkeydown="if(event.key==='Enter')this.blur()" />`;
       };
       const metaCellStyle = (v, fallbackColor = '#000000') => {
         if (v == null) return `${TD_BASE}background:#FFFFFF;font-weight:bold;color:${fallbackColor};`;
@@ -2247,10 +2415,10 @@
           : `${TD_BASE}background:#FCE4D6;color:#990000;font-weight:bold;`;
       };
       const tblGrafSgq = `<table id="tblExcelGrafSgq" class="excel-doc-table" border="1" cellspacing="0" cellpadding="4">
-        <tr><th colspan="9" style="background:#0A192F;color:#FFFFFF;font-size:12px;font-weight:bold;text-align:center;border:1px solid #BFBFBF;padding:6px;">INDICADORES DE QUALIDADE SGQ - EVOLUÇÃO TRIMESTRAL (24H E 48H • META &gt;= ${META_SGQ_METEORO}%)</th></tr>
+        <tr><th colspan="9" style="background:#0A192F;color:#FFFFFF;font-size:12px;font-weight:bold;text-align:center;border:1px solid #BFBFBF;padding:6px;">INDICADORES DE QUALIDADE SGQ - ${secGrafWindowMode === 'ROLLING4' ? escapeHtml(triData.map(x => x.colHeader).join(' • ')) : 'EVOLUÇÃO TRIMESTRAL'} (24H E 48H • META &gt;= ${META_SGQ_METEORO}%)</th></tr>
         <tr>${['TRIMESTRE','SGQ 24H (C+A)','SGQ 48H (C+A)','Correto 24H','Correto 48H','Aceitável 24H','Aceitável 48H','Incorreto 24H','Incorreto 48H'].map(h => `<th style="background:#1B365D;color:#FFFFFF;text-align:center;border:1px solid #BFBFBF;padding:5px;font-size:10.5px;">${h}</th>`).join('')}</tr>
-        ${triData.map((x, idx) => `<tr>
-          <td style="${TD_BASE}background:#FFFFFF;font-weight:bold;">${triLabels[idx]}${x.isManual ? ` <button type="button" class="sgq-reset-tri-btn sgq-no-export" title="Voltar ao valor automático do script" onclick="limparManualSgqTrimestre('meteoro','${cicloAlvo}','${x.tri}')">↺</button>` : ''}</td>
+        ${triData.map(x => `<tr>
+          <td style="${TD_BASE}background:#FFFFFF;font-weight:bold;">${escapeHtml(x.colHeader)}${x.isParcial ? ' <span style="font-size:9px;background:#fef08a;color:#713f12;padding:1px 4px;border-radius:3px;">PARC.</span>' : ''}${x.isManual ? ` <button type="button" class="sgq-reset-tri-btn sgq-no-export" title="Voltar ao valor automático do script" onclick="limparManualSgqTrimestre('meteoro','${x.slotCiclo}','${x.tri}')">↺</button>` : ''}</td>
           <td style="${metaCellStyle(x.s24.sgq, '#1B365D')}">${cellInpMm(x, 'sgq24', x.s24.sgq)}</td>
           <td style="${metaCellStyle(x.s48.sgq, '#2874A6')}">${cellInpMm(x, 'sgq48', x.s48.sgq)}</td>
           <td style="${TD_BASE}background:#FFFFFF;">${cellInpMm(x, 'pc24', x.s24.pc)}</td>
@@ -2261,9 +2429,13 @@
           <td style="${TD_BASE}background:#FFFFFF;color:#990000;">${cellInpMm(x, 'pi48', x.s48.pi)}</td>
         </tr>`).join('')}
       </table>`;
-      const hintBarMm = `<div class="sgq-edit-hint sgq-no-export">
-        <span>✏️ <strong>Edição manual (${escapeHtml(cicloAlvo)}):</strong> preencha <code>Correto</code> + <code>Aceitável</code> (ou direto <code>SGQ</code>) nos trimestres pendentes (ex.: <code>1º TRI</code>, <code>2º TRI</code>). O total <code>SGQ (C+A)</code>, o <code>Incorreto</code> e as barras abaixo atualizam automaticamente (meta <strong>≥ ${META_SGQ_METEORO}%</strong>: verde atingida / vermelho abaixo).</span>
-        ${qtdManuaisMm ? `<button type="button" class="btn btn-xs" onclick="limparTodosManuaisSgqCiclo('meteoro','${cicloAlvo}')">↺ Limpar Manuais (${escapeHtml(cicloAlvo)})</button>` : ''}
+      const hintBarMm = `<div class="sgq-edit-hint sgq-no-export" style="justify-content:space-between;flex-wrap:wrap;gap:6px;">
+        <span>✏️ <strong>${secGrafWindowMode === 'ROLLING4' ? 'Janela Móvel (4 últimos trimestres)' : `Ano Fixo (${escapeHtml(cicloAlvo)})`}:</strong> atualiza automaticamente após cada comparação e preenche os trimestres anteriores (inclusive do ano passado).</span>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;">
+          <button type="button" class="pill-btn ${secGrafWindowMode === 'ROLLING4' ? 'active' : ''}" onclick="trocarModoJanelaSgq('ROLLING4')">📊 Últimos 4 Trimestres</button>
+          <button type="button" class="pill-btn ${secGrafWindowMode === 'FIXED_YEAR' ? 'active' : ''}" onclick="trocarModoJanelaSgq('FIXED_YEAR')">📅 Ano Fixo (${escapeHtml(cicloAlvo)})</button>
+          ${qtdManuaisMm ? `<button type="button" class="btn btn-xs" onclick="limparTodosManuaisSgqCiclo('meteoro','${cicloAlvo}')">↺ Limpar Manuais (${escapeHtml(cicloAlvo)})</button>` : ''}
+        </div>
       </div>`;
 
       // Bloco 2: TABELAS OFICIAIS TRIMESTRAIS 24H (#1B365D) E 48H (#2874A6) — IDÊNTICAS AO criar_aba_estatistica_por_area DO EXCEL DO SUB!
@@ -5665,9 +5837,9 @@
             if (res.category === 'avisos') dispararAv = true;
             if (res.category === 'meteoromarinha') dispararMm = true;
             if (res.category === 'ship') { dispararAv = true; dispararMm = true; }
-            if (imp % 5 === 0) {
+            if (imp % 20 === 0) {
               salvarCfgPastasPC(cfg);
-              const okIdx = await salvarDadosSecaoNuvem();
+              const okIdx = await salvarDadosSecaoNuvem({ skipMerge: true, isCheckpoint: true, silent: true });
               if (!okIdx) {
                 erros++;
                 adicionarLogPastasPC(`Alerta: falha ao atualizar índice na nuvem após ${imp} arquivo(s).`, 'err');
@@ -5711,8 +5883,16 @@
       }
       if (sectionUnlocked) renderizarWorkspaceSecao();
       if (imp > 0 && cfg.autoCompare) {
-        if (dispararAv && (sectionData.files || []).some(f => f.category === 'avisos')) executarComparacaoAvisosWeb(true);
-        if (dispararMm && (sectionData.files || []).some(f => f.category === 'meteoromarinha')) executarComparacaoMeteoroWeb(true);
+        const querAv = Boolean(dispararAv && (sectionData.files || []).some(f => f.category === 'avisos'));
+        const querMm = Boolean(dispararMm && (sectionData.files || []).some(f => f.category === 'meteoromarinha'));
+        if (querAv || querMm) {
+          if (typeof agendarComparacaoIncrementalAutoSMM === 'function') {
+            agendarComparacaoIncrementalAutoSMM({ avisos: querAv, meteoro: querMm, motivo: 'Pastas do PC (Rede)' });
+          } else {
+            if (querAv) executarComparacaoAvisosWeb(true);
+            if (querMm) executarComparacaoMeteoroWeb(true);
+          }
+        }
       }
       adicionarLogPastasPC(cfg.lastSummary, erros ? 'warn' : 'ok');
       renderizarPainelPastasPC();
@@ -5863,9 +6043,9 @@
                 if (res.category === 'avisos') dispararAv = true;
                 if (res.category === 'meteoromarinha') dispararMm = true;
                 if (res.category === 'ship') { dispararAv = true; dispararMm = true; }
-                if (importadosTotal % 5 === 0) {
+                if (importadosTotal % 20 === 0) {
                   salvarCfgPastasPC(cfg);
-                  const okIdx = await salvarDadosSecaoNuvem();
+                  const okIdx = await salvarDadosSecaoNuvem({ skipMerge: true, isCheckpoint: true, silent: true });
                   if (!okIdx) {
                     errosTotal++;
                     adicionarLogPastasPC(`Alerta: falha ao atualizar índice na nuvem após ${importadosTotal} arquivo(s).`, 'err');
@@ -5916,8 +6096,16 @@
         }
         if (sectionUnlocked) renderizarWorkspaceSecao();
         if (importadosTotal > 0 && cfg.autoCompare) {
-          if (dispararAv && (sectionData.files || []).some(f => f.category === 'avisos')) executarComparacaoAvisosWeb(true);
-          if (dispararMm && (sectionData.files || []).some(f => f.category === 'meteoromarinha')) executarComparacaoMeteoroWeb(true);
+          const querAv = Boolean(dispararAv && (sectionData.files || []).some(f => f.category === 'avisos'));
+          const querMm = Boolean(dispararMm && (sectionData.files || []).some(f => f.category === 'meteoromarinha'));
+          if (querAv || querMm) {
+            if (typeof agendarComparacaoIncrementalAutoSMM === 'function') {
+              agendarComparacaoIncrementalAutoSMM({ avisos: querAv, meteoro: querMm, motivo: 'Pastas do PC' });
+            } else {
+              if (querAv) executarComparacaoAvisosWeb(true);
+              if (querMm) executarComparacaoMeteoroWeb(true);
+            }
+          }
         }
       }
       if (prog) { prog.classList.add('visible'); prog.textContent = `${errosTotal ? '⚠️' : '✅'} ${cfg.lastSummary} (${new Date(cfg.lastRunAt).toLocaleTimeString('pt-BR')}).`; }
@@ -5961,103 +6149,129 @@
         return;
       }
       const prog = document.getElementById('pcFoldersProgress');
-      if (prog) { prog.classList.add('visible'); prog.textContent = '🔎 Consultando arquivos gravados em smm_shared_docs...'; }
-      adicionarLogPastasPC('Iniciando reindexação de smm_shared_docs...');
+      if (prog) { prog.classList.add('visible'); prog.textContent = '🔎 Consultando Storage (smm-arquivos) e banco legado...'; }
+      adicionarLogPastasPC('Iniciando recuperação unificada (Storage smm-arquivos + smm_shared_docs)...');
       pcSyncRunning = true;
       pcSyncCancelRequested = false;
       renderizarPainelPastasPC();
+      if (typeof iniciarHudProgressoSMM === 'function') {
+        iniciarHudProgressoSMM('reindex_nuvem', {
+          title: '🚑 Recuperando Arquivos da Nuvem',
+          step: 'Listando arquivos no Storage e legado...',
+          current: 0,
+          total: 100
+        });
+      }
 
       try {
-        const rList = await fetch(`${cloudSyncCfg.url}/rest/v1/smm_shared_docs?room_id=eq.${encodeURIComponent(SECTION_ROOM_ID)}&select=doc_key,file_name,mime_type,uploaded_by,uploaded_at&order=uploaded_at.desc&limit=1000`, {
-          headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Accept': 'application/json' })
-        });
-        if (!rList.ok) throw new Error(`HTTP ${rList.status} ao listar documentos.`);
-        const docs = await rList.json();
-        const existingKeys = new Set((sectionData.files || []).map(f => f.docKey).filter(Boolean));
-        const missing = (docs || []).filter(d => {
-          if (!d.doc_key || existingKeys.has(d.doc_key)) return false;
-          const mk = String(d.doc_key).match(/^sec-([a-z_]+)-/);
-          const cat = mk ? mk[1] : '';
-          if (!PC_SLOT_EXTS[cat]) return false;
-          const chk = validarArquivoPermitidoSlotPC(d.file_name || '', d.file_name || '', cat, null);
-          return chk.ok;
-        });
-        if (!missing.length) {
-          adicionarLogPastasPC(`Índice já sincronizado (${docs.length} docs verificados).`, 'ok');
-          if (prog) prog.textContent = `✅ Todos os arquivos da nuvem já estão indexados (${sectionData.files.length} no painel).`;
-          mostrarToast('✅ Índice da Seção já está atualizado com a nuvem!');
-          pcSyncRunning = false;
-          renderizarPainelPastasPC();
-          return;
-        }
-        const lote = missing.slice(0, 100);
-        adicionarLogPastasPC(`Encontrados ${missing.length} arquivo(s) sem índice — recuperando lote de ${lote.length}...`);
-        let ok = 0, falhas = 0;
-        for (let i = 0; i < lote.length; i++) {
-          if (pcSyncCancelRequested) break;
-          const m = lote[i];
-          if (prog) prog.textContent = `🔄 Reindexando (${i + 1}/${lote.length}): ${m.file_name}...`;
-          try {
-            const rOne = await fetch(`${cloudSyncCfg.url}/rest/v1/smm_shared_docs?doc_key=eq.${encodeURIComponent(m.doc_key)}&select=data_base64`, {
-              headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Accept': 'application/json' })
-            });
-            if (!rOne.ok) { falhas++; continue; }
-            const rowsOne = await rOne.json();
-            const b64 = rowsOne?.[0]?.data_base64 || '';
-            const bytes = b64 ? base64ParaUint8Array(b64) : new Uint8Array(0);
-            const fObj = new File([bytes], m.file_name || 'arquivo.txt', { type: m.mime_type || 'application/octet-stream' });
-            const texto = await extrairTextoDeArquivoAnexado(fObj);
-            const mk = String(m.doc_key || '').match(/^sec-([a-z_]+)-(\d{4}-\d{2}-\d{2})-/);
-            const cat = mk ? mk[1] : 'avisos';
-            const refDate = mk ? mk[2] : String(m.uploaded_at || '').slice(0, 10) || formatDateISO(new Date());
-            const ano = refDate.slice(0, 4);
-            const mes = refDate.slice(5, 7);
-            const pm = PASTAS_MESES_OFICIAIS[mes] || `${mes}_MES`;
-            const targetFolder = cat === 'meteoromarinha' ? `validacao_chm/METEOROMARINHA/${ano}/${pm}/`
-              : cat === 'ship' ? `comparacao_avisos/navios/${ano}/${pm}/`
-              : cat === 'carta_sinotica' ? `cartas_sinoticas/${ano}/${pm}/`
-              : cat === 'detalhe' ? `detalhes_servico/${ano}/${pm}/`
-              : `comparacao_avisos/avisos/${ano}/${pm}/`;
-            sectionData.files.unshift({
-              id: 'sf_re_' + Date.now() + '_' + i,
-              docKey: m.doc_key,
-              refDate,
-              category: cat,
-              fileName: sanitizarTextoJsonb(m.file_name || 'arquivo', 260),
-              originalName: sanitizarTextoJsonb(m.file_name || 'arquivo', 260),
-              targetFolder,
-              detectedMeta: `Reindexado da nuvem (${refDate})`,
-              numAviso: '',
-              areasDetectadas: [],
-              mimeType: m.mime_type || 'application/octet-stream',
-              size: bytes.length,
-              text: sanitizarTextoJsonb(texto, cat === 'carta_sinotica' ? 600 : 8000),
-              cloudSaved: true,
-              uploadedBy: `${m.uploaded_by || 'Nuvem'} (Reindexado)`,
-              uploadedAt: m.uploaded_at || new Date().toISOString()
-            });
-            ok++;
-            if (ok % 5 === 0) await salvarDadosSecaoNuvem();
-          } catch (e) {
-            falhas++;
-            adicionarLogPastasPC(`Falha ao reindexar ${m.file_name}: ${e?.message || e}`, 'warn');
+        const baseUrl = cloudSyncCfg.url.replace(/\/+$/, '');
+        let storageItems = [];
+        let legadoItems = [];
+
+        if (typeof listarObjetosStorageSecaoPaginadoSMM === 'function') {
+          const stRes = await listarObjetosStorageSecaoPaginadoSMM(baseUrl, cnt => {
+            if (prog) prog.textContent = `🔎 Listando Storage smm-arquivos/secao (${cnt} encontrados)...`;
+          });
+          if (stRes.ok) storageItems = stRes.items || [];
+          else if (stRes.status && stRes.status !== 404) {
+            adicionarLogPastasPC(`Aviso ao listar Storage: ${typeof descreverErroHttpSupabaseSMM === 'function' ? descreverErroHttpSupabaseSMM(stRes.status) : 'HTTP ' + stRes.status}`, 'warn');
           }
         }
-        registrarStatusRemotoPastasPC(`Reindexação da nuvem: ${ok} recuperado(s)${falhas ? `, ${falhas} falha(s)` : ''}`, ok, falhas);
+
+        if (typeof listarDocsLegadoSecaoPaginadoSMM === 'function') {
+          const legRes = await listarDocsLegadoSecaoPaginadoSMM(baseUrl, cnt => {
+            if (prog) prog.textContent = `🔎 Listando tabela legada smm_shared_docs (${cnt} encontrados)...`;
+          });
+          if (legRes.ok) legadoItems = legRes.items || [];
+        } else {
+          const rList = await fetch(`${baseUrl}/rest/v1/smm_shared_docs?room_id=eq.${encodeURIComponent(SECTION_ROOM_ID)}&select=doc_key,file_name,mime_type,uploaded_by,uploaded_at&order=uploaded_at.desc&limit=1000`, {
+            headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Accept': 'application/json' })
+          });
+          if (rList.ok) legadoItems = await rList.json();
+        }
+
+        const existingKeys = new Set((sectionData.files || []).map(f => f.docKey).filter(Boolean));
+        const existingPaths = new Set((sectionData.files || []).map(f => f.storagePath).filter(Boolean));
+        const allowedCats = new Set(['avisos', 'meteoromarinha', 'ship', 'carta_sinotica', 'detalhe']);
+
+        const candidatos = [];
+        const seenBatchKeys = new Set();
+
+        (storageItems || []).forEach(it => {
+          const dk = it.doc_key;
+          const sp = it.storage_path || '';
+          if (!dk || existingKeys.has(dk) || (sp && existingPaths.has(sp)) || seenBatchKeys.has(dk)) return;
+          seenBatchKeys.add(dk);
+          candidatos.push({ source: 'storage', doc_key: dk, storage_path: sp, meta: it });
+        });
+        (legadoItems || []).forEach(d => {
+          const dk = d.doc_key;
+          if (!dk || existingKeys.has(dk) || seenBatchKeys.has(dk)) return;
+          seenBatchKeys.add(dk);
+          candidatos.push({ source: 'legacy', doc_key: dk, storage_path: '', meta: d });
+        });
+
+        const recuperaveis = [];
+        candidatos.forEach(c => {
+          const obj = typeof reconstruirMetaArquivoPorStorageKeySMM === 'function'
+            ? reconstruirMetaArquivoPorStorageKeySMM(c.doc_key, c.storage_path, c.meta)
+            : null;
+          if (!obj) return;
+          if (!allowedCats.has(obj.category)) return;
+          if (obj.category !== 'detalhe') {
+            const chk = validarArquivoPermitidoSlotPC(obj.fileName || '', obj.fileName || '', obj.category, null);
+            if (!chk.ok) return;
+          }
+          recuperaveis.push({ source: c.source, obj });
+        });
+
+        if (!recuperaveis.length) {
+          adicionarLogPastasPC(`Índice já sincronizado (Storage: ${storageItems.length} • Legado: ${legadoItems.length}).`, 'ok');
+          if (prog) prog.textContent = `✅ Todos os arquivos da nuvem já estão no índice (${(sectionData.files || []).length} no painel).`;
+          mostrarToast(`✅ Índice da Seção já está atualizado (Storage: ${storageItems.length}, Legado: ${legadoItems.length})!`);
+          return;
+        }
+
+        let recStorage = 0;
+        let recLegado = 0;
+        let dispararAv = false;
+        let dispararMm = false;
+        for (let i = 0; i < recuperaveis.length; i++) {
+          if (pcSyncCancelRequested) break;
+          const item = recuperaveis[i];
+          const obj = item.obj;
+          if (typeof atualizarHudProgressoSMM === 'function' && (i === 0 || i % 20 === 0 || i === recuperaveis.length - 1)) {
+            atualizarHudProgressoSMM('reindex_nuvem', { current: i + 1, total: recuperaveis.length, step: `Indexando ${obj.fileName}...` });
+          }
+          sectionData.files.unshift(obj);
+          if (item.source === 'storage') recStorage++;
+          else recLegado++;
+          if (obj.category === 'avisos') dispararAv = true;
+          if (obj.category === 'meteoromarinha') dispararMm = true;
+          if (obj.category === 'ship') { dispararAv = true; dispararMm = true; }
+          if (i % 100 === 0 && typeof smmYieldMainThread === 'function') await smmYieldMainThread();
+        }
+
+        const totalRec = recStorage + recLegado;
+        registrarStatusRemotoPastasPC(`Recuperação da nuvem: ${totalRec} indexado(s) (${recStorage} Storage, ${recLegado} legado)`, totalRec, 0);
         const savedOk = await salvarDadosSecaoNuvem();
         const msg = savedOk
-          ? `✅ Reindexados ${ok} arquivo(s) da nuvem${missing.length > lote.length ? ` (restam ${missing.length - lote.length}; clique novamente para continuar)` : ''}${falhas ? ` • ${falhas} falha(s)` : ''}.`
-          : `⚠️ Arquivos lidos (${ok}), mas falha ao gravar índice no Supabase.`;
+          ? `✅ ${totalRec} arquivo(s) recuperado(s) (${recStorage} do Storage + ${recLegado} do legado) e particionados por ano!`
+          : `⚠️ Arquivos recuperados na tela (${totalRec}), mas falha ao gravar o índice atualizado no Supabase.`;
         if (prog) prog.textContent = msg;
-        adicionarLogPastasPC(msg, savedOk && !falhas ? 'ok' : 'warn');
+        adicionarLogPastasPC(msg, savedOk ? 'ok' : 'warn');
         mostrarToast(msg);
         if (sectionUnlocked) renderizarWorkspaceSecao();
+        if (savedOk && (dispararAv || dispararMm) && typeof agendarComparacaoIncrementalAutoSMM === 'function') {
+          agendarComparacaoIncrementalAutoSMM({ avisos: dispararAv, meteoro: dispararMm, motivo: 'Arquivos recuperados da nuvem' });
+        }
       } catch (e) {
-        const msg = `❌ Erro na reindexação: ${e?.message || e}`;
+        const msg = `❌ Erro na recuperação: ${e?.message || e}`;
         if (prog) prog.textContent = msg;
         adicionarLogPastasPC(msg, 'err');
         mostrarToast(msg);
       } finally {
+        if (typeof finalizarHudProgressoSMM === 'function') finalizarHudProgressoSMM('reindex_nuvem');
         pcSyncRunning = false;
         pcSyncCancelRequested = false;
         renderizarPainelPastasPC();

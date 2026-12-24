@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="assets/css/smm-styles.css?v=43.0" />
+  <link rel="stylesheet" href="assets/css/smm-styles.css?v=43.1" />
 </head>
 <body>
 
@@ -2163,6 +2163,7 @@
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
               <button id="btnSecFilesSortDir" type="button" class="btn btn-xs" onclick="alternarOrdemNumericaAvisos()" title="Inverter ordenação numérica dos Avisos (Decrescente 865→1 / Crescente 1→865)">↕️ Ordem: Desc</button>
               <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="lerECorrigirAbaAtivaSecao()" title="Lê o conteúdo interno dos arquivos da categoria selecionada (Avisos, Meteoromarinha ou Cartas Sinóticas), padroniza nomes, datas, tipos e áreas">🔎 Ler e Corrigir</button>
+              <button type="button" class="btn btn-xs btn-info" style="font-weight:800;" onclick="reindexarArquivosDaNuvemSecao()" title="Recupera automaticamente do Storage (smm-arquivos) e do banco legado arquivos enviados em outro PC (ex.: do trabalho) que não apareceram no índice">🚑 Recuperar da Nuvem</button>
               <button type="button" class="btn btn-xs btn-info" style="font-weight:800;" onclick="abrirConfigPastasPC()" title="Vincular pastas fixas do computador do trabalho para puxar arquivos e comparar automaticamente">🖥️ Pastas do PC <span id="secPcFoldersBadge" class="badge badge-muted" style="margin-left:2px;">0/5</span></button>
               <button type="button" class="btn btn-xs btn-success" style="font-weight:800;" onclick="document.getElementById('secFilesFolderImport').click()" title="Importar uma pasta inteira do PC (ex.: Navios/SHIP, Avisos, Meteoromarinha, Detalhes de Serviço) direto para o banco interno Supabase">📁 Importar Pasta do PC</button>
               <input id="secFilesFolderImport" type="file" webkitdirectory multiple style="display:none" onchange="enviarAnexosServico('auto', this, true, { modoAcervo: true })" />
@@ -2197,6 +2198,9 @@
               <label style="font-size:0.75rem;display:flex;align-items:center;gap:4px;cursor:pointer;">
                 <input id="secAvisosAllFiles" type="checkbox" checked onchange="atualizarResumoEntradaAvisos()" /> Usar todos os anexos disponíveis
               </label>
+              <label style="font-size:0.75rem;display:flex;align-items:center;gap:4px;cursor:pointer;" title="Comparar somente avisos novos ou ainda não avaliados (muito mais rápido e suave)">
+                <input id="secAvisosOnlyNew" type="checkbox" checked /> Só novos (rápido)
+              </label>
               <span id="secAvisosInputSummary" class="badge badge-info">0 aviso(s) • 0 SHIP</span>
             </div>
             <div style="display:flex;gap:5px;flex-wrap:wrap;">
@@ -2210,6 +2214,7 @@
               <button class="btn btn-xs btn-info" onclick="exportarComparacaoAvisosHTML()">🌐 .HTML</button>
             </div>
           </div>
+          <div id="secAvisosAutoStatus" style="background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:6px 10px;"></div>
           <div id="secAvisosProgress" class="sec-progress"></div>
           <div id="secAvisosKpis" class="sec-kpi-grid"></div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
@@ -2247,6 +2252,9 @@
               <label style="font-size:0.75rem;display:flex;align-items:center;gap:4px;cursor:pointer;">
                 <input id="secMeteoroAllFiles" type="checkbox" checked onchange="atualizarResumoEntradaMeteoro()" /> Usar todos os anexos disponíveis
               </label>
+              <label style="font-size:0.75rem;display:flex;align-items:center;gap:4px;cursor:pointer;" title="Comparar somente boletins Meteoromarinha novos ou ainda não avaliados (muito mais rápido e suave)">
+                <input id="secMeteoroOnlyNew" type="checkbox" checked /> Só novos (rápido)
+              </label>
               <span id="secMeteoroInputSummary" class="badge badge-info">0 boletim(ns) • 0 SHIP</span>
             </div>
             <div style="display:flex;gap:5px;flex-wrap:wrap;">
@@ -2259,6 +2267,7 @@
               <button class="btn btn-xs btn-info" onclick="exportarComparacaoMeteoroHTML()">🌐 .HTML</button>
             </div>
           </div>
+          <div id="secMeteoroAutoStatus" style="background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:6px 10px;"></div>
           <div id="secMeteoroProgress" class="sec-progress"></div>
           <div id="secMeteoroKpis" class="sec-kpi-grid"></div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
@@ -3401,17 +3410,18 @@
   <!-- =========================================================================
        MOTOR JAVASCRIPT COMPLETO
        ========================================================================= -->
-  <script src="assets/js/00-assets-b64.js?v=43.0"></script>
-  <script src="assets/js/01-core-operacao.js?v=43.0"></script>
-  <script src="assets/js/02-sync-chat-secao.js?v=43.0"></script>
-  <script src="assets/js/03-auditoria-sgq-comando.js?v=43.0"></script>
-  <script src="assets/js/04-secao122-sitrep.js?v=43.0"></script>
-  <script src="assets/js/05-usuarios-nav.js?v=43.0"></script>
-  <script src="assets/js/06-pwa-storage-audit.js?v=43.0"></script>
-  <script src="assets/js/07-collab-merge.js?v=43.0"></script>
-  <script src="assets/js/08-ai-gemini-preditivo.js?v=43.0"></script>
-  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=43.0"></script>
-  <script src="assets/js/11-submoura-sgq-docs.js?v=43.0"></script>
-  <script src="assets/js/12-perf-odt-v43.js?v=43.0"></script>
+  <script src="assets/js/00-assets-b64.js?v=43.1"></script>
+  <script src="assets/js/01-core-operacao.js?v=43.1"></script>
+  <script src="assets/js/02-sync-chat-secao.js?v=43.1"></script>
+  <script src="assets/js/03-auditoria-sgq-comando.js?v=43.1"></script>
+  <script src="assets/js/04-secao122-sitrep.js?v=43.1"></script>
+  <script src="assets/js/05-usuarios-nav.js?v=43.1"></script>
+  <script src="assets/js/06-pwa-storage-audit.js?v=43.1"></script>
+  <script src="assets/js/07-collab-merge.js?v=43.1"></script>
+  <script src="assets/js/08-ai-gemini-preditivo.js?v=43.1"></script>
+  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=43.1"></script>
+  <script src="assets/js/11-submoura-sgq-docs.js?v=43.1"></script>
+  <script src="assets/js/12-perf-odt-v43.js?v=43.1"></script>
+  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=43.1"></script>
 </body>
 </html>
