@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://unpkg.com https://esm.sh; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; img-src 'self' data: blob: https://a.espncdn.com https://api.qrserver.com https://*.nesdis.noaa.gov https://satelite.cptec.inpe.br https://*.supabase.co; font-src 'self' data:; media-src 'self' data: blob:; worker-src 'self' blob: https://cdn.jsdelivr.net; frame-src 'self' blob: data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://generativelanguage.googleapis.com https://api.open-meteo.com https://marine-api.open-meteo.com https://viacep.com.br https://aviationweather.gov https://www.redemet.decea.mil.br https://metar.vatsim.net https://simcosta.furg.br https://alertas2.inmet.gov.br https://apiprevmet3.inmet.gov.br https://cdn.jsdelivr.net https://unpkg.com https://esm.sh https://a.espncdn.com; object-src 'none'; base-uri 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://unpkg.com https://esm.sh; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; img-src 'self' data: blob: https://a.espncdn.com https://api.qrserver.com https://*.nesdis.noaa.gov https://satelite.cptec.inpe.br https://*.supabase.co; font-src 'self' data:; media-src 'self' data: blob:; worker-src 'self' blob: https://cdn.jsdelivr.net; frame-src 'self' blob: data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://generativelanguage.googleapis.com https://api.open-meteo.com https://archive-api.open-meteo.com https://historical-forecast-api.open-meteo.com https://marine-api.open-meteo.com https://mesonet.agron.iastate.edu https://viacep.com.br https://aviationweather.gov https://www.redemet.decea.mil.br https://metar.vatsim.net https://simcosta.furg.br https://alertas2.inmet.gov.br https://apiprevmet3.inmet.gov.br https://cdn.jsdelivr.net https://unpkg.com https://esm.sh https://a.espncdn.com; object-src 'none'; base-uri 'self';" />
   <title>Sistema de Gestão Operacional — SMM (CHM)</title>
   <meta name="theme-color" content="#071923" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="assets/css/smm-styles.css?v=43.2" />
+  <link rel="stylesheet" href="assets/css/smm-styles.css?v=44.0" />
 </head>
 <body>
 
@@ -2216,6 +2216,7 @@
           </div>
           <div id="secAvisosMonthPills" class="smm-month-pills"></div>
           <div id="secAvisosPreflight" class="smm-preflight-wrap"></div>
+          <div id="secAvisosLegacyBanner" class="smm-legacy-banner" style="display:none;"></div>
           <div id="secAvisosAutoStatus" style="background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:6px 10px;"></div>
           <div id="secAvisosProgress" class="sec-progress"></div>
           <div id="secAvisosReceipt" class="smm-receipt-wrap" style="display:none;"></div>
@@ -2241,7 +2242,7 @@
             </table>
           </div>
           <div style="font-size:0.72rem;color:var(--text-muted);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
-            <span>Motor web portado das regras CH-12.2 (decodifica <code>.odt/.docx/.pdf/.txt</code>, <code>BBXX SHIP</code>, <code>Detalhe de Serviço</code> e Open-Meteo Marine).</span>
+            <span>Motor v44.0 (paridade Colab): <code>FM-13 SHIP</code> (±6h) + <code>METAR/Plataformas @10m</code> (IEM) + <code>Boias SiMCosta</code> + <code>ERA5/Open-Meteo Marine</code> multi-ponto + regra 5% de áreas.</span>
             <a class="btn btn-xs" href="https://colab.research.google.com/drive/1Ry4EEISojrj6UDvjpKseglvt43w4R07W" target="_blank" rel="noreferrer" style="text-decoration:none;">↗ Abrir Notebook Colab Oficial</a>
           </div>
         </div>
@@ -2270,6 +2271,7 @@
           </div>
           <div id="secMeteoroMonthPills" class="smm-month-pills"></div>
           <div id="secMeteoroPreflight" class="smm-preflight-wrap"></div>
+          <div id="secMeteoroLegacyBanner" class="smm-legacy-banner" style="display:none;"></div>
           <div id="secMeteoroAutoStatus" style="background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:6px 10px;"></div>
           <div id="secMeteoroProgress" class="sec-progress"></div>
           <div id="secMeteoroReceipt" class="smm-receipt-wrap" style="display:none;"></div>
@@ -2295,7 +2297,7 @@
             </table>
           </div>
           <div style="font-size:0.72rem;color:var(--text-muted);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
-            <span>Motor web portado das regras CH-12.2 (blocos 24H/48H + SHIP + Open-Meteo Marine + vínculo automático do Detalhe de Serviço).</span>
+            <span>Motor v44.0 (paridade Colab): 6 parâmetros SGQ (<code>WW, Vdd, Vff, OndD, OndH, Vis</code>) em 24H/48H + <code>SHIP</code> + <code>METAR @10m</code> + <code>SiMCosta</code> + <code>ERA5/Marine</code> + Detalhe (<code>dt_prev / dt_alvo</code>).</span>
             <a class="btn btn-xs" href="https://colab.research.google.com/drive/13Wd0dZUSdI9We6ctMm54tTmszsYMDaZ-" target="_blank" rel="noreferrer" style="text-decoration:none;">↗ Abrir Notebook Colab Oficial</a>
           </div>
         </div>
@@ -2303,6 +2305,7 @@
         <!-- SUB-ABA: AUDITORIA DE INCORRETOS (ESPELHO DE AUDITORIA_INCORRETOS / REVISOES_TECNICAS_AUDITORIA.xlsx) -->
         <div id="secSubAuditoria" class="section-subview">
           <div id="secAuditReviewerBar" class="audit-reviewer-bar is-locked"></div>
+          <div id="secAuditLegacyBanner" class="smm-legacy-banner" style="display:none;"></div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:8px 10px;">
             <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
               <select id="secAuditModuleFilter" class="inline-input" style="width:162px;font-weight:700;" onchange="secAuditDiagFilter='ALL';secAuditShowAll=false;renderizarAuditoriaIncorretos()">
@@ -3444,19 +3447,20 @@
   <!-- =========================================================================
        MOTOR JAVASCRIPT COMPLETO
        ========================================================================= -->
-  <script src="assets/js/00-assets-b64.js?v=43.2"></script>
-  <script src="assets/js/01-core-operacao.js?v=43.2"></script>
-  <script src="assets/js/02-sync-chat-secao.js?v=43.2"></script>
-  <script src="assets/js/03-auditoria-sgq-comando.js?v=43.2"></script>
-  <script src="assets/js/04-secao122-sitrep.js?v=43.2"></script>
-  <script src="assets/js/05-usuarios-nav.js?v=43.2"></script>
-  <script src="assets/js/06-pwa-storage-audit.js?v=43.2"></script>
-  <script src="assets/js/07-collab-merge.js?v=43.2"></script>
-  <script src="assets/js/08-ai-gemini-preditivo.js?v=43.2"></script>
-  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=43.2"></script>
-  <script src="assets/js/11-submoura-sgq-docs.js?v=43.2"></script>
-  <script src="assets/js/12-perf-odt-v43.js?v=43.2"></script>
-  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=43.2"></script>
-  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=43.2"></script>
+  <script src="assets/js/00-assets-b64.js?v=44.0"></script>
+  <script src="assets/js/01-core-operacao.js?v=44.0"></script>
+  <script src="assets/js/02-sync-chat-secao.js?v=44.0"></script>
+  <script src="assets/js/03-auditoria-sgq-comando.js?v=44.0"></script>
+  <script src="assets/js/04-secao122-sitrep.js?v=44.0"></script>
+  <script src="assets/js/05-usuarios-nav.js?v=44.0"></script>
+  <script src="assets/js/06-pwa-storage-audit.js?v=44.0"></script>
+  <script src="assets/js/07-collab-merge.js?v=44.0"></script>
+  <script src="assets/js/08-ai-gemini-preditivo.js?v=44.0"></script>
+  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=44.0"></script>
+  <script src="assets/js/11-submoura-sgq-docs.js?v=44.0"></script>
+  <script src="assets/js/12-perf-odt-v43.js?v=44.0"></script>
+  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=44.0"></script>
+  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=44.0"></script>
+  <script src="assets/js/15-comp-motor-colab-v44.js?v=44.0"></script>
 </body>
 </html>

@@ -1252,7 +1252,7 @@
       if (zerarMemoria) {
         try {
           if (typeof resetarCacheShardsArquivosSMM === 'function') resetarCacheShardsArquivosSMM();
-          sectionData = { pinHash: DEFAULT_SECTION_PIN_HASH, files: [], runs: [], runsHistoryLog: [], autoCompareMeta: { enabled: true, lastDailyRunDate: '', lastRunAt: '', lastSummary: '', evaluatedFiles: {} }, sgqIdForceSystem: {}, filesSharded: false, fileShardYears: [], tasks: [], auditoriaIncorretos: [], manualSgq: { avisos: {}, meteoro: {} }, aprovacoesComando: [], licoesAprendidas: [], historicoRegras: [], pcFoldersRemoteLog: [], pcFoldersRemoteMeta: {}, clientStats: [], sgqLabelOverrides: {}, sgqIdConfig: {}, sgqIdTexts: {}, sgqIdOverrides: {}, cmdApresentacaoNotes: '', aiCfg: {}, updatedAt: '' };
+          sectionData = { pinHash: DEFAULT_SECTION_PIN_HASH, files: [], runs: [], runsHistoryLog: [], autoCompareMeta: { enabled: false, policyVersion: 2, lastDailyRunDate: '', lastRunAt: '', lastSummary: '', evaluatedFiles: {} }, sgqIdForceSystem: {}, filesSharded: false, fileShardYears: [], tasks: [], auditoriaIncorretos: [], manualSgq: { avisos: {}, meteoro: {} }, aprovacoesComando: [], licoesAprendidas: [], historicoRegras: [], pcFoldersRemoteLog: [], pcFoldersRemoteMeta: {}, clientStats: [], sgqLabelOverrides: {}, sgqIdConfig: {}, sgqIdTexts: {}, sgqIdOverrides: {}, cmdApresentacaoNotes: '', aiCfg: {}, updatedAt: '' };
           if (typeof adestData !== 'undefined' && adestData) {
             adestData.people = [];
             adestData.sheets = [];
@@ -1638,7 +1638,11 @@
               files: Array.isArray(p.files) ? p.files : [],
               runs: Array.isArray(p.runs) ? p.runs : [],
               runsHistoryLog: Array.isArray(p.runsHistoryLog) ? p.runsHistoryLog : [],
-              autoCompareMeta: (p.autoCompareMeta && typeof p.autoCompareMeta === 'object') ? { enabled: false, lastDailyRunDate: '', lastRunAt: '', lastSummary: '', evaluatedFiles: {}, ...p.autoCompareMeta } : { enabled: false, lastDailyRunDate: '', lastRunAt: '', lastSummary: '', evaluatedFiles: {} },
+              autoCompareMeta: (() => {
+                const rawMeta = (p.autoCompareMeta && typeof p.autoCompareMeta === 'object') ? p.autoCompareMeta : {};
+                const migrated = Number(rawMeta.policyVersion || 0) >= 2;
+                return { enabled: false, policyVersion: 2, lastDailyRunDate: '', lastRunAt: '', lastSummary: '', evaluatedFiles: {}, ...rawMeta, enabled: migrated ? (rawMeta.enabled === true) : false, policyVersion: 2 };
+              })(),
               previsorAliases: (p.previsorAliases && typeof p.previsorAliases === 'object') ? p.previsorAliases : {},
               detalhesParsedByPeriod: (p.detalhesParsedByPeriod && typeof p.detalhesParsedByPeriod === 'object') ? p.detalhesParsedByPeriod : {},
               sgqIdForceSystem: (p.sgqIdForceSystem && typeof p.sgqIdForceSystem === 'object') ? p.sgqIdForceSystem : {},
@@ -1664,7 +1668,7 @@
           }
         }
       } catch (e) {}
-      return { pinHash: DEFAULT_SECTION_PIN_HASH, files: [], runs: [], runsHistoryLog: [], autoCompareMeta: { enabled: false, lastDailyRunDate: '', lastRunAt: '', lastSummary: '', evaluatedFiles: {} }, previsorAliases: {}, detalhesParsedByPeriod: {}, sgqIdForceSystem: {}, filesSharded: false, fileShardYears: [], tasks: [], auditoriaIncorretos: [], manualSgq: { avisos: {}, meteoro: {} }, aprovacoesComando: [], licoesAprendidas: [], historicoRegras: [], pcFoldersRemoteLog: [], pcFoldersRemoteMeta: {}, clientStats: [], sgqLabelOverrides: {}, sgqIdConfig: {}, sgqIdTexts: {}, sgqIdOverrides: {}, cmdApresentacaoNotes: '', aiCfg: {}, updatedAt: '' };
+      return { pinHash: DEFAULT_SECTION_PIN_HASH, files: [], runs: [], runsHistoryLog: [], autoCompareMeta: { enabled: false, policyVersion: 2, lastDailyRunDate: '', lastRunAt: '', lastSummary: '', evaluatedFiles: {} }, previsorAliases: {}, detalhesParsedByPeriod: {}, sgqIdForceSystem: {}, filesSharded: false, fileShardYears: [], tasks: [], auditoriaIncorretos: [], manualSgq: { avisos: {}, meteoro: {} }, aprovacoesComando: [], licoesAprendidas: [], historicoRegras: [], pcFoldersRemoteLog: [], pcFoldersRemoteMeta: {}, clientStats: [], sgqLabelOverrides: {}, sgqIdConfig: {}, sgqIdTexts: {}, sgqIdOverrides: {}, cmdApresentacaoNotes: '', aiCfg: {}, updatedAt: '' };
     }
 
     function salvarDadosSecaoLocal() {
@@ -1753,7 +1757,11 @@
             files: mergedFiles,
             runs: finalRuns,
             runsHistoryLog: finalLog,
-            autoCompareMeta: (remote.autoCompareMeta && typeof remote.autoCompareMeta === 'object') ? { enabled: false, lastDailyRunDate: '', lastRunAt: '', lastSummary: '', evaluatedFiles: {}, ...remote.autoCompareMeta } : { enabled: false, lastDailyRunDate: '', lastRunAt: '', lastSummary: '', evaluatedFiles: {} },
+            autoCompareMeta: (() => {
+              const rawMeta = (remote.autoCompareMeta && typeof remote.autoCompareMeta === 'object') ? remote.autoCompareMeta : {};
+              const migrated = Number(rawMeta.policyVersion || 0) >= 2;
+              return { enabled: false, policyVersion: 2, lastDailyRunDate: '', lastRunAt: '', lastSummary: '', evaluatedFiles: {}, ...rawMeta, enabled: migrated ? (rawMeta.enabled === true) : false, policyVersion: 2 };
+            })(),
             previsorAliases: (remote.previsorAliases && typeof remote.previsorAliases === 'object') ? remote.previsorAliases : {},
             detalhesParsedByPeriod: (remote.detalhesParsedByPeriod && typeof remote.detalhesParsedByPeriod === 'object') ? remote.detalhesParsedByPeriod : {},
             sgqIdForceSystem: (remote.sgqIdForceSystem && typeof remote.sgqIdForceSystem === 'object') ? remote.sgqIdForceSystem : {},
@@ -4221,39 +4229,100 @@
 
         const shipHidratados = await hidratarListaArquivosParaLeituraSMM(shipFiles, prog, 'SHIP');
         const avisosHidratados = await hidratarListaArquivosParaLeituraSMM(avisosFiles, prog, 'Avisos');
-        const shipObs = decodificarMensagensShip(shipHidratados.map(s => s.text));
+        const useV44 = typeof decodificarShipColabV44 === 'function' && typeof auditarAvisoColabV44 === 'function';
+        const shipObs = useV44
+          ? decodificarShipColabV44(shipHidratados, yyP, mmP)
+          : decodificarMensagensShip(shipHidratados.map(s => s.text));
 
         const arquivosUsados = [];
         const arquivosIgnorados = [];
-        const linhas = [];
+        let linhas = [];
 
-        avisosHidratados.forEach(fObj => {
-          const raw = String(fObj.text || '');
-          const fullNorm = normTxtSemAcento(raw);
-          const meta = extrairMetadadosAvisoCompletos(raw, fObj.originalName || fObj.fileName || '', fObj.refDate || '');
-          if (fObj.isTemplate || meta.isTemplate) {
-            arquivosIgnorados.push({ fileName: fObj.fileName, motivo: 'Modelo em branco (fraseologia)' });
-            return;
-          }
-          if (ehTextoCorrompidoOuSemExtracao(raw) && !meta.numAviso && !fObj.numAviso) {
-            arquivosIgnorados.push({ fileName: fObj.fileName, motivo: 'Texto ilegível / PDF escaneado sem número' });
-            return;
-          }
-          if (meta.tipoLabel === 'CANCELAMENTO' || fObj.tipoAviso === 'CANCELAMENTO') {
-            arquivosIgnorados.push({ fileName: fObj.fileName, motivo: 'Aviso de Cancelamento (não entra no IAAMT)' });
-            return;
-          }
-          const parsedRows = parsearAvisoWeb(fObj, detalheMap);
-          if (!parsedRows.length) {
-            arquivosIgnorados.push({ fileName: fObj.fileName, motivo: 'Sem linhas válidas extraídas' });
-            return;
-          }
-          arquivosUsados.push({ cat: 'AVISO', fileName: fObj.fileName, refDate: fObj.refDate || '' });
-          linhas.push(...parsedRows);
-        });
+        if (useV44) {
+          const parsedList = [];
+          avisosHidratados.forEach(fObj => {
+            const raw = String(fObj.text || '');
+            const meta = extrairMetadadosAvisoCompletos(raw, fObj.originalName || fObj.fileName || '', fObj.refDate || '');
+            if (fObj.isTemplate || meta.isTemplate) {
+              arquivosIgnorados.push({ fileName: fObj.fileName, motivo: 'Modelo em branco (fraseologia)' });
+              return;
+            }
+            if (ehTextoCorrompidoOuSemExtracao(raw) && !meta.numAviso && !fObj.numAviso) {
+              arquivosIgnorados.push({ fileName: fObj.fileName, motivo: 'Texto ilegível / PDF escaneado sem número' });
+              return;
+            }
+            if (meta.tipoLabel === 'CANCELAMENTO' || fObj.tipoAviso === 'CANCELAMENTO') {
+              arquivosIgnorados.push({ fileName: fObj.fileName, motivo: 'Aviso de Cancelamento (não entra no IAAMT)' });
+              return;
+            }
+            const parsed = parsearAvisoColabV44(fObj, detalheMap);
+            if (!parsed) {
+              arquivosIgnorados.push({ fileName: fObj.fileName, motivo: 'Sem linhas válidas extraídas / Cancelamento' });
+              return;
+            }
+            arquivosUsados.push({ cat: 'AVISO', fileName: fObj.fileName, refDate: fObj.refDate || '' });
+            parsedList.push(parsed);
+          });
+          linhas = consolidarAvisosPorAreaV44(parsedList);
+        } else {
+          avisosHidratados.forEach(fObj => {
+            const raw = String(fObj.text || '');
+            const meta = extrairMetadadosAvisoCompletos(raw, fObj.originalName || fObj.fileName || '', fObj.refDate || '');
+            if (fObj.isTemplate || meta.isTemplate) {
+              arquivosIgnorados.push({ fileName: fObj.fileName, motivo: 'Modelo em branco (fraseologia)' });
+              return;
+            }
+            if (ehTextoCorrompidoOuSemExtracao(raw) && !meta.numAviso && !fObj.numAviso) {
+              arquivosIgnorados.push({ fileName: fObj.fileName, motivo: 'Texto ilegível / PDF escaneado sem número' });
+              return;
+            }
+            if (meta.tipoLabel === 'CANCELAMENTO' || fObj.tipoAviso === 'CANCELAMENTO') {
+              arquivosIgnorados.push({ fileName: fObj.fileName, motivo: 'Aviso de Cancelamento (não entra no IAAMT)' });
+              return;
+            }
+            const parsedRows = parsearAvisoWeb(fObj, detalheMap);
+            if (!parsedRows.length) {
+              arquivosIgnorados.push({ fileName: fObj.fileName, motivo: 'Sem linhas válidas extraídas' });
+              return;
+            }
+            arquivosUsados.push({ cat: 'AVISO', fileName: fObj.fileName, refDate: fObj.refDate || '' });
+            linhas.push(...parsedRows);
+          });
+        }
 
         shipHidratados.forEach(sf => arquivosUsados.push({ cat: 'SHIP', fileName: sf.fileName, refDate: sf.refDate || '' }));
         (detInfo?.sourceFiles || []).forEach(df => arquivosUsados.push({ cat: 'DETALHE', fileName: df.fileName, refDate: df.refDate || '' }));
+
+        let metarList = [], simcostaList = [];
+        if (useV44 && linhas.length) {
+          const mesesSet = new Map();
+          mesesSet.set(`${yyP}-${mmP}`, [yyP, mmP]);
+          linhas.forEach(it => {
+            if (it.dtIni && it.dtFim && typeof _v44MesesNaJanela === 'function') {
+              _v44MesesNaJanela(new Date(it.dtIni.getTime() - 6 * 3600000), new Date(it.dtFim.getTime() + 6 * 3600000)).forEach(([y, m]) => {
+                mesesSet.set(`${y}-${m}`, [y, m]);
+              });
+            }
+          });
+          const mesesArr = Array.from(mesesSet.values());
+          const [metarResArr, simResArr] = await Promise.all([
+            Promise.all(mesesArr.map(([y, m]) => carregarMetarMesIemV44(y, m, msg => { if (prog) prog.textContent = msg; }))),
+            Promise.all(mesesArr.map(([y, m]) => carregarSimcostaMesV44(y, m, msg => { if (prog) prog.textContent = msg; })))
+          ]);
+          metarResArr.forEach(mr => metarList.push(...(mr?.list || [])));
+          simResArr.forEach(sr => simcostaList.push(...(sr?.list || [])));
+
+          // Carrega grade ERA5 / Open-Meteo em lote (pontos representativos + centroides dos avisos)
+          const ptsBatch = [];
+          const hasVis = linhas.some(it => /VISIBILIDADE|NEVOEIRO/i.test(it.tipo || ''));
+          Object.values(SMM_V44_PONTOS_REPRESENTATIVOS_AREAS).forEach(arrP => arrP.slice(0, 3).forEach(p => ptsBatch.push(p)));
+          linhas.forEach(it => {
+            if (it.bbox?.latCentro != null) ptsBatch.push([it.bbox.latCentro, it.bbox.lonCentro]);
+            (it.bbox?.pontos || []).slice(0, 2).forEach(p => ptsBatch.push(p));
+          });
+          if (prog) prog.textContent = `🌐 Carregando contingência ERA5 / Open-Meteo Marine (${ptsBatch.length} pontos em lote)...`;
+          await Promise.all(mesesArr.map(([y, m]) => carregarGradeOpenMeteoMesLoteV44(ptsBatch, y, m, { incluirVisibilidade: hasVis })));
+        }
 
         if (!silencioso && typeof iniciarHudProgressoSMM === 'function') {
           iniciarHudProgressoSMM('comp_avisos', {
@@ -4264,6 +4333,8 @@
           });
         }
 
+        const sensoresResumo = { ship: 0, metar: 0, plataforma: 0, simcosta: 0, contingencia: 0, naoObs: 0 };
+        const linhasFinais = [];
         let avalCount = 0;
         for (let i = 0; i < linhas.length; i++) {
           if (typeof smmCompCancelRequested !== 'undefined' && smmCompCancelRequested) break;
@@ -4272,22 +4343,37 @@
           if (!silencioso && typeof atualizarHudProgressoSMM === 'function') {
             atualizarHudProgressoSMM('comp_avisos', { current: i + 1, total: linhas.length, step: `Aviso ${it.numAviso} (${it.area})` });
           }
-          const obsAreaShip = shipObs.filter(o => o.areas.includes(it.area));
-          const maxShipBft = obsAreaShip.filter(o => o.bft != null).reduce((acc, o) => Math.max(acc, o.bft), -1);
-          const maxShipWave = obsAreaShip.filter(o => o.waveM != null).reduce((acc, o) => Math.max(acc, o.waveM), -1);
-          const centro = METAREA_V_CENTROS[it.area] || [-25.0, -43.0];
-          const mar = await consultarSerieMarineOpenMeteo(centro[0], centro[1], it.dtIniISO, it.dtFimISO);
-          const bftFinal = maxShipBft >= 0 ? maxShipBft : mar.maxBft;
-          const waveFinal = maxShipWave >= 0 ? maxShipWave : mar.maxWaveM;
-          const fonteTxt = maxShipBft >= 0 || maxShipWave >= 0 ? `SHIP (${obsAreaShip.length})` : (mar.fonte || 'API');
-          const av = avaliarRegraFeid(it, bftFinal, waveFinal);
-          it.veredito = av.veredito;
-          it.obsTexto = `${fonteTxt}: ${av.resumo}`;
+          if (useV44) {
+            const avRes = auditarAvisoColabV44(it, { metarList, shipList: shipObs, simcostaList, usarContingencia: true });
+            const fNorm = normTxtSemAcento(avRes.fonte || '');
+            if (avRes.veredito === 'NÃO OBSERVADO') sensoresResumo.naoObs++;
+            else if (fNorm.includes('NAVIO') || fNorm.includes('SHIP')) sensoresResumo.ship++;
+            else if (fNorm.includes('PLATAFORMA')) sensoresResumo.plataforma++;
+            else if (fNorm.includes('SIMCOSTA')) sensoresResumo.simcosta++;
+            else if (fNorm.includes('METAR')) sensoresResumo.metar++;
+            else sensoresResumo.contingencia++;
+            // Remove campos pesados internos de geometria antes de salvar no JSON da nuvem
+            const { dtIni: _di, dtFim: _df, geom: _g, geomCosta: _gc, bbox: _bb, ...slimRow } = avRes;
+            linhasFinais.push(slimRow);
+          } else {
+            const obsAreaShip = shipObs.filter(o => o.areas.includes(it.area));
+            const maxShipBft = obsAreaShip.filter(o => o.bft != null).reduce((acc, o) => Math.max(acc, o.bft), -1);
+            const maxShipWave = obsAreaShip.filter(o => o.waveM != null).reduce((acc, o) => Math.max(acc, o.waveM), -1);
+            const centro = METAREA_V_CENTROS[it.area] || [-25.0, -43.0];
+            const mar = await consultarSerieMarineOpenMeteo(centro[0], centro[1], it.dtIniISO, it.dtFimISO);
+            const bftFinal = maxShipBft >= 0 ? maxShipBft : mar.maxBft;
+            const waveFinal = maxShipWave >= 0 ? maxShipWave : mar.maxWaveM;
+            const fonteTxt = maxShipBft >= 0 || maxShipWave >= 0 ? `SHIP (${obsAreaShip.length})` : (mar.fonte || 'API');
+            const av = avaliarRegraFeid(it, bftFinal, waveFinal);
+            it.veredito = av.veredito;
+            it.obsTexto = `${fonteTxt}: ${av.resumo}`;
+            linhasFinais.push(it);
+          }
           avalCount++;
-          if (i % 5 === 0 && typeof smmYieldMainThread === 'function') await smmYieldMainThread();
+          if (i % 10 === 0 && typeof smmYieldMainThread === 'function') await smmYieldMainThread();
         }
 
-        const linhasProcessadas = linhas.slice(0, avalCount);
+        const linhasProcessadas = linhasFinais.slice(0, avalCount);
         const nowIso = new Date().toISOString();
         const prevOrigCounts = {
           texto: linhasProcessadas.filter(x => x.previsorOrigem === 'texto').length,
@@ -4302,10 +4388,11 @@
         const receipt = {
           periodo: per,
           periodoLabel: perBr,
+          engineVersion: useV44 ? SMM_V44_ENGINE_VERSION : '43.2',
           executadoEm: nowIso,
           executadoEmBR: new Date(nowIso).toLocaleString('pt-BR'),
           executor,
-          modo: opts.origemAuto || `Completa do mês ${perBr}`,
+          modo: opts.origemAuto || `Completa do mês ${perBr} (Motor v${useV44 ? '44.0 Colab' : '43.2'})`,
           qtdPrimario: avisosFiles.length,
           qtdShipArquivos: shipFiles.length,
           qtdShipObs: shipObs.length,
@@ -4315,6 +4402,7 @@
           totalLinhas: linhasProcessadas.length,
           previsoresIdentificados,
           previsorOrigemCounts: prevOrigCounts,
+          sensoresResumo,
           diasFaltantes: { ship: pront?.grupo2?.missingDays || [], boletins: [] },
           arquivosUsados,
           arquivosIgnorados,
@@ -4325,6 +4413,7 @@
           id: 'run_av_' + Date.now(),
           tipo: 'AVISOS',
           periodo: per,
+          engineVersion: useV44 ? SMM_V44_ENGINE_VERSION : undefined,
           modo: receipt.modo,
           createdAt: nowIso,
           shipCount: shipObs.length,
@@ -4459,7 +4548,7 @@
           <td><span class="badge badge-info">${escapeHtml(r.area)}</span></td>
           <td class="mono" style="font-size:0.70rem;">${janelaHtml}</td>
           <td class="mono" style="font-size:0.71rem;">${prevHtml || '—'}</td>
-          <td style="font-size:0.72rem;max-width:240px;">${escapeHtml(r.obsTexto || '—')}</td>
+          <td style="font-size:0.72rem;max-width:255px;" title="${escapeHtml(r.sensorEspecifico || '')}">${escapeHtml(r.obsTexto || '—')}${r.tipoOrigem ? `<div style="font-size:0.65rem;margin-top:2px;color:${r.tipoOrigem.includes('CONTING') ? '#fde68a' : (r.tipoOrigem.includes('REAL') ? '#6ee7b7' : 'var(--text-muted)')};">${escapeHtml(r.tipoOrigem)}${r.dataHoraObs && r.dataHoraObs !== '—' ? ` • ${escapeHtml(r.dataHoraObs)}` : ''}</div>` : ''}</td>
           <td>
             <select class="inline-input" style="width:128px;font-weight:700;" onchange="atualizarVereditoRunAvisos('${run.id}',${i},this.value)">
               ${['CORRETO','ACEITÁVEL','INCORRETO','NÃO OBSERVADO'].map(v => `<option value="${v}" ${r.veredito === v ? 'selected' : ''}>${v}</option>`).join('')}
@@ -4587,6 +4676,14 @@
         if (!silencioso) mostrarToast(`⚠️ Nenhum boletim Meteoromarinha válido encontrado em ${perBr}.`);
         return;
       }
+      // Inclui últimos 2 dias do mês anterior para montar pares 24H (D-1) e 48H (D-2) nos dias 01 e 02
+      const [yyM, mmM] = per.split('-').map(n => parseInt(n, 10));
+      const dtMPrev1 = new Date(Date.UTC(yyM, mmM - 1, 0)).toISOString().slice(0, 10);
+      const dtMPrev2 = new Date(Date.UTC(yyM, mmM - 1, -1)).toISOString().slice(0, 10);
+      const perAnt = dtMPrev1.slice(0, 7);
+      const metFilesContext = (sectionData.files || []).filter(f => f && f.category === 'meteoromarinha' && !f.isTemplate && (
+        String(f.refDate || '').startsWith(per) || f.refDate === dtMPrev1 || f.refDate === dtMPrev2
+      ));
       const shipFiles = (sectionData.files || []).filter(f => f && f.category === 'ship' && String(f.refDate || '').startsWith(per));
 
       autoCompRunning.meteoro = true;
@@ -4597,65 +4694,77 @@
       if (btn) btn.disabled = true;
       if (prog) {
         prog.classList.add('visible');
-        prog.textContent = `⏳ Lendo Detalhe de Serviço, ${metFiles.length} boletim(ns) e ${shipFiles.length} arquivo(s) SHIP de ${perBr}...`;
+        prog.textContent = `⏳ Lendo Detalhe de Serviço, ${metFilesContext.length} boletim(ns) e ${shipFiles.length} arquivo(s) SHIP de ${perBr}...`;
       }
       try {
         const detInfo = typeof obterMapaDetalheMesSMM === 'function'
           ? await obterMapaDetalheMesSMM(per, { autoExtract: true, onProgress: m => { if (prog) prog.textContent = m; } })
           : { days: {}, previsorDaysCount: 0, equipeDaysCount: 0, sourceFiles: [] };
-        const detalheMap = detInfo?.days || {};
+        const detAnt = (typeof obterMapaDetalheMesSMM === 'function' && perAnt !== per)
+          ? await obterMapaDetalheMesSMM(perAnt, { autoExtract: false }).catch(() => ({ days: {} }))
+          : { days: {} };
+        const detalheMap = { ...(detAnt?.days || {}), ...(detInfo?.days || {}) };
 
         const shipHidratados = await hidratarListaArquivosParaLeituraSMM(shipFiles, prog, 'SHIP');
-        const metHidratados = await hidratarListaArquivosParaLeituraSMM(metFiles, prog, 'Meteoromarinha');
-        const shipObs = decodificarMensagensShip(shipHidratados.map(s => s.text));
+        const metHidratados = await hidratarListaArquivosParaLeituraSMM(metFilesContext, prog, 'Meteoromarinha');
+        const useV44 = typeof decodificarShipColabV44 === 'function' && typeof auditarMesMeteoromarinhaColabV44 === 'function';
+        const shipObs = useV44
+          ? decodificarShipColabV44(shipHidratados, yyM, mmM)
+          : decodificarMensagensShip(shipHidratados.map(s => s.text));
 
         const arquivosUsados = [];
         const arquivosIgnorados = [];
-        const linhas = [];
+        let linhasProcessadas = [];
+        let sensoresResumo = null;
 
-        metHidratados.forEach(fObj => {
-          const parsedRows = parsearBoletimMeteoroWeb(fObj, detalheMap);
-          if (!parsedRows.length) {
-            arquivosIgnorados.push({ fileName: fObj.fileName, motivo: 'Sem áreas METAREA V reconhecidas no texto' });
-            return;
+        if (useV44) {
+          const [metarRes, simRes] = await Promise.all([
+            carregarMetarMesIemV44(yyM, mmM, msg => { if (prog) prog.textContent = msg; }),
+            carregarSimcostaMesV44(yyM, mmM, msg => { if (prog) prog.textContent = msg; })
+          ]);
+          const ptsTodos = [];
+          Object.values(SMM_V44_PONTOS_REPRESENTATIVOS_AREAS).forEach(arrP => arrP.forEach(p => ptsTodos.push(p)));
+          if (prog) prog.textContent = `🌐 Carregando contingência ERA5 / Open-Meteo Marine (${ptsTodos.length} pontos)...`;
+          await carregarGradeOpenMeteoMesLoteV44(ptsTodos, yyM, mmM, { incluirVisibilidade: true });
+
+          if (!silencioso && typeof iniciarHudProgressoSMM === 'function') {
+            iniciarHudProgressoSMM('comp_meteoro', {
+              title: `🌊 Comparando Meteoromarinha — ${perBr}`,
+              step: 'Auditando 6 parâmetros SGQ (24H e 48H)...',
+              current: 1,
+              total: 2
+            });
           }
-          arquivosUsados.push({ cat: 'METEORO', fileName: fObj.fileName, refDate: fObj.refDate || '' });
-          linhas.push(...parsedRows);
-        });
+          const mmRes = auditarMesMeteoromarinhaColabV44(metHidratados, per, {
+            detalheMap,
+            shipList: shipObs,
+            metarByDayIcao: metarRes?.byDayIcao,
+            simcostaByDayArea: simRes?.byDayArea
+          });
+          linhasProcessadas = mmRes.rows || [];
+          sensoresResumo = mmRes.sensoresResumo || null;
+          const usedSet = new Set(mmRes.usedFiles || []);
+          metHidratados.forEach(fObj => {
+            if (usedSet.has(fObj.fileName)) arquivosUsados.push({ cat: 'METEORO', fileName: fObj.fileName, refDate: fObj.refDate || '' });
+            else arquivosIgnorados.push({ fileName: fObj.fileName, motivo: 'Sem par 24H/48H dentro do mês selecionado' });
+          });
+        } else {
+          const linhas = [];
+          metHidratados.forEach(fObj => {
+            if (!String(fObj.refDate || '').startsWith(per)) return;
+            const parsedRows = parsearBoletimMeteoroWeb(fObj, detalheMap);
+            if (!parsedRows.length) {
+              arquivosIgnorados.push({ fileName: fObj.fileName, motivo: 'Sem áreas METAREA V reconhecidas no texto' });
+              return;
+            }
+            arquivosUsados.push({ cat: 'METEORO', fileName: fObj.fileName, refDate: fObj.refDate || '' });
+            linhas.push(...parsedRows);
+          });
+          linhasProcessadas = linhas;
+        }
         shipHidratados.forEach(sf => arquivosUsados.push({ cat: 'SHIP', fileName: sf.fileName, refDate: sf.refDate || '' }));
         (detInfo?.sourceFiles || []).forEach(df => arquivosUsados.push({ cat: 'DETALHE', fileName: df.fileName, refDate: df.refDate || '' }));
 
-        if (!silencioso && typeof iniciarHudProgressoSMM === 'function') {
-          iniciarHudProgressoSMM('comp_meteoro', {
-            title: `🌊 Comparando Meteoromarinha — ${perBr}`,
-            step: `Avaliando ${linhas.length} previsão(ões)...`,
-            current: 0,
-            total: Math.max(1, linhas.length)
-          });
-        }
-        let avalCount = 0;
-        for (let i = 0; i < linhas.length; i++) {
-          if (typeof smmCompCancelRequested !== 'undefined' && smmCompCancelRequested) break;
-          const it = linhas[i];
-          if (prog) prog.textContent = `⏳ Validando ${i + 1}/${linhas.length}: ${it.prazo} ${it.area} (${formatDateBR(it.data)})...`;
-          if (!silencioso && typeof atualizarHudProgressoSMM === 'function') {
-            atualizarHudProgressoSMM('comp_meteoro', { current: i + 1, total: linhas.length, step: `${it.prazo} ${it.area} (${formatDateBR(it.data)})` });
-          }
-          const obsS = shipObs.filter(o => o.areas.includes(it.area));
-          const maxSB = obsS.filter(o => o.bft != null).reduce((a, o) => Math.max(a, o.bft), -1);
-          const maxSW = obsS.filter(o => o.waveM != null).reduce((a, o) => Math.max(a, o.waveM), -1);
-          const centro = METAREA_V_CENTROS[it.area] || [-25.0, -43.0];
-          const mar = await consultarSerieMarineOpenMeteo(centro[0], centro[1], it.data, it.data);
-          const bftF = maxSB >= 0 ? maxSB : mar.maxBft;
-          const wavF = maxSW >= 0 ? maxSW : mar.maxWaveM;
-          const av = avaliarRegraFeid(it, bftF, wavF);
-          it.veredito = av.veredito;
-          it.obsTexto = `${maxSB >= 0 || maxSW >= 0 ? `SHIP (${obsS.length})` : (mar.fonte || 'API')}: ${av.resumo}`;
-          avalCount++;
-          if (i % 5 === 0 && typeof smmYieldMainThread === 'function') await smmYieldMainThread();
-        }
-
-        const linhasProcessadas = linhas.slice(0, avalCount);
         const nowIso = new Date().toISOString();
         const previsoresIdentificados = Array.from(new Set(linhasProcessadas.map(x => x.previsor).filter(p => p && p !== '—'))).sort();
         const executor = (typeof smmAuthSession !== 'undefined' && (smmAuthSession?.fullName || smmAuthSession?.email))
@@ -4665,10 +4774,11 @@
         const receipt = {
           periodo: per,
           periodoLabel: perBr,
+          engineVersion: useV44 ? SMM_V44_ENGINE_VERSION : '43.2',
           executadoEm: nowIso,
           executadoEmBR: new Date(nowIso).toLocaleString('pt-BR'),
           executor,
-          modo: opts.origemAuto || `Completa do mês ${perBr}`,
+          modo: opts.origemAuto || `Completa do mês ${perBr} (Motor v${useV44 ? '44.0 Colab — 6 Parâm.' : '43.2'})`,
           qtdPrimario: metFiles.length,
           qtdShipArquivos: shipFiles.length,
           qtdShipObs: shipObs.length,
@@ -4681,6 +4791,7 @@
             detalhe: linhasProcessadas.filter(x => x.previsorOrigem === 'detalhe').length,
             ausente: linhasProcessadas.filter(x => !x.previsor || x.previsor === '—').length
           },
+          sensoresResumo,
           diasFaltantes: { boletins: pront?.grupo1?.missingDays || [], ship: pront?.grupo2?.missingDays || [] },
           arquivosUsados,
           arquivosIgnorados,
@@ -4691,6 +4802,7 @@
           id: 'run_mm_' + Date.now(),
           tipo: 'METEOROMARINHA',
           periodo: per,
+          engineVersion: useV44 ? SMM_V44_ENGINE_VERSION : undefined,
           modo: receipt.modo,
           createdAt: nowIso,
           shipCount: shipObs.length,
@@ -4839,11 +4951,27 @@
       const visible = filteredIdx.slice(0, cap);
       if (rowInfoEl) rowInfoEl.textContent = filteredIdx.length > visible.length ? `Mostrando ${visible.length} de ${filteredIdx.length}` : `${filteredIdx.length} linha(s)`;
 
-      const rowsHtml = visible.map(({ r, idx: i }) => `<tr>
+      const rowsHtml = visible.map(({ r, idx: i }) => {
+        const dets = Array.isArray(r.paramDetalhes) ? r.paramDetalhes : null;
+        let prevCellHtml = escapeHtml(r.previsao || '');
+        if (dets && dets.length) {
+          prevCellHtml = `<div class="smm-param-chips">${dets.map(pd => {
+            const conc = pd.classificacao === 'CORRETO' ? 'C' : (pd.classificacao === 'ACEITÁVEL' ? 'A' : (pd.classificacao === 'INCORRETO' ? 'I' : 'N'));
+            const tip = `${pd.parametro}: ${pd.classificacao}\nPrevisto: ${pd.prevRef || pd.previsto}\nObservado: ${pd.observado}\nDesvio: ${pd.desvio} | Fonte: ${pd.fonte}`;
+            return `<span class="smm-param-chip st-${conc}" title="${escapeHtml(tip)}">${escapeHtml(pd.sigla)}:${conc}</span>`;
+          }).join('')}</div>`;
+        } else if (/^[A-Za-z]+:[CAIN]\s*\|/.test(String(r.previsao || ''))) {
+          prevCellHtml = `<div class="smm-param-chips">${String(r.previsao).split('|').map(seg => {
+            const m = seg.trim().match(/^([A-Za-z]+):([CAIN])/);
+            if (!m) return escapeHtml(seg);
+            return `<span class="smm-param-chip st-${m[2]}">${escapeHtml(m[1])}:${m[2]}</span>`;
+          }).join('')}</div>`;
+        }
+        return `<tr>
         <td class="mono">${escapeHtml(formatDateBR(r.data))}</td>
         <td><span class="badge badge-info">${escapeHtml(r.prazo)}</span></td>
         <td><strong>${escapeHtml(r.area)}</strong></td>
-        <td style="font-size:0.72rem;max-width:260px;">${escapeHtml(r.previsao)}</td>
+        <td style="font-size:0.72rem;max-width:290px;">${prevCellHtml}</td>
         <td class="mono" style="font-size:0.71rem;">${escapeHtml(r.obsTexto || '—')}</td>
         <td>
           <select class="inline-input" style="width:128px;font-weight:700;" onchange="atualizarVereditoRunMeteoro('${run.id}',${i},this.value)">
@@ -4852,7 +4980,8 @@
         </td>
         <td style="font-size:0.72rem;">${escapeHtml(r.previsor || '—')}</td>
         <td style="font-size:0.72rem;">${escapeHtml(r.analista || '—')}</td>
-      </tr>`).join('');
+      </tr>`;
+      }).join('');
 
       const moreBtn = filteredIdx.length > visible.length
         ? `<tr><td colspan="8" style="text-align:center;padding:8px;"><button class="btn btn-xs btn-primary" onclick="secMeteoroShowAll=true;renderizarResultadoMeteoro(currentMeteoroRun)">Mostrar todas as ${filteredIdx.length} linhas</button></td></tr>`
@@ -4997,10 +5126,19 @@
     }
 
     function excluirRodadaSecao(id) {
-      abrirConfirmacao('🗑️ Excluir Rodada', 'Remover esta rodada salva do histórico permanente da Seção?', async () => {
+      abrirConfirmacao('🗑️ Excluir Rodada', 'Remover esta rodada salva do histórico permanente da Seção? Itens pendentes não revisados dessa rodada serão removidos da Auditoria (revisões já salvas permanecem preservadas).', async () => {
+        const alvo = (sectionData.runs || []).find(x => x.id === id);
         sectionData.runs = (sectionData.runs || []).filter(x => x.id !== id);
+        if (alvo && typeof currentAvisosRun !== 'undefined' && currentAvisosRun?.id === id) currentAvisosRun = null;
+        if (alvo && typeof currentMeteoroRun !== 'undefined' && currentMeteoroRun?.id === id) currentMeteoroRun = null;
+        if (typeof garantirListaAuditoriaIncorretos === 'function') garantirListaAuditoriaIncorretos();
         await salvarDadosSecaoNuvem();
-        renderizarHistoricoRodadasSecao();
+        if (alvo && typeof selecionarMesComparacaoSMM === 'function' && /^\d{4}-\d{2}$/.test(String(alvo.periodo || ''))) {
+          selecionarMesComparacaoSMM(alvo.tipo, alvo.periodo);
+        }
+        if (typeof atualizarGraficosEFichasSgqPosComparacaoSMM === 'function') atualizarGraficosEFichasSgqPosComparacaoSMM();
+        else renderizarHistoricoRodadasSecao();
+        if (typeof renderizarBannersRodadasLegadasSMM === 'function') renderizarBannersRodadasLegadasSMM();
       }, 'Excluir', true);
     }
 

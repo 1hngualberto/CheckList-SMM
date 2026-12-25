@@ -675,6 +675,8 @@ function consolidarRodadasSecaoSMM(runsArr, auditoriaArr = [], existingLog = [])
           tipo,
           periodo: per,
           createdAt: run.createdAt || new Date().toISOString(),
+          engineVersion: run.engineVersion || '',
+          receipt: run.receipt || null,
           driveCount: 0,
           webCount: 0,
           shipCount: 0,
@@ -682,7 +684,14 @@ function consolidarRodadasSecaoSMM(runsArr, auditoriaArr = [], existingLog = [])
         });
       }
       const b = buckets.get(bucketKey);
-      if (run.createdAt && run.createdAt > b.createdAt) b.createdAt = run.createdAt;
+      if (run.createdAt && run.createdAt >= b.createdAt) {
+        b.createdAt = run.createdAt;
+        if (run.engineVersion) b.engineVersion = run.engineVersion;
+        if (run.receipt) b.receipt = run.receipt;
+      } else {
+        if (!b.engineVersion && run.engineVersion) b.engineVersion = run.engineVersion;
+        if (!b.receipt && run.receipt) b.receipt = run.receipt;
+      }
       if (run.origem === 'DRIVE_COLAB') b.driveCount++;
       else b.webCount++;
       if ((run.shipCount || 0) > b.shipCount) b.shipCount = run.shipCount || 0;
@@ -726,9 +735,11 @@ function consolidarRodadasSecaoSMM(runsArr, auditoriaArr = [], existingLog = [])
       tipo: b.tipo,
       periodo: b.periodo,
       origem: (b.driveCount > 0 && b.webCount === 0) ? 'DRIVE_COLAB' : 'CONSOLIDADA',
+      ...(b.engineVersion ? { engineVersion: b.engineVersion } : {}),
       createdAt: b.createdAt,
       shipCount: b.shipCount,
-      rows: cleanRows
+      rows: cleanRows,
+      ...(b.receipt ? { receipt: b.receipt } : {})
     });
   });
 
@@ -808,6 +819,7 @@ function substituirMesNaRodadaPreservandoRevisoesSMM(runsArr, novoRun, auditoria
     tipo,
     periodo: per,
     origem: novoRun?.origem || 'CONSOLIDADA',
+    ...(novoRun?.engineVersion ? { engineVersion: novoRun.engineVersion } : {}),
     createdAt: novoRun?.createdAt || new Date().toISOString(),
     shipCount: Number(novoRun?.shipCount || 0),
     rows: Array.from(newRowsMap.values()),
@@ -958,9 +970,10 @@ function marcarArquivosComoAvaliadosSMM(tipo, filesList) {
 function alternarAutoComparacaoDiariaSMM(enabled) {
   if (typeof sectionData === 'undefined' || !sectionData) return;
   if (!sectionData.autoCompareMeta || typeof sectionData.autoCompareMeta !== 'object') {
-    sectionData.autoCompareMeta = { enabled: false, lastDailyRunDate: '', lastRunAt: '', lastSummary: '', evaluatedFiles: {} };
+    sectionData.autoCompareMeta = { enabled: false, policyVersion: 2, lastDailyRunDate: '', lastRunAt: '', lastSummary: '', evaluatedFiles: {} };
   }
   sectionData.autoCompareMeta.enabled = Boolean(enabled);
+  sectionData.autoCompareMeta.policyVersion = 2;
   if (typeof salvarDadosSecaoNuvem === 'function') salvarDadosSecaoNuvem().catch(() => {});
   renderizarBannerAutoComparacaoSMM();
 }

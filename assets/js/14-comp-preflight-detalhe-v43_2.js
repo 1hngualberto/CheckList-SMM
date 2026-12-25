@@ -57,8 +57,64 @@ const SMM_PREVISOR_CANONICAL_ENTRIES = {
   'MATHEUS FRANCISCO PEREIRA': 'GM FRANCISCO',
   'MATHEUS FRANCISCO': 'GM FRANCISCO',
   'GM FRANCISCO': 'GM FRANCISCO',
-  '2T FRANCISCO': '2T FRANCISCO'
+  '2T FRANCISCO': '2T FRANCISCO',
+  // Oficiais adicionais dos notebooks Colab oficiais
+  'CESAR': 'CT CESAR',
+  'CT CESAR': 'CT CESAR',
+  'CRISTIAN': 'CT CHRISTIAN LIMA',
+  'CRISTIAN LIMA': 'CT CHRISTIAN LIMA',
+  'CHRISTIAN': 'CT CHRISTIAN LIMA',
+  'GONZALES': 'CT RENATA GONZALES',
+  'RENATA': 'CT RENATA GONZALES',
+  'VIEIRA': 'CT MYLENA',
+  'PENNA': '1T BRUNNA PENNA',
+  'BRUNNA': '1T BRUNNA PENNA',
+  'VANZAN': '2T EDUARDA VANZAN',
+  'EDUARDA': '2T EDUARDA VANZAN',
+  'IZANA': '1T IZANA',
+  '1T IZANA': '1T IZANA',
+  '1T T IZANA': '1T IZANA',
+  'RAFAEL': 'CT RAFAEL PEREIRA',
+  'PEREIRA': 'CT RAFAEL PEREIRA'
 };
+
+const SMM_ANALISTA_CANONICAL_ENTRIES = [
+  ['LETICIA MAURITY', 'SG LETÍCIA MAURITY'],
+  ['MAURITY', 'SG LETÍCIA MAURITY'],
+  ['LETICIA LIMA', 'SG LETÍCIA LIMA'],
+  ['LETICIA IZABEL', 'SG LETÍCIA LIMA'],
+  ['LETICIA', 'SG LETÍCIA LIMA'],
+  ['RAIANA MARQUES', 'SG RAIANA MARQUES'],
+  ['RAIANA', 'SG RAIANA MARQUES'],
+  ['SAO MARTINHO', 'SG SÃO MARTINHO'],
+  ['MARTINHO', 'SG SÃO MARTINHO'],
+  ['CESAR AUGUSTO', 'SG CÉSAR'],
+  ['CESAR', 'SG CÉSAR'],
+  ['SARDI', 'SG SARDI'],
+  ['SADY', 'SG SARDI'],
+  ['AGHATA', 'CB ÁGATHA'],
+  ['AGATHA', 'CB ÁGATHA'],
+  ['NICOLAS', 'CB NICOLAS'],
+  ['GUALBERTO', 'SG GUALBERTO'],
+  ['CARVALHO', 'SG CARVALHO'],
+  ['COELHO', 'SG COELHO'],
+  ['ANTUNES', 'SG ANTUNES'],
+  ['MARIANA', 'SG MARIANA'],
+  ['MARTINS', 'SG MARTINS'],
+  ['JONEI', 'SG JONEI'],
+  ['JONE', 'SG JONEI'],
+  ['MACEDO', 'SG MACEDO'],
+  ['JULIANA', 'SG JULIANA'],
+  ['ANABEL', 'SG ANABEL'],
+  ['MALTEZ', 'SG MALTEZ'],
+  ['CRISTINA', 'SG CRISTINA'],
+  ['ROSILENE', 'SG ROSILENE'],
+  ['TATYANE', 'SG TATYANE'],
+  ['CUNHA', 'SG CUNHA'],
+  ['MOTTA', 'SG MOTTA'],
+  ['MATEUS', 'SG MATEUS'],
+  ['MAIA', 'SG MAIA']
+];
 
 const SMM_LIXO_PREVISOR_TOKENS = new Set([
   'CTERES', 'CTR', 'CTER', 'CARACTERES', 'FORECASTER', 'SECTOR', 'DIRECTION',
@@ -186,12 +242,27 @@ function padronizarNomePrevisorSMM(raw, opts = {}) {
 function padronizarNomeAnalistaSMM(raw) {
   const s = String(raw || '').trim();
   if (!s || s === '—' || s === '-') return '—';
-  return s
+  const cleaned = s
     .replace(/\((?:S|O)\)/gi, '')
     .replace(/[*#]+/g, '')
     .replace(/\s+/g, ' ')
     .trim()
-    .toUpperCase() || '—';
+    .toUpperCase();
+  if (!cleaned) return '—';
+  // Preserva posto/especialidade completo vindo do PDF oficial do Detalhe (ex.: 2ºSG-HN MAIA, 3ºSG-ME LETÍCIA MAURITY)
+  if (/^(?:SO|[123][º°]SG|CB|MN)-[A-Z]{2}\s+/.test(cleaned)) {
+    return cleaned.replace(/\bSADY\b/g, 'SARDI');
+  }
+  const norm = cleaned
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase();
+  if (typeof SMM_ANALISTA_CANONICAL_ENTRIES !== 'undefined') {
+    for (let i = 0; i < SMM_ANALISTA_CANONICAL_ENTRIES.length; i++) {
+      const [key, canonical] = SMM_ANALISTA_CANONICAL_ENTRIES[i];
+      if (norm === key || norm.includes(key)) return canonical;
+    }
+  }
+  return cleaned;
 }
 
 function extrairPrevisorDeTextoAvisoSMM(rawText) {
@@ -1184,6 +1255,7 @@ function renderizarPreflightComparacaoSMM(tipo) {
 }
 
 function selecionarMesComparacaoSMM(tipo, ym) {
+  const esc = s => (typeof escapeHtml === 'function' ? escapeHtml(s) : String(s || ''));
   const isAv = tipo === 'AVISOS';
   const per = /^\d{4}-\d{2}$/.test(String(ym || '')) ? String(ym).slice(0, 7) : (typeof formatDateISO === 'function' ? formatDateISO(new Date()).slice(0, 7) : '2026-12');
   const periodEl = document.getElementById(isAv ? 'secAvisosPeriod' : 'secMeteoroPeriod');
@@ -1199,24 +1271,84 @@ function selecionarMesComparacaoSMM(tipo, ym) {
     if (runMes && typeof renderizarResultadoAvisos === 'function') {
       renderizarResultadoAvisos(runMes);
     } else {
-      const kpi = document.getElementById('secAvisosKpis'); if (kpi) kpi.innerHTML = '';
-      const areaEl = document.getElementById('secAvisosAreaStats'); if (areaEl) areaEl.innerHTML = '';
+      const pront = analisarProntidaoMesComparacaoSMM('AVISOS', per);
+      const pendingFiles = pront?.grupo1?.files || [];
+      const kpi = document.getElementById('secAvisosKpis');
+      if (kpi) {
+        kpi.innerHTML = pendingFiles.length ? `
+          <div class="sec-kpi-card"><div class="k-lbl">Período</div><div class="k-val" style="font-size:0.95rem;color:var(--accent);">${esc(per.slice(5, 7) + '/' + per.slice(0, 4))}</div></div>
+          <div class="sec-kpi-card"><div class="k-lbl">⏳ Aguardando</div><div class="k-val" style="color:#cbd5e1;">${pendingFiles.length}</div></div>
+          <div class="sec-kpi-card"><div class="k-lbl">✅ Correto</div><div class="k-val" style="color:var(--text-muted);">—</div></div>
+          <div class="sec-kpi-card"><div class="k-lbl">🟦 Aceitável</div><div class="k-val" style="color:var(--text-muted);">—</div></div>
+          <div class="sec-kpi-card"><div class="k-lbl">❌ Incorreto</div><div class="k-val" style="color:var(--text-muted);">—</div></div>
+          <div class="sec-kpi-card"><div class="k-lbl">🎯 IAAMT</div><div class="k-val" style="color:var(--text-muted);">—</div></div>` : '';
+      }
+      const areaEl = document.getElementById('secAvisosAreaStats');
+      if (areaEl) areaEl.innerHTML = pendingFiles.length ? `<span class="smm-pending-badge">⏳ Ainda não comparado — nenhum item marcado como incorreto</span>` : '';
       const tb = document.getElementById('secAvisosResultBody');
-      if (tb) tb.innerHTML = `<tr><td colspan="8"><div class="empty-state" style="padding:20px;">Nenhuma comparação salva ainda para <b>${per.slice(5, 7)}/${per.slice(0, 4)}</b>. Confira os 3 cartões acima e clique em <b>▶️ Rodar Comparação</b>.</div></td></tr>`;
+      if (tb) {
+        if (pendingFiles.length) {
+          tb.innerHTML = pendingFiles.slice(0, 120).map(f => {
+            const areasTxt = Array.isArray(f.areasDetectadas) && f.areasDetectadas.length ? f.areasDetectadas.join(', ') : '—';
+            const numTxt = f.numAviso || f.fileName || '—';
+            return `<tr>
+              <td><strong>${esc(numTxt)}</strong><div style="font-size:0.69rem;color:var(--text-muted);">${esc(f.tipoAviso || f.fileName || '')}</div></td>
+              <td><span class="badge badge-muted">${esc(areasTxt)}</span></td>
+              <td class="mono" style="font-size:0.70rem;">${esc(f.refDate || '—')}</td>
+              <td style="font-size:0.71rem;color:var(--text-muted);">—</td>
+              <td style="font-size:0.71rem;color:var(--text-muted);">Ainda não processado</td>
+              <td><span class="smm-pending-badge">⏳ AGUARDANDO COMPARAÇÃO</span></td>
+              <td style="font-size:0.70rem;color:var(--text-muted);">Clique em Rodar Comparação</td>
+              <td style="font-size:0.71rem;color:var(--text-muted);">—</td>
+            </tr>`;
+          }).join('') + (pendingFiles.length > 120 ? `<tr><td colspan="8" style="text-align:center;font-size:0.72rem;color:var(--text-muted);padding:8px;">+${pendingFiles.length - 120} aviso(s) aguardando comparação em ${esc(per.slice(5, 7) + '/' + per.slice(0, 4))}.</td></tr>` : '');
+        } else {
+          tb.innerHTML = `<tr><td colspan="8"><div class="empty-state" style="padding:20px;">Nenhuma comparação salva ainda para <b>${esc(per.slice(5, 7) + '/' + per.slice(0, 4))}</b>. Confira os 3 cartões acima e clique em <b>▶️ Rodar Comparação</b>.</div></td></tr>`;
+        }
+      }
     }
   } else {
     if (typeof currentMeteoroRun !== 'undefined') currentMeteoroRun = runMes || null;
     if (runMes && typeof renderizarResultadoMeteoro === 'function') {
       renderizarResultadoMeteoro(runMes);
     } else {
-      const kpi = document.getElementById('secMeteoroKpis'); if (kpi) kpi.innerHTML = '';
-      const prevEl = document.getElementById('secMeteoroPrevStats'); if (prevEl) prevEl.innerHTML = '';
-      const rowInfo = document.getElementById('secMeteoroRowInfo'); if (rowInfo) rowInfo.textContent = '';
+      const pront = analisarProntidaoMesComparacaoSMM('METEOROMARINHA', per);
+      const pendingFiles = pront?.grupo1?.files || [];
+      const kpi = document.getElementById('secMeteoroKpis');
+      if (kpi) {
+        kpi.innerHTML = pendingFiles.length ? `
+          <div class="sec-kpi-card"><div class="k-lbl">Período</div><div class="k-val" style="font-size:0.95rem;color:var(--accent);">${esc(per.slice(5, 7) + '/' + per.slice(0, 4))}</div></div>
+          <div class="sec-kpi-card"><div class="k-lbl">⏳ Boletins</div><div class="k-val" style="color:#cbd5e1;">${pendingFiles.length}</div></div>
+          <div class="sec-kpi-card"><div class="k-lbl">✅ Correto</div><div class="k-val" style="color:var(--text-muted);">—</div></div>
+          <div class="sec-kpi-card"><div class="k-lbl">🟦 Aceitável</div><div class="k-val" style="color:var(--text-muted);">—</div></div>
+          <div class="sec-kpi-card"><div class="k-lbl">❌ Incorreto</div><div class="k-val" style="color:var(--text-muted);">—</div></div>
+          <div class="sec-kpi-card"><div class="k-lbl">🎯 SGQ</div><div class="k-val" style="color:var(--text-muted);">—</div></div>` : '';
+      }
+      const prevEl = document.getElementById('secMeteoroPrevStats');
+      if (prevEl) prevEl.innerHTML = pendingFiles.length ? `<span class="smm-pending-badge">⏳ Ainda não comparado — nenhum item marcado como incorreto</span>` : '';
+      const rowInfo = document.getElementById('secMeteoroRowInfo');
+      if (rowInfo) rowInfo.textContent = pendingFiles.length ? `${pendingFiles.length} boletim(ns) aguardando` : '';
       const tb = document.getElementById('secMeteoroResultBody');
-      if (tb) tb.innerHTML = `<tr><td colspan="8"><div class="empty-state" style="padding:20px;">Nenhuma comparação salva ainda para <b>${per.slice(5, 7)}/${per.slice(0, 4)}</b>. Confira os 3 cartões acima e clique em <b>▶️ Rodar Comparação</b>.</div></td></tr>`;
+      if (tb) {
+        if (pendingFiles.length) {
+          tb.innerHTML = pendingFiles.slice(0, 120).map(f => `<tr>
+            <td class="mono">${esc(typeof formatDateBR === 'function' ? formatDateBR(f.refDate) : (f.refDate || '—'))}</td>
+            <td><span class="badge badge-muted">24H / 48H</span></td>
+            <td><span class="badge badge-muted">METAREA V</span></td>
+            <td style="font-size:0.71rem;color:var(--text-muted);"><code>${esc(f.fileName || 'Boletim')}</code></td>
+            <td style="font-size:0.71rem;color:var(--text-muted);">Ainda não processado</td>
+            <td><span class="smm-pending-badge">⏳ AGUARDANDO COMPARAÇÃO</span></td>
+            <td style="font-size:0.71rem;color:var(--text-muted);">—</td>
+            <td style="font-size:0.71rem;color:var(--text-muted);">—</td>
+          </tr>`).join('');
+        } else {
+          tb.innerHTML = `<tr><td colspan="8"><div class="empty-state" style="padding:20px;">Nenhuma comparação salva ainda para <b>${esc(per.slice(5, 7) + '/' + per.slice(0, 4))}</b>. Confira os 3 cartões acima e clique em <b>▶️ Rodar Comparação</b>.</div></td></tr>`;
+        }
+      }
     }
   }
   renderizarReciboRodadaComparacaoSMM(tipo, runMes);
+  renderizarBannersRodadasLegadasSMM();
 }
 
 function renderizarReciboRodadaComparacaoSMM(tipo, run) {
@@ -1230,14 +1362,27 @@ function renderizarReciboRodadaComparacaoSMM(tipo, run) {
   }
   const esc = s => (typeof escapeHtml === 'function' ? escapeHtml(s) : String(s || ''));
   const rec = run.receipt || null;
+  const isLegacyWeb = run.origem !== 'DRIVE_COLAB' && !String(run.engineVersion || '').startsWith('44');
+  const engLabel = run.origem === 'DRIVE_COLAB'
+    ? 'Base Histórica Colab'
+    : (isLegacyWeb ? 'Motor Antigo (Pré-v44)' : `Motor v${run.engineVersion} (Colab)`);
+  const clearBtn = `<button type="button" class="btn btn-xs btn-danger" onclick="limparRodadaMesAtualSMM('${tipo}','${esc(run.periodo)}')" title="Apaga apenas esta rodada não revisada e volta o mês para AGUARDANDO COMPARAÇÃO">🗑️ Limpar Rodada deste Mês</button>`;
+  const legacyActionHtml = isLegacyWeb
+    ? `<button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="${tipo === 'AVISOS' ? 'executarComparacaoAvisosWeb' : 'executarComparacaoMeteoroWeb'}(false,{periodo:'${esc(run.periodo)}'})">🔄 Re-rodar no Motor v44</button>`
+    : '';
+
   el.style.display = 'block';
 
   if (!rec) {
     const prevs = Array.from(new Set((run.rows || []).map(r => r.previsor).filter(p => p && p !== '—')));
-    el.innerHTML = `<div class="smm-receipt-box">
+    el.innerHTML = `<div class="smm-receipt-box" style="${isLegacyWeb ? 'background:rgba(245,158,11,0.09);border-color:rgba(245,158,11,0.45);' : ''}">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-        <strong style="font-size:0.78rem;color:var(--accent);">🧾 Rodada salva para ${esc(run.periodo)} (${run.origem === 'DRIVE_COLAB' ? 'Base Histórica' : 'Consolidada'})</strong>
-        <span style="font-size:0.71rem;color:var(--text-muted);">${(run.rows || []).length} linha(s) • Previsores: ${prevs.length ? esc(prevs.join(', ')) : 'não vinculados'}</span>
+        <strong style="font-size:0.78rem;color:${isLegacyWeb ? '#fde68a' : 'var(--accent)'};">🧾 Rodada salva para ${esc(run.periodo)} (${esc(engLabel)})</strong>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <span style="font-size:0.71rem;color:var(--text-muted);">${(run.rows || []).length} linha(s) • Previsores: ${prevs.length ? esc(prevs.join(', ')) : 'não vinculados'}</span>
+          ${legacyActionHtml}
+          ${run.origem !== 'DRIVE_COLAB' ? clearBtn : ''}
+        </div>
       </div>
     </div>`;
     return;
@@ -1250,7 +1395,17 @@ function renderizarReciboRodadaComparacaoSMM(tipo, run) {
   const orig = rec.previsorOrigemCounts || {};
   const detOriginStr = tipo === 'AVISOS'
     ? `Assinatura no texto: ${orig.texto || 0} • Detalhe do dia: ${orig.detalhe || 0} • Sem previsor: ${orig.ausente || 0}`
-    : `Detalhe do dia: ${orig.detalhe || 0} • Sem previsor: ${orig.ausente || 0}`;
+    : `Detalhe (dt_prev/dt_alvo): ${orig.detalhe || 0} • Sem previsor: ${orig.ausente || 0}`;
+
+  const sr = rec.sensoresResumo || null;
+  const sensorsHtml = sr ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:5px;">
+    ${sr.ship ? `<span class="smm-sensor-pill">🚢 SHIP: ${sr.ship}</span>` : ''}
+    ${sr.metar ? `<span class="smm-sensor-pill">✈️ METAR: ${sr.metar}</span>` : ''}
+    ${sr.plataforma ? `<span class="smm-sensor-pill">🛢️ Plataformas @10m: ${sr.plataforma}</span>` : ''}
+    ${sr.simcosta ? `<span class="smm-sensor-pill">🛟 SiMCosta: ${sr.simcosta}</span>` : ''}
+    ${sr.contingencia ? `<span class="smm-sensor-pill" style="border-color:rgba(245,158,11,0.45);color:#fde68a;">🌐 Contingência ERA5/OM: ${sr.contingencia}</span>` : ''}
+    ${sr.naoObs ? `<span class="smm-sensor-pill" style="border-color:rgba(148,163,184,0.35);color:#cbd5e1;">⚪ Não Obs.: ${sr.naoObs}</span>` : ''}
+  </div>` : '';
 
   const usedFiles = rec.arquivosUsados || [];
   const ignoredFiles = rec.arquivosIgnorados || [];
@@ -1259,12 +1414,14 @@ function renderizarReciboRodadaComparacaoSMM(tipo, run) {
   if (missingInfo.boletins?.length) missMsgs.push(`Boletins sem dia: ${missingInfo.boletins.join(', ')}`);
   if (missingInfo.ship?.length) missMsgs.push(`SHIP sem dia: ${missingInfo.ship.join(', ')}`);
 
-  el.innerHTML = `<div class="smm-receipt-box">
+  el.innerHTML = `<div class="smm-receipt-box" style="${isLegacyWeb ? 'background:rgba(245,158,11,0.09);border-color:rgba(245,158,11,0.45);' : ''}">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-      <strong style="font-size:0.80rem;color:#6ee7b7;">🧾 Recibo da Rodada — ${esc(rec.periodoLabel || rec.periodo)} (${esc(rec.executadoEmBR || '')})</strong>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;font-size:0.71rem;">
+      <strong style="font-size:0.80rem;color:${isLegacyWeb ? '#fde68a' : '#6ee7b7'};">🧾 Recibo da Rodada — ${esc(rec.periodoLabel || rec.periodo)} (${esc(rec.executadoEmBR || '')}) • ${esc(engLabel)}</strong>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;font-size:0.71rem;align-items:center;">
         <span class="badge badge-success">👤 ${esc(rec.executor || 'Supervisor')}</span>
-        ${rec.revisoesPreservadas > 0 ? `<span class="badge badge-info">🛡️ ${rec.revisoesPreservadas} revisão(ões) da Auditoria preservada(s)</span>` : ''}
+        ${rec.revisoesPreservadas > 0 ? `<span class="badge badge-info">🛡️ ${rec.revisoesPreservadas} revisão(ões) preservada(s)</span>` : ''}
+        ${legacyActionHtml}
+        ${clearBtn}
       </div>
     </div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:0.73rem;margin-top:5px;">
@@ -1273,6 +1430,7 @@ function renderizarReciboRodadaComparacaoSMM(tipo, run) {
       <span>📋 Detalhe: <b>${esc(rec.detalheResumo || 'Não utilizado')}</b></span>
       <span>📊 Total de linhas geradas: <b>${rec.totalLinhas || 0}</b></span>
     </div>
+    ${sensorsHtml}
     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:0.72rem;">
       <strong>👨‍✈️ Previsores:</strong> ${prevsChips}
       <span style="color:var(--text-muted);">(${esc(detOriginStr)})</span>
@@ -1292,6 +1450,129 @@ function renderizarReciboRodadaComparacaoSMM(tipo, run) {
       </div>
     </details>
   </div>`;
+}
+
+function diagnosticarRodadasLegadasPreV44SMM() {
+  const runs = (typeof sectionData !== 'undefined' && Array.isArray(sectionData?.runs)) ? sectionData.runs : [];
+  const aud = (typeof sectionData !== 'undefined' && Array.isArray(sectionData?.auditoriaIncorretos)) ? sectionData.auditoriaIncorretos : [];
+  const reTpl = /^SN_\d{8}_(?:CANCELAMENTO|AVISO|TEMPESTADE|RESSACA|NEVOEIRO|VENTO_FORTE|MAR_)/i;
+  const legacyRuns = runs.filter(r => r && r.origem !== 'DRIVE_COLAB' && !String(r.engineVersion || '').startsWith('44'));
+  const legacyPendAud = aud.filter(x => {
+    if (!x || x.revisadoEm || String(x.statusAtual || '').startsWith('REVISADO')) return false;
+    if (x.modulo === 'AVISOS' && reTpl.test(String(x.numAviso || ''))) return true;
+    return legacyRuns.some(r => r.id === x.runId);
+  });
+  return { legacyRuns, legacyPendAud };
+}
+
+function renderizarBannersRodadasLegadasSMM() {
+  if (typeof document === 'undefined') return;
+  const { legacyRuns, legacyPendAud } = diagnosticarRodadasLegadasPreV44SMM();
+  const ids = ['secAvisosLegacyBanner', 'secMeteoroLegacyBanner', 'secAuditLegacyBanner'];
+  const esc = s => (typeof escapeHtml === 'function' ? escapeHtml(s) : String(s || ''));
+  if (!legacyRuns.length && !legacyPendAud.length) {
+    ids.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) { el.style.display = 'none'; el.innerHTML = ''; }
+    });
+    return;
+  }
+  const html = `
+    <div style="flex:1;min-width:240px;">
+      <strong>⚠️ Existem ${legacyRuns.length} rodada(s) gerada(s) pelo motor antigo/automático (pré-v44)</strong>
+      ${legacyPendAud.length ? `com <b>${legacyPendAud.length}</b> item(ns) pendente(s) na Auditoria (incluindo possíveis falsos incorretos ou modelos em branco).` : ''}
+      <span style="color:var(--text-muted);"> Limpar preserva 100% do histórico Colab e todas as revisões manuais já salvas.</span>
+    </div>
+    <button type="button" class="btn btn-xs btn-danger" style="font-weight:800;" onclick="limparRodadasAntigasPreV44SMM()">🧹 Limpar Rodadas Antigas (Pré-v44)</button>`;
+  ids.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) { el.innerHTML = html; el.style.display = 'flex'; }
+  });
+}
+
+async function limparRodadasAntigasPreV44SMM(silencioso = false) {
+  if (typeof sectionData === 'undefined' || !sectionData) return { removedRuns: 0, removedAud: 0 };
+  const executar = async () => {
+    const beforeRuns = (sectionData.runs || []).length;
+    const beforeAud = (sectionData.auditoriaIncorretos || []).length;
+    const legacyIds = new Set(
+      (sectionData.runs || [])
+        .filter(r => r && r.origem !== 'DRIVE_COLAB' && !String(r.engineVersion || '').startsWith('44'))
+        .map(r => r.id)
+    );
+    const reTpl = /^SN_\d{8}_(?:CANCELAMENTO|AVISO|TEMPESTADE|RESSACA|NEVOEIRO|VENTO_FORTE|MAR_)/i;
+    // Remove apenas rodadas web pré-v44 (preserva linhas manualmente editadas transformando-as ou mantendo só revisadas)
+    sectionData.runs = (sectionData.runs || []).filter(r => !legacyIds.has(r?.id));
+    sectionData.auditoriaIncorretos = (sectionData.auditoriaIncorretos || []).filter(x => {
+      if (!x) return false;
+      if (x.revisadoEm || String(x.statusAtual || '').startsWith('REVISADO')) return true;
+      if (x.modulo === 'AVISOS' && reTpl.test(String(x.numAviso || ''))) return false;
+      if (legacyIds.has(x.runId)) return false;
+      return true;
+    });
+    if (typeof garantirListaAuditoriaIncorretos === 'function') garantirListaAuditoriaIncorretos();
+    const removedRuns = beforeRuns - (sectionData.runs || []).length;
+    const removedAud = beforeAud - (sectionData.auditoriaIncorretos || []).length;
+    if (typeof currentAvisosRun !== 'undefined' && currentAvisosRun && legacyIds.has(currentAvisosRun.id)) currentAvisosRun = null;
+    if (typeof currentMeteoroRun !== 'undefined' && currentMeteoroRun && legacyIds.has(currentMeteoroRun.id)) currentMeteoroRun = null;
+    if (typeof salvarDadosSecaoNuvem === 'function') await salvarDadosSecaoNuvem({ skipMerge: true });
+    if (typeof selecionarMesComparacaoSMM === 'function') {
+      const pAv = document.getElementById('secAvisosPeriod')?.value;
+      const pMm = document.getElementById('secMeteoroPeriod')?.value;
+      if (pAv) selecionarMesComparacaoSMM('AVISOS', pAv);
+      if (pMm) selecionarMesComparacaoSMM('METEOROMARINHA', pMm);
+    }
+    if (typeof renderizarAuditoriaIncorretos === 'function' && document.getElementById('secSubAuditoria')?.classList.contains('active')) {
+      renderizarAuditoriaIncorretos();
+    }
+    if (typeof atualizarGraficosEFichasSgqPosComparacaoSMM === 'function') atualizarGraficosEFichasSgqPosComparacaoSMM();
+    renderizarBannersRodadasLegadasSMM();
+    if (!silencioso && typeof mostrarToast === 'function') {
+      mostrarToast(`🧹 Limpeza concluída: ${removedRuns} rodada(s) pré-v44 e ${removedAud} item(ns) pendente(s) removidos! Histórico Colab e revisões preservados.`);
+    }
+    return { removedRuns, removedAud };
+  };
+
+  if (!silencioso && typeof abrirConfirmacao === 'function') {
+    const { legacyRuns, legacyPendAud } = diagnosticarRodadasLegadasPreV44SMM();
+    abrirConfirmacao(
+      '🧹 Limpar Rodadas Antigas (Pré-v44)',
+      `Serão removidas ${legacyRuns.length} rodada(s) web gerada(s) antes da v44.0 e ${legacyPendAud.length} item(ns) pendente(s) não revisado(s) (incluindo modelos SN_*).\n\n✅ O histórico Colab e todas as revisões manuais já salvas permanecerão intactos.\n⏳ Os meses limpos voltarão para "AGUARDANDO COMPARAÇÃO".`,
+      executar,
+      '🧹 Confirmar Limpeza',
+      true
+    );
+    return null;
+  }
+  return executar();
+}
+
+async function limparRodadaMesAtualSMM(tipo, periodo, silencioso = false) {
+  const per = String(periodo || '').slice(0, 7);
+  if (!/^\d{4}-\d{2}$/.test(per) || typeof sectionData === 'undefined' || !sectionData) return;
+  const executar = async () => {
+    sectionData.runs = (sectionData.runs || []).filter(r => !(r && r.tipo === tipo && String(r.periodo || '').slice(0, 7) === per && r.origem !== 'DRIVE_COLAB'));
+    if (typeof garantirListaAuditoriaIncorretos === 'function') garantirListaAuditoriaIncorretos();
+    if (tipo === 'AVISOS' && typeof currentAvisosRun !== 'undefined') currentAvisosRun = null;
+    if (tipo === 'METEOROMARINHA' && typeof currentMeteoroRun !== 'undefined') currentMeteoroRun = null;
+    if (typeof salvarDadosSecaoNuvem === 'function') await salvarDadosSecaoNuvem({ skipMerge: true });
+    selecionarMesComparacaoSMM(tipo, per);
+    if (typeof atualizarGraficosEFichasSgqPosComparacaoSMM === 'function') atualizarGraficosEFichasSgqPosComparacaoSMM();
+    if (!silencioso && typeof mostrarToast === 'function') {
+      mostrarToast(`🧹 Rodada de ${per.slice(5, 7)}/${per.slice(0, 4)} limpa — mês voltou para AGUARDANDO COMPARAÇÃO.`);
+    }
+  };
+  if (!silencioso && typeof abrirConfirmacao === 'function') {
+    abrirConfirmacao(
+      `🗑️ Limpar Rodada de ${per.slice(5, 7)}/${per.slice(0, 4)}`,
+      `Remover a rodada salva de ${tipo === 'AVISOS' ? 'Avisos' : 'Meteoromarinha'} para ${per.slice(5, 7)}/${per.slice(0, 4)}?\n\nRevisões manuais já concluídas na Auditoria permanecem preservadas. Os itens pendentes não revisados serão removidos e o mês voltará para "AGUARDANDO COMPARAÇÃO".`,
+      executar,
+      '🗑️ Limpar Mês',
+      true
+    );
+    return;
+  }
+  await executar();
 }
 
 function anexarRapidoParaMesComparacaoSMM(cat, tipo) {

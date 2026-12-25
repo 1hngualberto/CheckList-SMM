@@ -49,7 +49,7 @@ function garantirSubMouraSeedCarregadoSMM() {
   const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
   _smmSubMouraSeedPromise = new Promise(resolve => {
     const s = document.createElement('script');
-    s.src = 'assets/js/10-submoura-seed-2026.js?v=43.2';
+    s.src = 'assets/js/10-submoura-seed-2026.js?v=44.0';
     s.async = true;
     s.onload = () => {
       smmPerfStats.subMouraSeedLoaded = typeof SMM_SUBMOURA_TX_SEED === 'object';
@@ -119,7 +119,7 @@ async function limparCacheTemporarioPerfSMM() {
   try {
     if (typeof caches !== 'undefined' && caches.keys) {
       const ks = await caches.keys();
-      await Promise.all(ks.filter(k => k !== 'smm-ch122-shell-v43.2').map(k => caches.delete(k)));
+      await Promise.all(ks.filter(k => k !== 'smm-ch122-shell-v44.0').map(k => caches.delete(k)));
     }
   } catch (e) {}
   renderizarPainelPerfConfigSMM();

@@ -244,11 +244,39 @@
       return 'REVISAR INDIVIDUALMENTE (conferir arquivo original do aviso e observações na janela ±6h)';
     }
 
-    function diagnosticarCausaIncorretoMeteoroWeb(row) {
-      const obs = normTxtSemAcento(row?.obsTexto || '');
-      const prev = normTxtSemAcento(row?.previsao || '');
-      if (/CONTINGENCIA|OPEN-METEO|WAVERYS/.test(obs) && !/SHIP|PNBOIA|SIMCOSTA/.test(obs)) {
-        return 'SEM DADO IN SITU (apenas modelo/contingência — conferir com carta/boia)';
+    function diagnosticarCausaIncorretoMeteoroWeb(row, paramDet = null) {
+      const obs = normTxtSemAcento(paramDet?.observado || row?.obsTexto || '');
+      const prev = normTxtSemAcento(paramDet?.previsto || row?.previsao || '');
+      const param = normTxtSemAcento(paramDet?.parametro || '');
+      const fonte = normTxtSemAcento(paramDet?.fonte || '');
+      if (/CONTINGENCIA|OPEN-METEO|ERA5|WAVERYS/.test(obs + ' ' + fonte) && !/SHIP|PNBOIA|SIMCOSTA/.test(obs + ' ' + fonte)) {
+        return 'SEM DADO IN SITU (apenas modelo/contingência — conferir com ASCAT/carta/boia)';
+      }
+      if (/SIMCOSTA/.test(obs + ' ' + fonte)) {
+        return 'BOIA COSTEIRA SIMCOSTA (verificar se posição da boia representa toda a área)';
+      }
+      if (/METAR/.test(obs + ' ' + fonte) && !/PLATAFORMA/.test(obs + ' ' + fonte)) {
+        return 'APENAS METAR EM TERRA (verificar representatividade costeira vs. área marítima)';
+      }
+      if (/TEMPO PRESENTE/.test(param)) {
+        return /OMITIDO/.test(prev)
+          ? 'OMISSÃO DE TEMPO PRESENTE NO 24H (conferir se fenômeno no METAR/satélite foi isolado)'
+          : 'DIVERGÊNCIA DE TEMPO PRESENTE (conferir precipitação/fenômeno real na área)';
+      }
+      if (/VISIBILIDADE/.test(param)) {
+        return 'DIVERGÊNCIA DE VISIBILIDADE (conferir METAR/SHIP e restrição por chuva/nevoeiro)';
+      }
+      if (/DIRECAO DA ONDA/.test(param)) {
+        return 'DIVERGÊNCIA DE DIREÇÃO DA ONDA > 90° (conferir swell/vaga em boia/SHIP/modelo)';
+      }
+      if (/DIRECAO DO VENTO/.test(param)) {
+        return 'DIVERGÊNCIA DE DIREÇÃO DO VENTO > 90° (conferir rondagem/horário sinótico na carta)';
+      }
+      if (/ALTURA DE ONDA/.test(param)) {
+        return 'DIVERGÊNCIA DE ALTURA DE ONDA > ±1,0 m (conferir pico Hs vs. faixa prevista)';
+      }
+      if (/VENTO/.test(param)) {
+        return 'DIVERGÊNCIA DE FORÇA DO VENTO > 10 kt (conferir pico/rajada vs. força Beaufort prevista)';
       }
       if (/OMITIDO/.test(prev)) {
         return 'OMISSÃO DE TEMPO PRESENTE NO 24H (conferir se fenômeno no METAR/JAXA foi isolado)';
@@ -258,14 +286,67 @@
 
     function garantirListaAuditoriaIncorretos() {
       if (!Array.isArray(sectionData.auditoriaIncorretos)) sectionData.auditoriaIncorretos = [];
-      const seen = new Set(sectionData.auditoriaIncorretos.map(x => x.auditKey).filter(Boolean));
+      const seen = new Set();
+      const validActiveKeys = new Set();
       const MESES_SIG = ['JAN','FEV','MAR','ABR','MAI','JUN','JUL','AGO','SET','OUT','NOV','DEZ'];
+      const reTemplateNum = /^SN_\d{8}_(?:CANCELAMENTO|AVISO|TEMPESTADE|RESSACA|NEVOEIRO|VENTO_FORTE|MAR_)/i;
+      const reCancel = /CANCELAMENTO/i;
+      const isItemRevisado = x => Boolean(x && (x.revisadoEm || String(x.statusAtual || '').startsWith('REVISADO')));
+
+      // 1) Calcula todas as chaves atualmente válidas das rodadas web (não-drive_)
+      (sectionData.runs || []).forEach(run => {
+        if (!run || String(run.id || '').startsWith('drive_') || run.origem === 'DRIVE_COLAB') return;
+        (run.rows || []).forEach(rw => {
+          if (!rw) return;
+          if (run.tipo === 'AVISOS') {
+            if (rw.isTemplate || reCancel.test(String(rw.tipo || ''))) return;
+            if (reTemplateNum.test(String(rw.numAviso || ''))) return;
+            if (String(rw.veredito || '').toUpperCase() !== 'INCORRETO') return;
+            const per = typeof extrairPeriodoRealLinhaAvisoSMM === 'function'
+              ? extrairPeriodoRealLinhaAvisoSMM(rw, run.periodo)
+              : String(run.periodo && run.periodo !== 'TODOS' ? run.periodo : (rw.dtIniISO || '').slice(0, 7));
+            validActiveKeys.add(`AV|${per}|${normNumAvisoCurto(rw.numAviso)}|${normTxtSemAcento(rw.area)}`);
+          } else {
+            const dtIso = String(rw.data || '').slice(0, 10);
+            const prazoUp = String(rw.prazo || '24H').toUpperCase();
+            const areaNorm = normTxtSemAcento(rw.area);
+            if (Array.isArray(rw.paramDetalhes) && rw.paramDetalhes.length) {
+              rw.paramDetalhes.forEach(pd => {
+                if (String(pd?.classificacao || '').toUpperCase() === 'INCORRETO') {
+                  const sigla = pd.sigla || MAPA_PARAM_METEORO_SIGLA[normTxtSemAcento(pd.parametro)] || 'GERAL';
+                  validActiveKeys.add(`MM|${dtIso}|${prazoUp}|${areaNorm}|${String(sigla).toUpperCase()}`);
+                }
+              });
+            } else if (String(rw.veredito || '').toUpperCase() === 'INCORRETO') {
+              validActiveKeys.add(`MM|${dtIso}|${prazoUp}|${areaNorm}|GERAL`);
+            }
+          }
+        });
+      });
+
+      // 2) Poda segura: remove órfãos não revisados de rodadas web antigas/excluídas e modelos em branco SN_*
+      //    Preserva 100% dos itens DRIVE_COLAB e 100% dos itens já revisados manualmente!
+      const beforeLen = sectionData.auditoriaIncorretos.length;
+      sectionData.auditoriaIncorretos = sectionData.auditoriaIncorretos.filter(x => {
+        if (!x) return false;
+        if (isItemRevisado(x)) return true;
+        const isDrive = String(x.runId || '').startsWith('drive_') || String(x.id || '').startsWith('aud_av_drv') || String(x.id || '').startsWith('aud_mm_drv') || x.origem === 'DRIVE_COLAB';
+        if (isDrive) return true;
+        if (x.modulo === 'AVISOS' && reTemplateNum.test(String(x.numAviso || ''))) return false;
+        if (x.auditKey && !validActiveKeys.has(x.auditKey)) return false;
+        return true;
+      });
+      sectionData.auditoriaIncorretos.forEach(x => { if (x?.auditKey) seen.add(x.auditKey); });
+
       let added = 0;
       (sectionData.runs || []).forEach(run => {
-        if (String(run.id || '').startsWith('drive_')) return;
+        if (!run || String(run.id || '').startsWith('drive_') || run.origem === 'DRIVE_COLAB') return;
         (run.rows || []).forEach((rw, idx) => {
-          if (String(rw.veredito || '').toUpperCase() !== 'INCORRETO') return;
+          if (!rw) return;
           if (run.tipo === 'AVISOS') {
+            if (rw.isTemplate || reCancel.test(String(rw.tipo || ''))) return;
+            if (reTemplateNum.test(String(rw.numAviso || ''))) return;
+            if (String(rw.veredito || '').toUpperCase() !== 'INCORRETO') return;
             const per = typeof extrairPeriodoRealLinhaAvisoSMM === 'function'
               ? extrairPeriodoRealLinhaAvisoSMM(rw, run.periodo)
               : String(run.periodo && run.periodo !== 'TODOS' ? run.periodo : (rw.dtIniISO || '').slice(0, 7));
@@ -288,9 +369,9 @@
               vigencia: vig,
               previsto: prev || '—',
               observado: rw.obsTexto || '—',
-              desvio: rw.nota || '—',
-              fonte: String(rw.obsTexto || '').split(':')[0] || 'Web',
-              diagnostico: diagnosticarCausaIncorretoAvisoWeb(rw),
+              desvio: rw.desvio || rw.nota || '—',
+              fonte: rw.fonte || String(rw.obsTexto || '').split(':')[0] || 'Web',
+              diagnostico: rw.diagnostico || diagnosticarCausaIncorretoAvisoWeb(rw),
               statusAtual: 'INCORRETO',
               vereditoOriginal: 'INCORRETO',
               classificacaoRevisada: '',
@@ -303,38 +384,76 @@
           } else {
             const dtIso = String(rw.data || '').slice(0, 10);
             const per = dtIso.slice(0, 7);
-            const akey = `MM|${dtIso}|${String(rw.prazo || '24H').toUpperCase()}|${normTxtSemAcento(rw.area)}|GERAL`;
-            if (seen.has(akey)) return;
-            seen.add(akey);
-            sectionData.auditoriaIncorretos.push({
-              id: `aud_mm_web_${Date.now()}_${idx}_${added}`,
-              auditKey: akey,
-              modulo: 'METEOROMARINHA',
-              runId: run.id,
-              periodo: per,
-              data: dtIso,
-              dataBR: formatDateBR(dtIso),
-              prazo: String(rw.prazo || '24H').toUpperCase(),
-              area: rw.area || '',
-              parametro: 'Geral',
-              previsto: rw.previsao || '—',
-              observado: rw.obsTexto || '—',
-              desvio: '—',
-              fonte: String(rw.obsTexto || '').split(':')[0] || 'Web',
-              diagnostico: diagnosticarCausaIncorretoMeteoroWeb(rw),
-              statusAtual: 'INCORRETO',
-              vereditoOriginal: 'INCORRETO',
-              classificacaoRevisada: '',
-              justificativa: '',
-              evidencia: '',
-              revisor: '',
-              revisadoEm: ''
-            });
-            added++;
+            const prazoUp = String(rw.prazo || '24H').toUpperCase();
+            const areaNorm = normTxtSemAcento(rw.area);
+            if (Array.isArray(rw.paramDetalhes) && rw.paramDetalhes.length) {
+              rw.paramDetalhes.forEach((pd, pIdx) => {
+                if (String(pd?.classificacao || '').toUpperCase() !== 'INCORRETO') return;
+                const sigla = pd.sigla || MAPA_PARAM_METEORO_SIGLA[normTxtSemAcento(pd.parametro)] || 'GERAL';
+                const akey = `MM|${dtIso}|${prazoUp}|${areaNorm}|${String(sigla).toUpperCase()}`;
+                if (seen.has(akey)) return;
+                seen.add(akey);
+                sectionData.auditoriaIncorretos.push({
+                  id: `aud_mm_web_${Date.now()}_${idx}_${pIdx}_${added}`,
+                  auditKey: akey,
+                  modulo: 'METEOROMARINHA',
+                  runId: run.id,
+                  periodo: per,
+                  data: dtIso,
+                  dataBR: formatDateBR(dtIso),
+                  prazo: prazoUp,
+                  area: rw.area || '',
+                  parametro: pd.parametro || sigla,
+                  previsto: pd.previsto || pd.prevRef || '—',
+                  observado: pd.observado || '—',
+                  desvio: pd.desvio || '—',
+                  fonte: pd.fonte || 'Motor v44.0',
+                  diagnostico: diagnosticarCausaIncorretoMeteoroWeb(rw, pd),
+                  statusAtual: 'INCORRETO',
+                  vereditoOriginal: 'INCORRETO',
+                  classificacaoRevisada: '',
+                  justificativa: '',
+                  evidencia: '',
+                  revisor: '',
+                  revisadoEm: ''
+                });
+                added++;
+              });
+            } else {
+              if (String(rw.veredito || '').toUpperCase() !== 'INCORRETO') return;
+              const akey = `MM|${dtIso}|${prazoUp}|${areaNorm}|GERAL`;
+              if (seen.has(akey)) return;
+              seen.add(akey);
+              sectionData.auditoriaIncorretos.push({
+                id: `aud_mm_web_${Date.now()}_${idx}_${added}`,
+                auditKey: akey,
+                modulo: 'METEOROMARINHA',
+                runId: run.id,
+                periodo: per,
+                data: dtIso,
+                dataBR: formatDateBR(dtIso),
+                prazo: prazoUp,
+                area: rw.area || '',
+                parametro: 'Geral',
+                previsto: rw.previsao || '—',
+                observado: rw.obsTexto || '—',
+                desvio: '—',
+                fonte: String(rw.obsTexto || '').split(':')[0] || 'Web',
+                diagnostico: diagnosticarCausaIncorretoMeteoroWeb(rw),
+                statusAtual: 'INCORRETO',
+                vereditoOriginal: 'INCORRETO',
+                classificacaoRevisada: '',
+                justificativa: '',
+                evidencia: '',
+                revisor: '',
+                revisadoEm: ''
+              });
+              added++;
+            }
           }
         });
       });
-      return added;
+      return added + (beforeLen !== sectionData.auditoriaIncorretos.length ? 0 : 0);
     }
 
     function atualizarBadgeAuditoriaIncorretos() {
@@ -391,6 +510,7 @@
       garantirListaAuditoriaIncorretos();
       atualizarBadgeAuditoriaIncorretos();
       renderizarBarraRevisorAuditoria();
+      if (typeof renderizarBannersRodadasLegadasSMM === 'function') renderizarBannersRodadasLegadasSMM();
       const all = sectionData.auditoriaIncorretos || [];
       const fMod = document.getElementById('secAuditModuleFilter')?.value || 'AVISOS';
       const fTri = document.getElementById('secAuditTriFilter')?.value || 'ALL';
@@ -5436,7 +5556,8 @@
               intervalMin: Number(p.intervalMin) || 0,
               fixedTimes: typeof p.fixedTimes === 'string' ? p.fixedTimes : '08:00, 14:00, 20:00',
               yearScope: typeof p.yearScope === 'string' ? p.yearScope : '2026',
-              autoCompare: p.autoCompare === true,
+              autoCompare: p.autoCompareV44OptIn === true && p.autoCompare === true,
+              autoCompareV44OptIn: p.autoCompareV44OptIn === true,
               lastRunAt: p.lastRunAt || '',
               lastSummary: p.lastSummary || '',
               lastFixedRunMap: (p.lastFixedRunMap && typeof p.lastFixedRunMap === 'object') ? p.lastFixedRunMap : {},
@@ -5446,7 +5567,7 @@
           }
         }
       } catch (e) {}
-      return { intervalMin: 15, fixedTimes: '08:00, 14:00, 20:00', yearScope: '2026', autoCompare: false, lastRunAt: '', lastSummary: '', lastFixedRunMap: {}, seenFiles: {}, slotMeta: {} };
+      return { intervalMin: 15, fixedTimes: '08:00, 14:00, 20:00', yearScope: '2026', autoCompare: false, autoCompareV44OptIn: false, lastRunAt: '', lastSummary: '', lastFixedRunMap: {}, seenFiles: {}, slotMeta: {} };
     }
 
     function salvarCfgPastasPC(cfg) {
@@ -6135,6 +6256,7 @@
       cfg.fixedTimes = (document.getElementById('pcCfgFixedTimes')?.value || '').trim();
       cfg.yearScope = document.getElementById('pcCfgYearScope')?.value || '2026';
       cfg.autoCompare = !!document.getElementById('pcCfgAutoCompare')?.checked;
+      cfg.autoCompareV44OptIn = cfg.autoCompare;
       salvarCfgPastasPC(cfg);
       reagendarVarreduraPastasPC();
       mostrarToast('⏱️ Configurações das pastas salvas!');
