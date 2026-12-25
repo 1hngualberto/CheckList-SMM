@@ -1006,6 +1006,12 @@
           if (remote.profile && typeof remote.profile === 'object') {
             Object.assign(prof, remote.profile);
           }
+          if (remote.circle === 'Oficial' || remote.circle === 'Praça') {
+            p.circle = remote.circle;
+            prof.circle = remote.circle;
+          } else if (remote.profile?.circle === 'Oficial' || remote.profile?.circle === 'Praça') {
+            p.circle = remote.profile.circle;
+          }
           if (remote.photoDataUrl && remote.photoDataUrl.startsWith('data:image/')) {
             p.photoDataUrl = remote.photoDataUrl;
           }
@@ -1168,6 +1174,7 @@
           <div class="adest-pub-card" style="display:flex;flex-direction:column;gap:9px;">
             <div style="font-size:0.84rem;font-weight:800;color:#38bdf8;text-transform:uppercase;border-bottom:1px solid rgba(56,189,248,0.22);padding-bottom:5px;">📇 1. Controle de Busca &amp; Dados Pessoais</div>
             <div class="adest-pub-item-fields">
+              <div><label style="display:block;font-size:0.74rem;color:#94a3b8;margin-bottom:3px;font-weight:700;">⭐ Círculo Hierárquico</label><select id="pubCircleSel" class="adest-pub-input" onchange="atualizarCampoFichaPublica('circle',this.value)"><option value="Praça" ${(st.circle || pr.circle || 'Praça') !== 'Oficial' ? 'selected' : ''}>Praça</option><option value="Oficial" ${(st.circle || pr.circle) === 'Oficial' ? 'selected' : ''}>Oficial</option></select></div>
               <div><label style="display:block;font-size:0.74rem;color:#94a3b8;margin-bottom:3px;font-weight:700;">🎂 Data de Nascimento</label><input class="adest-pub-input" type="date" value="${escapeHtml(pr.birthDate || '')}" onchange="atualizarCampoFichaPublica('birthDate',this.value)" /></div>
               <div><label style="display:block;font-size:0.74rem;color:#94a3b8;margin-bottom:3px;font-weight:700;">⚓ Data de Embarque (CHM)</label><input class="adest-pub-input" type="date" value="${escapeHtml(pr.embarkDate || '')}" onchange="atualizarCampoFichaPublica('embarkDate',this.value)" /></div>
               <div><label style="display:block;font-size:0.74rem;color:#94a3b8;margin-bottom:3px;font-weight:700;">📞 Telefone / WhatsApp</label><input id="pubPersonalPhone" data-mask="phone-br" class="adest-pub-input" type="tel" value="${escapeHtml(pr.phone || '')}" placeholder="(21)98711-5622" oninput="this.value=(typeof formatarTelefoneBrV45==='function'?formatarTelefoneBrV45(this.value):this.value);atualizarCampoFichaPublica('phone',this.value,true)" /></div>
@@ -1409,7 +1416,12 @@
 
     function atualizarCampoFichaPublica(key, val, debounceOnly = false) {
       if (!secFichaPublicState) return;
-      secFichaPublicState.profile[key] = val;
+      if (key === 'circle') {
+        secFichaPublicState.circle = val;
+        secFichaPublicState.profile.circle = val;
+      } else {
+        secFichaPublicState.profile[key] = val;
+      }
       secFichaPublicState.updatedAt = new Date().toISOString();
       const stTxt = document.getElementById('secPubSaveTxt');
       if (stTxt) stTxt.textContent = '⏳ Salvando...';
@@ -4227,6 +4239,79 @@ function baixarJson(){
       return adestData.customFields;
     }
 
+    const SEC122_BASE_FICHA_FIELDS_V47 = [
+      { key: 'circle', section: '1. Pessoais', label: '⭐ Círculo (Oficial / Praça)', locked: true },
+      { key: 'nomeGuerra', section: '1. Pessoais', label: 'Nome de Guerra', locked: true },
+      { key: 'nip', section: '1. Pessoais', label: 'NIP *', locked: true },
+      { key: 'sectionRole', section: '1. Pessoais', label: 'Função na Seção' },
+      { key: 'birthDate', section: '1. Pessoais', label: '🎂 Nascimento' },
+      { key: 'embarkDate', section: '1. Pessoais', label: '⚓ Embarque (CHM)' },
+      { key: 'phone', section: '1. Pessoais', label: '📞 Telefone / WhatsApp' },
+      { key: 'emailZimbra', section: '1. Pessoais', label: '✉️ E-mail Zimbra' },
+      { key: 'emailPessoal', section: '1. Pessoais', label: '📧 E-mail Pessoal' },
+      { key: 'address', section: '1. Pessoais', label: '🏠 Endereço Completo + CEP' },
+      { key: 'emergencyName', section: '1. Pessoais', label: '🆘 Contato de Emergência' },
+      { key: 'bloodType', section: '1. Pessoais', label: '🩸 Sangue' },
+      { key: 'maritalStatus', section: '1. Pessoais', label: 'Estado Civil' },
+      { key: 'favoriteTeam', section: '1. Pessoais', label: '⚽ Time do Coração' },
+      { key: 'instagram', section: '1. Pessoais', label: '📷 Instagram' },
+      { key: 'currentGradLabel', section: '2. Carreira & IS', label: 'Graduação Atual / Promoção' },
+      { key: 'lastIsDate', section: '2. Carreira & IS', label: '🩺 Última Inspeção de Saúde' },
+      { key: 'lastTafDate', section: '2. Carreira & IS', label: '🏃 Último TAF / Próximo Prazo' },
+      { key: 'seaDays', section: '2. Carreira & IS', label: '⚓ Dias de Mar' },
+      { key: 'secSituation', section: '3. Férias & SITREP', label: 'Situação Padrão / Férias' }
+    ];
+
+    function obterConfigModeloFichaV47() {
+      if (!adestData.fichaTemplateConfig || typeof adestData.fichaTemplateConfig !== 'object') {
+        adestData.fichaTemplateConfig = { hiddenBase: {}, renamedBase: {} };
+      }
+      if (!adestData.fichaTemplateConfig.hiddenBase) adestData.fichaTemplateConfig.hiddenBase = {};
+      if (!adestData.fichaTemplateConfig.renamedBase) adestData.fichaTemplateConfig.renamedBase = {};
+      return adestData.fichaTemplateConfig;
+    }
+
+    function obterLabelCampoFichaV47(key, fallback) {
+      const cfg = obterConfigModeloFichaV47();
+      const custom = String(cfg.renamedBase?.[key] || '').trim();
+      return custom || fallback || key;
+    }
+
+    function campoBaseFichaVisivelV47(key) {
+      const cfg = obterConfigModeloFichaV47();
+      return !cfg.hiddenBase?.[key];
+    }
+
+    async function alternarVisibilidadeCampoBaseV47(key) {
+      const def = SEC122_BASE_FICHA_FIELDS_V47.find(x => x.key === key);
+      if (def?.locked) {
+        mostrarToast('🔒 Campo obrigatório de identificação não pode ser ocultado.');
+        return;
+      }
+      const cfg = obterConfigModeloFichaV47();
+      cfg.hiddenBase[key] = !cfg.hiddenBase[key];
+      await salvarAdestNuvem();
+      renderizarModalCamposPersonalizados();
+      mostrarToast(cfg.hiddenBase[key] ? `🙈 Campo "${def?.label || key}" ocultado na ficha.` : `👁️ Campo "${def?.label || key}" reexibido na ficha.`);
+    }
+
+    async function renomearCampoBaseFichaV47(key, newLabel) {
+      const cfg = obterConfigModeloFichaV47();
+      const clean = String(newLabel || '').trim();
+      const def = SEC122_BASE_FICHA_FIELDS_V47.find(x => x.key === key);
+      if (!clean || clean === def?.label) delete cfg.renamedBase[key];
+      else cfg.renamedBase[key] = clean;
+      await salvarAdestNuvem();
+      mostrarToast('✏️ Rótulo da ficha atualizado.');
+    }
+
+    async function resetarModeloFichaPadraoV47() {
+      adestData.fichaTemplateConfig = { hiddenBase: {}, renamedBase: {} };
+      await salvarAdestNuvem();
+      renderizarModalCamposPersonalizados();
+      mostrarToast('↺ Modelo da ficha restaurado para o padrão.');
+    }
+
     function abrirModalCamposPersonalizadosFicha() {
       renderizarModalCamposPersonalizados();
       document.getElementById('secCustomFieldsBackdrop')?.classList.add('open');
@@ -4236,6 +4321,16 @@ function baixarJson(){
       const box = document.getElementById('secCustomFieldsBody');
       if (!box) return;
       const fields = obterCamposPersonalizadosFicha();
+      const cfgTpl = obterConfigModeloFichaV47();
+      const baseRows = SEC122_BASE_FICHA_FIELDS_V47.map(bf => {
+        const vis = !cfgTpl.hiddenBase?.[bf.key];
+        const curLbl = cfgTpl.renamedBase?.[bf.key] || bf.label;
+        return `<tr style="${vis ? '' : 'opacity:0.55;'}">
+          <td><span class="badge badge-muted">${escapeHtml(bf.section)}</span></td>
+          <td><input type="text" class="inline-input" style="font-size:0.78rem;padding:4px 7px;width:100%;" value="${escapeHtml(curLbl)}" onchange="renomearCampoBaseFichaV47('${bf.key}', this.value)" /></td>
+          <td style="white-space:nowrap;">${bf.locked ? '<span class="badge badge-info">Obrigatório</span>' : `<button type="button" class="btn btn-xs ${vis ? 'btn-success' : 'btn-warn'}" onclick="alternarVisibilidadeCampoBaseV47('${bf.key}')">${vis ? '👁️ Visível' : '🙈 Oculto'}</button>`}</td>
+        </tr>`;
+      }).join('');
       const rows = fields.length ? fields.map((f, idx) => `<tr>
         <td><strong>${escapeHtml(f.label)}</strong></td>
         <td><span class="badge badge-info">${escapeHtml(f.type)}</span></td>
@@ -4246,6 +4341,19 @@ function baixarJson(){
       </tr>`).join('') : `<tr><td colspan="4" style="text-align:center;color:var(--text-muted);padding:16px;">Nenhum campo personalizado criado ainda. Adicione acima qualquer informação extra (ex.: Tamanho da Farda, Placa do Veículo, Dependentes, Porte de Arma...) — ela aparecerá automaticamente na Ficha no PC, no Link do Celular e nas Consultas/Planilhas!</td></tr>`;
 
       box.innerHTML = `
+        <div style="background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:7px;">
+            <strong style="font-size:0.80rem;color:var(--accent);">📋 Modelo Atual da Ficha de Cadastro (Editável)</strong>
+            <button type="button" class="btn btn-xs" onclick="resetarModeloFichaPadraoV47()">↺ Restaurar Padrão</button>
+          </div>
+          <div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:7px;">Edite qualquer rótulo abaixo ou oculte campos opcionais da ficha atual dos militares:</div>
+          <div style="max-height:220px;overflow:auto;border:1px solid var(--border);border-radius:7px;">
+            <table class="data-table">
+              <thead><tr><th>Seção</th><th>Rótulo Atual (editável)</th><th>Exibir</th></tr></thead>
+              <tbody>${baseRows}</tbody>
+            </table>
+          </div>
+        </div>
         <div style="background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:10px 12px;">
           <strong style="font-size:0.79rem;display:block;margin-bottom:7px;">➕ Criar Novo Campo Personalizado na Ficha dos Militares</strong>
           <div style="display:grid;grid-template-columns:1.4fr 130px 1.4fr auto;gap:7px;align-items:end;">
@@ -5302,6 +5410,11 @@ function baixarJson(){
       if (secRole !== null) p.sectionRole = secRole;
       const ng = getV('sfNomeGuerra');
       if (ng) p.nomeGuerra = ng.toUpperCase();
+      const circV = getV('sfCircle');
+      if (circV === 'Oficial' || circV === 'Praça') {
+        p.circle = circV;
+        prof.circle = circV;
+      }
       // Campos personalizados
       obterCamposPersonalizadosFicha().forEach(cf => {
         const v = getV('sfCustom_' + cf.id);
@@ -5487,20 +5600,21 @@ function baixarJson(){
 
         <!-- PANE 1: CONTROLE DE BUSCA & PESSOAL -->
         <div class="sec122-ficha-pane ${secFichaActiveTab === 'busca' ? 'active' : ''}">
-          <div style="display:grid;grid-template-columns:1fr 125px 1fr 1fr 1fr;gap:8px;">
-            <div class="field"><label for="sfNomeGuerra">Nome de Guerra</label><input id="sfNomeGuerra" type="text" value="${escapeHtml(p.nomeGuerra || '')}" /></div>
-            <div class="field"><label for="sfNip">NIP *</label><input id="sfNip" class="mono" type="text" maxlength="10" value="${escapeHtml(formatarMascaraNip(p.nip || ''))}" placeholder="04.0115.11" oninput="aplicarMascaraNipInput(this)" /></div>
-            <div class="field"><label for="sfSectionRole">Função na Seção</label><input id="sfSectionRole" type="text" value="${escapeHtml(p.sectionRole || '')}" placeholder="Encarregado, Supervisor..." /></div>
-            <div class="field"><label for="sfBirthDate">🎂 Nascimento</label><input id="sfBirthDate" type="date" value="${escapeHtml(prof.birthDate || '')}" /></div>
-            <div class="field"><label for="sfEmbarkDate">⚓ Embarque (CHM)</label><input id="sfEmbarkDate" type="date" value="${escapeHtml(prof.embarkDate || '')}" /></div>
+          <div style="display:grid;grid-template-columns:120px 1fr 125px 1fr 1fr 1fr;gap:8px;">
+            <div class="field"><label for="sfCircle">${escapeHtml(obterLabelCampoFichaV47('circle', '⭐ Círculo'))}</label><select id="sfCircle"><option value="Praça" ${(p.circle || 'Praça') !== 'Oficial' ? 'selected' : ''}>Praça</option><option value="Oficial" ${p.circle === 'Oficial' ? 'selected' : ''}>Oficial</option></select></div>
+            <div class="field"><label for="sfNomeGuerra">${escapeHtml(obterLabelCampoFichaV47('nomeGuerra', 'Nome de Guerra'))}</label><input id="sfNomeGuerra" type="text" value="${escapeHtml(p.nomeGuerra || '')}" /></div>
+            <div class="field"><label for="sfNip">${escapeHtml(obterLabelCampoFichaV47('nip', 'NIP *'))}</label><input id="sfNip" class="mono" type="text" maxlength="10" value="${escapeHtml(formatarMascaraNip(p.nip || ''))}" placeholder="04.0115.11" oninput="aplicarMascaraNipInput(this)" /></div>
+            ${campoBaseFichaVisivelV47('sectionRole') ? `<div class="field"><label for="sfSectionRole">${escapeHtml(obterLabelCampoFichaV47('sectionRole', 'Função na Seção'))}</label><input id="sfSectionRole" type="text" value="${escapeHtml(p.sectionRole || '')}" placeholder="Encarregado, Supervisor..." /></div>` : ''}
+            ${campoBaseFichaVisivelV47('birthDate') ? `<div class="field"><label for="sfBirthDate">${escapeHtml(obterLabelCampoFichaV47('birthDate', '🎂 Nascimento'))}</label><input id="sfBirthDate" type="date" value="${escapeHtml(prof.birthDate || '')}" /></div>` : ''}
+            ${campoBaseFichaVisivelV47('embarkDate') ? `<div class="field"><label for="sfEmbarkDate">${escapeHtml(obterLabelCampoFichaV47('embarkDate', '⚓ Embarque (CHM)'))}</label><input id="sfEmbarkDate" type="date" value="${escapeHtml(prof.embarkDate || '')}" /></div>` : ''}
           </div>
           <div style="display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:8px;">
-            <div class="field"><label for="sfPhone">📞 Telefone / WhatsApp</label><input id="sfPhone" type="text" value="${escapeHtml(prof.phone || '')}" placeholder="(21) 99999-9999" /></div>
-            <div class="field">
-              <label for="sfEmailZimbra">✉️ E-mail Zimbra (só o usuário)</label>
+            ${campoBaseFichaVisivelV47('phone') ? `<div class="field"><label for="sfPhone">${escapeHtml(obterLabelCampoFichaV47('phone', '📞 Telefone / WhatsApp'))}</label><input id="sfPhone" type="text" value="${escapeHtml(prof.phone || '')}" placeholder="(21) 99999-9999" /></div>` : ''}
+            ${campoBaseFichaVisivelV47('emailZimbra') ? `<div class="field">
+              <label for="sfEmailZimbra">${escapeHtml(obterLabelCampoFichaV47('emailZimbra', '✉️ E-mail Zimbra (só o usuário)'))}</label>
               <div class="zimbra-combo"><input id="sfEmailZimbra" type="text" value="${escapeHtml(extrairUserZimbra(prof.emailZimbra || ''))}" placeholder="nome.sobrenome" /><span>@marinha.mil.br</span></div>
-            </div>
-            <div class="field"><label for="sfEmailPessoal">📧 E-mail Pessoal</label><input id="sfEmailPessoal" type="email" value="${escapeHtml(prof.emailPessoal || '')}" placeholder="nome@gmail.com" /></div>
+            </div>` : ''}
+            ${campoBaseFichaVisivelV47('emailPessoal') ? `<div class="field"><label for="sfEmailPessoal">${escapeHtml(obterLabelCampoFichaV47('emailPessoal', '📧 E-mail Pessoal'))}</label><input id="sfEmailPessoal" type="email" value="${escapeHtml(prof.emailPessoal || '')}" placeholder="nome@gmail.com" /></div>` : ''}
           </div>
           <!-- ENDEREÇO SEPARADO + CEP -->
           <div style="background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:7px;">

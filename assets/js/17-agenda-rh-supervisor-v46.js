@@ -486,7 +486,7 @@
     try { dismissed = JSON.parse(localStorage.getItem(SMM_AGENDA_DISMISSED_KEY) || '{}') || {}; } catch (_) {}
     dismissed[id] = snoozeMin > 0 ? (Date.now() + snoozeMin * 60000) : -1;
     try { localStorage.setItem(SMM_AGENDA_DISMISSED_KEY, JSON.stringify(dismissed)); } catch (_) {}
-    const bar = document.getElementById('smmAgendaAlertBanner');
+    const bar = document.getElementById('secAgendaAlertBannerV47');
     if (bar) bar.style.display = 'none';
     atualizarBadgeAgendaV46();
   }
@@ -494,20 +494,20 @@
   function atualizarBadgeAgendaV46() {
     const due = obterCompromissosEmAlertaV46(new Date());
     const allToday = listarCompromissosUnificadosV46().filter(x => x.date === new Date().toISOString().slice(0, 10));
-    const b = document.getElementById('btnTopAgendaBadge');
-    if (b) {
+    const bSec = document.getElementById('secAgendaBadgeV47');
+    if (bSec) {
       const cnt = due.length || allToday.length;
-      b.style.display = cnt > 0 ? 'inline-flex' : 'none';
-      b.textContent = String(cnt);
-      b.className = due.length > 0 ? 'badge badge-danger' : 'badge badge-info';
+      bSec.style.display = cnt > 0 ? 'inline-flex' : 'none';
+      bSec.textContent = String(cnt);
+      bSec.className = due.length > 0 ? 'badge badge-danger' : 'badge badge-info';
     }
-    const bar = document.getElementById('smmAgendaAlertBanner');
+    const bar = document.getElementById('secAgendaAlertBannerV47');
     if (bar) {
       if (due.length) {
         const top = due[0];
         bar.style.display = 'flex';
         bar.innerHTML = `
-          <div><strong>📅 Alerta de Compromisso:</strong> ${esc(top.title)} <span class="badge badge-warn">${esc(top.date)} ${esc(top.time || '')}</span></div>
+          <div><strong>📅 Alerta de Compromisso (Seção):</strong> ${esc(top.title)} <span class="badge badge-warn">${esc(top.date)} ${esc(top.time || '')}</span></div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button type="button" class="btn btn-xs btn-info" onclick="abrirModalAgendaV46()">Ver Agenda</button>
             <button type="button" class="btn btn-xs btn-warn" onclick="dispensarAlertaAgendaV46('${esc(top.id)}', 10)">+10 min</button>

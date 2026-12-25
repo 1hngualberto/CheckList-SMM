@@ -74,7 +74,8 @@
   const NAV_ICON_MAP = {
     btnMainNavBack: 'returnArrow',
     btnSecNavBack: 'returnArrow',
-    btnTopAgendaV46: 'calendar',
+    secTabAgendaV47: 'calendar',
+    btnSecSettingsV47: 'settings',
     navTabChecklist: 'checklist',
     navTabTransmissoes: 'radio',
     navTabBandeiras: 'flag',
@@ -845,6 +846,81 @@
       ${cardsHtml ? `<div class="smm-montavel-grid">${cardsHtml}</div>` : ''}`;
   }
 
+  let fsTurnoAtivoV47 = (typeof Date !== 'undefined' && new Date().getHours() >= 7 && new Date().getHours() < 19) ? 'diurno' : 'noturno';
+
+  function selecionarTurnoChecklistV47(turno) {
+    fsTurnoAtivoV47 = turno === 'noturno' ? 'noturno' : 'diurno';
+    renderizarFullscreenChecklistV45();
+  }
+
+  function extrairCanaisBpmeV47(b) {
+    if (!b) return [];
+    const cRaw = String(b.canal || '').toUpperCase();
+    const usaE = (typeof global.canalUsaEmailOuSite === 'function')
+      ? global.canalUsaEmailOuSite(b.canal)
+      : (cRaw.includes('MAIL') || cRaw.includes('ZIMBRA') || cRaw.includes('SITE') || cRaw.includes('WHATSAPP'));
+    const usaR = (typeof global.canalUsaRecim === 'function')
+      ? global.canalUsaRecim(b.canal)
+      : (cRaw.includes('RECIM') || cRaw.includes('SIGAD'));
+    const out = [];
+    if (usaE || cRaw.includes('ZIMBRA')) {
+      out.push({ key: 'emailTimeZ', label: 'ZIMBRA', done: Boolean(String(b.emailTimeZ || '').trim()) });
+    }
+    if (usaR) {
+      out.push({ key: 'recimTimeZ', label: 'SIGAD', done: Boolean(String(b.recimTimeZ || '').trim()) });
+    }
+    if (cRaw.includes('WHATSAPP') && !out.some(x => x.label === 'WHATSAPP')) {
+      out.push({ key: 'extra_WHATSAPP', label: 'WHATSAPP', done: Boolean(b.extraChannelDone?.WHATSAPP) });
+    }
+    if (cRaw.includes('SITE') && !out.some(x => x.label === 'SITE')) {
+      out.push({ key: 'extra_SITE', label: 'SITE', done: Boolean(b.extraChannelDone?.SITE) });
+    }
+    if (cRaw.includes('FAX') && !out.some(x => x.label === 'FAX')) {
+      out.push({ key: 'extra_FAX', label: 'FAX', done: Boolean(b.extraChannelDone?.FAX) });
+    }
+    if (!out.length) {
+      out.push({ key: 'emailTimeZ', label: 'ZIMBRA', done: Boolean(String(b.emailTimeZ || '').trim()) });
+      out.push({ key: 'recimTimeZ', label: 'SIGAD', done: Boolean(String(b.recimTimeZ || '').trim()) });
+    }
+    return out;
+  }
+
+  function alternarEnvioBpmeChecklistV47(bpmeId, channelKey) {
+    const st = getSmmStateV45();
+    const b = (Array.isArray(st?.bpmes) ? st.bpmes : []).find(x => x && x.id === bpmeId);
+    if (!b) return;
+    if (channelKey === 'emailTimeZ' || channelKey === 'recimTimeZ') {
+      const hasVal = Boolean(String(b[channelKey] || '').trim());
+      if (hasVal && typeof global.limparEnvioBpme === 'function') {
+        global.limparEnvioBpme(bpmeId, channelKey);
+      } else if (!hasVal && typeof global.registrarEnvioBpme === 'function') {
+        global.registrarEnvioBpme(bpmeId, channelKey);
+      }
+    } else if (String(channelKey || '').startsWith('extra_')) {
+      const tag = channelKey.slice(6);
+      if (!b.extraChannelDone || typeof b.extraChannelDone !== 'object') b.extraChannelDone = {};
+      b.extraChannelDone[tag] = !b.extraChannelDone[tag];
+      if (typeof global.salvarEstado === 'function') global.salvarEstado();
+      if (typeof global.renderizarTudo === 'function') global.renderizarTudo();
+    }
+    if (typeof global.vibrarFeedbackSmmV47 === 'function') global.vibrarFeedbackSmmV47(12);
+    renderizarFullscreenChecklistV45();
+  }
+
+  function removerEventoChecklistV47(evId) {
+    if (typeof global.removerEvento === 'function') {
+      global.removerEvento(evId);
+      renderizarFullscreenChecklistV45();
+      return;
+    }
+    const st = getSmmStateV45();
+    if (!st || !Array.isArray(st.events)) return;
+    st.events = st.events.filter(x => x.id !== evId);
+    if (typeof global.salvarEstado === 'function') global.salvarEstado();
+    if (typeof global.renderizarTudo === 'function') global.renderizarTudo();
+    renderizarFullscreenChecklistV45();
+  }
+
   function renderizarFullscreenChecklistV45() {
     const host = document.getElementById('smmChecklistFullscreenHost');
     const st = getSmmStateV45();
@@ -873,7 +949,21 @@
       </div>`;
     }).join('');
 
-    const mmRows = (Array.isArray(st.mmRounds) ? st.mmRounds : []).map(run => {
+    const allRounds = Array.isArray(st.mmRounds) ? st.mmRounds : [];
+    const turnoRounds = allRounds.filter(run => {
+      const nm = String(run?.name || run?.id || '').toLowerCase();
+      if (fsTurnoAtivoV47 === 'diurno') return nm.includes('12z') || nm.includes('18') || (!nm.includes('00z'));
+      return nm.includes('00z') || (!nm.includes('12z') && !nm.includes('18'));
+    });
+    const roundsToShow = turnoRounds.length ? turnoRounds : allRounds;
+
+    const shiftToggleHtml = `
+      <div class="smm-shift-switch-bar">
+        <button type="button" class="smm-shift-btn ${fsTurnoAtivoV47 === 'diurno' ? 'is-active' : ''}" onclick="selecionarTurnoChecklistV47('diurno')">☀️ Diurno — Meteoromarinha 12h</button>
+        <button type="button" class="smm-shift-btn ${fsTurnoAtivoV47 === 'noturno' ? 'is-active' : ''}" onclick="selecionarTurnoChecklistV47('noturno')">🌙 Noturno — Meteoromarinha 00h</button>
+      </div>`;
+
+    const mmRows = roundsToShow.map(run => {
       const mmSteps = getSmmMeteoroStepsV45(run);
       const isP18 = isPort18Fn(run);
       const is12z = /12z/i.test(String(run.name || run.id || ''));
@@ -884,34 +974,34 @@
       const doneCount = mmSteps.filter(s => run.checks && run.checks[s.id]?.done).length;
       const fieldsHtml = `
         <div class="smm-fs-tx-grid">
-          <div class="smm-fs-tx-box" style="grid-column:span 2;">
+          <div class="smm-fs-tx-box" style="grid-column:span 3;">
             <label>PORT (${isP18 ? '18Z' : (is12z ? '12Z' : '00Z')} — Nº / Hora)</label>
             <input type="text" class="mono" value="${esc(portVal)}" placeholder="Ex: ${is12z ? '12 - 12:30Z' : (isP18 ? '18 - 18:30Z' : '00 - 00:30Z')}" oninput="atualizarTxMetaCampoV46('${portKey}',this.value)" />
           </div>
           ${isP18 ? '<div class="smm-fs-tx-note">PORT 18: sem envio de SafetyNET / SafetyCAST</div>' : `
           <div class="smm-fs-tx-box">
-            <label>SafetyNET Hora (UTC)</label>
-            <input type="text" class="mono" value="${esc(sd.snHora || '')}" placeholder="12:35" oninput="atualizarCampoSafetyV46('${slot}','snHora',this.value)" />
+            <label>SafetyNET — Reference Number</label>
+            <input type="text" class="mono" value="${esc(sd.snId || '')}" placeholder="Ex: 1320241" oninput="atualizarCampoSafetyV46('${slot}','snId',this.value)" />
           </div>
           <div class="smm-fs-tx-box">
-            <label>SafetyNET Nº / ID</label>
-            <input type="text" class="mono" value="${esc(sd.snId || '')}" placeholder="MSG" oninput="atualizarCampoSafetyV46('${slot}','snId',this.value)" />
+            <label>SafetyNET — EGC ID</label>
+            <input type="text" class="mono" value="${esc(sd.snEgc || '')}" placeholder="Ex: EGC ID" oninput="atualizarCampoSafetyV46('${slot}','snEgc',this.value)" />
           </div>
           <div class="smm-fs-tx-box">
-            <label>SafetyNET EGC</label>
-            <input type="text" class="mono" value="${esc(sd.snEgc || '')}" placeholder="EGC" oninput="atualizarCampoSafetyV46('${slot}','snEgc',this.value)" />
+            <label>SafetyNET — Hora INS (Z)</label>
+            <input type="text" class="mono" value="${esc(sd.snHora || '')}" placeholder="19:25" oninput="atualizarCampoSafetyV46('${slot}','snHora',this.value)" />
           </div>
           <div class="smm-fs-tx-box">
-            <label>SafetyCAST Hora (UTC)</label>
-            <input type="text" class="mono" value="${esc(sd.irHora || '')}" placeholder="12:40" oninput="atualizarCampoSafetyV46('${slot}','irHora',this.value)" />
+            <label>SafetyCAST — Reference ID</label>
+            <input type="text" class="mono" value="${esc(sd.irId || '')}" placeholder="ID Iridium" oninput="atualizarCampoSafetyV46('${slot}','irId',this.value)" />
           </div>
           <div class="smm-fs-tx-box">
-            <label>SafetyCAST Nº / ID</label>
-            <input type="text" class="mono" value="${esc(sd.irId || '')}" placeholder="IRIDIUM" oninput="atualizarCampoSafetyV46('${slot}','irId',this.value)" />
+            <label>SafetyCAST — Hora INS (Z)</label>
+            <input type="text" class="mono" value="${esc(sd.irHora || '')}" placeholder="19:25" oninput="atualizarCampoSafetyV46('${slot}','irHora',this.value)" />
           </div>
           <div class="smm-fs-tx-box">
-            <label>SafetyCAST KB</label>
-            <input type="text" class="mono" value="${esc(sd.irKb || '')}" placeholder="KB" oninput="atualizarCampoSafetyV46('${slot}','irKb',this.value)" />
+            <label>SafetyCAST — Tamanho (KB)</label>
+            <input type="text" class="mono" value="${esc(sd.irKb || '')}" placeholder="2,568" oninput="atualizarCampoSafetyV46('${slot}','irKb',this.value)" />
           </div>`}
         </div>`;
       return `<div class="smm-fs-card">
@@ -929,27 +1019,21 @@
       </div>`;
     }).join('');
 
-    const activeBpmes = (Array.isArray(st.bpmes) ? st.bpmes : []).filter(b => b && b.status === 'ACTIVE');
+    const activeBpmes = (Array.isArray(st.bpmes) ? st.bpmes : []).filter(b => b && b.cat !== 'AGUARDANDO');
     const bpmeHtml = activeBpmes.length ? `<div class="smm-fs-card">
-      <div class="smm-fs-card-title">🚨 BPME em Vigor &amp; Pós-Envios <span>${activeBpmes.length} ativa(s)</span></div>
+      <div class="smm-fs-card-title">🚨 BPME em Vigor <span>${activeBpmes.length} ativa(s)</span></div>
       ${activeBpmes.map(b => {
-        const sends = b.postSends || { email: {}, recim: {}, secom: {} };
-        const postKeys = [
-          { k: 'email', label: 'E-mail' },
-          { k: 'recim', label: 'RECIM' },
-          { k: 'secom', label: 'SECOM' }
-        ];
-        const postHtml = postKeys.map(pk => {
-          const done = !!(sends[pk.k] && sends[pk.k].done);
-          const rec = (sends[pk.k] && sends[pk.k].receipt) || '';
-          return `<div class="smm-fs-post-item">
-            <button type="button" class="smm-chk-btn ${done ? 'is-checked' : ''}" style="min-width:96px;padding:5px 8px;" onclick="registrarEnvioBpme('${esc(b.id)}','${pk.k}'); setTimeout(renderizarFullscreenChecklistV45, 40);">${done ? '✓ ' + pk.label : pk.label}</button>
-            <input type="text" value="${esc(rec)}" placeholder="Recibo / obs. ${pk.label}" onchange="registrarEnvioBpme('${esc(b.id)}','${pk.k}',this.value)" />
-          </div>`;
-        }).join('');
-        return `<div class="smm-fs-bpme-item">
-          <div style="font-size:12px;font-weight:800;color:#fca5a5;">BPME Nº ${esc(b.number || b.id)} — ${esc(b.name || b.requester || 'Sem descrição')}</div>
-          <div class="smm-fs-post-row">${postHtml}</div>
+        const chs = extrairCanaisBpmeV47(b);
+        const btnsHtml = chs.map(c => `
+          <button type="button" class="smm-chk-btn ${c.done ? 'is-checked' : ''}" style="min-width:96px;padding:7px 12px;" onclick="alternarEnvioBpmeChecklistV47('${esc(b.id)}','${esc(c.key)}')">
+            ${c.done ? '✓ ' + esc(c.label) : esc(c.label)}
+          </button>`).join('');
+        return `<div class="smm-bpme-clean-card">
+          <div class="smm-bpme-clean-head">
+            <strong>${esc((b.number ? `BPME Nº ${b.number}` + (b.sol || b.name ? ' — ' : '') : '') + (b.sol || b.name || (b.number ? '' : 'BPME')))}</strong>
+            ${b.cat ? `<span class="badge badge-warn">${esc(b.cat)}</span>` : ''}
+          </div>
+          <div class="smm-bpme-clean-btns">${btnsHtml}</div>
         </div>`;
       }).join('')}
     </div>` : '';
@@ -962,7 +1046,7 @@
     const optHtml = optionalGroups.filter(g => cards[g.key]).map(g => {
       const doneCnt = g.steps.filter(s => !!optDone[g.prefix + s.id]).length;
       return `<div class="smm-fs-card">
-        <div class="smm-fs-card-title">${esc(g.title)} <span>${doneCnt}/${g.steps.length}</span></div>
+        <div class="smm-fs-card-title"><span>${esc(g.title)}</span><div style="display:flex;align-items:center;gap:6px;"><span>${doneCnt}/${g.steps.length}</span><button type="button" class="btn btn-xs btn-danger" onclick="alternarCardMontavelV45('${g.key}')" title="Retirar módulo incluído desnecessariamente">✕ Retirar</button></div></div>
         ${g.steps.map((s, idx) => {
           const itemId = g.prefix + s.id;
           const isD = !!optDone[itemId];
@@ -980,7 +1064,7 @@
       const steps = Array.isArray(ev.steps) ? ev.steps : [];
       const evDone = steps.filter(s => s.done).length;
       return `<div class="smm-fs-card">
-        <div class="smm-fs-card-title">${esc(ev.title || ev.typeLabel)} <span>${evDone}/${steps.length}</span></div>
+        <div class="smm-fs-card-title"><span>${esc(ev.title || ev.typeLabel)}</span><div style="display:flex;align-items:center;gap:6px;"><span>${evDone}/${steps.length}</span><button type="button" class="btn btn-xs btn-danger" onclick="removerEventoChecklistV47('${esc(ev.id)}')" title="Retirar este aviso/evento">✕ Retirar</button></div></div>
         ${steps.map(s => `<div class="smm-fs-row ${s.done ? 'is-row-done' : ''}">
           <div class="smm-fs-info"><strong>${esc(s.label)}</strong></div>
           <button type="button" class="smm-chk-btn ${s.done ? 'is-checked' : ''}" onclick="alternarEtapaEvento('${esc(ev.id)}','${esc(s.id)}'); setTimeout(renderizarFullscreenChecklistV45, 30);">
@@ -1010,7 +1094,7 @@
           <div class="smm-fs-card-title">Parte Fixa — Rotina Horária do Serviço</div>
           <div class="smm-fs-list">${fixedRows}</div>
         </div>
-        <div class="smm-fs-list">${mmRows}${bpmeHtml || '<div class="smm-fs-card"><div style="font-size:12px;color:#94a3b8;">Nenhuma BPME em vigor no momento.</div></div>'}</div>
+        <div class="smm-fs-list">${shiftToggleHtml}${mmRows}${bpmeHtml || '<div class="smm-fs-card"><div style="font-size:12px;color:#94a3b8;">Nenhuma BPME em vigor no momento.</div></div>'}</div>
         <div class="smm-fs-list">${optHtml}${evHtml}${(!optHtml && !evHtml) ? '<div class="smm-fs-card"><div style="font-size:12px;color:#94a3b8;">Ative Avisos, Nota à Imprensa ou Alerta CNPA acima quando houver emissão no turno.</div></div>' : ''}</div>
       </div>`;
   }
@@ -1081,7 +1165,22 @@
           if (Array.isArray(ev.data.bpmes) && Array.isArray(st.bpmes)) {
             ev.data.bpmes.forEach(src => {
               const dst = st.bpmes.find(b => b.id === src.id);
-              if (dst && src.postSends) dst.postSends = { ...(dst.postSends || {}), ...src.postSends };
+              if (!dst) return;
+              if (Array.isArray(src.channels)) {
+                src.channels.forEach(ch => {
+                  if (ch.key === 'emailTimeZ' || ch.key === 'recimTimeZ') {
+                    if (ch.done && !String(dst[ch.key] || '').trim() && typeof global.registrarEnvioBpme === 'function') {
+                      global.registrarEnvioBpme(dst.id, ch.key);
+                    } else if (!ch.done && String(dst[ch.key] || '').trim() && typeof global.limparEnvioBpme === 'function') {
+                      global.limparEnvioBpme(dst.id, ch.key);
+                    }
+                  } else if (String(ch.key || '').startsWith('extra_')) {
+                    const tag = ch.key.slice(6);
+                    if (!dst.extraChannelDone) dst.extraChannelDone = {};
+                    dst.extraChannelDone[tag] = !!ch.done;
+                  }
+                });
+              }
             });
           }
           if (typeof global.renderizarTudo === 'function') global.renderizarTudo();
@@ -1196,9 +1295,10 @@
   function montarScriptChecklistStandaloneV46(jsonPayload) {
     return [
       'const INIT = ' + jsonPayload + ';',
-      "const KEY = 'smm_standalone_checklist_v46';",
+      "const KEY = 'smm_standalone_checklist_v47';",
       "const BC = typeof BroadcastChannel === 'function' ? new BroadcastChannel('smm_checklist_sync_v45') : null;",
       "let state = JSON.parse(localStorage.getItem(KEY) || 'null') || INIT;",
+      "if (!state.shift) state.shift = (new Date().getHours() >= 7 && new Date().getHours() < 19) ? 'diurno' : 'noturno';",
       'function saveAndSync(){',
       '  localStorage.setItem(KEY, JSON.stringify(state));',
       '  const schedMap = {};',
@@ -1208,11 +1308,12 @@
       "  if(BC) BC.postMessage({ ts: Date.now(), source: 'standalone-html', scheduled: schedMap, mmRounds: state.mmRounds, bpmes: state.bpmes, optDone, cards: state.cards });",
       '  render();',
       '}',
+      'function setShift(sh){ state.shift = sh === "noturno" ? "noturno" : "diurno"; saveAndSync(); }',
       'function toggleTask(id){ const t = (state.scheduled || []).find(x => x.id === id); if(t){ t.done = !t.done; saveAndSync(); } }',
       'function toggleMmStep(rIdx, sIdx){ const s = state.mmRounds?.[rIdx]?.steps?.[sIdx]; if(s){ s.done = !s.done; saveAndSync(); } }',
       'function setPortVal(rIdx, val){ if(state.mmRounds?.[rIdx]){ state.mmRounds[rIdx].portVal = val; saveAndSync(); } }',
       'function setSafetyVal(rIdx, field, val){ if(state.mmRounds?.[rIdx]){ if(!state.mmRounds[rIdx].safety) state.mmRounds[rIdx].safety = {}; state.mmRounds[rIdx].safety[field] = val; saveAndSync(); } }',
-      'function toggleBpmePost(bIdx, pk){ const b = state.bpmes?.[bIdx]; if(!b) return; if(!b.postSends) b.postSends = {}; if(!b.postSends[pk]) b.postSends[pk] = {}; b.postSends[pk].done = !b.postSends[pk].done; saveAndSync(); }',
+      'function toggleBpmeCh(bIdx, chIdx){ const ch = state.bpmes?.[bIdx]?.channels?.[chIdx]; if(ch){ ch.done = !ch.done; saveAndSync(); } }',
       'function toggleOptStep(groupKey, idx){ const it = state.optDefs?.[groupKey]?.[idx]; if(it){ it.done = !it.done; saveAndSync(); } }',
       'function toggleCard(k){ state.cards[k] = !state.cards[k]; saveAndSync(); }',
       'function esc(v){ return String(v||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }',
@@ -1221,22 +1322,21 @@
       '  document.getElementById("tNota").classList.toggle("on", !!state.cards.notaImprensa);',
       '  document.getElementById("tCnpa").classList.toggle("on", !!state.cards.alertaCnpa);',
       '  document.getElementById("colFixa").innerHTML = (state.scheduled || []).map(t => \'<div class="row \'+(t.done?"is-row-done":"")+\'"><span class="tm">\'+esc(t.time)+\'</span><div class="ttl"><strong>\'+esc(t.title)+\'</strong></div><button class="btn-push \'+(t.done?"is-checked":"")+\'" onclick="toggleTask(\\\'\'+esc(t.id)+\'\\\')">\'+(t.done?"✓ FEITO":"MARCAR")+\'</button></div>\').join("");',
-      '  const mmHtml = (state.mmRounds || []).map((r, ri) => {',
+      '  const shBar = \'<div class="shift-bar"><button class="shift-btn \'+(state.shift==="diurno"?"on":"")+\'" onclick="setShift(\\\'diurno\\\')">☀️ Diurno (Met. 12h)</button><button class="shift-btn \'+(state.shift==="noturno"?"on":"")+\'" onclick="setShift(\\\'noturno\\\')">🌙 Noturno (Met. 00h)</button></div>\';',
+      '  const mmFiltered = (state.mmRounds || []).map((r, ri) => ({ r, ri })).filter(item => { const nm = String(item.r.name || item.r.id || "").toLowerCase(); return state.shift === "diurno" ? (nm.includes("12z") || nm.includes("18") || !nm.includes("00z")) : (nm.includes("00z") || (!nm.includes("12z") && !nm.includes("18"))); });',
+      '  const mmHtml = mmFiltered.map(({ r, ri }) => {',
       '    const sd = r.safety || {};',
-      '    const tx = \'<div class="tx-grid"><div class="tx-box" style="grid-column:span 2;"><label>PORT (Nº / Hora)</label><input value="\'+esc(r.portVal)+\'" onchange="setPortVal(\'+ri+\',this.value)"></div>\' + (r.isPort18 ? \'<div style="grid-column:1/-1;font-size:11px;color:#fbbf24;">PORT 18: sem SafetyNET/SafetyCAST</div>\' : \'<div class="tx-box"><label>SafetyNET Hora</label><input value="\'+esc(sd.snHora)+\'" onchange="setSafetyVal(\'+ri+\',\\\'snHora\\\',this.value)"></div><div class="tx-box"><label>SafetyNET Nº/ID</label><input value="\'+esc(sd.snId)+\'" onchange="setSafetyVal(\'+ri+\',\\\'snId\\\',this.value)"></div><div class="tx-box"><label>SafetyNET EGC</label><input value="\'+esc(sd.snEgc)+\'" onchange="setSafetyVal(\'+ri+\',\\\'snEgc\\\',this.value)"></div><div class="tx-box"><label>SafetyCAST Hora</label><input value="\'+esc(sd.irHora)+\'" onchange="setSafetyVal(\'+ri+\',\\\'irHora\\\',this.value)"></div><div class="tx-box"><label>SafetyCAST Nº/ID</label><input value="\'+esc(sd.irId)+\'" onchange="setSafetyVal(\'+ri+\',\\\'irId\\\',this.value)"></div><div class="tx-box"><label>SafetyCAST KB</label><input value="\'+esc(sd.irKb)+\'" onchange="setSafetyVal(\'+ri+\',\\\'irKb\\\',this.value)"></div>\') + \'</div>\';',
+      '    const tx = \'<div class="tx-grid"><div class="tx-box" style="grid-column:span 2;"><label>PORT (Nº / Hora)</label><input value="\'+esc(r.portVal)+\'" onchange="setPortVal(\'+ri+\',this.value)"></div>\' + (r.isPort18 ? \'<div style="grid-column:1/-1;font-size:12px;color:#fbbf24;">PORT 18: sem SafetyNET/SafetyCAST</div>\' : \'<div class="tx-box"><label>SafetyNET — Reference Number</label><input value="\'+esc(sd.snId)+\'" placeholder="Ex: 1320241" onchange="setSafetyVal(\'+ri+\',\\\'snId\\\',this.value)"></div><div class="tx-box"><label>SafetyNET — EGC ID</label><input value="\'+esc(sd.snEgc)+\'" placeholder="EGC ID" onchange="setSafetyVal(\'+ri+\',\\\'snEgc\\\',this.value)"></div><div class="tx-box"><label>SafetyNET — Hora INS (Z)</label><input value="\'+esc(sd.snHora)+\'" placeholder="19:25" onchange="setSafetyVal(\'+ri+\',\\\'snHora\\\',this.value)"></div><div class="tx-box"><label>SafetyCAST — Reference ID</label><input value="\'+esc(sd.irId)+\'" placeholder="ID Iridium" onchange="setSafetyVal(\'+ri+\',\\\'irId\\\',this.value)"></div><div class="tx-box"><label>SafetyCAST — Hora INS (Z)</label><input value="\'+esc(sd.irHora)+\'" placeholder="19:25" onchange="setSafetyVal(\'+ri+\',\\\'irHora\\\',this.value)"></div><div class="tx-box"><label>SafetyCAST — Tamanho (KB)</label><input value="\'+esc(sd.irKb)+\'" placeholder="2,568" onchange="setSafetyVal(\'+ri+\',\\\'irKb\\\',this.value)"></div>\') + \'</div>\';',
       '    const rows = (r.steps || []).map((s, si) => \'<div class="row \'+(s.done?"is-row-done":"")+\'"><div class="ttl">\'+esc(s.label)+\'</div><button class="btn-push \'+(s.done?"is-checked":"")+\'" onclick="toggleMmStep(\'+ri+\',\'+si+\')">\'+(s.done?"✓ FEITO":"MARCAR")+\'</button></div>\').join("");',
       '    return \'<div class="card"><div class="card-h"><span>\'+esc(r.name)+\'</span><span>\'+(r.steps||[]).filter(s=>s.done).length+\'/\'+(r.steps||[]).length+\'</span></div>\'+tx+rows+\'</div>\';',
       '  }).join("");',
       '  const bpmeHtml = (state.bpmes || []).map((b, bi) => {',
-      '    const btns = ["email","recim","secom"].map(pk => {',
-      '      const done = !!(b.postSends && b.postSends[pk] && b.postSends[pk].done);',
-      '      return \'<button class="btn-push \'+(done?"is-checked":"")+\'" onclick="toggleBpmePost(\'+bi+\',\\\'\'+pk+\'\\\')">\'+(done?"✓ ":"")+pk.toUpperCase()+\'</button>\';',
-      '    }).join("");',
-      '    return \'<div class="card"><div class="card-h"><span>BPME Nº \'+esc(b.number)+\'</span><span>\'+esc(b.name)+\'</span></div><div class="bpme-row">\'+btns+\'</div></div>\';',
+      '    const btns = (b.channels || []).map((ch, ci) => \'<button class="btn-push \'+(ch.done?"is-checked":"")+\'" onclick="toggleBpmeCh(\'+bi+\',\'+ci+\')">\'+(ch.done?"✓ ":"")+esc(ch.label)+\'</button>\').join("");',
+      '    return \'<div class="card"><div class="card-h"><span>\'+esc(b.name)+\'</span>\'+(b.cat?\'<span style="font-size:11px;color:#fbbf24;">\'+esc(b.cat)+\'</span>\':"")+\'</div><div class="bpme-row">\'+btns+\'</div></div>\';',
       '  }).join("");',
-      '  document.getElementById("colMm").innerHTML = mmHtml + bpmeHtml;',
+      '  document.getElementById("colMm").innerHTML = shBar + mmHtml + bpmeHtml;',
       '  const optMap = [{k:"avisos",t:"⚠️ Avisos de Mau Tempo"},{k:"notaImprensa",t:"📰 Nota à Imprensa"},{k:"alertaCnpa",t:"🚨 Alerta CNPA"}];',
-      '  document.getElementById("colOpt").innerHTML = optMap.filter(g => state.cards[g.k]).map(g => { const arr = state.optDefs?.[g.k] || []; return \'<div class="card"><div class="card-h"><span>\'+g.t+\'</span><span>\'+arr.filter(x=>x.done).length+\'/\'+arr.length+\'</span></div>\'+arr.map((it, idx) => \'<div class="row \'+(it.done?"is-row-done":"")+\'"><div class="ttl">\'+(idx+1)+\'. \'+esc(it.label)+\'</div><button class="btn-push \'+(it.done?"is-checked":"")+\'" onclick="toggleOptStep(\\\'\'+g.k+\'\\\',\'+idx+\')">\'+(it.done?"✓ FEITO":"MARCAR")+\'</button></div>\').join("")+\'</div>\'; }).join("") || "<div style=\'font-size:12px;color:#94a3b8;padding:12px;\'>Ative Avisos, Nota à Imprensa ou Alerta CNPA acima quando houver emissão.</div>";',
+      '  document.getElementById("colOpt").innerHTML = optMap.filter(g => state.cards[g.k]).map(g => { const arr = state.optDefs?.[g.k] || []; return \'<div class="card"><div class="card-h"><span>\'+g.t+\'</span><div style="display:flex;gap:8px;align-items:center;"><span>\'+arr.filter(x=>x.done).length+\'/\'+arr.length+\'</span><button class="btn-retirar" onclick="toggleCard(\\\'\'+g.k+\'\\\')">✕ Retirar</button></div></div>\'+arr.map((it, idx) => \'<div class="row \'+(it.done?"is-row-done":"")+\'"><div class="ttl">\'+(idx+1)+\'. \'+esc(it.label)+\'</div><button class="btn-push \'+(it.done?"is-checked":"")+\'" onclick="toggleOptStep(\\\'\'+g.k+\'\\\',\'+idx+\')">\'+(it.done?"✓ FEITO":"MARCAR")+\'</button></div>\').join("")+\'</div>\'; }).join("") || "<div style=\'font-size:13px;color:#94a3b8;padding:12px;\'>Ative Avisos, Nota à Imprensa ou Alerta CNPA acima quando houver emissão.</div>";',
       '}',
       'render();'
     ].join('\n');
@@ -1276,11 +1376,11 @@
         }))
       };
     });
-    const bpmes = (Array.isArray(st?.bpmes) ? st.bpmes : []).filter(b => b && b.status === 'ACTIVE').map(b => ({
+    const bpmes = (Array.isArray(st?.bpmes) ? st.bpmes : []).filter(b => b && b.cat !== 'AGUARDANDO').map(b => ({
       id: b.id,
-      number: b.number || b.id,
-      name: b.name || b.requester || 'BPME Ativa',
-      postSends: b.postSends || { email: {}, recim: {}, secom: {} }
+      name: (b.number ? `BPME Nº ${b.number}` + (b.sol || b.name ? ' — ' : '') : '') + (b.sol || b.name || (b.number ? '' : 'BPME Ativa')),
+      cat: b.cat || '',
+      channels: extrairCanaisBpmeV47(b)
     }));
     const cards = garantirCardsMontaveisEstadoV45();
     const optDone = st?.checklistOptionalDone || {};
@@ -1290,7 +1390,7 @@
       alertaCnpa: getSmmEventStepsV46('alerta_cnpa').map(s => ({ id: 'cnpa_' + s.id, label: s.label, done: !!optDone['cnpa_' + s.id] }))
     };
     const portalOrigin = typeof window !== 'undefined' ? window.location.href.split('?')[0] : '';
-    const jsonPayload = JSON.stringify({ scheduled, mmRounds, bpmes, cards, optDefs }).replace(/<\/script>/gi, '<\\/script>');
+    const jsonPayload = JSON.stringify({ shift: fsTurnoAtivoV47, scheduled, mmRounds, bpmes, cards, optDefs }).replace(/<\/script>/gi, '<\\/script>');
     const jsCode = montarScriptChecklistStandaloneV46(jsonPayload);
     const html = [
       '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />',
@@ -1298,23 +1398,27 @@
       '*{box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;}',
       'body{margin:0;background:#07111f;color:#e2e8f0;padding:14px;min-height:100vh;display:flex;flex-direction:column;gap:12px;}',
       '.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px;background:#0f1f36;border:1px solid #1e3a5f;border-radius:12px;}',
-      '.top h1{margin:0;font-size:17px;color:#7dd3fc;}',
+      '.top h1{margin:0;font-size:18px;color:#7dd3fc;}',
       '.cols{display:grid;grid-template-columns:repeat(3,minmax(300px,1fr));gap:12px;flex:1;align-items:start;}',
       '@media(max-width:1100px){.cols{grid-template-columns:1fr;}}',
-      '.col{background:#0b1829;border:1px solid #1e3a5f;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;}',
-      '.col h2{margin:0 0 4px;font-size:13px;text-transform:uppercase;color:#38bdf8;letter-spacing:.04em;}',
-      '.card{background:#0f2036;border:1px solid #24456b;border-radius:10px;padding:9px;display:flex;flex-direction:column;gap:6px;}',
-      '.card-h{font-size:13px;font-weight:800;color:#bae6fd;display:flex;justify-content:space-between;align-items:center;}',
-      '.row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:9px;background:#0c1b2e;border:1.5px solid #1e3a5f;transition:background .15s,border-color .15s;}',
-      '.row.is-row-done{background:rgba(16,185,129,0.22);border-color:#10b981;} .row.is-row-done .ttl{color:#a7f3d0;text-decoration:line-through;}',
-      '.tm{font-family:monospace;font-weight:800;font-size:13px;color:#38bdf8;min-width:44px;} .ttl{font-size:12.5px;flex:1;line-height:1.25;}',
-      '.btn-push{min-width:108px;padding:8px 12px;border-radius:8px;border:1.5px solid #38bdf8;background:#102a49;color:#e0f2fe;font-weight:800;font-size:12px;cursor:pointer;flex-shrink:0;}',
+      '.col{background:#0b1829;border:1px solid #1e3a5f;border-radius:12px;padding:11px;display:flex;flex-direction:column;gap:8px;}',
+      '.col h2{margin:0 0 4px;font-size:14px;text-transform:uppercase;color:#38bdf8;letter-spacing:.04em;}',
+      '.card{background:#0f2036;border:1px solid #24456b;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:7px;}',
+      '.card-h{font-size:14px;font-weight:800;color:#bae6fd;display:flex;justify-content:space-between;align-items:center;gap:8px;}',
+      '.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:10px;background:#0c1b2e;border:1.5px solid #1e3a5f;transition:background .15s,border-color .15s;}',
+      '.row.is-row-done{background:rgba(16,185,129,0.22);border-color:#10b981;} .row.is-row-done .ttl{color:#a7f3d0;font-weight:700;text-decoration:none;}',
+      '.tm{font-family:monospace;font-weight:800;font-size:14px;color:#38bdf8;min-width:48px;} .ttl{font-size:14.5px;flex:1;line-height:1.3;}',
+      '.btn-push{min-width:108px;padding:8px 13px;border-radius:8px;border:1.5px solid #38bdf8;background:#102a49;color:#e0f2fe;font-weight:800;font-size:12.5px;cursor:pointer;flex-shrink:0;}',
       '.btn-push.is-checked{background:#059669;border-color:#34d399;color:#fff;}',
-      '.pill{padding:7px 12px;border-radius:999px;border:1px solid #38bdf8;background:#0b223a;color:#bae6fd;font-weight:700;cursor:pointer;font-size:12px;} .pill.on{background:#0284c7;color:#fff;}',
+      '.btn-retirar{padding:4px 9px;border-radius:7px;border:1px solid rgba(248,113,113,0.55);background:rgba(127,29,29,0.45);color:#fecaca;font-size:11.5px;font-weight:800;cursor:pointer;}',
+      '.shift-bar{display:grid;grid-template-columns:1fr 1fr;gap:8px;}',
+      '.shift-btn{padding:9px 10px;border-radius:9px;border:1.5px solid #24456b;background:#0c1b2e;color:#cbd5e1;font-weight:800;font-size:13px;cursor:pointer;}',
+      '.shift-btn.on{background:#0284c7;border-color:#38bdf8;color:#fff;}',
+      '.pill{padding:7px 12px;border-radius:999px;border:1px solid #38bdf8;background:#0b223a;color:#bae6fd;font-weight:700;cursor:pointer;font-size:12.5px;} .pill.on{background:#0284c7;color:#fff;}',
       '.tx-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:4px;}',
-      '.tx-box{display:flex;flex-direction:column;gap:2px;} .tx-box label{font-size:10px;color:#94a3b8;font-weight:700;text-transform:uppercase;}',
-      '.tx-box input{background:#07111f;border:1px solid #334155;border-radius:6px;color:#f8fafc;padding:5px 7px;font-size:12px;font-family:monospace;}',
-      '.bpme-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;}',
+      '.tx-box{display:flex;flex-direction:column;gap:2px;} .tx-box label{font-size:10.5px;color:#94a3b8;font-weight:700;text-transform:uppercase;}',
+      '.tx-box input{background:#07111f;border:1px solid #334155;border-radius:6px;color:#f8fafc;padding:6px 8px;font-size:13px;font-family:monospace;}',
+      '.bpme-row{display:flex;flex-wrap:wrap;gap:7px;margin-top:4px;}',
       '</style></head><body>',
       '<div class="top"><div><h1>Checklist Completo &amp; Montável SMM (Sincronizado ao Vivo)</h1>',
       '<small id="statusTxt">Parte Fixa + Meteoromarinha + PORT/Safety + BPMEs + Avisos + Nota à Imprensa + Alerta CNPA</small></div>',
@@ -1412,6 +1516,10 @@
   }
 
   global.alternarFiltroAtendimentoBtnV46 = alternarFiltroAtendimentoBtnV46;
+  global.selecionarTurnoChecklistV47 = selecionarTurnoChecklistV47;
+  global.extrairCanaisBpmeV47 = extrairCanaisBpmeV47;
+  global.alternarEnvioBpmeChecklistV47 = alternarEnvioBpmeChecklistV47;
+  global.removerEventoChecklistV47 = removerEventoChecklistV47;
   global.renderizarFullscreenChecklistV45 = renderizarFullscreenChecklistV45;
   global.baixarChecklistHtmlSeparadoV45 = baixarChecklistHtmlSeparadoV45;
   global.abrirModalPersonalizarChecklistV46 = abrirModalPersonalizarChecklistV46;

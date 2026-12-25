@@ -1846,8 +1846,8 @@
       font-size: 0.81rem;
       min-width: 0;
     }
-    .task-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .task-row.state-done .task-name { text-decoration: line-through; color: var(--text-muted); }
+    .task-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.90rem; }
+    .task-row.state-done .task-name { text-decoration: none; font-weight: 700; color: #a7f3d0; font-size: 0.94rem; }
     .task-note-mini { font-size: 0.72rem; color: var(--accent); font-style: italic; }
     .task-acts { display: flex; align-items: center; gap: 3px; flex-shrink: 0; }
 
@@ -2068,10 +2068,10 @@
     }
     .mm-chk:hover { background: var(--bg-card-hover); }
     .mm-chk.checked { border-color: var(--success-border); background: var(--success-soft); }
-    .mm-chk.checked .mm-lbl { text-decoration: line-through; color: var(--text-muted); }
+    .mm-chk.checked .mm-lbl { text-decoration: none; font-weight: 700; color: #a7f3d0; font-size: 0.92rem; }
     .mm-chk.is-sub { border-style: dashed; }
     .mm-chk input { width: 15px; height: 15px; accent-color: var(--success); margin: 0; flex-shrink: 0; cursor: pointer; }
-    .mm-lbl { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .mm-lbl { flex: 1; font-weight: 600; font-size: 0.88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .mm-time { font-family: var(--font-mono); font-size: 0.71rem; color: var(--success); font-weight: 700; }
     .mm-tag { font-size: 0.64rem; padding: 1px 4px; border-radius: 4px; font-weight: 800; flex-shrink: 0; }
     .mm-tag.man { background: var(--warn-soft); color: var(--warn); }
@@ -3307,8 +3307,8 @@
     .bizu-card ul { margin: 0; padding-left: 17px; }
     .bizu-card li { margin-bottom: 4px; }
 
-    .toast-wrap { position: fixed; bottom: 14px; right: 14px; z-index: 10100; display: flex; flex-direction: column; gap: 7px; }
-    .toast { background: var(--bg-elev); border: 1px solid var(--accent-border); color: var(--text); padding: 9px 13px; border-radius: 9px; box-shadow: var(--shadow); font-size: 0.84rem; font-weight: 700; }
+    .toast-wrap { position: fixed; top: 66px; right: 14px; bottom: auto; z-index: 10100; display: flex; flex-direction: column; gap: 7px; pointer-events: none; }
+    .toast { background: var(--bg-elev); border: 1px solid var(--accent-border); color: var(--text); padding: 9px 13px; border-radius: 9px; box-shadow: var(--shadow); font-size: 0.84rem; font-weight: 700; pointer-events: auto; }
 
     .empty-state { text-align: center; padding: 10px; color: var(--text-dim); font-size: 0.81rem; border: 1px dashed var(--border); border-radius: 7px; }
 
@@ -5505,7 +5505,7 @@ button, .nav-tab, .pill-btn, .sec-inner-tab, .btn {
   }
   .smm-mobile-bottom-nav {
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     position: fixed;
     left: 0;
     right: 0;
@@ -5530,8 +5530,8 @@ button, .nav-tab, .pill-btn, .sec-inner-tab, .btn {
     cursor: pointer;
     min-height: 44px;
   }
-  .smm-mnav-btn .m-ico { font-size: 1.05rem; line-height: 1.1; }
-  .smm-mnav-btn .m-lbl { font-size: 0.62rem; font-weight: 700; line-height: 1.1; }
+  .smm-mnav-btn .m-ico { font-size: 1.32rem; line-height: 1.1; }
+  .smm-mnav-btn .m-lbl { font-size: 0.68rem; font-weight: 700; line-height: 1.1; }
   .smm-mnav-btn.active {
     color: #38bdf8;
     background: rgba(56, 189, 248, 0.14);
@@ -6324,6 +6324,14 @@ tr.is-row-done {
   display: flex;
   flex-direction: column;
 }
+.smm-fs-info strong {
+  font-size: 1.02rem;
+}
+.smm-fs-row.is-row-done .smm-fs-info strong {
+  text-decoration: none;
+  font-size: 1.08rem;
+  color: #a7f3d0;
+}
 .smm-fs-info small {
   color: #94a3b8;
   font-size: 0.70rem;
@@ -6633,4 +6641,89 @@ tr.is-row-done {
   padding: 6px 8px;
   font-size: 0.80rem;
   font-weight: 700;
+}
+
+/* ============================================================================
+   ESTILOS v47.0: CLEAN UX, DRAG & DROP, SHIFT SWITCH, BPME CLEAN & MODAIS
+   ============================================================================ */
+.smm-drop-hover {
+  outline: 2px dashed #34d399 !important;
+  outline-offset: 2px;
+  background: rgba(16, 185, 129, 0.16) !important;
+  box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.18) !important;
+  transition: all 0.15s ease;
+}
+
+.smm-shift-switch-bar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.smm-shift-btn {
+  flex: 1;
+  min-width: 190px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(15, 23, 42, 0.72);
+  color: #cbd5e1;
+  font-size: 0.90rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.smm-shift-btn.is-active {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.28), rgba(16, 185, 129, 0.25));
+  border-color: #38bdf8;
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(14, 165, 233, 0.22);
+}
+
+.smm-bpme-clean-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  background: rgba(15, 23, 42, 0.55);
+  margin-bottom: 8px;
+}
+
+.smm-postchk-drop-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+
+.smm-postchk-drop-card {
+  border: 2px dashed rgba(56, 189, 248, 0.38);
+  border-radius: 10px;
+  padding: 12px;
+  background: var(--bg-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.smm-sec-cfg-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.smm-sec-cfg-card {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  background: var(--bg-subtle);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
 }

@@ -49,7 +49,7 @@ function garantirSubMouraSeedCarregadoSMM() {
   const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
   _smmSubMouraSeedPromise = new Promise(resolve => {
     const s = document.createElement('script');
-    s.src = 'assets/js/10-submoura-seed-2026.js?v=46.0';
+    s.src = 'assets/js/10-submoura-seed-2026.js?v=47.0';
     s.async = true;
     s.onload = () => {
       smmPerfStats.subMouraSeedLoaded = typeof SMM_SUBMOURA_TX_SEED === 'object';
@@ -119,7 +119,7 @@ async function limparCacheTemporarioPerfSMM() {
   try {
     if (typeof caches !== 'undefined' && caches.keys) {
       const ks = await caches.keys();
-      await Promise.all(ks.filter(k => k !== 'smm-ch122-shell-v46.0').map(k => caches.delete(k)));
+      await Promise.all(ks.filter(k => k !== 'smm-ch122-shell-v47.0').map(k => caches.delete(k)));
     }
   } catch (e) {}
   renderizarPainelPerfConfigSMM();
@@ -578,14 +578,16 @@ function gerarBlobOdtBandeirasNativoSMM(flagsState) {
 // -----------------------------------------------------------------------------
 // GERADOR .ODT NATIVO: CONTROLE DE TRANSMISSÕES (FIEL A 20dez2026.odt — SEM OF)
 // -----------------------------------------------------------------------------
-function gerarBlobOdtTransmissoesNativoSMM(emBranco = false) {
+function gerarBlobOdtTransmissoesNativoSMM(emBranco = false, dateOverrideIso = '') {
   if (typeof gerarBlobZip !== 'function') throw new Error('gerarBlobZip indisponível');
   const enc = new TextEncoder();
   const now = new Date();
   const lista = (typeof state !== 'undefined' && Array.isArray(state?.bpmes))
     ? state.bpmes.filter(b => b && b.inControl) : [];
   const m = (typeof state !== 'undefined' && state?.txMeta) ? state.txMeta : {};
-  const txDateIso = (typeof state !== 'undefined' && state?.txDate) ? state.txDate : '';
+  const txDateIso = (dateOverrideIso && /^\d{4}-\d{2}-\d{2}$/.test(dateOverrideIso))
+    ? dateOverrideIso
+    : ((typeof state !== 'undefined' && state?.txDate) ? state.txDate : '');
   const dtBr = typeof formatDateBR === 'function' ? formatDateBR(txDateIso) : txDateIso;
   const usaEmail = typeof canalUsaEmailOuSite === 'function' ? canalUsaEmailOuSite : c => /e-mail|site/i.test(String(c || ''));
   const usaRecim = typeof canalUsaRecim === 'function' ? canalUsaRecim : c => /recim/i.test(String(c || ''));

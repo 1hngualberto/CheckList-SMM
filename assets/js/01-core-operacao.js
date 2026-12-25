@@ -1015,6 +1015,7 @@
       salvarEstado();
       renderizarFainasProgramadas();
       atualizarContadoresTopo();
+      if (typeof verificarTimerDocsPosChecklistV47 === 'function') verificarTimerDocsPosChecklistV47();
       if (typeof registrarMetricaCliqueChecklistSMM === 'function' && t0) {
         registrarMetricaCliqueChecklistSMM(performance.now() - t0);
       }
@@ -3067,6 +3068,7 @@
       salvarEstado();
       renderizarFainasEventuais();
       atualizarContadoresTopo();
+      if (typeof verificarTimerDocsPosChecklistV47 === 'function') verificarTimerDocsPosChecklistV47();
       if (typeof registrarMetricaCliqueChecklistSMM === 'function' && t0) {
         registrarMetricaCliqueChecklistSMM(performance.now() - t0);
       }
@@ -3681,6 +3683,7 @@
       atualizarContadoresTopo();
       if (document.getElementById('viewTransmissoes')?.classList.contains('active')) renderizarTransmissoes();
       if (document.getElementById('viewPassagem')?.classList.contains('active')) renderizarPassagem();
+      if (typeof verificarTimerDocsPosChecklistV47 === 'function') verificarTimerDocsPosChecklistV47();
       if (typeof registrarMetricaCliqueChecklistSMM === 'function' && t0) {
         registrarMetricaCliqueChecklistSMM(performance.now() - t0);
       }
@@ -4447,18 +4450,19 @@
           </tr>
         </table></div>`;
     }
-    function baixarDocTransmissoes(emBranco) {
+    function baixarDocTransmissoes(emBranco, dateOverrideIso = '') {
       try {
+        const dataAlvo = String(dateOverrideIso || state.txDate || '').trim() || state.txDate;
         if (typeof gerarBlobOdtTransmissoesNativoSMM === 'function') {
-          const blob = gerarBlobOdtTransmissoesNativoSMM(Boolean(emBranco));
-          const nome = `controle-transmissoes-${state.txDate}${emBranco ? '-radio' : '-cmt'}.odt`;
+          const blob = gerarBlobOdtTransmissoesNativoSMM(Boolean(emBranco), dataAlvo);
+          const nome = `controle-transmissoes-${dataAlvo}${emBranco ? '-radio' : '-preenchido'}.odt`;
           if (baixarBlobGenerico(nome, blob)) {
             mostrarToast(`📝 Controle de Transmissões (${nome}) baixado em .ODT!`);
           }
           return;
         }
         const doc = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="UTF-8"></head><body>${gerarHtmlDocTransmissoes(emBranco)}</body></html>`;
-        baixarArquivo(`controle-transmissoes-${state.txDate}${emBranco ? '-radio' : '-cmt'}.doc`, doc, 'application/msword');
+        baixarArquivo(`controle-transmissoes-${dataAlvo}${emBranco ? '-radio' : '-preenchido'}.doc`, doc, 'application/msword');
       } catch (err) {
         mostrarToast('❌ Erro ao gerar Controle de Transmissões (.ODT): ' + (err?.message || err));
       }
