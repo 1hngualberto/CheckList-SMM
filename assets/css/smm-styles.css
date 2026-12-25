@@ -5952,3 +5952,81 @@ button, .nav-tab, .pill-btn, .sec-inner-tab, .btn {
     border: 1px solid #000000 !important;
   }
 }
+
+/* ============================================================================
+   v43.2 — PRÉ-VOO DOS 3 ARQUIVOS OBRIGATÓRIOS, PÍLULAS DE MESES & RECIBO DA RODADA
+   ============================================================================ */
+.smm-month-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+  padding: 6px 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.smm-month-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text);
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.smm-month-pill.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.smm-preflight-wrap {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 9px 10px;
+}
+.smm-preflight-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 920px) {
+  .smm-preflight-grid { grid-template-columns: 1fr; }
+}
+.smm-preflight-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--border-strong);
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.smm-preflight-card.is-ok {
+  border-left-color: #10b981;
+  background: rgba(16, 185, 129, 0.08);
+}
+.smm-preflight-card.is-warn {
+  border-left-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.08);
+}
+.smm-preflight-card.is-missing {
+  border-left-color: #ef4444;
+  background: rgba(239, 68, 68, 0.09);
+}
+.smm-receipt-wrap {
+  margin-top: 2px;
+}
+.smm-receipt-box {
+  background: rgba(16, 185, 129, 0.08);
+  border: 1px solid rgba(16, 185, 129, 0.38);
+  border-radius: 8px;
+  padding: 8px 11px;
+}

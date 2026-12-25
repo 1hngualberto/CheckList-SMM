@@ -247,19 +247,19 @@ async function uploadArquivoStorageOuLegadoSMM(folder, docKey, abOrBytes, fileNa
   // 1) Tenta gravar diretamente no Supabase Storage privado (evita Base64 no Postgres)
   if (smmAuthSession?.access_token && smmStorageBucketReady !== false) {
     try {
-      const rUp = await fetch(
-        `${cloudSyncCfg.url.replace(/\/+$/, '')}/storage/v1/object/${SMM_STORAGE_BUCKET}/${encodeStorageObjectPath(storagePath)}`,
-        {
+      const storageUrl = `${cloudSyncCfg.url.replace(/\/+$/, '')}/storage/v1/object/${SMM_STORAGE_BUCKET}/${encodeStorageObjectPath(storagePath)}`;
+      const storageHdrs = { 'Content-Type': mime, 'x-upsert': 'true' };
+      const rUp = typeof fetchSupabaseComAuthRetrySMM === 'function'
+        ? await fetchSupabaseComAuthRetrySMM(storageUrl, { method: 'POST', body: bytes }, storageHdrs)
+        : await fetch(storageUrl, {
           method: 'POST',
           headers: {
             'apikey': cloudSyncCfg.anonKey,
             'Authorization': `Bearer ${smmAuthSession.access_token}`,
-            'Content-Type': mime,
-            'x-upsert': 'true'
+            ...storageHdrs
           },
           body: bytes
-        }
-      );
+        });
       if (rUp.ok) {
         smmStorageBucketReady = true;
         return { ok: true, storagePath, storageMode: 'storage' };
@@ -274,22 +274,20 @@ async function uploadArquivoStorageOuLegadoSMM(folder, docKey, abOrBytes, fileNa
   // 2) Fallback transparente para smm_shared_docs (garante zero quebra antes do SQL ser executado)
   try {
     const b64 = arrayBufferParaBase64(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
-    const rDoc = await fetch(`${cloudSyncCfg.url}/rest/v1/smm_shared_docs?on_conflict=doc_key`, {
-      method: 'POST',
-      headers: montarHeadersSupabase(cloudSyncCfg.anonKey, {
-        'Content-Type': 'application/json',
-        'Prefer': 'resolution=merge-duplicates,return=minimal'
-      }),
-      body: JSON.stringify({
-        doc_key: docKey,
-        room_id: roomId || SECTION_ROOM_ID,
-        file_name: fileName || docKey,
-        mime_type: mime,
-        data_base64: b64,
-        uploaded_by: uploadedBy || smmAuthSession?.email || 'SMM',
-        uploaded_at: new Date().toISOString()
-      })
+    const docUrl = `${cloudSyncCfg.url}/rest/v1/smm_shared_docs?on_conflict=doc_key`;
+    const docHdrs = { 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates,return=minimal' };
+    const docBody = JSON.stringify({
+      doc_key: docKey,
+      room_id: roomId || SECTION_ROOM_ID,
+      file_name: fileName || docKey,
+      mime_type: mime,
+      data_base64: b64,
+      uploaded_by: uploadedBy || smmAuthSession?.email || 'SMM',
+      uploaded_at: new Date().toISOString()
     });
+    const rDoc = typeof fetchSupabaseComAuthRetrySMM === 'function'
+      ? await fetchSupabaseComAuthRetrySMM(docUrl, { method: 'POST', body: docBody }, docHdrs)
+      : await fetch(docUrl, { method: 'POST', headers: montarHeadersSupabase(cloudSyncCfg.anonKey, docHdrs), body: docBody });
     return {
       ok: rDoc.ok,
       storagePath: '',
@@ -308,15 +306,15 @@ async function baixarArquivoStorageOuLegadoSMM(docKey, storagePath = '') {
   // 1) Se tiver storagePath, baixa binário nativo do bucket privado smm-arquivos
   if (storagePath && smmAuthSession?.access_token) {
     try {
-      const r = await fetch(
-        `${cloudSyncCfg.url.replace(/\/+$/, '')}/storage/v1/object/authenticated/${SMM_STORAGE_BUCKET}/${encodeStorageObjectPath(storagePath)}`,
-        {
+      const dlUrl = `${cloudSyncCfg.url.replace(/\/+$/, '')}/storage/v1/object/authenticated/${SMM_STORAGE_BUCKET}/${encodeStorageObjectPath(storagePath)}`;
+      const r = typeof fetchSupabaseComAuthRetrySMM === 'function'
+        ? await fetchSupabaseComAuthRetrySMM(dlUrl, {}, {})
+        : await fetch(dlUrl, {
           headers: {
             'apikey': cloudSyncCfg.anonKey,
             'Authorization': `Bearer ${smmAuthSession.access_token}`
           }
-        }
-      );
+        });
       if (r.ok) {
         const ab = await r.arrayBuffer();
         return {
@@ -332,10 +330,10 @@ async function baixarArquivoStorageOuLegadoSMM(docKey, storagePath = '') {
   // 2) Fallback retrocompatível para smm_shared_docs
   if (docKey) {
     try {
-      const r = await fetch(
-        `${cloudSyncCfg.url}/rest/v1/smm_shared_docs?doc_key=eq.${encodeURIComponent(docKey)}&select=file_name,mime_type,data_base64`,
-        { headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Accept': 'application/json' }) }
-      );
+      const legUrl = `${cloudSyncCfg.url}/rest/v1/smm_shared_docs?doc_key=eq.${encodeURIComponent(docKey)}&select=file_name,mime_type,data_base64`;
+      const r = typeof fetchSupabaseComAuthRetrySMM === 'function'
+        ? await fetchSupabaseComAuthRetrySMM(legUrl, {}, { 'Accept': 'application/json' })
+        : await fetch(legUrl, { headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Accept': 'application/json' }) });
       if (r.ok) {
         const rows = await r.json();
         const b64 = rows?.[0]?.data_base64;

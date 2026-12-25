@@ -1,0 +1,1325 @@
+// =============================================================================
+// MÓDULO 14 (v43.2): PRÉ-VOO DOS 3 ARQUIVOS OBRIGATÓRIOS, LEITOR DE DETALHE DE
+// SERVIÇO (PDF IMAGEM/TEXTO/OCR/IA + CONFERÊNCIA), PADRONIZAÇÃO DE PREVISORES
+// (CT NERIS, ETC.), RECIBO DA RODADA E AUTO-RECUPERAÇÃO DA NUVEM
+// =============================================================================
+
+let smmAutoRecoveryChecked = false;
+let smmActiveDetalheModalPeriod = '';
+
+// -----------------------------------------------------------------------------
+// 1.1 PADRONIZAÇÃO DE PREVISORES, DETECÇÃO DE LIXO (CTERES) & LIMPEZA DE RODADAS
+// -----------------------------------------------------------------------------
+const SMM_PREVISOR_CANONICAL_ENTRIES = {
+  'NERIS': 'CT NERIS',
+  'CT NERIS': 'CT NERIS',
+  'CT T NERIS': 'CT NERIS',
+  'NERES': 'CT NERIS',
+  'CT NERES': 'CT NERIS',
+  'CT T NERES': 'CT NERIS',
+  'ROMAO': 'CT ROMÃO',
+  'CT ROMAO': 'CT ROMÃO',
+  'CT T ROMAO': 'CT ROMÃO',
+  'FELLIPE ROMAO': 'CT ROMÃO',
+  'FELLIPE ROMAO SOUSA CORREIA': 'CT ROMÃO',
+  'DUMAS': '1T DUMAS',
+  '1T DUMAS': '1T DUMAS',
+  '1T T DUMAS': '1T DUMAS',
+  '1OT DUMAS': '1T DUMAS',
+  'BRUNO PIRES DUMAS': '1T DUMAS',
+  'MYLENA': 'CT MYLENA',
+  'MYLENA VIEIRA': 'CT MYLENA',
+  'MYLENA VIEIRA SILVA': 'CT MYLENA',
+  'CT MYLENA': 'CT MYLENA',
+  'CT MYLENA VIEIRA': 'CT MYLENA',
+  'CT T MYLENA VIEIRA': 'CT MYLENA',
+  'CT T MYLENA': 'CT MYLENA',
+  'RAFAEL PEREIRA': 'CT RAFAEL PEREIRA',
+  'RAFAEL FERNANDES PEREIRA': 'CT RAFAEL PEREIRA',
+  'CT RAFAEL PEREIRA': 'CT RAFAEL PEREIRA',
+  'CT T RAFAEL PEREIRA': 'CT RAFAEL PEREIRA',
+  'RENATA GONZALES': 'CT RENATA GONZALES',
+  'RENATA GONZALES DA SILVA': 'CT RENATA GONZALES',
+  'CT RENATA GONZALES': 'CT RENATA GONZALES',
+  'CT T RENATA GONZALES': 'CT RENATA GONZALES',
+  'PEDROSO': 'CT PEDROSO',
+  'CT PEDROSO': 'CT PEDROSO',
+  'CT T PEDROSO': 'CT PEDROSO',
+  'CHRISTIAN LIMA': 'CT CHRISTIAN LIMA',
+  'CT CHRISTIAN LIMA': 'CT CHRISTIAN LIMA',
+  'CT T CHRISTIAN LIMA': 'CT CHRISTIAN LIMA',
+  'BRUNNA PENNA': '1T BRUNNA PENNA',
+  '1T BRUNNA PENNA': '1T BRUNNA PENNA',
+  '1T T BRUNNA PENNA': '1T BRUNNA PENNA',
+  'EDUARDA VANZAN': '2T EDUARDA VANZAN',
+  '2T EDUARDA VANZAN': '2T EDUARDA VANZAN',
+  '2T AA EDUARDA VANZAN': '2T EDUARDA VANZAN',
+  'MATHEUS FRANCISCO PEREIRA': 'GM FRANCISCO',
+  'MATHEUS FRANCISCO': 'GM FRANCISCO',
+  'GM FRANCISCO': 'GM FRANCISCO',
+  '2T FRANCISCO': '2T FRANCISCO'
+};
+
+const SMM_LIXO_PREVISOR_TOKENS = new Set([
+  'CTERES', 'CTR', 'CTER', 'CARACTERES', 'FORECASTER', 'SECTOR', 'DIRECTION',
+  'AVISO', 'AVISOS', 'MARINHA', 'HIDROGRAFIA', 'PREVISAO', 'VENTO', 'VALIDO',
+  'METAREA', 'CANCELAMENTO', 'CANCELA', 'SUBSTITUI', 'TEMPO', 'OBSERVACAO',
+  'RESSACA', 'TEMPESTADE', 'NEVOEIRO', 'CENTRO', 'SERVICO', 'SUPERINTENDENCIA'
+]);
+
+function _normPrevisorKeySMM(s) {
+  return String(s || '')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase()
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/[º°]/g, '')
+    .replace(/[^A-Z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function _limparPostoSemQuadroSMM(rankRaw) {
+  let r = String(rankRaw || '').trim()
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toUpperCase();
+  r = r.replace(/^1[º°O]?\s*T(?:EN)?$/i, '1T')
+    .replace(/^2[º°O]?\s*T(?:EN)?$/i, '2T')
+    .replace(/^3[º°O]?\s*SG$/i, '3ºSG')
+    .replace(/^2[º°O]?\s*SG$/i, '2ºSG')
+    .replace(/^1[º°O]?\s*SG$/i, '1ºSG');
+  return r;
+}
+
+function ehLixoPrevisorSMM(raw) {
+  const s = String(raw || '').trim();
+  if (!s || s === '—' || s === '-') return false;
+  const k = _normPrevisorKeySMM(s);
+  if (!k || k.length < 2) return true;
+  if (SMM_LIXO_PREVISOR_TOKENS.has(k)) return true;
+  // Detecta fragmentos recortados sem espaço após CT (ex.: CTERES de CARACTERES)
+  if (/^CT[A-Z]{2,}$/.test(k) && !/^CT\s/.test(String(raw || '').trim().toUpperCase())) return true;
+  const words = k.split(' ');
+  if (words.some(w => /^(CARACTERES|FORECASTER|DIRECTION|METAREA|CANCELAMENTO|SUPERINTENDENCIA|HIDROGRAFIA)$/.test(w))) {
+    return true;
+  }
+  return false;
+}
+
+function _buscarPrevisorNoEfetivoSMM(normKey) {
+  if (!normKey || typeof adestData === 'undefined' || !Array.isArray(adestData?.people)) return '';
+  for (let i = 0; i < adestData.people.length; i++) {
+    const p = adestData.people[i];
+    if (!p) continue;
+    const rankClean = _limparPostoSemQuadroSMM(p.rank || '');
+    const guerra = String(p.nomeGuerra || '').trim().toUpperCase();
+    const full = String(p.fullName || '').trim().toUpperCase();
+    if (!guerra && !full) continue;
+    const candKeys = [
+      _normPrevisorKeySMM(`${rankClean} ${guerra}`),
+      _normPrevisorKeySMM(guerra),
+      _normPrevisorKeySMM(full),
+      _normPrevisorKeySMM(`${rankClean} ${full}`)
+    ].filter(Boolean);
+    if (candKeys.includes(normKey)) {
+      const label = [rankClean, guerra || full.split(' ')[0]].filter(Boolean).join(' ').trim();
+      if (label) return label;
+    }
+  }
+  return '';
+}
+
+function _padronizarUmaPartePrevisorSMM(rawPart, opts = {}) {
+  const s = String(rawPart || '').trim();
+  if (!s || s === '—' || s === '-') return '—';
+  if (ehLixoPrevisorSMM(s)) {
+    return opts.fallbackDetalhe ? padronizarNomePrevisorSMM(opts.fallbackDetalhe, {}) : '—';
+  }
+
+  const normKey = _normPrevisorKeySMM(s);
+  if (!normKey) return '—';
+
+  // 1) Dicionário editável do usuário (sectionData.previsorAliases)
+  const aliases = (typeof sectionData !== 'undefined' && sectionData?.previsorAliases && typeof sectionData.previsorAliases === 'object')
+    ? sectionData.previsorAliases : {};
+  if (aliases[normKey]) return String(aliases[normKey]).trim().toUpperCase();
+  const rawUpper = s.toUpperCase().replace(/\s+/g, ' ').trim();
+  if (aliases[rawUpper]) return String(aliases[rawUpper]).trim().toUpperCase();
+
+  // 2) Efetivo cadastrado (adestData.people)
+  const fromEfetivo = _buscarPrevisorNoEfetivoSMM(normKey);
+  if (fromEfetivo) return fromEfetivo;
+
+  // 3) Mapa canônico oficial CH-12.2
+  if (SMM_PREVISOR_CANONICAL_ENTRIES[normKey]) {
+    return SMM_PREVISOR_CANONICAL_ENTRIES[normKey];
+  }
+
+  // 4) Limpeza padrão: remove quadro entre parênteses (T)/(AA) e normaliza 1ºT->1T
+  let clean = s
+    .replace(/\(\s*[A-Za-z0-9\-]{1,8}\s*\)/g, ' ')
+    .replace(/^\s*(1|2)[º°o]?\s*T(?:EN)?\b/i, (_, n) => `${n}T`)
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toUpperCase();
+
+  const cleanKey = _normPrevisorKeySMM(clean);
+  if (SMM_PREVISOR_CANONICAL_ENTRIES[cleanKey]) return SMM_PREVISOR_CANONICAL_ENTRIES[cleanKey];
+  return clean || '—';
+}
+
+function padronizarNomePrevisorSMM(raw, opts = {}) {
+  const txt = String(raw || '').trim();
+  if (!txt || txt === '—' || txt === '-') {
+    return opts.fallbackDetalhe ? padronizarNomePrevisorSMM(opts.fallbackDetalhe, {}) : '—';
+  }
+  if (txt.includes('/')) {
+    const parts = txt.split('/').map(p => _padronizarUmaPartePrevisorSMM(p, opts)).filter(p => p && p !== '—');
+    const uniq = Array.from(new Set(parts));
+    if (uniq.length) return uniq.join(' / ');
+    return opts.fallbackDetalhe ? padronizarNomePrevisorSMM(opts.fallbackDetalhe, {}) : '—';
+  }
+  return _padronizarUmaPartePrevisorSMM(txt, opts);
+}
+
+function padronizarNomeAnalistaSMM(raw) {
+  const s = String(raw || '').trim();
+  if (!s || s === '—' || s === '-') return '—';
+  return s
+    .replace(/\((?:S|O)\)/gi, '')
+    .replace(/[*#]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toUpperCase() || '—';
+}
+
+function extrairPrevisorDeTextoAvisoSMM(rawText) {
+  const raw = String(rawText || '').replace(/\r/g, '\n');
+  if (!raw.trim()) return '';
+
+  // 1) Assinatura explícita imediatamente acima de "Previsor(a) de Serviço" / "Oficial de Serviço"
+  const mAss = raw.match(/([A-ZÀ-Ú0-9º°()./\-\s]{4,75})\n\s*(?:Previsor(?:\(a\))?\s*de\s*Servi[cç]o|Oficial\s*de\s*Servi[cç]o|Meteorologista\s*de\s*Servi[cç]o)/i);
+  if (mAss && mAss[1]) {
+    const linesAss = mAss[1].split('\n').map(l => l.trim()).filter(Boolean);
+    const candAss = linesAss[linesAss.length - 1] || '';
+    if (candAss && !ehLixoPrevisorSMM(candAss)) {
+      const p = padronizarNomePrevisorSMM(candAss);
+      if (p && p !== '—') return p;
+    }
+  }
+
+  // 2) Busca posto+nome somente nas últimas 18 linhas com limite de palavra e espaço obrigatório
+  const allLines = raw.split('\n').map(l => l.trim()).filter(Boolean);
+  const tailText = allLines.slice(-18).join('\n');
+  const reRank = /(?:^|[\s\n])(CMG|CF|CC|CT|1[º°]?T|2[º°]?T|GM)\s+(?:\([A-Z0-9\-]{1,5}\)\s+)?([A-ZÀ-Ú]{2,}(?:\s+(?:DA|DE|DO|DOS|DAS|[A-ZÀ-Ú]{2,})){0,3})\b/g;
+  let m;
+  const candidatos = [];
+  while ((m = reRank.exec(tailText)) !== null) {
+    const cand = `${m[1]} ${m[2]}`.replace(/\s+/g, ' ').trim();
+    if (ehLixoPrevisorSMM(cand)) continue;
+    if (/FORTE|MUITO|GROSSO|ALTO|MAR|VENTO|ONDA|VISIBILIDADE|METAREA|VALIDO|EMITIDO|CANCELAMENTO|PORTUGUES|INGLES|UTC/.test(cand.toUpperCase())) continue;
+    candidatos.push(cand);
+  }
+  if (candidatos.length) {
+    const p = padronizarNomePrevisorSMM(candidatos[candidatos.length - 1]);
+    if (p && p !== '—') return p;
+  }
+
+  return '';
+}
+
+function limparPrevisoresEmRodadasSMM(opts = {}) {
+  const sec = opts.sectionObj || (typeof sectionData !== 'undefined' ? sectionData : null);
+  if (!sec || !Array.isArray(sec.runs)) return { alteredRows: 0, changesMap: {} };
+  const detalhesByPer = (sec.detalhesParsedByPeriod && typeof sec.detalhesParsedByPeriod === 'object') ? sec.detalhesParsedByPeriod : {};
+  const changesMap = {};
+  let alteredRows = 0;
+
+  sec.runs.forEach(run => {
+    if (!run || !Array.isArray(run.rows)) return;
+    const perFallback = String(run.periodo || '').slice(0, 7);
+    run.rows.forEach(rw => {
+      if (!rw || typeof rw !== 'object') return;
+      const oldPrev = String(rw.previsor || '').trim();
+      const dtIso = String(rw.data || rw.dtIniISO || '').slice(0, 10);
+      const per = /^\d{4}-\d{2}$/.test(dtIso.slice(0, 7)) ? dtIso.slice(0, 7) : perFallback;
+      const detDay = detalhesByPer[per]?.days?.[dtIso] || null;
+      const fallbackDetalhe = detDay?.previsor1 || '';
+      const newPrev = padronizarNomePrevisorSMM(oldPrev, { fallbackDetalhe });
+
+      if (oldPrev && oldPrev !== newPrev) {
+        if (!changesMap[oldPrev]) changesMap[oldPrev] = { to: newPrev, count: 0 };
+        changesMap[oldPrev].count++;
+        alteredRows++;
+        if (!opts.dryRun) rw.previsor = newPrev;
+      } else if (!oldPrev && fallbackDetalhe && run.tipo === 'METEOROMARINHA') {
+        const mappedFb = padronizarNomePrevisorSMM(fallbackDetalhe);
+        if (mappedFb && mappedFb !== '—') {
+          if (!changesMap['(vazio)']) changesMap['(vazio)'] = { to: mappedFb, count: 0 };
+          changesMap['(vazio)'].count++;
+          alteredRows++;
+          if (!opts.dryRun) rw.previsor = mappedFb;
+        }
+      }
+
+      if (run.tipo === 'METEOROMARINHA' && rw.analista) {
+        const oldAn = String(rw.analista || '').trim();
+        const newAn = padronizarNomeAnalistaSMM(oldAn);
+        if (oldAn && oldAn !== newAn && !opts.dryRun) rw.analista = newAn;
+      }
+    });
+  });
+
+  return { alteredRows, changesMap };
+}
+
+function abrirModalLimpezaPrevisoresSMM() {
+  const modal = document.getElementById('previsoresCleanModalBackdrop');
+  if (!modal) return;
+  renderizarModalLimpezaPrevisoresSMM();
+  modal.classList.add('open');
+}
+
+function renderizarModalLimpezaPrevisoresSMM() {
+  const body = document.getElementById('previsoresCleanModalBody');
+  if (!body || typeof sectionData === 'undefined') return;
+  const dry = limparPrevisoresEmRodadasSMM({ dryRun: true });
+  const aliases = (sectionData.previsorAliases && typeof sectionData.previsorAliases === 'object') ? sectionData.previsorAliases : {};
+  const esc = s => (typeof escapeHtml === 'function' ? escapeHtml(s) : String(s || ''));
+
+  const changesEntries = Object.entries(dry.changesMap).sort((a, b) => b[1].count - a[1].count);
+  const previewRowsHtml = changesEntries.length
+    ? changesEntries.map(([fromName, info]) => `
+      <tr>
+        <td style="color:#fca5a5;"><code>${esc(fromName)}</code></td>
+        <td style="text-align:center;">→</td>
+        <td style="color:#6ee7b7;font-weight:800;">${esc(info.to)}</td>
+        <td class="mono" style="text-align:right;">${info.count} linha(s)</td>
+      </tr>`).join('')
+    : `<tr><td colspan="4"><div class="empty-state" style="padding:14px;">✅ Todos os nomes de Previsores nas rodadas salvas já estão padronizados!</div></td></tr>`;
+
+  const aliasEntries = Object.entries(aliases);
+  const aliasHtml = aliasEntries.length
+    ? aliasEntries.map(([k, v]) => `
+      <span class="badge badge-info" style="display:inline-flex;align-items:center;gap:6px;padding:4px 8px;">
+        <code>${esc(k)}</code> → <b>${esc(v)}</b>
+        <button type="button" class="btn btn-xs btn-danger" style="padding:0 5px;" onclick="removerAliasPrevisorSMM('${esc(k).replace(/'/g, "\\'")}')">✕</button>
+      </span>`).join('')
+    : `<span style="font-size:0.74rem;color:var(--text-muted);">Nenhum apelido personalizado adicionado ainda (o dicionário padrão já corrige CT NERIS, CT ROMÃO, 1T DUMAS, CT MYLENA, CT RAFAEL PEREIRA, CT RENATA GONZALES e remove CTERES).</span>`;
+
+  body.innerHTML = `
+    <div style="font-size:0.78rem;color:var(--text-muted);line-height:1.45;">
+      Padroniza todos os nomes no formato oficial <b>Posto + Nome de Guerra</b> (ex.: <code>CT NERIS</code>, <code>CT ROMÃO</code>, <code>1T DUMAS</code>), remove falsos positivos como <code>CTERES</code> (recortado de <i>CARACTERES</i>) e unifica registros duplicados em todas as rodadas já salvas na nuvem.
+    </div>
+    <div style="background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:8px;">
+      <strong style="font-size:0.80rem;color:var(--accent);">📖 Dicionário Editável de Correções (Opcional)</strong>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+        <input id="prevAliasFromIn" class="inline-input" style="flex:1;min-width:170px;" placeholder="Nome errado/antigo (ex.: CT NERES)" />
+        <span>→</span>
+        <input id="prevAliasToIn" class="inline-input" style="flex:1;min-width:170px;" placeholder="Nome oficial (ex.: CT NERIS)" />
+        <button type="button" class="btn btn-xs btn-primary" onclick="salvarAliasPrevisorSMM()">➕ Adicionar Regra</button>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">${aliasHtml}</div>
+    </div>
+    <div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <strong style="font-size:0.80rem;">🔎 Prévia das correções nas rodadas salvas (${dry.alteredRows} linha(s) serão corrigidas):</strong>
+      </div>
+      <div class="sec-table-wrap" style="max-height:260px;">
+        <table class="sec-table">
+          <thead><tr><th>Nome Atual (Sujo/Duplicado)</th><th style="width:30px;"></th><th>Nome Padronizado</th><th style="text-align:right;">Ocorrências</th></tr></thead>
+          <tbody>${previewRowsHtml}</tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+async function salvarAliasPrevisorSMM() {
+  const fromEl = document.getElementById('prevAliasFromIn');
+  const toEl = document.getElementById('prevAliasToIn');
+  const fromKey = _normPrevisorKeySMM(fromEl?.value || '');
+  const toVal = String(toEl?.value || '').trim().toUpperCase();
+  if (!fromKey || !toVal) {
+    if (typeof mostrarToast === 'function') mostrarToast('⚠️ Preencha o nome antigo e o nome oficial.');
+    return;
+  }
+  if (!sectionData.previsorAliases || typeof sectionData.previsorAliases !== 'object') sectionData.previsorAliases = {};
+  sectionData.previsorAliases[fromKey] = toVal;
+  if (fromEl) fromEl.value = '';
+  if (toEl) toEl.value = '';
+  if (typeof salvarDadosSecaoNuvem === 'function') await salvarDadosSecaoNuvem({ skipMerge: true });
+  renderizarModalLimpezaPrevisoresSMM();
+  if (typeof mostrarToast === 'function') mostrarToast(`✅ Regra "${fromKey} → ${toVal}" adicionada!`);
+}
+
+async function removerAliasPrevisorSMM(key) {
+  if (!sectionData.previsorAliases) return;
+  delete sectionData.previsorAliases[key];
+  if (typeof salvarDadosSecaoNuvem === 'function') await salvarDadosSecaoNuvem({ skipMerge: true });
+  renderizarModalLimpezaPrevisoresSMM();
+}
+
+async function aplicarLimpezaPrevisoresNoHistoricoSMM() {
+  if (typeof sectionData === 'undefined') return;
+  const res = limparPrevisoresEmRodadasSMM({ dryRun: false });
+  if (res.alteredRows > 0 && typeof salvarDadosSecaoNuvem === 'function') {
+    await salvarDadosSecaoNuvem();
+  }
+  if (typeof currentAvisosRun !== 'undefined' && currentAvisosRun && typeof renderizarResultadoAvisos === 'function') {
+    renderizarResultadoAvisos(currentAvisosRun);
+  }
+  if (typeof currentMeteoroRun !== 'undefined' && currentMeteoroRun && typeof renderizarResultadoMeteoro === 'function') {
+    renderizarResultadoMeteoro(currentMeteoroRun);
+  }
+  if (typeof atualizarGraficosEFichasSgqPosComparacaoSMM === 'function') atualizarGraficosEFichasSgqPosComparacaoSMM();
+  if (typeof renderizarPreflightComparacaoSMM === 'function') {
+    renderizarPreflightComparacaoSMM('AVISOS');
+    renderizarPreflightComparacaoSMM('METEOROMARINHA');
+  }
+  if (typeof fecharModal === 'function') fecharModal('previsoresCleanModalBackdrop');
+  if (typeof mostrarToast === 'function') {
+    mostrarToast(res.alteredRows > 0
+      ? `✅ ${res.alteredRows} linha(s) higienizada(s) em todas as rodadas e salvas na nuvem!`
+      : '✅ Todos os Previsores já estavam padronizados.');
+  }
+}
+
+// -----------------------------------------------------------------------------
+// 1.2 LEITOR COMPLETO DO DETALHE DE SERVIÇO (PDF PÁG.1 IMAGEM + PÁG.2 TEXTO + CSV)
+// -----------------------------------------------------------------------------
+const SMM_MESES_PT_NUM = {
+  JANEIRO: '01', FEVEREIRO: '02', MARCO: '03', ABRIL: '04', MAIO: '05', JUNHO: '06',
+  JULHO: '07', AGOSTO: '08', SETEMBRO: '09', OUTUBRO: '10', NOVEMBRO: '11', DEZEMBRO: '12'
+};
+
+function _detectarPeriodoTextoDetalheSMM(txtNorm, periodoHint = '') {
+  if (/^\d{4}-\d{2}$/.test(String(periodoHint || '').trim())) return String(periodoHint).trim();
+  const mCab = txtNorm.match(/\b(JANEIRO|FEVEREIRO|MARCO|ABRIL|MAIO|JUNHO|JULHO|AGOSTO|SETEMBRO|OUTUBRO|NOVEMBRO|DEZEMBRO)\s*[\/_\-\s]+\s*(2\s*0\s*[23]\s*\d)\b/);
+  if (mCab) {
+    const mes = SMM_MESES_PT_NUM[mCab[1]];
+    const ano = mCab[2].replace(/\s+/g, '');
+    if (mes && /^\d{4}$/.test(ano)) return `${ano}-${mes}`;
+  }
+  const mDtFull = txtNorm.match(/\b[0-3]\d\/(0[1-9]|1[0-2])\/(2\d)\b/);
+  if (mDtFull) return `20${mDtFull[2]}-${mDtFull[1]}`;
+  return '';
+}
+
+function parsearDetalheServicoTextoSMM(texto, periodoHint = '') {
+  const raw = String(texto || '').replace(/\r/g, '\n');
+  const txtNorm = typeof normTxtSemAcento === 'function'
+    ? normTxtSemAcento(raw)
+    : raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+
+  const periodo = _detectarPeriodoTextoDetalheSMM(txtNorm, periodoHint) || (typeof formatDateISO === 'function' ? formatDateISO(new Date()).slice(0, 7) : new Date().toISOString().slice(0, 7));
+  const [anoBaseStr, mesBaseStr] = periodo.split('-');
+  const anoBase = parseInt(anoBaseStr, 10) || new Date().getFullYear();
+  const mesBase = parseInt(mesBaseStr, 10) || 1;
+  const days = {};
+  const ensureDay = (iso) => {
+    if (!days[iso]) days[iso] = { previsor1: '', previsor2: '', retem: '', analistaDia: '', analistaNoite: '', operador: '' };
+    return days[iso];
+  };
+
+  const lines = raw.split('\n').map(l => l.trim()).filter(Boolean);
+  const rankOficialRe = /\b(?:CMG|CF|CC|CT|1[º°]?T|2[º°]?T|GM)\s*(?:\([A-Za-z0-9\-]{1,6}\))?(?:\s+(?!(?:CMG|CF|CC|CT|1[º°]?T|2[º°]?T|GM)\b|\([OS]\))[A-ZÀ-Úa-zà-ú]{2,}){1,3}/g;
+  const rankPracaRe = /\b(?:[123][º°]?\s*SG|SO|CB|MN)(?:\s*-\s*[A-Za-z]{2})?(?:\s+(?!(?:[123][º°]?\s*SG|SO|CB|MN|In[ií]cio|T[eé]rmino|Destaque|Dispensa|F[eé]rias|Observa[cç])\b)[A-ZÀ-Úa-zà-ú]{2,}[*#]*){1,3}/gi;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const lineNorm = typeof normTxtSemAcento === 'function'
+      ? normTxtSemAcento(line)
+      : line.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+
+    // Formato 1: CSV exportado do painel (DATA;ANALISTA_NOITE;ANALISTA_DIA;OPERADOR;PREVISOR...)
+    if (line.includes(';') && !/^DATA\b/i.test(lineNorm)) {
+      const cols = line.split(';').map(c => c.trim());
+      const mIso = cols[0]?.match(/^(\d{4}-\d{2}-\d{2})$/);
+      const mBr = cols[0]?.match(/^(\d{2})\/(\d{2})\/(\d{2,4})$/);
+      let iso = '';
+      if (mIso) iso = mIso[1];
+      else if (mBr) {
+        let yy = parseInt(mBr[3], 10); if (yy < 100) yy += 2000;
+        iso = `${yy}-${mBr[2]}-${mBr[1]}`;
+      }
+      if (iso) {
+        const dObj = ensureDay(iso);
+        if (cols[1] && !dObj.analistaNoite) dObj.analistaNoite = padronizarNomeAnalistaSMM(cols[1]);
+        if (cols[2] && !dObj.analistaDia) dObj.analistaDia = padronizarNomeAnalistaSMM(cols[2]);
+        if (cols[3] && !dObj.operador) dObj.operador = padronizarNomeAnalistaSMM(cols[3]);
+        if (cols[4] && !dObj.previsor1) dObj.previsor1 = padronizarNomePrevisorSMM(cols[4]);
+        if (cols[5] && !dObj.previsor2) dObj.previsor2 = padronizarNomePrevisorSMM(cols[5]);
+        continue;
+      }
+    }
+
+    // Formato 2: Página 2 do Detalhe Oficial (DD/MM/YY DIA-DA-SEMANA PRACA1 PRACA2 PRACA3 ...)
+    const mEq = line.match(/^(\d{2})\/(\d{2})\/(\d{2,4})\s+(SEGUNDA|TER[CÇ]A|QUARTA|QUINTA|SEXTA|S[AÁ]BADO|DOMINGO)(?:-FEIRA)?\s+(.+)$/i);
+    if (mEq) {
+      let yy = parseInt(mEq[3], 10); if (yy < 100) yy += 2000;
+      const iso = `${yy}-${mEq[2]}-${mEq[1]}`;
+      let resto = mEq[5];
+      // Se próxima linha é continuação de nome quebrado (ex.: "MAURITY" sem começar por data)
+      if (lines[i + 1] && !/^\d{2}\/\d{2}/.test(lines[i + 1]) && !/^(LEGENDA|NITER|JULIO|ASSINADO)/i.test(lines[i + 1])) {
+        const nextTrim = lines[i + 1].trim();
+        if (/^[A-ZÀ-Ú]{2,}/.test(nextTrim) && nextTrim.length < 28) {
+          resto += ' ' + nextTrim;
+        }
+      }
+      const pracas = resto.match(rankPracaRe) || [];
+      if (pracas.length) {
+        const dObj = ensureDay(iso);
+        if (pracas[0]) dObj.analistaNoite = padronizarNomeAnalistaSMM(pracas[0]);
+        if (pracas[1]) dObj.analistaDia = padronizarNomeAnalistaSMM(pracas[1]);
+        if (pracas[2]) dObj.operador = padronizarNomeAnalistaSMM(pracas[2]);
+      }
+      continue;
+    }
+
+    // Formato 3: Página 1 do Detalhe Oficial / OCR (DD/MM-dia PREVISOR1 PREVISOR2 RETEM ...)
+    const mPrev = line.match(/^(\d{2})\/(\d{2})(?:\/(\d{2,4}))?[\s\-_.|]*(?:seg|ter|qua|qui|sex|s[aá]b|dom)?[A-Za-zÀ-ú\-]*\s+(.+)$/i);
+    if (mPrev) {
+      const ddNum = parseInt(mPrev[1], 10);
+      const mmNum = parseInt(mPrev[2], 10);
+      if (ddNum < 1 || ddNum > 31 || mmNum < 1 || mmNum > 12) continue;
+      let yy = mPrev[3] ? parseInt(mPrev[3], 10) : anoBase;
+      if (yy < 100) yy += 2000;
+      else if (!mPrev[3] && mesBase === 12 && mmNum === 1) yy = anoBase + 1;
+      const iso = `${yy}-${String(mmNum).padStart(2, '0')}-${String(ddNum).padStart(2, '0')}`;
+      const oficiais = mPrev[4].match(rankOficialRe) || [];
+      if (oficiais.length) {
+        const dObj = ensureDay(iso);
+        if (oficiais[0]) dObj.previsor1 = padronizarNomePrevisorSMM(oficiais[0]);
+        if (oficiais[1]) dObj.previsor2 = padronizarNomePrevisorSMM(oficiais[1]);
+        if (oficiais[2]) dObj.retem = padronizarNomePrevisorSMM(oficiais[2]);
+      }
+    }
+  }
+
+  let previsorDaysCount = 0;
+  let equipeDaysCount = 0;
+  Object.keys(days).forEach(k => {
+    if (k.startsWith(periodo)) {
+      if (days[k].previsor1) previsorDaysCount++;
+      if (days[k].analistaDia || days[k].analistaNoite) equipeDaysCount++;
+    }
+  });
+
+  return { periodo, days, previsorDaysCount, equipeDaysCount };
+}
+
+function _mesclarParsedDetalheSMM(baseParsed, novoParsed) {
+  const res = {
+    periodo: novoParsed?.periodo || baseParsed?.periodo || '',
+    days: { ...(baseParsed?.days || {}) },
+    previsorDaysCount: 0,
+    equipeDaysCount: 0
+  };
+  const inDays = novoParsed?.days || {};
+  Object.keys(inDays).forEach(iso => {
+    const cur = res.days[iso] || { previsor1: '', previsor2: '', retem: '', analistaDia: '', analistaNoite: '', operador: '' };
+    const inc = inDays[iso] || {};
+    res.days[iso] = {
+      previsor1: cur.previsor1 || inc.previsor1 || '',
+      previsor2: cur.previsor2 || inc.previsor2 || '',
+      retem: cur.retem || inc.retem || '',
+      analistaDia: cur.analistaDia || inc.analistaDia || '',
+      analistaNoite: cur.analistaNoite || inc.analistaNoite || '',
+      operador: cur.operador || inc.operador || '',
+      manual: Boolean(cur.manual || inc.manual)
+    };
+  });
+  Object.keys(res.days).forEach(k => {
+    if (!res.periodo || k.startsWith(res.periodo)) {
+      if (res.days[k].previsor1) res.previsorDaysCount++;
+      if (res.days[k].analistaDia || res.days[k].analistaNoite) res.equipeDaysCount++;
+    }
+  });
+  return res;
+}
+
+const SMM_DETALHE_GEMINI_SCHEMA = {
+  type: 'object',
+  properties: {
+    periodo_ym: { type: 'string', description: 'Mês/Ano no formato YYYY-MM (ex.: 2026-12).' },
+    linhas: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          dia: { type: 'integer' },
+          mes: { type: 'integer' },
+          previsor1: { type: 'string' },
+          previsor2: { type: 'string' },
+          retem: { type: 'string' }
+        },
+        required: ['dia', 'mes', 'previsor1']
+      }
+    }
+  },
+  required: ['linhas']
+};
+
+async function extrairDetalheServicoArquivoSMM(fileObj, opts = {}) {
+  if (!fileObj) return null;
+  const periodoAlvo = String(opts.periodo || fileObj.refDate?.slice(0, 7) || '').slice(0, 7);
+  if (!opts.forceReextract && fileObj.detalheParsed?.days && (fileObj.detalheParsed.previsorDaysCount || 0) > 0) {
+    return fileObj.detalheParsed;
+  }
+
+  const onProg = typeof opts.onProgress === 'function' ? opts.onProgress : () => {};
+  const isPdf = /pdf/i.test(fileObj.mimeType || '') || /\.pdf$/i.test(fileObj.fileName || fileObj.originalName || '');
+  let parsedTotal = parsearDetalheServicoTextoSMM(fileObj.text || '', periodoAlvo);
+
+  if (isPdf && typeof baixarArquivoStorageOuLegadoSMM === 'function' && typeof garantirPdfJs === 'function' && (fileObj.docKey || fileObj.storagePath)) {
+    try {
+      onProg('⏳ Baixando PDF do Detalhe de Serviço da nuvem...');
+      const dl = await baixarArquivoStorageOuLegadoSMM(fileObj.docKey || '', fileObj.storagePath || '');
+      if (dl && dl.bytes && dl.bytes.length) {
+        const lib = await garantirPdfJs();
+        const task = lib.getDocument({ data: new Uint8Array(dl.bytes.slice(0)), disableWorker: !lib.__smmWorkerOk });
+        const pdf = await task.promise;
+        const paginasTexto = [];
+        for (let p = 1; p <= Math.min(pdf.numPages || 1, 4); p++) {
+          const page = await pdf.getPage(p);
+          const tc = await page.getTextContent();
+          const lines = [];
+          let lastY = null;
+          let curLine = [];
+          for (const it of (tc.items || [])) {
+            const str = String(it?.str || '');
+            if (!str.trim()) continue;
+            const y = Math.round((it?.transform?.[5]) || 0);
+            if (lastY !== null && Math.abs(y - lastY) > 4) {
+              if (curLine.length) lines.push(curLine.join(' ').replace(/\s+/g, ' ').trim());
+              curLine = [];
+            }
+            curLine.push(str);
+            lastY = y;
+          }
+          if (curLine.length) lines.push(curLine.join(' ').replace(/\s+/g, ' ').trim());
+          paginasTexto.push(lines.join('\n'));
+        }
+        const nativeAll = paginasTexto.join('\n\n').trim();
+        if (nativeAll) {
+          fileObj.text = typeof sanitizarTextoJsonb === 'function' ? sanitizarTextoJsonb(nativeAll, 16000) : nativeAll.slice(0, 16000);
+          parsedTotal = _mesclarParsedDetalheSMM(parsedTotal, parsearDetalheServicoTextoSMM(nativeAll, periodoAlvo));
+        }
+
+        // Página 1 do Detalhe Oficial CHM costuma vir como imagem colada → usar Gemini Vision ou Tesseract OCR local!
+        if (parsedTotal.previsorDaysCount < 5 && (pdf.numPages || 1) >= 1 && typeof document !== 'undefined') {
+          onProg('🔎 Página 1 de Previsores em imagem — lendo tabela automaticamente...');
+          const page1 = await pdf.getPage(1);
+          const vp1 = page1.getViewport({ scale: 1 });
+          const scale = Math.min(2.6, Math.max(2.0, 2000 / Math.max(1, vp1.width)));
+          const vp = page1.getViewport({ scale });
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(vp.width);
+          canvas.height = Math.round(vp.height);
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          await page1.render({ canvasContext: ctx, viewport: vp }).promise;
+
+          let leuViaIa = false;
+          if (typeof iaGeminiDisponivelSMM === 'function' && iaGeminiDisponivelSMM() && typeof executarInteracaoGeminiSMM === 'function') {
+            try {
+              onProg('🤖 Lendo tabela de Previsores via IA Google Gemini...');
+              const dataUrl = canvas.toDataURL('image/png');
+              const b64 = dataUrl.split(',')[1] || '';
+              if (b64) {
+                const resIa = await executarInteracaoGeminiSMM({
+                  action: 'ocr_detalhe_previsores',
+                  systemInstruction: 'Extraia a tabela completa de Previsores do SMM (colunas DATA, PREVISOR 1, PREVISOR 2, RETÉM). Preserve exatamente o número do dia e mês de cada linha.',
+                  input: [
+                    { type: 'image', data: b64, mime_type: 'image/png' },
+                    { type: 'text', text: 'Extraia todas as linhas da tabela de escala de Previsores desta página.' }
+                  ],
+                  jsonSchema: SMM_DETALHE_GEMINI_SCHEMA,
+                  supervisorOnly: true
+                });
+                if (resIa.ok && Array.isArray(resIa.json?.linhas) && resIa.json.linhas.length >= 5) {
+                  const perUse = /^\d{4}-\d{2}$/.test(resIa.json.periodo_ym || '') ? resIa.json.periodo_ym : (parsedTotal.periodo || periodoAlvo);
+                  const anoUse = parseInt(String(perUse || '').slice(0, 4), 10) || new Date().getFullYear();
+                  const mesUse = parseInt(String(perUse || '').slice(5, 7), 10) || 1;
+                  const daysIa = {};
+                  resIa.json.linhas.forEach(ln => {
+                    const dd = parseInt(ln.dia, 10);
+                    const mm = parseInt(ln.mes, 10);
+                    if (!dd || !mm) return;
+                    const yy = (mesUse === 12 && mm === 1) ? anoUse + 1 : anoUse;
+                    const iso = `${yy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+                    daysIa[iso] = {
+                      previsor1: padronizarNomePrevisorSMM(ln.previsor1 || ''),
+                      previsor2: ln.previsor2 ? padronizarNomePrevisorSMM(ln.previsor2) : '',
+                      retem: ln.retem ? padronizarNomePrevisorSMM(ln.retem) : '',
+                      analistaDia: '', analistaNoite: '', operador: ''
+                    };
+                  });
+                  parsedTotal = _mesclarParsedDetalheSMM(parsedTotal, { periodo: perUse, days: daysIa });
+                  leuViaIa = parsedTotal.previsorDaysCount >= 5;
+                }
+              }
+            } catch (e) {}
+          }
+
+          if (!leuViaIa && typeof executarOcrEmCanvas === 'function') {
+            try {
+              onProg('🔎 Extraindo Previsores da Página 1 por OCR local no navegador...');
+              const ocrTxt = await executarOcrEmCanvas(canvas, msg => onProg(msg));
+              if (ocrTxt) {
+                parsedTotal = _mesclarParsedDetalheSMM(parsedTotal, parsearDetalheServicoTextoSMM(ocrTxt, periodoAlvo || parsedTotal.periodo));
+              }
+            } catch (e) {}
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('[SMM Detalhe] Falha ao extrair PDF:', e);
+    }
+  } else if (parsedTotal.previsorDaysCount === 0 && parsedTotal.equipeDaysCount === 0 && typeof garantirTextoCompletoArquivoSecaoSMM === 'function') {
+    const fullTxt = await garantirTextoCompletoArquivoSecaoSMM(fileObj);
+    if (fullTxt) {
+      fileObj.text = fullTxt;
+      parsedTotal = _mesclarParsedDetalheSMM(parsedTotal, parsearDetalheServicoTextoSMM(fullTxt, periodoAlvo));
+    }
+  }
+
+  fileObj.detalheParsed = parsedTotal;
+  const perKey = periodoAlvo || parsedTotal.periodo;
+  if (perKey && typeof sectionData !== 'undefined' && sectionData) {
+    if (!sectionData.detalhesParsedByPeriod || typeof sectionData.detalhesParsedByPeriod !== 'object') {
+      sectionData.detalhesParsedByPeriod = {};
+    }
+    const existing = sectionData.detalhesParsedByPeriod[perKey] || null;
+    // Dados editados manualmente pelo usuário nunca são apagados pelo OCR
+    const merged = existing
+      ? _mesclarParsedDetalheSMM(parsedTotal, existing)
+      : parsedTotal;
+    sectionData.detalhesParsedByPeriod[perKey] = {
+      ...merged,
+      periodo: perKey,
+      sourceFileId: fileObj.id || '',
+      sourceFileName: fileObj.fileName || '',
+      updatedAt: new Date().toISOString()
+    };
+  }
+  return parsedTotal;
+}
+
+function _encontrarArquivosDetalheMesSMM(periodo) {
+  const files = (typeof sectionData !== 'undefined' && Array.isArray(sectionData?.files)) ? sectionData.files : [];
+  const per = String(periodo || '').slice(0, 7);
+  if (!per || !/^\d{4}-\d{2}$/.test(per)) return [];
+  const [yr, mo] = per.split('-');
+  const mesNomeMap = {
+    '01': 'JANEIRO', '02': 'FEVEREIRO', '03': 'MARCO', '04': 'ABRIL', '05': 'MAIO', '06': 'JUNHO',
+    '07': 'JULHO', '08': 'AGOSTO', '09': 'SETEMBRO', '10': 'OUTUBRO', '11': 'NOVEMBRO', '12': 'DEZEMBRO'
+  };
+  const mesNome = mesNomeMap[mo] || '';
+  return files.filter(f => {
+    if (!f || f.category !== 'detalhe') return false;
+    if (String(f.refDate || '').startsWith(per)) return true;
+    const nNorm = (typeof normTxtSemAcento === 'function' ? normTxtSemAcento(`${f.fileName || ''} ${f.originalName || ''}`) : String(f.fileName || '').toUpperCase());
+    if (mesNome && nNorm.includes(mesNome) && nNorm.includes(yr)) return true;
+    return false;
+  });
+}
+
+async function obterMapaDetalheMesSMM(periodo, opts = {}) {
+  const per = String(periodo || '').slice(0, 7);
+  if (!per) return { periodo: '', days: {}, previsorDaysCount: 0, equipeDaysCount: 0, sourceFiles: [] };
+  const detFiles = _encontrarArquivosDetalheMesSMM(per);
+  let stored = (typeof sectionData !== 'undefined' && sectionData?.detalhesParsedByPeriod?.[per])
+    ? sectionData.detalhesParsedByPeriod[per]
+    : null;
+
+  if (detFiles.length && (!stored || (stored.previsorDaysCount || 0) === 0 || opts.forceReextract)) {
+    if (opts.autoExtract) {
+      for (const df of detFiles) {
+        await extrairDetalheServicoArquivoSMM(df, { periodo: per, forceReextract: Boolean(opts.forceReextract), onProgress: opts.onProgress });
+      }
+      stored = sectionData?.detalhesParsedByPeriod?.[per] || detFiles[0]?.detalheParsed || stored;
+    } else if (detFiles[0]?.detalheParsed) {
+      stored = stored ? _mesclarParsedDetalheSMM(detFiles[0].detalheParsed, stored) : detFiles[0].detalheParsed;
+    } else if (detFiles[0]?.text) {
+      const quick = parsearDetalheServicoTextoSMM(detFiles[0].text, per);
+      stored = stored ? _mesclarParsedDetalheSMM(quick, stored) : quick;
+    }
+  }
+
+  return {
+    periodo: per,
+    days: stored?.days || {},
+    previsorDaysCount: Number(stored?.previsorDaysCount || 0),
+    equipeDaysCount: Number(stored?.equipeDaysCount || 0),
+    sourceFiles: detFiles,
+    updatedAt: stored?.updatedAt || ''
+  };
+}
+
+async function abrirModalConferenciaDetalheMesSMM(periodo) {
+  const per = String(periodo || document.getElementById('secMeteoroPeriod')?.value || document.getElementById('secAvisosPeriod')?.value || '').slice(0, 7);
+  if (!/^\d{4}-\d{2}$/.test(per)) {
+    if (typeof mostrarToast === 'function') mostrarToast('⚠️ Escolha primeiro o mês (AAAA-MM).');
+    return;
+  }
+  smmActiveDetalheModalPeriod = per;
+  const modal = document.getElementById('detalheMesModalBackdrop');
+  if (!modal) return;
+  modal.classList.add('open');
+
+  const body = document.getElementById('detalheMesModalBody');
+  if (body) body.innerHTML = `<div class="empty-state" style="padding:20px;">⏳ Lendo Detalhe de Serviço de ${per.split('-').reverse().join('/')}...</div>`;
+
+  const info = await obterMapaDetalheMesSMM(per, { autoExtract: true });
+  renderizarModalDetalheMesSMM(per, info);
+}
+
+function renderizarModalDetalheMesSMM(periodo, info) {
+  const body = document.getElementById('detalheMesModalBody');
+  const title = document.getElementById('detalheMesModalTitle');
+  if (title) title.textContent = `📋 Detalhe de Serviço — ${periodo.split('-').reverse().join('/')}`;
+  if (!body) return;
+
+  const esc = s => (typeof escapeHtml === 'function' ? escapeHtml(s) : String(s || ''));
+  const totalDias = obterDiasNoMesSMM(periodo);
+  const srcName = info?.sourceFiles?.[0]?.fileName || 'Nenhum arquivo anexado (edite manual ou importe da escala)';
+
+  const rowsHtml = [];
+  for (let d = 1; d <= totalDias; d++) {
+    const dd = String(d).padStart(2, '0');
+    const iso = `${periodo}-${dd}`;
+    const dObj = info?.days?.[iso] || {};
+    rowsHtml.push(`<tr>
+      <td class="mono" style="white-space:nowrap;"><strong>${dd}/${periodo.slice(5, 7)}</strong></td>
+      <td><input data-det-day="${iso}" data-det-col="previsor1" class="inline-input" style="width:100%;min-width:155px;" value="${esc(dObj.previsor1 || '')}" placeholder="Ex.: CT NERIS" /></td>
+      <td><input data-det-day="${iso}" data-det-col="previsor2" class="inline-input" style="width:100%;min-width:155px;" value="${esc(dObj.previsor2 || '')}" placeholder="Opcional" /></td>
+      <td><input data-det-day="${iso}" data-det-col="analistaDia" class="inline-input" style="width:100%;min-width:155px;" value="${esc(dObj.analistaDia || '')}" placeholder="Ex.: 2ºSG-ME MARIANA" /></td>
+      <td><input data-det-day="${iso}" data-det-col="analistaNoite" class="inline-input" style="width:100%;min-width:155px;" value="${esc(dObj.analistaNoite || '')}" placeholder="Opcional" /></td>
+    </tr>`);
+  }
+
+  body.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:8px 10px;">
+      <div style="font-size:0.75rem;">
+        <div><strong>Arquivo de origem:</strong> <code>${esc(srcName)}</code></div>
+        <div style="color:var(--text-muted);margin-top:2px;">Preenchidos: <b>${info?.previsorDaysCount || 0}/${totalDias}</b> dias de Previsor • <b>${info?.equipeDaysCount || 0}/${totalDias}</b> dias de Analista</div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-xs btn-info" onclick="reextrairDetalheMesComOcrOuIaSMM('${esc(periodo)}')">🔎 Re-ler PDF (OCR / IA)</button>
+        <button type="button" class="btn btn-xs" onclick="importarEscalaPainelParaDetalheMesSMM('${esc(periodo)}')">⚡ Puxar da Escala do Painel</button>
+      </div>
+    </div>
+    <div class="sec-table-wrap" style="max-height:56vh;">
+      <table class="sec-table">
+        <thead><tr><th>Data</th><th>Previsor 1 (Principal)</th><th>Previsor 2 (Apoio)</th><th>Analista Dia</th><th>Analista Noite</th></tr></thead>
+        <tbody>${rowsHtml.join('')}</tbody>
+      </table>
+    </div>`;
+}
+
+async function reextrairDetalheMesComOcrOuIaSMM(periodo) {
+  const progMsg = (m) => { if (typeof mostrarToast === 'function') mostrarToast(m); };
+  const info = await obterMapaDetalheMesSMM(periodo, { autoExtract: true, forceReextract: true, onProgress: progMsg });
+  renderizarModalDetalheMesSMM(periodo, info);
+  if (typeof renderizarPreflightComparacaoSMM === 'function') {
+    renderizarPreflightComparacaoSMM('AVISOS');
+    renderizarPreflightComparacaoSMM('METEOROMARINHA');
+  }
+}
+
+function importarEscalaPainelParaDetalheMesSMM(periodo) {
+  if (typeof state === 'undefined' || !Array.isArray(state?.schedule)) return;
+  const days = {};
+  state.schedule.forEach(s => {
+    if (!s || !String(s.date || '').startsWith(periodo)) return;
+    days[s.date] = {
+      previsor1: s.previsor ? padronizarNomePrevisorSMM(s.previsor) : '',
+      previsor2: '',
+      retem: '',
+      analistaDia: s.analistaDia ? padronizarNomeAnalistaSMM(s.analistaDia) : '',
+      analistaNoite: s.analistaNoite ? padronizarNomeAnalistaSMM(s.analistaNoite) : '',
+      operador: s.operador ? padronizarNomeAnalistaSMM(s.operador) : ''
+    };
+  });
+  const count = Object.keys(days).length;
+  if (!count) {
+    if (typeof mostrarToast === 'function') mostrarToast(`⚠️ A Escala do Painel não tem dias para ${periodo.split('-').reverse().join('/')}.`);
+    return;
+  }
+  Object.keys(days).forEach(iso => {
+    ['previsor1', 'analistaDia', 'analistaNoite'].forEach(col => {
+      const inp = document.querySelector(`[data-det-day="${iso}"][data-det-col="${col}"]`);
+      if (inp && days[iso][col] && !inp.value.trim()) inp.value = days[iso][col];
+    });
+  });
+  if (typeof mostrarToast === 'function') mostrarToast(`⚡ ${count} dia(s) preenchido(s) a partir da Escala do Painel — confira e clique em Salvar.`);
+}
+
+async function salvarDetalheEditadoMesSMM() {
+  const periodo = smmActiveDetalheModalPeriod;
+  if (!periodo || typeof sectionData === 'undefined') return;
+  if (!sectionData.detalhesParsedByPeriod || typeof sectionData.detalhesParsedByPeriod !== 'object') {
+    sectionData.detalhesParsedByPeriod = {};
+  }
+  const prevObj = sectionData.detalhesParsedByPeriod[periodo] || { periodo, days: {} };
+  const days = { ...(prevObj.days || {}) };
+  let prevCount = 0;
+  let eqCount = 0;
+
+  document.querySelectorAll('#detalheMesModalBody [data-det-day]').forEach(inp => {
+    const iso = inp.getAttribute('data-det-day');
+    const col = inp.getAttribute('data-det-col');
+    if (!iso || !col) return;
+    if (!days[iso]) days[iso] = { previsor1: '', previsor2: '', retem: '', analistaDia: '', analistaNoite: '', operador: '' };
+    const val = String(inp.value || '').trim();
+    if (col === 'previsor1' || col === 'previsor2') {
+      days[iso][col] = val ? padronizarNomePrevisorSMM(val) : '';
+    } else {
+      days[iso][col] = val ? padronizarNomeAnalistaSMM(val) : '';
+    }
+    days[iso].manual = true;
+  });
+
+  Object.keys(days).forEach(iso => {
+    if (iso.startsWith(periodo)) {
+      if (days[iso].previsor1) prevCount++;
+      if (days[iso].analistaDia || days[iso].analistaNoite) eqCount++;
+    }
+  });
+
+  sectionData.detalhesParsedByPeriod[periodo] = {
+    ...prevObj,
+    periodo,
+    days,
+    previsorDaysCount: prevCount,
+    equipeDaysCount: eqCount,
+    updatedAt: new Date().toISOString()
+  };
+
+  if (typeof salvarDadosSecaoNuvem === 'function') await salvarDadosSecaoNuvem({ skipMerge: true });
+  if (typeof fecharModal === 'function') fecharModal('detalheMesModalBackdrop');
+  if (typeof renderizarPreflightComparacaoSMM === 'function') {
+    renderizarPreflightComparacaoSMM('AVISOS');
+    renderizarPreflightComparacaoSMM('METEOROMARINHA');
+  }
+  if (typeof mostrarToast === 'function') {
+    mostrarToast(`✅ Detalhe de ${periodo.split('-').reverse().join('/')} salvo (${prevCount} dia(s) de Previsor)!`);
+  }
+}
+
+// -----------------------------------------------------------------------------
+// 1.3 PRÉ-VOO DOS 3 GRUPOS OBRIGATÓRIOS, PÍLULAS DE MESES & RECIBO DA RODADA
+// -----------------------------------------------------------------------------
+function obterDiasNoMesSMM(ym) {
+  const m = String(ym || '').match(/^(\d{4})-(\d{2})$/);
+  if (!m) return 30;
+  return new Date(parseInt(m[1], 10), parseInt(m[2], 10), 0).getDate();
+}
+
+function listarMesesDisponiveisSecaoSMM(tipo = 'AVISOS') {
+  const map = new Map(); // ym -> { ym, primaryCount, shipCount, detalheCount, hasRun }
+  const ensure = (ym) => {
+    if (!/^\d{4}-\d{2}$/.test(ym)) return null;
+    if (!map.has(ym)) map.set(ym, { ym, primaryCount: 0, shipCount: 0, detalheCount: 0, hasRun: false });
+    return map.get(ym);
+  };
+  const catMain = tipo === 'METEOROMARINHA' ? 'meteoromarinha' : 'avisos';
+  const files = (typeof sectionData !== 'undefined' && Array.isArray(sectionData?.files)) ? sectionData.files : [];
+  files.forEach(f => {
+    if (!f || f.isTemplate) return;
+    const ym = String(f.refDate || '').slice(0, 7);
+    const entry = ensure(ym);
+    if (!entry) return;
+    if (f.category === catMain) entry.primaryCount++;
+    else if (f.category === 'ship') entry.shipCount++;
+    else if (f.category === 'detalhe') entry.detalheCount++;
+  });
+  const runs = (typeof sectionData !== 'undefined' && Array.isArray(sectionData?.runs)) ? sectionData.runs : [];
+  runs.forEach(r => {
+    if (!r || r.tipo !== tipo) return;
+    const entry = ensure(String(r.periodo || '').slice(0, 7));
+    if (entry && (r.rows || []).length > 0) entry.hasRun = true;
+  });
+  const dets = (typeof sectionData !== 'undefined' && sectionData?.detalhesParsedByPeriod) ? sectionData.detalhesParsedByPeriod : {};
+  Object.keys(dets).forEach(ym => {
+    const entry = ensure(ym);
+    if (entry && (dets[ym]?.previsorDaysCount > 0 || dets[ym]?.equipeDaysCount > 0)) {
+      entry.detalheCount = Math.max(entry.detalheCount, 1);
+    }
+  });
+  return Array.from(map.values()).sort((a, b) => b.ym.localeCompare(a.ym));
+}
+
+function analisarProntidaoMesComparacaoSMM(tipo, periodo, nowRef = new Date()) {
+  const isAv = tipo === 'AVISOS';
+  const per = String(periodo || '').slice(0, 7);
+  const totalDiasMes = obterDiasNoMesSMM(per);
+  const curYm = `${nowRef.getFullYear()}-${String(nowRef.getMonth() + 1).padStart(2, '0')}`;
+  const isMonthInProgress = per === curYm;
+  const maxDiaEsperado = isMonthInProgress ? Math.min(totalDiasMes, Math.max(1, nowRef.getDate())) : totalDiasMes;
+  const expectedDays = [];
+  for (let d = 1; d <= maxDiaEsperado; d++) expectedDays.push(String(d).padStart(2, '0'));
+
+  const files = (typeof sectionData !== 'undefined' && Array.isArray(sectionData?.files)) ? sectionData.files : [];
+  const mainCat = isAv ? 'avisos' : 'meteoromarinha';
+
+  const rawMain = files.filter(f => f && f.category === mainCat && String(f.refDate || '').startsWith(per));
+  const validMain = rawMain.filter(f => !f.isTemplate);
+  const templateCount = rawMain.length - validMain.length;
+
+  // Grupo 1: Avisos ou Meteoromarinha
+  let grupo1 = null;
+  if (isAv) {
+    const nums = [];
+    let snCount = 0;
+    validMain.forEach(f => {
+      const m = String(f.numAviso || '').match(/^(\d{1,4})\//);
+      if (m) nums.push(parseInt(m[1], 10));
+      else snCount++;
+    });
+    const minNum = nums.length ? Math.min(...nums) : null;
+    const maxNum = nums.length ? Math.max(...nums) : null;
+    grupo1 = {
+      key: 'avisos',
+      label: '1. Avisos de Mau Tempo',
+      status: validMain.length === 0 ? 'MISSING' : 'OK',
+      count: validMain.length,
+      templateCount,
+      snCount,
+      minNum,
+      maxNum,
+      missingDays: [],
+      files: validMain,
+      detailText: validMain.length === 0
+        ? 'Nenhum Aviso de Mau Tempo neste mês.'
+        : `${validMain.length} aviso(s)${minNum != null ? ` (nº ${minNum} a ${maxNum})` : ''}${snCount ? ` • ${snCount} S/N` : ''}${templateCount ? ` • ${templateCount} modelo ignorado` : ''}`
+    };
+  } else {
+    const daysSet = new Set(validMain.map(f => String(f.refDate || '').slice(8, 10)).filter(Boolean));
+    const missingDays = expectedDays.filter(dd => !daysSet.has(dd));
+    const st = validMain.length === 0 ? 'MISSING' : (missingDays.length > 0 ? 'PARTIAL' : 'OK');
+    grupo1 = {
+      key: 'meteoromarinha',
+      label: '1. Boletins Meteoromarinha',
+      status: st,
+      count: validMain.length,
+      daysCovered: daysSet.size,
+      expectedDaysCount: maxDiaEsperado,
+      missingDays,
+      files: validMain,
+      detailText: validMain.length === 0
+        ? 'Nenhum boletim Meteoromarinha neste mês.'
+        : `${validMain.length} boletim(ns) • ${daysSet.size}/${maxDiaEsperado} dia(s)${missingDays.length ? ` • Faltam: ${missingDays.slice(0, 8).join(', ')}${missingDays.length > 8 ? ` (+${missingDays.length - 8})` : ''}` : ''}`
+    };
+  }
+
+  // Grupo 2: Navios / SHIP
+  const shipFiles = files.filter(f => f && f.category === 'ship' && String(f.refDate || '').startsWith(per));
+  const shipDaysSet = new Set(shipFiles.map(f => String(f.refDate || '').slice(8, 10)).filter(Boolean));
+  const shipMissingDays = expectedDays.filter(dd => !shipDaysSet.has(dd));
+  const grupo2 = {
+    key: 'ship',
+    label: '2. Pasta Navios (SHIP)',
+    status: shipFiles.length === 0 ? 'MISSING' : (shipMissingDays.length > 0 ? 'PARTIAL' : 'OK'),
+    count: shipFiles.length,
+    daysCovered: shipDaysSet.size,
+    expectedDaysCount: maxDiaEsperado,
+    missingDays: shipMissingDays,
+    files: shipFiles,
+    detailText: shipFiles.length === 0
+      ? 'Nenhum arquivo SHIP/Navios neste mês.'
+      : `${shipFiles.length} arquivo(s) • ${shipDaysSet.size}/${maxDiaEsperado} dia(s)${shipMissingDays.length ? ` • Faltam: ${shipMissingDays.slice(0, 8).join(', ')}${shipMissingDays.length > 8 ? ` (+${shipMissingDays.length - 8})` : ''}` : ''}`
+  };
+
+  // Grupo 3: Detalhe de Serviço
+  const detFiles = _encontrarArquivosDetalheMesSMM(per);
+  const storedDet = (typeof sectionData !== 'undefined' && sectionData?.detalhesParsedByPeriod?.[per]) ? sectionData.detalhesParsedByPeriod[per] : null;
+  let prevDias = Number(storedDet?.previsorDaysCount || 0);
+  let eqDias = Number(storedDet?.equipeDaysCount || 0);
+  if (!storedDet && detFiles.length && detFiles[0]?.detalheParsed) {
+    prevDias = Number(detFiles[0].detalheParsed.previsorDaysCount || 0);
+    eqDias = Number(detFiles[0].detalheParsed.equipeDaysCount || 0);
+  }
+  let detStatus = 'OK';
+  if (detFiles.length === 0 && prevDias === 0 && eqDias === 0) detStatus = 'MISSING';
+  else if (prevDias === 0) detStatus = 'PARTIAL';
+  else if (prevDias < Math.min(maxDiaEsperado, totalDiasMes)) detStatus = 'PARTIAL';
+
+  const grupo3 = {
+    key: 'detalhe',
+    label: '3. Detalhe de Serviço',
+    status: detStatus,
+    count: detFiles.length,
+    previsorDaysCount: prevDias,
+    equipeDaysCount: eqDias,
+    expectedDaysCount: maxDiaEsperado,
+    files: detFiles,
+    detailText: detStatus === 'MISSING'
+      ? 'Nenhum Detalhe de Serviço anexado para este mês.'
+      : (prevDias > 0
+        ? `${detFiles[0]?.fileName || 'Escala conferida'} • ${prevDias}/${maxDiaEsperado} dias de Previsor${eqDias ? ` • ${eqDias} dias Analista` : ''}`
+        : `${detFiles[0]?.fileName || 'Detalhe anexado'} • clique em "👁️ Conferir Detalhe" para extrair/confirmar Previsores`)
+  };
+
+  const blockingReasons = [];
+  if (grupo1.status === 'MISSING') blockingReasons.push(`${grupo1.label} (${grupo1.detailText})`);
+  if (grupo2.status === 'MISSING') blockingReasons.push(`${grupo2.label} (${grupo2.detailText})`);
+  if (grupo3.status === 'MISSING') blockingReasons.push(`${grupo3.label} (${grupo3.detailText})`);
+
+  const partialWarnings = [];
+  if (grupo1.status === 'PARTIAL') partialWarnings.push(`${grupo1.label}: faltam ${grupo1.missingDays.length} dia(s) (${grupo1.missingDays.slice(0, 12).join(', ')}${grupo1.missingDays.length > 12 ? '...' : ''})`);
+  if (grupo2.status === 'PARTIAL') partialWarnings.push(`${grupo2.label}: faltam ${grupo2.missingDays.length} dia(s) (${grupo2.missingDays.slice(0, 12).join(', ')}${grupo2.missingDays.length > 12 ? '...' : ''})`);
+  if (grupo3.status === 'PARTIAL') partialWarnings.push(`${grupo3.label}: ${grupo3.detailText}`);
+
+  return {
+    tipo,
+    periodo: per,
+    isMonthInProgress,
+    blocked: blockingReasons.length > 0,
+    isPartial: !blockingReasons.length && partialWarnings.length > 0,
+    blockingReasons,
+    partialWarnings,
+    grupo1,
+    grupo2,
+    grupo3,
+    filesList: [...validMain, ...shipFiles, ...detFiles]
+  };
+}
+
+function renderizarPreflightComparacaoSMM(tipo) {
+  if (typeof document === 'undefined') return;
+  const isAv = tipo === 'AVISOS';
+  const periodEl = document.getElementById(isAv ? 'secAvisosPeriod' : 'secMeteoroPeriod');
+  const pillsEl = document.getElementById(isAv ? 'secAvisosMonthPills' : 'secMeteoroMonthPills');
+  const boxEl = document.getElementById(isAv ? 'secAvisosPreflight' : 'secMeteoroPreflight');
+  const btnRun = document.getElementById(isAv ? 'btnRunAvisosComp' : 'btnRunMeteoroComp');
+  const summaryEl = document.getElementById(isAv ? 'secAvisosInputSummary' : 'secMeteoroInputSummary');
+  const esc = s => (typeof escapeHtml === 'function' ? escapeHtml(s) : String(s || ''));
+
+  const per = String(periodEl?.value || (typeof formatDateISO === 'function' ? formatDateISO(new Date()).slice(0, 7) : '2026-12')).slice(0, 7);
+  if (periodEl && !periodEl.value) periodEl.value = per;
+
+  // 1) Pílulas rápidas dos meses disponíveis
+  if (pillsEl) {
+    const meses = listarMesesDisponiveisSecaoSMM(tipo);
+    const hasCurrent = meses.some(m => m.ym === per);
+    const pillsList = hasCurrent ? meses : [{ ym: per, primaryCount: 0, shipCount: 0, detalheCount: 0, hasRun: false }, ...meses];
+    pillsEl.innerHTML = `<span style="font-size:0.71rem;font-weight:800;color:var(--text-muted);">📅 Meses no banco:</span>` + pillsList.slice(0, 14).map(m => {
+      const mmBr = `${m.ym.slice(5, 7)}/${m.ym.slice(0, 4)}`;
+      const isActive = m.ym === per;
+      const totArq = m.primaryCount + m.shipCount + m.detalheCount;
+      const badgeRun = m.hasRun ? ' ✓' : '';
+      return `<button type="button" class="smm-month-pill ${isActive ? 'active' : ''}" onclick="selecionarMesComparacaoSMM('${tipo}','${m.ym}')">${esc(mmBr)}${badgeRun} <span class="badge badge-muted" style="font-size:0.62rem;">${totArq}</span></button>`;
+    }).join('');
+  }
+
+  const pront = analisarProntidaoMesComparacaoSMM(tipo, per);
+  if (summaryEl) {
+    summaryEl.textContent = `${pront.grupo1.count} ${isAv ? 'aviso(s)' : 'bol.'} • ${pront.grupo2.count} SHIP • ${pront.grupo3.status !== 'MISSING' ? 'Detalhe OK' : 'Sem Detalhe'}`;
+    summaryEl.className = pront.blocked ? 'badge badge-danger' : (pront.isPartial ? 'badge badge-warn' : 'badge badge-success');
+  }
+  if (btnRun) {
+    const perBr = `${per.slice(5, 7)}/${per.slice(0, 4)}`;
+    btnRun.textContent = pront.blocked
+      ? `🔒 Falta arquivo em ${perBr}`
+      : `▶️ Rodar Comparação de ${perBr}`;
+  }
+
+  if (!boxEl) return;
+  const totalBaseFiles = (typeof sectionData !== 'undefined' && Array.isArray(sectionData?.files)) ? sectionData.files.length : 0;
+  const renderCard = (g, quickActionHtml) => {
+    const cls = g.status === 'OK' ? 'is-ok' : (g.status === 'PARTIAL' ? 'is-warn' : 'is-missing');
+    const stBadge = g.status === 'OK'
+      ? '<span class="badge badge-success">🟢 COMPLETO</span>'
+      : (g.status === 'PARTIAL' ? '<span class="badge badge-warn">🟡 PARCIAL</span>' : '<span class="badge badge-danger">🔴 FALTANDO</span>');
+    return `<div class="smm-preflight-card ${cls}">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+        <strong style="font-size:0.78rem;">${esc(g.label)}</strong>
+        ${stBadge}
+      </div>
+      <div style="font-size:0.72rem;color:var(--text-muted);line-height:1.35;">${esc(g.detailText)}</div>
+      <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:auto;">${quickActionHtml}</div>
+    </div>`;
+  };
+
+  const act1 = `<button type="button" class="btn btn-xs btn-primary" onclick="anexarRapidoParaMesComparacaoSMM('${isAv ? 'avisos' : 'meteoromarinha'}','${tipo}')">➕ Anexar ${isAv ? 'Avisos' : 'Boletins'}</button>`;
+  const act2 = `<button type="button" class="btn btn-xs btn-primary" onclick="anexarRapidoParaMesComparacaoSMM('ship','${tipo}')">➕ Anexar Navios (SHIP)</button>`;
+  const act3 = `<button type="button" class="btn btn-xs btn-primary" onclick="anexarRapidoParaMesComparacaoSMM('detalhe','${tipo}')">➕ Anexar Detalhe</button>`
+    + (pront.grupo3.status !== 'MISSING' ? `<button type="button" class="btn btn-xs btn-info" onclick="abrirModalConferenciaDetalheMesSMM('${per}')">👁️ Conferir Detalhe</button>` : '');
+
+  const filesPreviewHtml = pront.filesList.length
+    ? `<details style="margin-top:6px;font-size:0.72rem;">
+        <summary style="cursor:pointer;color:var(--accent);font-weight:700;">📄 Ver lista exata dos ${pront.filesList.length} arquivo(s) que entrarão nesta comparação (${per.slice(5, 7)}/${per.slice(0, 4)})</summary>
+        <div style="max-height:150px;overflow:auto;margin-top:5px;padding:6px 8px;background:rgba(0,0,0,0.22);border-radius:6px;display:flex;flex-direction:column;gap:2px;">
+          ${pront.filesList.map(f => `<div>• <span class="badge badge-muted" style="font-size:0.62rem;">${esc(f.category)}</span> <code>${esc(f.fileName)}</code> <span style="color:var(--text-muted);">(${esc(f.refDate || '')})</span></div>`).join('')}
+        </div>
+      </details>`
+    : '';
+
+  const emptyCloudNotice = (totalBaseFiles === 0 || (pront.grupo1.count === 0 && pront.grupo2.count === 0 && pront.grupo3.count === 0))
+    ? `<div style="margin-top:6px;padding:6px 9px;border-radius:7px;background:rgba(56,189,248,0.10);border:1px solid rgba(56,189,248,0.35);font-size:0.73rem;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span>ℹ️ Índice local tem <b>${totalBaseFiles}</b> arquivo(s) no total. Se você subiu os arquivos em outro computador (ex.: no trabalho), clique ao lado para puxar da nuvem.</span>
+        <button type="button" class="btn btn-xs btn-info" style="font-weight:800;" onclick="reindexarArquivosDaNuvemSecao()">🚑 Verificar / Recuperar da Nuvem</button>
+      </div>`
+    : '';
+
+  const bannerStatus = pront.blocked
+    ? `<div style="font-size:0.74rem;color:#fca5a5;font-weight:700;margin-bottom:6px;">⛔ Execução bloqueada para ${per.slice(5, 7)}/${per.slice(0, 4)} — é obrigatório ter os 3 grupos (Avisos/Boletins + Navios/SHIP + Detalhe de Serviço) antes de rodar.</div>`
+    : (pront.isPartial
+      ? `<div style="font-size:0.74rem;color:#fde68a;font-weight:700;margin-bottom:6px;">⚠️ Mês ${pront.isMonthInProgress ? 'em andamento' : 'parcial'}: todos os 3 grupos existem, mas faltam alguns dias soltos. Ao clicar em Rodar, o sistema listará exatamente os dias faltantes para você confirmar.</div>`
+      : `<div style="font-size:0.74rem;color:#6ee7b7;font-weight:700;margin-bottom:6px;">✅ Conferência completa para ${per.slice(5, 7)}/${per.slice(0, 4)} — os 3 grupos obrigatórios estão presentes e prontos!</div>`);
+
+  boxEl.innerHTML = `
+    ${bannerStatus}
+    <div class="smm-preflight-grid">
+      ${renderCard(pront.grupo1, act1)}
+      ${renderCard(pront.grupo2, act2)}
+      ${renderCard(pront.grupo3, act3)}
+    </div>
+    ${filesPreviewHtml}
+    ${emptyCloudNotice}`;
+}
+
+function selecionarMesComparacaoSMM(tipo, ym) {
+  const isAv = tipo === 'AVISOS';
+  const per = /^\d{4}-\d{2}$/.test(String(ym || '')) ? String(ym).slice(0, 7) : (typeof formatDateISO === 'function' ? formatDateISO(new Date()).slice(0, 7) : '2026-12');
+  const periodEl = document.getElementById(isAv ? 'secAvisosPeriod' : 'secMeteoroPeriod');
+  if (periodEl) periodEl.value = per;
+
+  renderizarPreflightComparacaoSMM(tipo);
+  const runMes = (typeof sectionData !== 'undefined' && Array.isArray(sectionData?.runs))
+    ? sectionData.runs.find(r => r && r.tipo === tipo && r.periodo === per)
+    : null;
+
+  if (isAv) {
+    if (typeof currentAvisosRun !== 'undefined') currentAvisosRun = runMes || null;
+    if (runMes && typeof renderizarResultadoAvisos === 'function') {
+      renderizarResultadoAvisos(runMes);
+    } else {
+      const kpi = document.getElementById('secAvisosKpis'); if (kpi) kpi.innerHTML = '';
+      const areaEl = document.getElementById('secAvisosAreaStats'); if (areaEl) areaEl.innerHTML = '';
+      const tb = document.getElementById('secAvisosResultBody');
+      if (tb) tb.innerHTML = `<tr><td colspan="8"><div class="empty-state" style="padding:20px;">Nenhuma comparação salva ainda para <b>${per.slice(5, 7)}/${per.slice(0, 4)}</b>. Confira os 3 cartões acima e clique em <b>▶️ Rodar Comparação</b>.</div></td></tr>`;
+    }
+  } else {
+    if (typeof currentMeteoroRun !== 'undefined') currentMeteoroRun = runMes || null;
+    if (runMes && typeof renderizarResultadoMeteoro === 'function') {
+      renderizarResultadoMeteoro(runMes);
+    } else {
+      const kpi = document.getElementById('secMeteoroKpis'); if (kpi) kpi.innerHTML = '';
+      const prevEl = document.getElementById('secMeteoroPrevStats'); if (prevEl) prevEl.innerHTML = '';
+      const rowInfo = document.getElementById('secMeteoroRowInfo'); if (rowInfo) rowInfo.textContent = '';
+      const tb = document.getElementById('secMeteoroResultBody');
+      if (tb) tb.innerHTML = `<tr><td colspan="8"><div class="empty-state" style="padding:20px;">Nenhuma comparação salva ainda para <b>${per.slice(5, 7)}/${per.slice(0, 4)}</b>. Confira os 3 cartões acima e clique em <b>▶️ Rodar Comparação</b>.</div></td></tr>`;
+    }
+  }
+  renderizarReciboRodadaComparacaoSMM(tipo, runMes);
+}
+
+function renderizarReciboRodadaComparacaoSMM(tipo, run) {
+  if (typeof document === 'undefined') return;
+  const el = document.getElementById(tipo === 'AVISOS' ? 'secAvisosReceipt' : 'secMeteoroReceipt');
+  if (!el) return;
+  if (!run || (!run.receipt && !(run.rows || []).length)) {
+    el.innerHTML = '';
+    el.style.display = 'none';
+    return;
+  }
+  const esc = s => (typeof escapeHtml === 'function' ? escapeHtml(s) : String(s || ''));
+  const rec = run.receipt || null;
+  el.style.display = 'block';
+
+  if (!rec) {
+    const prevs = Array.from(new Set((run.rows || []).map(r => r.previsor).filter(p => p && p !== '—')));
+    el.innerHTML = `<div class="smm-receipt-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <strong style="font-size:0.78rem;color:var(--accent);">🧾 Rodada salva para ${esc(run.periodo)} (${run.origem === 'DRIVE_COLAB' ? 'Base Histórica' : 'Consolidada'})</strong>
+        <span style="font-size:0.71rem;color:var(--text-muted);">${(run.rows || []).length} linha(s) • Previsores: ${prevs.length ? esc(prevs.join(', ')) : 'não vinculados'}</span>
+      </div>
+    </div>`;
+    return;
+  }
+
+  const prevsChips = (rec.previsoresIdentificados || []).length
+    ? rec.previsoresIdentificados.map(p => `<span class="badge badge-info">${esc(p)}</span>`).join(' ')
+    : '<span class="badge badge-warn">Nenhum previsor identificado</span>';
+
+  const orig = rec.previsorOrigemCounts || {};
+  const detOriginStr = tipo === 'AVISOS'
+    ? `Assinatura no texto: ${orig.texto || 0} • Detalhe do dia: ${orig.detalhe || 0} • Sem previsor: ${orig.ausente || 0}`
+    : `Detalhe do dia: ${orig.detalhe || 0} • Sem previsor: ${orig.ausente || 0}`;
+
+  const usedFiles = rec.arquivosUsados || [];
+  const ignoredFiles = rec.arquivosIgnorados || [];
+  const missingInfo = rec.diasFaltantes || {};
+  const missMsgs = [];
+  if (missingInfo.boletins?.length) missMsgs.push(`Boletins sem dia: ${missingInfo.boletins.join(', ')}`);
+  if (missingInfo.ship?.length) missMsgs.push(`SHIP sem dia: ${missingInfo.ship.join(', ')}`);
+
+  el.innerHTML = `<div class="smm-receipt-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+      <strong style="font-size:0.80rem;color:#6ee7b7;">🧾 Recibo da Rodada — ${esc(rec.periodoLabel || rec.periodo)} (${esc(rec.executadoEmBR || '')})</strong>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;font-size:0.71rem;">
+        <span class="badge badge-success">👤 ${esc(rec.executor || 'Supervisor')}</span>
+        ${rec.revisoesPreservadas > 0 ? `<span class="badge badge-info">🛡️ ${rec.revisoesPreservadas} revisão(ões) da Auditoria preservada(s)</span>` : ''}
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:0.73rem;margin-top:5px;">
+      <span>📄 <b>${rec.qtdPrimario || 0}</b> ${tipo === 'AVISOS' ? 'aviso(s)' : 'boletim(ns)'}</span>
+      <span>🚢 <b>${rec.qtdShipArquivos || 0}</b> arq. SHIP (<b>${rec.qtdShipObs || 0}</b> obs. decodificadas)</span>
+      <span>📋 Detalhe: <b>${esc(rec.detalheResumo || 'Não utilizado')}</b></span>
+      <span>📊 Total de linhas geradas: <b>${rec.totalLinhas || 0}</b></span>
+    </div>
+    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:0.72rem;">
+      <strong>👨‍✈️ Previsores:</strong> ${prevsChips}
+      <span style="color:var(--text-muted);">(${esc(detOriginStr)})</span>
+    </div>
+    ${missMsgs.length ? `<div style="font-size:0.71rem;color:#fde68a;margin-top:4px;">⚠️ ${esc(missMsgs.join(' • '))}</div>` : ''}
+    <details style="margin-top:6px;font-size:0.71rem;">
+      <summary style="cursor:pointer;color:var(--accent);font-weight:700;">🔍 Detalhar arquivos usados (${usedFiles.length}) e ignorados (${ignoredFiles.length})</summary>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px;">
+        <div style="background:rgba(0,0,0,0.22);border-radius:6px;padding:6px 8px;max-height:140px;overflow:auto;">
+          <strong style="color:#6ee7b7;">✅ Processados (${usedFiles.length})</strong>
+          ${usedFiles.map(u => `<div>• [${esc(u.cat)}] <code>${esc(u.fileName)}</code></div>`).join('') || '<div>—</div>'}
+        </div>
+        <div style="background:rgba(0,0,0,0.22);border-radius:6px;padding:6px 8px;max-height:140px;overflow:auto;">
+          <strong style="color:#fca5a5;">⏭️ Ignorados (${ignoredFiles.length})</strong>
+          ${ignoredFiles.map(ig => `<div>• <code>${esc(ig.fileName)}</code> — ${esc(ig.motivo)}</div>`).join('') || '<div>Nenhum arquivo ignorado.</div>'}
+        </div>
+      </div>
+    </details>
+  </div>`;
+}
+
+function anexarRapidoParaMesComparacaoSMM(cat, tipo) {
+  const per = String(document.getElementById(tipo === 'AVISOS' ? 'secAvisosPeriod' : 'secMeteoroPeriod')?.value || '').slice(0, 7);
+  const dtEl = document.getElementById('svcUpDate');
+  if (dtEl && /^\d{4}-\d{2}$/.test(per)) dtEl.value = `${per}-01`;
+  if (cat === 'avisos') document.getElementById('secAvisosExtraInput')?.click();
+  else if (cat === 'meteoromarinha') document.getElementById('secMeteoroExtraInput')?.click();
+  else if (cat === 'ship') document.getElementById('secQuickShipInput')?.click();
+  else if (cat === 'detalhe') document.getElementById('secQuickDetalheInput')?.click();
+}
+
+// -----------------------------------------------------------------------------
+// 1.4 AUTO-RECUPERAÇÃO SILENCIOSA DA NUVEM AO ABRIR ÁREA EXCLUSIVA
+// -----------------------------------------------------------------------------
+async function verificarAutoRecuperacaoNuvemSMM() {
+  if (smmAutoRecoveryChecked) return;
+  if (typeof smmAuthSession === 'undefined' || !smmAuthSession?.isSupervisor) return;
+  if (typeof sectionData === 'undefined' || !sectionData || (sectionData.files || []).length > 0) return;
+  if (typeof pcSyncRunning !== 'undefined' && pcSyncRunning) return;
+  smmAutoRecoveryChecked = true;
+  if (typeof reindexarArquivosDaNuvemSecao === 'function') {
+    await reindexarArquivosDaNuvemSecao({ silencioso: true });
+    if ((sectionData.files || []).length > 0) {
+      if (typeof renderizarPreflightComparacaoSMM === 'function') {
+        renderizarPreflightComparacaoSMM('AVISOS');
+        renderizarPreflightComparacaoSMM('METEOROMARINHA');
+      }
+    }
+  }
+}

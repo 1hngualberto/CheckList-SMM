@@ -339,13 +339,22 @@ function reconstruirMetaArquivoPorStorageKeySMM(docKey, storagePath = '', meta =
   let refDate = mKey ? mKey[2] : '';
   let fileName = explicitName || (mKey ? mKey[3] : rawKey);
 
-  // Limpa sufixos de slug duplicados sem perder a extensão
+  // Limpa sufixos de slug duplicados e restaura extensão se truncada pela chave (>60 chars)
   fileName = String(fileName || 'arquivo.txt').replace(/^_+/, '') || 'arquivo.txt';
-  if (!refDate) {
-    const mDateInName = fileName.match(/(20\d{2})[-_]?(\d{2})[-_]?(\d{2})/);
-    if (mDateInName) refDate = `${mDateInName[1]}-${mDateInName[2]}-${mDateInName[3]}`;
-    else refDate = String(meta.uploaded_at || meta.created_at || new Date().toISOString()).slice(0, 10);
-  }
+  const MIME_TO_EXT = {
+    'application/vnd.oasis.opendocument.text': 'odt',
+    'application/pdf': 'pdf',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+    'application/msword': 'doc',
+    'text/plain': 'txt',
+    'text/csv': 'csv',
+    'text/html': 'html',
+    'image/png': 'png',
+    'image/jpeg': 'jpg',
+    'image/gif': 'gif',
+    'image/tiff': 'tif',
+    'image/webp': 'webp'
+  };
   if (!category) {
     const upper = fileName.toUpperCase();
     if (/^M\d{6}|METEORO/.test(upper)) category = 'meteoromarinha';
@@ -353,6 +362,21 @@ function reconstruirMetaArquivoPorStorageKeySMM(docKey, storagePath = '', meta =
     else if (/^CS_|^C\.?20\d{2}|CARTA|SINOT|\.(PNG|JPG|JPEG|GIF|TIF|TIFF|WEBP|BMP)$/i.test(upper)) category = 'carta_sinotica';
     else if (/DETALHE|ESCALA/.test(upper)) category = 'detalhe';
     else category = 'avisos';
+  }
+  const rawMimeIn = String(meta.mime_type || meta.mimetype || '').split(';')[0].trim().toLowerCase();
+  if (!/\.[a-z0-9]{2,5}$/i.test(fileName)) {
+    const catExtFallback = category === 'detalhe' ? 'pdf' : category === 'ship' ? 'txt' : category === 'carta_sinotica' ? 'png' : 'odt';
+    const restoredExt = MIME_TO_EXT[rawMimeIn] || catExtFallback;
+    fileName = `${fileName}.${restoredExt}`;
+  }
+  if (!refDate) {
+    const mDateInName = fileName.match(/(20\d{2})[-_]?(\d{2})[-_]?(\d{2})/);
+    const mMesPtAno = fileName.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
+      .match(/(?:^|[^A-Z])(JANEIRO|FEVEREIRO|MARCO|ABRIL|MAIO|JUNHO|JULHO|AGOSTO|SETEMBRO|OUTUBRO|NOVEMBRO|DEZEMBRO)[_\-\s]*(20\d{2})(?=$|[^0-9])/);
+    const mesPtMap = { JANEIRO:'01', FEVEREIRO:'02', MARCO:'03', ABRIL:'04', MAIO:'05', JUNHO:'06', JULHO:'07', AGOSTO:'08', SETEMBRO:'09', OUTUBRO:'10', NOVEMBRO:'11', DEZEMBRO:'12' };
+    if (mDateInName) refDate = `${mDateInName[1]}-${mDateInName[2]}-${mDateInName[3]}`;
+    else if (mMesPtAno && mesPtMap[mMesPtAno[1]]) refDate = `${mMesPtAno[2]}-${mesPtMap[mMesPtAno[1]]}-01`;
+    else refDate = String(meta.uploaded_at || meta.created_at || new Date().toISOString()).slice(0, 10);
   }
 
   const ano = refDate.slice(0, 4);
@@ -421,7 +445,7 @@ async function listarObjetosStorageSecaoPaginadoSMM(baseUrl, onProgress = null) 
     const rows = await r.json();
     if (!Array.isArray(rows) || !rows.length) break;
     rows.forEach(item => {
-      if (!item || !item.name || item.name.endsWith('.emptyFolderPlaceholder')) return;
+      if (!item || !item.name || item.id === null || item.name.endsWith('.emptyFolderPlaceholder')) return;
       out.push({
         doc_key: item.name,
         storage_path: `secao/${item.name}`,
@@ -443,21 +467,31 @@ async function listarDocsLegadoSecaoPaginadoSMM(baseUrl, onProgress = null) {
   const room = typeof SECTION_ROOM_ID === 'string' ? SECTION_ROOM_ID : 'smm-chm-secao-comparacoes';
   const out = [];
   let offset = 0;
+  let pageLimit = 1000;
+  let useOrder = true;
 
   while (offset < 20000) {
     if (typeof pcSyncCancelRequested !== 'undefined' && pcSyncCancelRequested) break;
+    const orderParam = useOrder ? '&order=uploaded_at.desc' : '';
     const r = await fetchSupabaseComAuthRetrySMM(
-      `${cleanUrl}/rest/v1/smm_shared_docs?room_id=eq.${encodeURIComponent(room)}&select=doc_key,file_name,mime_type,uploaded_by,uploaded_at&order=uploaded_at.desc&limit=1000&offset=${offset}`,
+      `${cleanUrl}/rest/v1/smm_shared_docs?room_id=eq.${encodeURIComponent(room)}&select=doc_key,file_name,mime_type,uploaded_by,uploaded_at${orderParam}&limit=${pageLimit}&offset=${offset}`,
       {},
       { Accept: 'application/json' }
     );
-    if (!r.ok) return { ok: false, status: r.status, items: out };
+    if (!r.ok) {
+      if ((r.status === 500 || r.status === 504) && (useOrder || pageLimit > 300)) {
+        useOrder = false;
+        pageLimit = 300;
+        continue;
+      }
+      return { ok: false, status: r.status, items: out };
+    }
     const rows = await r.json();
     if (!Array.isArray(rows) || !rows.length) break;
     out.push(...rows);
     if (onProgress) onProgress(out.length);
-    if (rows.length < 1000) break;
-    offset += 1000;
+    if (rows.length < pageLimit) break;
+    offset += pageLimit;
   }
 
   return { ok: true, status: 200, items: out };
@@ -711,6 +745,92 @@ function consolidarRodadasSecaoSMM(runsArr, auditoriaArr = [], existingLog = [])
   };
 }
 
+function substituirMesNaRodadaPreservandoRevisoesSMM(runsArr, novoRun, auditoriaArr = [], existingLog = []) {
+  const tipo = novoRun?.tipo === 'METEOROMARINHA' ? 'METEOROMARINHA' : 'AVISOS';
+  const per = String(novoRun?.periodo || '').slice(0, 7);
+  const inputRuns = Array.isArray(runsArr) ? runsArr.filter(Boolean) : [];
+  const outrasRuns = [];
+  const manualMap = new Map();
+
+  inputRuns.forEach(r => {
+    if (r.tipo === tipo && String(r.periodo || '').slice(0, 7) === per) {
+      (r.rows || []).forEach(rw => {
+        if (linhaFoiRevisadaManualmenteSMM(rw)) {
+          const rk = tipo === 'AVISOS'
+            ? gerarChaveUnicaLinhaAvisoSMM(rw, per)
+            : gerarChaveUnicaLinhaMeteoroSMM(rw, per);
+          manualMap.set(rk, rw);
+        }
+      });
+    } else {
+      outrasRuns.push(r);
+    }
+  });
+
+  const newRowsMap = new Map();
+  (novoRun?.rows || []).forEach(rw => {
+    if (!rw || typeof rw !== 'object') return;
+    const rk = tipo === 'AVISOS'
+      ? gerarChaveUnicaLinhaAvisoSMM(rw, per)
+      : gerarChaveUnicaLinhaMeteoroSMM(rw, per);
+    newRowsMap.set(rk, { ...rw });
+  });
+
+  let revisoesPreservadas = 0;
+  manualMap.forEach((revRw, rk) => {
+    const fresh = newRowsMap.get(rk);
+    if (fresh) {
+      fresh.origVeredito = revRw.origVeredito || fresh.veredito;
+      fresh.veredito = revRw.veredito;
+      fresh.revisadoPor = revRw.revisadoPor || fresh.revisadoPor;
+      fresh.manualEdited = true;
+      if (tipo === 'AVISOS') {
+        fresh.nota = revRw.nota || fresh.nota || '';
+      } else {
+        if (revRw.previsao) fresh.previsao = revRw.previsao;
+        if (revRw.obsTexto) fresh.obsTexto = revRw.obsTexto;
+        if (revRw.sgqC != null) {
+          fresh.sgqC = revRw.sgqC; fresh.sgqA = revRw.sgqA; fresh.sgqI = revRw.sgqI; fresh.sgqN = revRw.sgqN;
+        }
+        if (revRw.notaRevisao) fresh.notaRevisao = revRw.notaRevisao;
+      }
+      revisoesPreservadas++;
+    } else {
+      newRowsMap.set(rk, { ...revRw });
+      revisoesPreservadas++;
+    }
+  });
+
+  const slugTipo = tipo === 'AVISOS' ? 'AV' : 'MM';
+  const receiptOut = novoRun?.receipt ? { ...novoRun.receipt, revisoesPreservadas } : undefined;
+  const runMes = {
+    id: `cons_${slugTipo}_${per}`,
+    tipo,
+    periodo: per,
+    origem: novoRun?.origem || 'CONSOLIDADA',
+    createdAt: novoRun?.createdAt || new Date().toISOString(),
+    shipCount: Number(novoRun?.shipCount || 0),
+    rows: Array.from(newRowsMap.values()),
+    ...(receiptOut ? { receipt: receiptOut } : {})
+  };
+
+  const outRuns = [...outrasRuns, runMes];
+  outRuns.sort((a, b) => String(b.periodo || '').localeCompare(String(a.periodo || '')));
+  const revAudCount = reaplicarRevisoesAuditoriaNasRodadasSMM(outRuns, auditoriaArr);
+  if (runMes.receipt) {
+    runMes.receipt.revisoesPreservadas = Math.max(runMes.receipt.revisoesPreservadas || 0, revAudCount);
+  }
+
+  const logOut = Array.isArray(existingLog) ? existingLog.slice(0, 120) : [];
+  logOut.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+  return {
+    runs: outRuns,
+    runsHistoryLog: logOut,
+    runMes,
+    revisoesPreservadas: runMes.receipt?.revisoesPreservadas || revisoesPreservadas
+  };
+}
+
 function registrarExecucaoNoHistoricoLeveSMM(info) {
   if (typeof sectionData === 'undefined' || !sectionData) return;
   if (!Array.isArray(sectionData.runsHistoryLog)) sectionData.runsHistoryLog = [];
@@ -818,7 +938,7 @@ function listarArquivosPendentesComparacaoSMM(tipo, opts = {}) {
 function marcarArquivosComoAvaliadosSMM(tipo, filesList) {
   if (typeof sectionData === 'undefined' || !sectionData) return;
   if (!sectionData.autoCompareMeta || typeof sectionData.autoCompareMeta !== 'object') {
-    sectionData.autoCompareMeta = { enabled: true, lastDailyRunDate: '', lastRunAt: '', lastSummary: '', evaluatedFiles: {} };
+    sectionData.autoCompareMeta = { enabled: false, lastDailyRunDate: '', lastRunAt: '', lastSummary: '', evaluatedFiles: {} };
   }
   if (!sectionData.autoCompareMeta.evaluatedFiles || typeof sectionData.autoCompareMeta.evaluatedFiles !== 'object') {
     sectionData.autoCompareMeta.evaluatedFiles = {};
@@ -838,7 +958,7 @@ function marcarArquivosComoAvaliadosSMM(tipo, filesList) {
 function alternarAutoComparacaoDiariaSMM(enabled) {
   if (typeof sectionData === 'undefined' || !sectionData) return;
   if (!sectionData.autoCompareMeta || typeof sectionData.autoCompareMeta !== 'object') {
-    sectionData.autoCompareMeta = { enabled: true, lastDailyRunDate: '', lastRunAt: '', lastSummary: '', evaluatedFiles: {} };
+    sectionData.autoCompareMeta = { enabled: false, lastDailyRunDate: '', lastRunAt: '', lastSummary: '', evaluatedFiles: {} };
   }
   sectionData.autoCompareMeta.enabled = Boolean(enabled);
   if (typeof salvarDadosSecaoNuvem === 'function') salvarDadosSecaoNuvem().catch(() => {});
@@ -846,7 +966,7 @@ function alternarAutoComparacaoDiariaSMM(enabled) {
 }
 
 function agendarComparacaoIncrementalAutoSMM(opts = {}) {
-  if (typeof sectionData !== 'undefined' && sectionData?.autoCompareMeta?.enabled === false) return;
+  if (typeof sectionData === 'undefined' || sectionData?.autoCompareMeta?.enabled !== true) return;
   if (opts.avisos) smmAutoCompPendingOpts.avisos = true;
   if (opts.meteoro) smmAutoCompPendingOpts.meteoro = true;
   if (opts.motivo) smmAutoCompPendingOpts.motivo = opts.motivo;
@@ -860,18 +980,18 @@ function agendarComparacaoIncrementalAutoSMM(opts = {}) {
     }
     const req = { ...smmAutoCompPendingOpts };
     smmAutoCompPendingOpts = { avisos: false, meteoro: false, motivo: '' };
-    const maxLote = Number(opts.maxFiles || 30);
+    const mesAtual = typeof formatDateISO === 'function' ? formatDateISO(new Date()).slice(0, 7) : new Date().toISOString().slice(0, 7);
 
     if (req.avisos && typeof executarComparacaoAvisosWeb === 'function') {
-      const pendAv = listarArquivosPendentesComparacaoSMM('AVISOS', { allFiles: true });
-      if (pendAv.pendentes.length) {
-        await executarComparacaoAvisosWeb(true, { incremental: true, maxFiles: pendAv.pendentes.length > 60 ? maxLote : 0, origemAuto: req.motivo || 'Automática' });
+      const prontAv = typeof analisarProntidaoMesComparacaoSMM === 'function' ? analisarProntidaoMesComparacaoSMM('AVISOS', mesAtual) : { blocked: false };
+      if (!prontAv.blocked) {
+        await executarComparacaoAvisosWeb(true, { periodo: mesAtual, confirmedPartial: true, origemAuto: req.motivo || 'Automática (mês atual)' });
       }
     }
     if (req.meteoro && typeof executarComparacaoMeteoroWeb === 'function') {
-      const pendMm = listarArquivosPendentesComparacaoSMM('METEOROMARINHA', { allFiles: true });
-      if (pendMm.pendentes.length) {
-        await executarComparacaoMeteoroWeb(true, { incremental: true, maxFiles: pendMm.pendentes.length > 60 ? maxLote : 0, origemAuto: req.motivo || 'Automática' });
+      const prontMm = typeof analisarProntidaoMesComparacaoSMM === 'function' ? analisarProntidaoMesComparacaoSMM('METEOROMARINHA', mesAtual) : { blocked: false };
+      if (!prontMm.blocked) {
+        await executarComparacaoMeteoroWeb(true, { periodo: mesAtual, confirmedPartial: true, origemAuto: req.motivo || 'Automática (mês atual)' });
       }
     }
     renderizarBannerAutoComparacaoSMM();
@@ -881,22 +1001,25 @@ function agendarComparacaoIncrementalAutoSMM(opts = {}) {
 function verificarEDispararComparacaoDiariaSMM() {
   if (typeof sectionData === 'undefined' || !sectionData) return;
   if (!sectionData.autoCompareMeta || typeof sectionData.autoCompareMeta !== 'object') {
-    sectionData.autoCompareMeta = { enabled: true, lastDailyRunDate: '', lastRunAt: '', lastSummary: '', evaluatedFiles: {} };
+    sectionData.autoCompareMeta = { enabled: false, lastDailyRunDate: '', lastRunAt: '', lastSummary: '', evaluatedFiles: {} };
   }
-  if (sectionData.autoCompareMeta.enabled === false) {
+  if (sectionData.autoCompareMeta.enabled !== true) {
     renderizarBannerAutoComparacaoSMM();
     return;
   }
-  const pendAv = listarArquivosPendentesComparacaoSMM('AVISOS', { allFiles: true });
-  const pendMm = listarArquivosPendentesComparacaoSMM('METEOROMARINHA', { allFiles: true });
   const hojeIso = typeof formatDateISO === 'function' ? formatDateISO(new Date()) : new Date().toISOString().slice(0, 10);
+  const mesAtual = hojeIso.slice(0, 7);
+  const prontAv = typeof analisarProntidaoMesComparacaoSMM === 'function' ? analisarProntidaoMesComparacaoSMM('AVISOS', mesAtual) : { blocked: true };
+  const prontMm = typeof analisarProntidaoMesComparacaoSMM === 'function' ? analisarProntidaoMesComparacaoSMM('METEOROMARINHA', mesAtual) : { blocked: true };
+  const pendAv = listarArquivosPendentesComparacaoSMM('AVISOS', { periodo: mesAtual, allFiles: false });
+  const pendMm = listarArquivosPendentesComparacaoSMM('METEOROMARINHA', { periodo: mesAtual, allFiles: false });
 
-  if (pendAv.pendentes.length > 0 || pendMm.pendentes.length > 0) {
+  if ((!prontAv.blocked && pendAv.pendentes.length > 0) || (!prontMm.blocked && pendMm.pendentes.length > 0)) {
     sectionData.autoCompareMeta.lastDailyRunDate = hojeIso;
     agendarComparacaoIncrementalAutoSMM({
-      avisos: pendAv.pendentes.length > 0,
-      meteoro: pendMm.pendentes.length > 0,
-      motivo: 'Rotina diária automática'
+      avisos: !prontAv.blocked && pendAv.pendentes.length > 0,
+      meteoro: !prontMm.blocked && pendMm.pendentes.length > 0,
+      motivo: 'Rotina automática (mês atual)'
     });
   } else {
     sectionData.autoCompareMeta.lastDailyRunDate = hojeIso;
@@ -906,36 +1029,34 @@ function verificarEDispararComparacaoDiariaSMM() {
 
 function renderizarBannerAutoComparacaoSMM() {
   if (typeof document === 'undefined') return;
-  const pendAv = listarArquivosPendentesComparacaoSMM('AVISOS', { allFiles: true });
-  const pendMm = listarArquivosPendentesComparacaoSMM('METEOROMARINHA', { allFiles: true });
-  const enabled = typeof sectionData !== 'undefined' && sectionData?.autoCompareMeta?.enabled !== false;
-  const lastAt = sectionData?.autoCompareMeta?.lastRunAt ? new Date(sectionData.autoCompareMeta.lastRunAt).toLocaleString('pt-BR') : 'Ainda não executada hoje';
+  const enabled = typeof sectionData !== 'undefined' && sectionData?.autoCompareMeta?.enabled === true;
+  const lastAt = sectionData?.autoCompareMeta?.lastRunAt ? new Date(sectionData.autoCompareMeta.lastRunAt).toLocaleString('pt-BR') : 'Manual (sob seu comando)';
   const runningAv = typeof autoCompRunning !== 'undefined' && autoCompRunning.avisos;
   const runningMm = typeof autoCompRunning !== 'undefined' && autoCompRunning.meteoro;
 
-  const fillEl = (elId, tipo, info, isRunning) => {
+  const fillEl = (elId, isRunning) => {
     const el = document.getElementById(elId);
     if (!el) return;
     const esc = s => (typeof escapeHtml === 'function' ? escapeHtml(s) : String(s || ''));
     const statusBadge = isRunning
-      ? `<span class="badge badge-warn">⏳ Comparando novos em segundo plano...</span> <button type="button" class="btn btn-xs btn-danger" onclick="solicitarParadaComparacaoAutoSMM()">⏹️ Parar</button>`
-      : (info.pendentes.length > 0
-        ? `<span class="badge badge-info">🆕 ${info.pendentes.length} novo(s) pendente(s)</span> <button type="button" class="btn btn-xs btn-success" onclick="${tipo === 'AVISOS' ? 'executarComparacaoAvisosWeb(false,{incremental:true})' : 'executarComparacaoMeteoroWeb(false,{incremental:true})'}">⚡ Comparar Pendentes Agora</button>`
-        : `<span class="badge badge-success">✅ ${info.jaAvaliados}/${info.totalCategoria} já comparados</span>`);
+      ? `<span class="badge badge-warn">⏳ Comparando mês selecionado...</span> <button type="button" class="btn btn-xs btn-danger" onclick="solicitarParadaComparacaoAutoSMM()">⏹️ Parar</button>`
+      : (enabled
+        ? `<span class="badge badge-info">🤖 Auto ativo (somente mês atual completo)</span>`
+        : `<span class="badge badge-success">🎛️ Execução 100% sob seu comando</span>`);
 
     el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:0.73rem;">
-      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-        <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;font-weight:700;">
-          <input type="checkbox" ${enabled ? 'checked' : ''} onchange="alternarAutoComparacaoDiariaSMM(this.checked)" /> 🤖 Auto-Comparação Diária (só novos)
-        </label>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
         ${statusBadge}
+        <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;color:var(--text-muted);" title="Opção avançada: desligada por padrão. Se ativada, compara apenas o mês atual em andamento quando os 3 arquivos existirem.">
+          <input type="checkbox" ${enabled ? 'checked' : ''} onchange="alternarAutoComparacaoDiariaSMM(this.checked)" /> Modo automático avançado (só mês atual)
+        </label>
       </div>
-      <span style="color:var(--text-muted);">Última auto: ${esc(lastAt)}</span>
+      <span style="color:var(--text-muted);">Última execução: ${esc(lastAt)}</span>
     </div>`;
   };
 
-  fillEl('secAvisosAutoStatus', 'AVISOS', pendAv, runningAv);
-  fillEl('secMeteoroAutoStatus', 'METEOROMARINHA', pendMm, runningMm);
+  fillEl('secAvisosAutoStatus', runningAv);
+  fillEl('secMeteoroAutoStatus', runningMm);
 }
 
 function atualizarGraficosEFichasSgqPosComparacaoSMM() {

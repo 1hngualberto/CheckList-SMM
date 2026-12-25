@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="assets/css/smm-styles.css?v=43.1" />
+  <link rel="stylesheet" href="assets/css/smm-styles.css?v=43.2" />
 </head>
 <body>
 
@@ -2193,29 +2193,32 @@
         <div id="secSubAvisos" class="section-subview">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:8px 10px;">
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-              <label style="font-size:0.76rem;font-weight:700;">Período:</label>
-              <input id="secAvisosPeriod" class="inline-input" type="month" style="width:142px;" onchange="atualizarResumoEntradaAvisos()" />
-              <label style="font-size:0.75rem;display:flex;align-items:center;gap:4px;cursor:pointer;">
-                <input id="secAvisosAllFiles" type="checkbox" checked onchange="atualizarResumoEntradaAvisos()" /> Usar todos os anexos disponíveis
-              </label>
-              <label style="font-size:0.75rem;display:flex;align-items:center;gap:4px;cursor:pointer;" title="Comparar somente avisos novos ou ainda não avaliados (muito mais rápido e suave)">
-                <input id="secAvisosOnlyNew" type="checkbox" checked /> Só novos (rápido)
-              </label>
+              <label style="font-size:0.76rem;font-weight:700;">Mês da Comparação:</label>
+              <input id="secAvisosPeriod" class="inline-input" type="month" style="width:148px;" onchange="selecionarMesComparacaoSMM('AVISOS', this.value)" />
+              <label style="display:none;"><input id="secAvisosAllFiles" type="checkbox" /></label>
+              <label style="display:none;"><input id="secAvisosOnlyNew" type="checkbox" /></label>
               <span id="secAvisosInputSummary" class="badge badge-info">0 aviso(s) • 0 SHIP</span>
             </div>
             <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-xs btn-info" onclick="abrirModalLimpezaPrevisoresSMM()" title="Padronizar nomes de Previsores (CT NERIS, CT ROMÃO, 1T DUMAS...) e limpar erros antigos como CTERES">🧹 Padronizar Previsores</button>
+              <button type="button" class="btn btn-xs btn-info" onclick="reindexarArquivosDaNuvemSecao()" title="Verificar Storage e legado na nuvem">🚑 Verificar Nuvem</button>
               <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="lerECorrigirAbaAtivaSecao('avisos')" title="Lê o texto interno dos Avisos salvos, corrige numeração, tipo e área e remove modelos em branco">🔎 Ler e Corrigir</button>
               <button id="btnSecAvisosSortDir" type="button" class="btn btn-xs" onclick="alternarOrdemNumericaAvisos()" title="Inverter ordem numérica dos Avisos">↕️ Ordem: Desc</button>
               <button class="btn btn-xs" onclick="document.getElementById('secAvisosExtraInput').click()">📎 + Extra Local</button>
-              <input id="secAvisosExtraInput" type="file" accept=".odt,.docx,.txt,.html,.htm" multiple style="display:none" onchange="enviarAnexosServico('avisos', this, true)" />
+              <input id="secAvisosExtraInput" type="file" accept=".odt,.docx,.doc,.pdf,.txt,.html,.htm" multiple style="display:none" onchange="enviarAnexosServico('avisos', this, true)" />
+              <input id="secQuickShipInput" type="file" accept=".txt,.csv,.log,.odt,.docx" multiple style="display:none" onchange="enviarAnexosServico('ship', this, true)" />
+              <input id="secQuickDetalheInput" type="file" accept=".pdf,.odt,.docx,.doc,.csv,.txt,.xls,.xlsx,.ods" multiple style="display:none" onchange="enviarAnexosServico('detalhe', this, true)" />
               <button id="btnRunAvisosComp" class="btn btn-sm btn-primary" onclick="executarComparacaoAvisosWeb()">▶️ Rodar Comparação de Avisos</button>
               <button id="btnVerifyIncAvisos" class="btn btn-sm btn-warn" onclick="abrirVerificarIncorretos('AVISOS')">🔎 Verificar Incorretos <span id="badgeIncAvisos" class="badge badge-danger">0</span></button>
               <button class="btn btn-xs btn-success" onclick="exportarComparacaoAvisosXLS()">📊 Excel (.XLS)</button>
               <button class="btn btn-xs btn-info" onclick="exportarComparacaoAvisosHTML()">🌐 .HTML</button>
             </div>
           </div>
+          <div id="secAvisosMonthPills" class="smm-month-pills"></div>
+          <div id="secAvisosPreflight" class="smm-preflight-wrap"></div>
           <div id="secAvisosAutoStatus" style="background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:6px 10px;"></div>
           <div id="secAvisosProgress" class="sec-progress"></div>
+          <div id="secAvisosReceipt" class="smm-receipt-wrap" style="display:none;"></div>
           <div id="secAvisosKpis" class="sec-kpi-grid"></div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
@@ -2238,7 +2241,7 @@
             </table>
           </div>
           <div style="font-size:0.72rem;color:var(--text-muted);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
-            <span>Motor web portado de <code>comparacao_avisos.py</code> (decodifica <code>.odt/.docx/.txt</code>, <code>BBXX SHIP</code> e consulta Open-Meteo Marine/Archive).</span>
+            <span>Motor web portado das regras CH-12.2 (decodifica <code>.odt/.docx/.pdf/.txt</code>, <code>BBXX SHIP</code>, <code>Detalhe de Serviço</code> e Open-Meteo Marine).</span>
             <a class="btn btn-xs" href="https://colab.research.google.com/drive/1Ry4EEISojrj6UDvjpKseglvt43w4R07W" target="_blank" rel="noreferrer" style="text-decoration:none;">↗ Abrir Notebook Colab Oficial</a>
           </div>
         </div>
@@ -2247,28 +2250,29 @@
         <div id="secSubMeteoro" class="section-subview">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:8px 10px;">
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-              <label style="font-size:0.76rem;font-weight:700;">Período:</label>
-              <input id="secMeteoroPeriod" class="inline-input" type="month" style="width:142px;" onchange="atualizarResumoEntradaMeteoro()" />
-              <label style="font-size:0.75rem;display:flex;align-items:center;gap:4px;cursor:pointer;">
-                <input id="secMeteoroAllFiles" type="checkbox" checked onchange="atualizarResumoEntradaMeteoro()" /> Usar todos os anexos disponíveis
-              </label>
-              <label style="font-size:0.75rem;display:flex;align-items:center;gap:4px;cursor:pointer;" title="Comparar somente boletins Meteoromarinha novos ou ainda não avaliados (muito mais rápido e suave)">
-                <input id="secMeteoroOnlyNew" type="checkbox" checked /> Só novos (rápido)
-              </label>
+              <label style="font-size:0.76rem;font-weight:700;">Mês da Comparação:</label>
+              <input id="secMeteoroPeriod" class="inline-input" type="month" style="width:148px;" onchange="selecionarMesComparacaoSMM('METEOROMARINHA', this.value)" />
+              <label style="display:none;"><input id="secMeteoroAllFiles" type="checkbox" /></label>
+              <label style="display:none;"><input id="secMeteoroOnlyNew" type="checkbox" /></label>
               <span id="secMeteoroInputSummary" class="badge badge-info">0 boletim(ns) • 0 SHIP</span>
             </div>
             <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-xs btn-info" onclick="abrirModalLimpezaPrevisoresSMM()" title="Padronizar nomes de Previsores e limpar rodadas antigas">🧹 Padronizar Previsores</button>
+              <button type="button" class="btn btn-xs btn-info" onclick="reindexarArquivosDaNuvemSecao()" title="Verificar Storage e legado na nuvem">🚑 Verificar Nuvem</button>
               <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="lerECorrigirAbaAtivaSecao('meteoromarinha')" title="Lê o texto interno dos boletins Meteoromarinha salvos, identifica data/rodada (12Z/00Z) e padroniza nomes/pastas">🔎 Ler e Corrigir</button>
               <button class="btn btn-xs" onclick="document.getElementById('secMeteoroExtraInput').click()">📎 + Extra Local</button>
-              <input id="secMeteoroExtraInput" type="file" accept=".odt,.docx,.txt" multiple style="display:none" onchange="enviarAnexosServico('meteoromarinha', this, true)" />
+              <input id="secMeteoroExtraInput" type="file" accept=".odt,.docx,.pdf,.txt" multiple style="display:none" onchange="enviarAnexosServico('meteoromarinha', this, true)" />
               <button id="btnRunMeteoroComp" class="btn btn-sm btn-primary" onclick="executarComparacaoMeteoroWeb()">▶️ Rodar Comparação Meteoromarinha</button>
               <button id="btnVerifyIncMeteoro" class="btn btn-sm btn-warn" onclick="abrirVerificarIncorretos('METEOROMARINHA')">🔎 Verificar Incorretos <span id="badgeIncMeteoro" class="badge badge-danger">0</span></button>
               <button class="btn btn-xs btn-success" onclick="exportarComparacaoMeteoroXLS()">📊 Excel (.XLS)</button>
               <button class="btn btn-xs btn-info" onclick="exportarComparacaoMeteoroHTML()">🌐 .HTML</button>
             </div>
           </div>
+          <div id="secMeteoroMonthPills" class="smm-month-pills"></div>
+          <div id="secMeteoroPreflight" class="smm-preflight-wrap"></div>
           <div id="secMeteoroAutoStatus" style="background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:6px 10px;"></div>
           <div id="secMeteoroProgress" class="sec-progress"></div>
+          <div id="secMeteoroReceipt" class="smm-receipt-wrap" style="display:none;"></div>
           <div id="secMeteoroKpis" class="sec-kpi-grid"></div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
@@ -2291,7 +2295,7 @@
             </table>
           </div>
           <div style="font-size:0.72rem;color:var(--text-muted);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
-            <span>Motor web portado de <code>comparacao_meteoromarinha.py</code> (blocos 24H/48H + SHIP + Open-Meteo Marine + vínculo automático da Escala).</span>
+            <span>Motor web portado das regras CH-12.2 (blocos 24H/48H + SHIP + Open-Meteo Marine + vínculo automático do Detalhe de Serviço).</span>
             <a class="btn btn-xs" href="https://colab.research.google.com/drive/13Wd0dZUSdI9We6ctMm54tTmszsYMDaZ-" target="_blank" rel="noreferrer" style="text-decoration:none;">↗ Abrir Notebook Colab Oficial</a>
           </div>
         </div>
@@ -3398,6 +3402,36 @@
     </div>
   </div>
 
+  <!-- MODAL: CONFERÊNCIA / EDIÇÃO DO DETALHE DE SERVIÇO DO MÊS -->
+  <div id="detalheMesModalBackdrop" class="modal-backdrop" style="z-index:9695;" role="dialog" aria-modal="true" onclick="if(event.target===this)fecharModal('detalheMesModalBackdrop')">
+    <div class="std-modal" style="max-width:1040px;width:96vw;max-height:92vh;display:flex;flex-direction:column;">
+      <div class="std-modal-head">
+        <h3 id="detalheMesModalTitle">📋 Detalhe de Serviço do Mês</h3>
+        <button class="btn btn-xs" onclick="fecharModal('detalheMesModalBackdrop')">✕</button>
+      </div>
+      <div id="detalheMesModalBody" class="std-modal-body" style="overflow:auto;display:flex;flex-direction:column;gap:10px;"></div>
+      <div class="std-modal-foot">
+        <button class="btn" onclick="fecharModal('detalheMesModalBackdrop')">Fechar</button>
+        <button class="btn btn-success" style="font-weight:800;" onclick="salvarDetalheEditadoMesSMM()">💾 Salvar Detalhe do Mês</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PADRONIZAÇÃO DE PREVISORES & LIMPEZA DO HISTÓRICO -->
+  <div id="previsoresCleanModalBackdrop" class="modal-backdrop" style="z-index:9696;" role="dialog" aria-modal="true" onclick="if(event.target===this)fecharModal('previsoresCleanModalBackdrop')">
+    <div class="std-modal" style="max-width:860px;width:95vw;max-height:90vh;display:flex;flex-direction:column;">
+      <div class="std-modal-head">
+        <h3>🧹 Padronizar Previsores &amp; Limpar Rodadas Antigas</h3>
+        <button class="btn btn-xs" onclick="fecharModal('previsoresCleanModalBackdrop')">✕</button>
+      </div>
+      <div id="previsoresCleanModalBody" class="std-modal-body" style="overflow:auto;display:flex;flex-direction:column;gap:10px;"></div>
+      <div class="std-modal-foot">
+        <button class="btn" onclick="fecharModal('previsoresCleanModalBackdrop')">Fechar</button>
+        <button class="btn btn-success" style="font-weight:800;" onclick="aplicarLimpezaPrevisoresNoHistoricoSMM()">✅ Aplicar Limpeza em Todas as Rodadas e Salvar</button>
+      </div>
+    </div>
+  </div>
+
   <!-- DROPDOWN ORGANIZADO DE USUÁRIOS ONLINE (ABRE LOGO ABAIXO DA BOLA VERDE) -->
   <div id="smmPresenceDropdown" class="smm-presence-dropdown" role="region" aria-label="Usuários online agora" aria-hidden="true"></div>
 
@@ -3410,18 +3444,19 @@
   <!-- =========================================================================
        MOTOR JAVASCRIPT COMPLETO
        ========================================================================= -->
-  <script src="assets/js/00-assets-b64.js?v=43.1"></script>
-  <script src="assets/js/01-core-operacao.js?v=43.1"></script>
-  <script src="assets/js/02-sync-chat-secao.js?v=43.1"></script>
-  <script src="assets/js/03-auditoria-sgq-comando.js?v=43.1"></script>
-  <script src="assets/js/04-secao122-sitrep.js?v=43.1"></script>
-  <script src="assets/js/05-usuarios-nav.js?v=43.1"></script>
-  <script src="assets/js/06-pwa-storage-audit.js?v=43.1"></script>
-  <script src="assets/js/07-collab-merge.js?v=43.1"></script>
-  <script src="assets/js/08-ai-gemini-preditivo.js?v=43.1"></script>
-  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=43.1"></script>
-  <script src="assets/js/11-submoura-sgq-docs.js?v=43.1"></script>
-  <script src="assets/js/12-perf-odt-v43.js?v=43.1"></script>
-  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=43.1"></script>
+  <script src="assets/js/00-assets-b64.js?v=43.2"></script>
+  <script src="assets/js/01-core-operacao.js?v=43.2"></script>
+  <script src="assets/js/02-sync-chat-secao.js?v=43.2"></script>
+  <script src="assets/js/03-auditoria-sgq-comando.js?v=43.2"></script>
+  <script src="assets/js/04-secao122-sitrep.js?v=43.2"></script>
+  <script src="assets/js/05-usuarios-nav.js?v=43.2"></script>
+  <script src="assets/js/06-pwa-storage-audit.js?v=43.2"></script>
+  <script src="assets/js/07-collab-merge.js?v=43.2"></script>
+  <script src="assets/js/08-ai-gemini-preditivo.js?v=43.2"></script>
+  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=43.2"></script>
+  <script src="assets/js/11-submoura-sgq-docs.js?v=43.2"></script>
+  <script src="assets/js/12-perf-odt-v43.js?v=43.2"></script>
+  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=43.2"></script>
+  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=43.2"></script>
 </body>
 </html>

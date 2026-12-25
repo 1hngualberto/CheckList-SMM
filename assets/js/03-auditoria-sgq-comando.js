@@ -5315,16 +5315,18 @@
       { key: 'avisos', icon: '⚠️', label: 'Avisos de Mau Tempo', hint: 'Somente avisos (.odt, .docx, .doc, .pdf, .txt, .rtf)' },
       { key: 'meteoromarinha', icon: '🌊', label: 'Meteoromarinha', hint: 'Somente boletins M*.odt/.docx/.pdf/.txt' },
       { key: 'ship', icon: '🚢', label: 'Navios / Mensagens SHIP', hint: 'Somente mensagens SHIP/BBXX (.txt, .csv, .log, .odt, .docx)' },
+      { key: 'detalhe', icon: '📋', label: 'Detalhe de Serviço', hint: 'Detalhes mensais de Previsores e Equipe (.pdf, .odt, .docx, .csv, .txt)' },
       { key: 'carta_sinotica', icon: '🗺️', label: 'Cartas Sinóticas', hint: 'Somente cartas C+data+hora (.png, .jpg, .gif, .tif, .pdf)' }
     ];
     const PC_SLOT_EXTS = {
-      avisos: new Set(['odt', 'docx', 'doc', 'pdf', 'txt', 'rtf']),
+      avisos: new Set(['odt', 'docx', 'doc', 'pdf', 'txt', 'rtf', 'html', 'htm']),
       meteoromarinha: new Set(['odt', 'docx', 'pdf', 'txt']),
       ship: new Set(['odt', 'docx', 'txt', 'csv', 'log']),
+      detalhe: new Set(['pdf', 'odt', 'docx', 'doc', 'csv', 'txt', 'xls', 'xlsx', 'ods', 'png', 'jpg', 'jpeg']),
       carta_sinotica: new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'tif', 'tiff', 'bmp', 'pdf'])
     };
-    const PC_ALLOWED_EXTS = new Set(['odt', 'docx', 'doc', 'txt', 'csv', 'log', 'pdf', 'rtf', 'png', 'jpg', 'jpeg', 'tif', 'tiff', 'gif', 'webp', 'bmp']);
-    const PC_FORBIDDEN_NAME_RE = /SENHA|PASSWORD|CREDENCIA|CONTATO|EMAIL|BIZU|FAXINA|EXERC[IÍ]?CIO|MACRO|C[OÓ]DIGO[\s_\-]*FONTE|DIGITADOR|TIMBRE|PASSAGEM|ESCALA|DETALHE|BRIEFING|NOTA[\s_\-]*A?[\s_\-]*IMPRENSA|MODELO|BACKUP|DATAMET|SAFETYNE|SAFETYPO|PORT18|IAC_N|BATHY|PRECIPIT|^XXX|\bXXX\b/i;
+    const PC_ALLOWED_EXTS = new Set(['odt', 'docx', 'doc', 'txt', 'csv', 'log', 'pdf', 'rtf', 'html', 'htm', 'xls', 'xlsx', 'ods', 'png', 'jpg', 'jpeg', 'tif', 'tiff', 'gif', 'webp', 'bmp']);
+    const PC_FORBIDDEN_NAME_RE = /SENHA|PASSWORD|CREDENCIA|CONTATO|EMAIL|BIZU|FAXINA|EXERC[IÍ]?CIO|MACRO|C[OÓ]DIGO[\s_\-]*FONTE|DIGITADOR|TIMBRE|PASSAGEM|BRIEFING|NOTA[\s_\-]*A?[\s_\-]*IMPRENSA|MODELO|BACKUP|DATAMET|SAFETYNE|SAFETYPO|PORT18|IAC_N|BATHY|PRECIPIT|^XXX|\bXXX\b/i;
     const PC_CARTA_RE = /CARTA|SINOT|^CS[\s_\-.]?\d|^C[\s_\-.]?(?:\d{2}|\d{4})[\s_\-.]?\d{2}[\s_\-.]?\d{2}[\s_\-.]?(?:00|06|12|18)|^S[\s_\-.]?(?:\d{2}|\d{4})[\s_\-.]?\d{2}[\s_\-.]?\d{2}[\s_\-.]?(?:00|06|12|18)|\d{6,8}(?:00|06|12|18)Z?|PRESSAO|SUPERFICIE|ISOBAR|WCHARTS|AS\d{2}/i;
     const PC_OLD_SN_RE = /^SN_(?:201\d|202[0-5])\d{4}_/i;
     const PC_MAX_FILE_BYTES = 10 * 1024 * 1024;
@@ -5375,7 +5377,7 @@
 
     function validarArquivoPermitidoSlotPC(fileName, relPath, slotKey, texto = null) {
       if (!slotKey || !PC_SLOT_EXTS[slotKey]) {
-        return { ok: false, reason: 'categoria fora dos 4 tipos oficiais' };
+        return { ok: false, reason: 'categoria fora dos 5 tipos oficiais' };
       }
       const fn = String(fileName || '');
       const low = fn.toLowerCase();
@@ -5387,6 +5389,9 @@
       const pathNorm = normTxtSemAcento(String(relPath || fn));
       if (PC_FORBIDDEN_NAME_RE.test(nameNorm) || PC_FORBIDDEN_NAME_RE.test(pathNorm)) {
         return { ok: false, reason: 'documento interno/restrito bloqueado pela política de segurança' };
+      }
+      if (slotKey !== 'detalhe' && (/ESCALA|DETALHE/.test(nameNorm) || /ESCALA|DETALHE/.test(pathNorm))) {
+        return { ok: false, reason: 'arquivo de escala/detalhe deve ir no slot Detalhe de Serviço' };
       }
       if (slotKey === 'avisos' && PC_OLD_SN_RE.test(fn)) {
         return { ok: false, reason: 'modelo antigo SN_ de aviso ignorado' };
@@ -5413,6 +5418,9 @@
           const ehShip = /\bBBXX\b|\b99\d{3}\s+[1357]\d{4}\b/.test(txtNorm)
             || (/\bSHIP\b|\bNAVIOS\b/.test(nameNorm) && /\b\d{5}\s+\d{5}\b/.test(txtNorm));
           if (!ehShip) return { ok: false, reason: 'conteúdo não reconhecido como mensagem SHIP/BBXX' };
+        } else if (slotKey === 'detalhe') {
+          const ehDet = /DETALHE|ESCALA|PREVISOR|ANALISTA|OPERADOR|SMM/.test(txtNorm + ' ' + nameNorm + ' ' + pathNorm);
+          if (!ehDet) return { ok: false, reason: 'conteúdo não reconhecido como Detalhe de Serviço do SMM' };
         }
       }
       return { ok: true, reason: '' };
@@ -5428,7 +5436,7 @@
               intervalMin: Number(p.intervalMin) || 0,
               fixedTimes: typeof p.fixedTimes === 'string' ? p.fixedTimes : '08:00, 14:00, 20:00',
               yearScope: typeof p.yearScope === 'string' ? p.yearScope : '2026',
-              autoCompare: p.autoCompare !== false,
+              autoCompare: p.autoCompare === true,
               lastRunAt: p.lastRunAt || '',
               lastSummary: p.lastSummary || '',
               lastFixedRunMap: (p.lastFixedRunMap && typeof p.lastFixedRunMap === 'object') ? p.lastFixedRunMap : {},
@@ -5438,7 +5446,7 @@
           }
         }
       } catch (e) {}
-      return { intervalMin: 15, fixedTimes: '08:00, 14:00, 20:00', yearScope: '2026', autoCompare: true, lastRunAt: '', lastSummary: '', lastFixedRunMap: {}, seenFiles: {}, slotMeta: {} };
+      return { intervalMin: 15, fixedTimes: '08:00, 14:00, 20:00', yearScope: '2026', autoCompare: false, lastRunAt: '', lastSummary: '', lastFixedRunMap: {}, seenFiles: {}, slotMeta: {} };
     }
 
     function salvarCfgPastasPC(cfg) {
@@ -5698,8 +5706,8 @@
       }
       if (!PC_SLOT_EXTS[info.category]) {
         cfg.seenFiles[sk] = '__SKIPPED__';
-        adicionarLogPastasPC(`Bloqueado localmente (classificado como "${info.category}", fora dos 4 tipos oficiais): ${relPath}`, 'warn');
-        return { ok: false, skipped: true, reason: 'categoria fora dos 4 tipos oficiais', cloudSaved: false, errMsg: '' };
+        adicionarLogPastasPC(`Bloqueado localmente (classificado como "${info.category}", fora dos 5 tipos oficiais): ${relPath}`, 'warn');
+        return { ok: false, skipped: true, reason: 'categoria fora dos 5 tipos oficiais', cloudSaved: false, errMsg: '' };
       }
       const ts = Date.now() + Math.floor(Math.random() * 999);
       const slug = info.fileName.replace(/[^\w.\-]/g, '_').slice(0, 60);
@@ -6139,13 +6147,14 @@
       return out;
     }
 
-    async function reindexarArquivosDaNuvemSecao() {
+    async function reindexarArquivosDaNuvemSecao(opts = {}) {
+      const silencioso = Boolean(opts && opts.silencioso);
       if (!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey) {
-        mostrarToast('⚠️ Sem configuração do Supabase para reindexar.');
+        if (!silencioso) mostrarToast('⚠️ Sem configuração do Supabase para reindexar.');
         return;
       }
       if (pcSyncRunning) {
-        mostrarToast('⏳ Já existe uma sincronização em andamento — aguarde ou clique em Parar.');
+        if (!silencioso) mostrarToast('⏳ Já existe uma sincronização em andamento — aguarde ou clique em Parar.');
         return;
       }
       const prog = document.getElementById('pcFoldersProgress');
@@ -6154,7 +6163,7 @@
       pcSyncRunning = true;
       pcSyncCancelRequested = false;
       renderizarPainelPastasPC();
-      if (typeof iniciarHudProgressoSMM === 'function') {
+      if (!silencioso && typeof iniciarHudProgressoSMM === 'function') {
         iniciarHudProgressoSMM('reindex_nuvem', {
           title: '🚑 Recuperando Arquivos da Nuvem',
           step: 'Listando arquivos no Storage e legado...',
@@ -6218,17 +6227,16 @@
             : null;
           if (!obj) return;
           if (!allowedCats.has(obj.category)) return;
-          if (obj.category !== 'detalhe') {
-            const chk = validarArquivoPermitidoSlotPC(obj.fileName || '', obj.fileName || '', obj.category, null);
-            if (!chk.ok) return;
-          }
+          const lowFn = String(obj.fileName || '').toLowerCase();
+          if (lowFn.startsWith('~$') || lowFn === 'thumbs.db' || lowFn === 'desktop.ini' || lowFn.endsWith('.emptyfolderplaceholder')) return;
           recuperaveis.push({ source: c.source, obj });
         });
 
         if (!recuperaveis.length) {
-          adicionarLogPastasPC(`Índice já sincronizado (Storage: ${storageItems.length} • Legado: ${legadoItems.length}).`, 'ok');
-          if (prog) prog.textContent = `✅ Todos os arquivos da nuvem já estão no índice (${(sectionData.files || []).length} no painel).`;
-          mostrarToast(`✅ Índice da Seção já está atualizado (Storage: ${storageItems.length}, Legado: ${legadoItems.length})!`);
+          const diagMsg = `Storage: ${storageItems.length} • Legado: ${legadoItems.length} • Total no índice: ${(sectionData.files || []).length}`;
+          adicionarLogPastasPC(`Índice já sincronizado (${diagMsg}).`, 'ok');
+          if (prog) prog.textContent = `✅ Todos os arquivos da nuvem já estão no índice (${diagMsg}).`;
+          if (!silencioso) mostrarToast(`✅ Índice atualizado (${diagMsg})!`);
           return;
         }
 
@@ -6240,7 +6248,7 @@
           if (pcSyncCancelRequested) break;
           const item = recuperaveis[i];
           const obj = item.obj;
-          if (typeof atualizarHudProgressoSMM === 'function' && (i === 0 || i % 20 === 0 || i === recuperaveis.length - 1)) {
+          if (!silencioso && typeof atualizarHudProgressoSMM === 'function' && (i === 0 || i % 20 === 0 || i === recuperaveis.length - 1)) {
             atualizarHudProgressoSMM('reindex_nuvem', { current: i + 1, total: recuperaveis.length, step: `Indexando ${obj.fileName}...` });
           }
           sectionData.files.unshift(obj);
@@ -6256,22 +6264,26 @@
         registrarStatusRemotoPastasPC(`Recuperação da nuvem: ${totalRec} indexado(s) (${recStorage} Storage, ${recLegado} legado)`, totalRec, 0);
         const savedOk = await salvarDadosSecaoNuvem();
         const msg = savedOk
-          ? `✅ ${totalRec} arquivo(s) recuperado(s) (${recStorage} do Storage + ${recLegado} do legado) e particionados por ano!`
+          ? `✅ ${totalRec} arquivo(s) recuperado(s) (Storage: ${recStorage} • Legado: ${recLegado} • Total: ${(sectionData.files || []).length})!`
           : `⚠️ Arquivos recuperados na tela (${totalRec}), mas falha ao gravar o índice atualizado no Supabase.`;
         if (prog) prog.textContent = msg;
         adicionarLogPastasPC(msg, savedOk ? 'ok' : 'warn');
         mostrarToast(msg);
         if (sectionUnlocked) renderizarWorkspaceSecao();
-        if (savedOk && (dispararAv || dispararMm) && typeof agendarComparacaoIncrementalAutoSMM === 'function') {
+        if (typeof renderizarPreflightComparacaoSMM === 'function') {
+          renderizarPreflightComparacaoSMM('AVISOS');
+          renderizarPreflightComparacaoSMM('METEOROMARINHA');
+        }
+        if (savedOk && sectionData?.autoCompareMeta?.enabled === true && (dispararAv || dispararMm) && typeof agendarComparacaoIncrementalAutoSMM === 'function') {
           agendarComparacaoIncrementalAutoSMM({ avisos: dispararAv, meteoro: dispararMm, motivo: 'Arquivos recuperados da nuvem' });
         }
       } catch (e) {
         const msg = `❌ Erro na recuperação: ${e?.message || e}`;
         if (prog) prog.textContent = msg;
         adicionarLogPastasPC(msg, 'err');
-        mostrarToast(msg);
+        if (!silencioso) mostrarToast(msg);
       } finally {
-        if (typeof finalizarHudProgressoSMM === 'function') finalizarHudProgressoSMM('reindex_nuvem');
+        if (!silencioso && typeof finalizarHudProgressoSMM === 'function') finalizarHudProgressoSMM('reindex_nuvem');
         pcSyncRunning = false;
         pcSyncCancelRequested = false;
         renderizarPainelPastasPC();
@@ -6346,7 +6358,7 @@
             </div>
           </h5>
           <div style="font-size:0.74rem;color:var(--text-muted);line-height:1.42;margin-bottom:8px;">
-            <b>🛡️ Filtro estrito ativo:</b> somente <b>Avisos de Mau Tempo</b>, <b>Meteoromarinha</b>, <b>Mensagens SHIP</b> e <b>Cartas Sinóticas</b> (padrão <code>C+data+hora</code>) saem da pasta; qualquer outro arquivo é bloqueado localmente antes do envio. A permissão física fica no navegador onde a pasta foi vinculada; os demais PCs acompanham o status abaixo ao vivo pelo Supabase.
+            <b>🛡️ Filtro estrito ativo:</b> somente <b>Avisos de Mau Tempo</b>, <b>Meteoromarinha</b>, <b>Mensagens SHIP</b>, <b>Detalhes de Serviço</b> e <b>Cartas Sinóticas</b> (padrão <code>C+data+hora</code>) saem da pasta; qualquer outro arquivo é bloqueado localmente antes do envio. A permissão física fica no navegador onde a pasta foi vinculada; os demais PCs acompanham o status abaixo ao vivo pelo Supabase.
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr 1.1fr auto;gap:8px;align-items:end;background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:8px 10px;">
             <div class="field">
