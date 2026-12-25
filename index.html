@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="assets/css/smm-styles.css?v=44.0" />
+  <link rel="stylesheet" href="assets/css/smm-styles.css?v=45.0" />
 </head>
 <body>
 
@@ -163,12 +163,14 @@
                   <strong id="nextHudText">Calculando...</strong>
                 </div>
               </div>
-              <div style="display:flex; gap:5px; align-items:center;">
+              <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
                 <div class="pill-group">
                   <button class="pill-btn active" data-filter="all" onclick="definirFiltro('all', this)">Todas</button>
                   <button class="pill-btn" data-filter="pending" onclick="definirFiltro('pending', this)">Pend.</button>
                   <button class="pill-btn" data-filter="done" onclick="definirFiltro('done', this)">Feitas</button>
                 </div>
+                <button class="btn btn-xs btn-info" data-smm-icon="maximize" onclick="abrirChecklistTelaCheiaV45()" title="Abrir Checklist em Tela Cheia sem rolagem">Tela Cheia</button>
+                <button class="btn btn-xs" data-smm-icon="download" onclick="baixarChecklistHtmlSeparadoV45()" title="Baixar arquivo .HTML avulso sincronizado do Checklist Montável">HTML Avulso</button>
                 <button class="btn btn-xs btn-primary" onclick="abrirModalNovaFaina()">+ Faina</button>
               </div>
             </div>
@@ -178,6 +180,7 @@
               <div id="validityAlertBanner" class="validity-alert-banner"></div>
               <div id="muralPinnedBanner" class="mural-pinned-banner"></div>
               <div id="scheduledList" class="task-list"></div>
+              <div id="checklistMontavelContainer" class="smm-montavel-container"></div>
 
               <!-- METEOROMARINHA INTEGRADO COMO PARTE DO CHECKLIST 24H (ZERO PORT DUPLICADO!) -->
               <div class="mm-integrated-wrap">
@@ -2103,8 +2106,9 @@
           <button id="btnSecNavBack" type="button" class="btn btn-xs btn-info" style="font-weight:800;opacity:0.45;" disabled onclick="navegarVoltarHistorico()" title="Voltar para a tela anterior (Alt + ←)">⬅️ Voltar</button>
           <button id="btnSecQuickSearch" type="button" class="btn btn-xs btn-ghost" style="font-weight:800;border-color:rgba(56,189,248,0.48);color:#7dd3fc;" onclick="abrirBuscaRapidaSMM()" title="Busca Rápida Universal em todo o sistema e na Seção CH-12.2 (Ctrl+K)">🔍 Buscar</button>
           <button id="btnSecAiHelp" type="button" class="btn btn-xs btn-info" style="font-weight:800;" onclick="abrirAssistenteAjudaIASMM()" title="Assistente de Ajuda com IA: tire dúvidas sobre como funciona qualquer módulo e receba atalho direto">🤖 Ajuda IA</button>
-          <button class="btn btn-xs btn-ghost" onclick="abrirPainelAuditLogStorage()" title="Consultar Trilha de Auditoria Imutável (quem fez o quê) e Migração para Supabase Storage">📜 Audit &amp; Storage</button>
-          <button class="btn btn-xs btn-ghost" onclick="abrirModalLixeiraSMM()" title="Itens excluídos recentemente — permite restaurar caso tenha apagado por engano">🗑️ Lixeira <span id="secTrashCountBadge" class="badge badge-muted">0</span></button>
+          <button class="btn btn-xs btn-ghost" data-admin-only="1" onclick="abrirPainelAuditLogStorage()" title="Consultar Trilha de Auditoria Imutável (quem fez o quê) e Migração para Supabase Storage">📜 Audit &amp; Storage</button>
+          <button class="btn btn-xs btn-ghost" data-admin-only="1" onclick="abrirModalLixeiraSMM()" title="Itens excluídos recentemente — permite restaurar caso tenha apagado por engano">🗑️ Lixeira <span id="secTrashCountBadge" class="badge badge-muted">0</span></button>
+          <button id="btnAdminModeToggle" type="button" class="btn btn-xs btn-ghost" onclick="abrirModalAdminV45()" title="Desbloquear funções de Administrador / Manutenção do sistema">🔒 Modo Admin</button>
           <button id="btnSecGuideToggle" type="button" class="btn btn-xs btn-info" onclick="alternarModoGuiaSMM(!obterEstadoModoGuiaSMM())" title="Ligar ou desligar explicações de todos os campos, filtros e botões (Modo Guia)">❓ Guia: ON</button>
           <button class="btn btn-xs btn-ghost" onclick="carregarDadosSecaoNuvem(true)" title="Recarregar dados da nuvem">🔄 Sincronizar</button>
           <button class="btn btn-xs btn-success" onclick="minimizarAreaSecao()" title="Volta para a Área Comum mantendo sua sessão ativa sem precisar redigitar a senha">↩️ Área Comum</button>
@@ -2117,11 +2121,11 @@
       <div id="secWsShell" class="section-ws-shell">
       <nav class="section-ws-tabs" aria-label="Navegação da Área Exclusiva">
         <div class="sec-nav-group-title">Operação &amp; SGQ</div>
-        <button id="secTabArquivos" class="pill-btn active" title="Arquivos do Serviço" onclick="trocarSubAbaSecao('arquivos')"><span class="nav-ico">📂</span><span class="nav-lbl">Arquivos</span><span id="secFilesCountBadge" class="badge badge-info">0</span></button>
-        <button id="secTabAvisos" class="pill-btn" title="Comparação de Avisos de Mau Tempo" onclick="trocarSubAbaSecao('avisos')"><span class="nav-ico">⚠️</span><span class="nav-lbl">Comparar Avisos</span></button>
-        <button id="secTabMeteoro" class="pill-btn" title="Comparação de Meteoromarinha" onclick="trocarSubAbaSecao('meteoro')"><span class="nav-ico">🌊</span><span class="nav-lbl">Meteoromarinha</span></button>
+        <button id="secTabArquivos" class="pill-btn active" title="Pasta Unificada de Comparações &amp; Arquivos (Ano/Mês, Avisos, Meteoromarinha e Auditoria)" onclick="trocarSubAbaSecao('arquivos')"><span class="nav-ico">📂</span><span class="nav-lbl">Comparações &amp; Arq.</span><span id="secFilesCountBadge" class="badge badge-info">0</span></button>
+        <button id="secTabAvisos" class="pill-btn" style="display:none;" title="Comparação de Avisos de Mau Tempo" onclick="trocarSubAbaSecao('avisos')"><span class="nav-ico">⚠️</span><span class="nav-lbl">Comparar Avisos</span></button>
+        <button id="secTabMeteoro" class="pill-btn" style="display:none;" title="Comparação de Meteoromarinha" onclick="trocarSubAbaSecao('meteoro')"><span class="nav-ico">🌊</span><span class="nav-lbl">Meteoromarinha</span></button>
         <button id="secTabCnpa" class="pill-btn" title="Alertas CNPA" onclick="trocarSubAbaSecao('cnpa')"><span class="nav-ico">🚨</span><span class="nav-lbl">Alertas CNPA</span><span id="secCnpaCountBadge" class="badge badge-purple">0</span></button>
-        <button id="secTabAuditoria" class="pill-btn" title="Auditoria de Incorretos" onclick="trocarSubAbaSecao('auditoria')"><span class="nav-ico">🔎</span><span class="nav-lbl">Auditoria SGQ</span><span id="secAuditCountBadge" class="badge badge-danger">0</span></button>
+        <button id="secTabAuditoria" class="pill-btn" style="display:none;" title="Auditoria de Incorretos" onclick="trocarSubAbaSecao('auditoria')"><span class="nav-ico">🔎</span><span class="nav-lbl">Auditoria SGQ</span><span id="secAuditCountBadge" class="badge badge-danger">0</span></button>
         <button id="secTabGraficos" class="pill-btn" title="Gráficos e Relatórios SGQ" onclick="trocarSubAbaSecao('graficos')"><span class="nav-ico">📊</span><span class="nav-lbl">Gráficos SGQ</span></button>
         <button id="secTabComando" class="pill-btn" title="Painel Executivo do Comando" onclick="trocarSubAbaSecao('comando')"><span class="nav-ico">🎖️</span><span class="nav-lbl">Painel Comando</span><span id="secCmdAlertBadge" class="badge badge-warn" style="display:none;">0</span></button>
 
@@ -2130,13 +2134,19 @@
         <button id="secTabAdestramento" class="pill-btn" title="Capacitação para Serviço, Efetivo SMM e Controle de OS" onclick="trocarSubAbaSecao('adestramento')"><span class="nav-ico">🎓</span><span class="nav-lbl">Capacitação &amp; SMM</span><span id="secAdestBadge" class="badge badge-warn" style="display:none;">0</span></button>
         <button id="secTabAtendimento" class="pill-btn" title="Atendimento ao Cliente (Seção CH12.2)" onclick="trocarSubAbaSecao('atendimento')"><span class="nav-ico">📦</span><span class="nav-lbl">Atendimento</span></button>
 
-        <div class="sec-nav-group-title">Administração</div>
-        <button id="secTabUsuarios" class="pill-btn sec-nav-highlight-blue" title="Cadastrar, promover, trocar senha e excluir logins do sistema (Operadores e Supervisores)" onclick="trocarSubAbaSecao('usuarios')"><span class="nav-ico">👥</span><span class="nav-lbl">Usuários</span><span id="secUsersCountBadge" class="badge badge-info" style="display:none;">0</span></button>
-        <button id="secTabTarefas" class="pill-btn" title="Administração do Sistema: Pendências da Seção, Pastas do PC, Regras, Backup, Storage e Audit Log" onclick="trocarSubAbaSecao('tarefas')"><span class="nav-ico">⚙️</span><span class="nav-lbl">Admin &amp; Sistema</span></button>
+        <div class="sec-nav-group-title" data-admin-only="1">Administração</div>
+        <button id="secTabUsuarios" class="pill-btn sec-nav-highlight-blue" data-admin-only="1" title="Cadastrar, promover, trocar senha e excluir logins do sistema (Operadores e Supervisores)" onclick="trocarSubAbaSecao('usuarios')"><span class="nav-ico">👥</span><span class="nav-lbl">Usuários</span><span id="secUsersCountBadge" class="badge badge-info" style="display:none;">0</span></button>
+        <button id="secTabTarefas" class="pill-btn" data-admin-only="1" title="Administração do Sistema: Pendências da Seção, Pastas do PC, Regras, Backup, Storage e Audit Log" onclick="trocarSubAbaSecao('tarefas')"><span class="nav-ico">⚙️</span><span class="nav-lbl">Admin &amp; Sistema</span></button>
         <button id="secTabHistorico" class="pill-btn" title="Histórico Permanente de Rodadas" onclick="trocarSubAbaSecao('historico')"><span class="nav-ico">🗄️</span><span class="nav-lbl">Histórico</span></button>
       </nav>
 
       <div class="section-ws-body">
+        <div id="secCompUnifiedTabsBar" class="sec-comp-unified-bar">
+          <button type="button" class="sec-comp-subtab active" data-subtab="arquivos" data-smm-icon="folder" onclick="trocarSubAbaSecao('arquivos')">Arquivos &amp; Pastas (Ano/Mês)</button>
+          <button type="button" class="sec-comp-subtab" data-subtab="avisos" data-smm-icon="alert" onclick="trocarSubAbaSecao('avisos')">Comparar Avisos</button>
+          <button type="button" class="sec-comp-subtab" data-subtab="meteoro" data-smm-icon="wave" onclick="trocarSubAbaSecao('meteoro')">Meteoromarinha</button>
+          <button type="button" class="sec-comp-subtab" data-subtab="auditoria" data-smm-icon="search" onclick="trocarSubAbaSecao('auditoria')">Auditoria SGQ</button>
+        </div>
         <!-- SUB-ABA 1: ARQUIVOS DO SERVIÇO -->
         <div id="secSubArquivos" class="section-subview active">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -2161,10 +2171,11 @@
               <input id="secFilesSearch" class="inline-input" style="width:205px;" type="text" placeholder="🔍 Buscar arquivo, lote ou pasta..." oninput="renderizarArquivosSecao()" />
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.72rem;font-weight:700;cursor:pointer;padding:3px 7px;border:1px solid var(--border);border-radius:6px;background:var(--bg-subtle);" title="Marque para subir automaticamente sem abrir o diagnóstico pré-upload"><input id="chkUploadDiretoToolbarV45" type="checkbox" onchange="definirPrefUploadDiretoV45(this.checked)" /> ⚡ Subir direto</label>
               <button id="btnSecFilesSortDir" type="button" class="btn btn-xs" onclick="alternarOrdemNumericaAvisos()" title="Inverter ordenação numérica dos Avisos (Decrescente 865→1 / Crescente 1→865)">↕️ Ordem: Desc</button>
-              <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="lerECorrigirAbaAtivaSecao()" title="Lê o conteúdo interno dos arquivos da categoria selecionada (Avisos, Meteoromarinha ou Cartas Sinóticas), padroniza nomes, datas, tipos e áreas">🔎 Ler e Corrigir</button>
-              <button type="button" class="btn btn-xs btn-info" style="font-weight:800;" onclick="reindexarArquivosDaNuvemSecao()" title="Recupera automaticamente do Storage (smm-arquivos) e do banco legado arquivos enviados em outro PC (ex.: do trabalho) que não apareceram no índice">🚑 Recuperar da Nuvem</button>
-              <button type="button" class="btn btn-xs btn-info" style="font-weight:800;" onclick="abrirConfigPastasPC()" title="Vincular pastas fixas do computador do trabalho para puxar arquivos e comparar automaticamente">🖥️ Pastas do PC <span id="secPcFoldersBadge" class="badge badge-muted" style="margin-left:2px;">0/5</span></button>
+              <button type="button" class="btn btn-xs btn-warn" data-admin-only="1" style="font-weight:800;" onclick="lerECorrigirAbaAtivaSecao()" title="Lê o conteúdo interno dos arquivos da categoria selecionada (Avisos, Meteoromarinha ou Cartas Sinóticas), padroniza nomes, datas, tipos e áreas">🔎 Ler e Corrigir</button>
+              <button type="button" class="btn btn-xs btn-info" data-admin-only="1" style="font-weight:800;" onclick="reindexarArquivosDaNuvemSecao()" title="Recupera automaticamente do Storage (smm-arquivos) e do banco legado arquivos enviados em outro PC (ex.: do trabalho) que não apareceram no índice">🚑 Recuperar da Nuvem</button>
+              <button type="button" class="btn btn-xs btn-info" data-admin-only="1" style="font-weight:800;" onclick="abrirConfigPastasPC()" title="Vincular pastas fixas do computador do trabalho para puxar arquivos e comparar automaticamente">🖥️ Pastas do PC <span id="secPcFoldersBadge" class="badge badge-muted" style="margin-left:2px;">0/5</span></button>
               <button type="button" class="btn btn-xs btn-success" style="font-weight:800;" onclick="document.getElementById('secFilesFolderImport').click()" title="Importar uma pasta inteira do PC (ex.: Navios/SHIP, Avisos, Meteoromarinha, Detalhes de Serviço) direto para o banco interno Supabase">📁 Importar Pasta do PC</button>
               <input id="secFilesFolderImport" type="file" webkitdirectory multiple style="display:none" onchange="enviarAnexosServico('auto', this, true, { modoAcervo: true })" />
               <button class="btn btn-xs btn-primary" onclick="abrirModalUploadServico()">➕ Anexar Arquivos Aqui</button>
@@ -2174,9 +2185,17 @@
           <div id="secFilesMonthFolders" class="files-year-tabs" aria-label="Subpastas por Mês"></div>
           <div id="secFilesTriPills" class="files-tri-pills" aria-label="Filtro rápido de Trimestres SGQ"></div>
           <div id="secFilesDriveLinksBar" class="native-folder-bar"></div>
+          <div id="smmUploadFolderProgressPanel" class="smm-up-progress-panel" style="display:none;"></div>
+          <div id="secCompSelectionBar" class="smm-comp-sel-bar" style="display:none;">
+            <span><strong id="secCompSelCount">0</strong> arquivo(s) selecionado(s) para comparação</span>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-xs btn-primary" style="font-weight:800;" onclick="compararArquivosSelecionadosV45()">⚡ Comparar Selecionados</button>
+              <button type="button" class="btn btn-xs btn-ghost" onclick="limparSelecaoArquivosSecaoV45()">Limpar Seleção</button>
+            </div>
+          </div>
           <div class="sec-table-wrap">
             <table class="sec-table">
-              <thead><tr><th>Data Ref.</th><th>Categoria</th><th>Arquivo (Padronizado) &amp; Pasta Destino</th><th>Tamanho</th><th>Enviado por</th><th>Ações</th></tr></thead>
+              <thead><tr><th style="width:32px;text-align:center;">☑</th><th>Data Ref.</th><th>Categoria</th><th>Arquivo (Padronizado) &amp; Pasta Destino</th><th>Tamanho</th><th>Enviado por</th><th>Ações</th></tr></thead>
               <tbody id="secFilesTableBody"></tbody>
             </table>
           </div>
@@ -2200,9 +2219,9 @@
               <span id="secAvisosInputSummary" class="badge badge-info">0 aviso(s) • 0 SHIP</span>
             </div>
             <div style="display:flex;gap:5px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-xs btn-info" onclick="abrirModalLimpezaPrevisoresSMM()" title="Padronizar nomes de Previsores (CT NERIS, CT ROMÃO, 1T DUMAS...) e limpar erros antigos como CTERES">🧹 Padronizar Previsores</button>
-              <button type="button" class="btn btn-xs btn-info" onclick="reindexarArquivosDaNuvemSecao()" title="Verificar Storage e legado na nuvem">🚑 Verificar Nuvem</button>
-              <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="lerECorrigirAbaAtivaSecao('avisos')" title="Lê o texto interno dos Avisos salvos, corrige numeração, tipo e área e remove modelos em branco">🔎 Ler e Corrigir</button>
+              <button type="button" class="btn btn-xs btn-info" data-admin-only="1" onclick="abrirModalLimpezaPrevisoresSMM()" title="Padronizar nomes de Previsores (CT NERIS, CT ROMÃO, 1T DUMAS...) e limpar erros antigos como CTERES">🧹 Padronizar Previsores</button>
+              <button type="button" class="btn btn-xs btn-info" data-admin-only="1" onclick="reindexarArquivosDaNuvemSecao()" title="Verificar Storage e legado na nuvem">🚑 Verificar Nuvem</button>
+              <button type="button" class="btn btn-xs btn-warn" data-admin-only="1" style="font-weight:800;" onclick="lerECorrigirAbaAtivaSecao('avisos')" title="Lê o texto interno dos Avisos salvos, corrige numeração, tipo e área e remove modelos em branco">🔎 Ler e Corrigir</button>
               <button id="btnSecAvisosSortDir" type="button" class="btn btn-xs" onclick="alternarOrdemNumericaAvisos()" title="Inverter ordem numérica dos Avisos">↕️ Ordem: Desc</button>
               <button class="btn btn-xs" onclick="document.getElementById('secAvisosExtraInput').click()">📎 + Extra Local</button>
               <input id="secAvisosExtraInput" type="file" accept=".odt,.docx,.doc,.pdf,.txt,.html,.htm" multiple style="display:none" onchange="enviarAnexosServico('avisos', this, true)" />
@@ -2258,9 +2277,9 @@
               <span id="secMeteoroInputSummary" class="badge badge-info">0 boletim(ns) • 0 SHIP</span>
             </div>
             <div style="display:flex;gap:5px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-xs btn-info" onclick="abrirModalLimpezaPrevisoresSMM()" title="Padronizar nomes de Previsores e limpar rodadas antigas">🧹 Padronizar Previsores</button>
-              <button type="button" class="btn btn-xs btn-info" onclick="reindexarArquivosDaNuvemSecao()" title="Verificar Storage e legado na nuvem">🚑 Verificar Nuvem</button>
-              <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="lerECorrigirAbaAtivaSecao('meteoromarinha')" title="Lê o texto interno dos boletins Meteoromarinha salvos, identifica data/rodada (12Z/00Z) e padroniza nomes/pastas">🔎 Ler e Corrigir</button>
+              <button type="button" class="btn btn-xs btn-info" data-admin-only="1" onclick="abrirModalLimpezaPrevisoresSMM()" title="Padronizar nomes de Previsores e limpar rodadas antigas">🧹 Padronizar Previsores</button>
+              <button type="button" class="btn btn-xs btn-info" data-admin-only="1" onclick="reindexarArquivosDaNuvemSecao()" title="Verificar Storage e legado na nuvem">🚑 Verificar Nuvem</button>
+              <button type="button" class="btn btn-xs btn-warn" data-admin-only="1" style="font-weight:800;" onclick="lerECorrigirAbaAtivaSecao('meteoromarinha')" title="Lê o texto interno dos boletins Meteoromarinha salvos, identifica data/rodada (12Z/00Z) e padroniza nomes/pastas">🔎 Ler e Corrigir</button>
               <button class="btn btn-xs" onclick="document.getElementById('secMeteoroExtraInput').click()">📎 + Extra Local</button>
               <input id="secMeteoroExtraInput" type="file" accept=".odt,.docx,.pdf,.txt" multiple style="display:none" onchange="enviarAnexosServico('meteoromarinha', this, true)" />
               <button id="btnRunMeteoroComp" class="btn btn-sm btn-primary" onclick="executarComparacaoMeteoroWeb()">▶️ Rodar Comparação Meteoromarinha</button>
@@ -2566,6 +2585,9 @@
               <span id="secCliSelInfo" class="badge badge-info">0 item(ns) encontrado(s) • 0 selecionado(s)</span>
             </div>
             <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              <button type="button" class="btn btn-xs btn-info" data-smm-icon="globe" onclick="abrirCartaNoSiteChmV45('00')" title="Abrir Carta Sinótica 00Z de hoje diretamente no portal da Marinha/CHM">Carta 00Z CHM</button>
+              <button type="button" class="btn btn-xs btn-info" data-smm-icon="globe" onclick="abrirCartaNoSiteChmV45('12')" title="Abrir Carta Sinótica 12Z de hoje diretamente no portal da Marinha/CHM">Carta 12Z CHM</button>
+              <button type="button" class="btn btn-xs btn-primary" data-smm-icon="copy" onclick="copiarResumoAtendimentoEmailV45()" title="Copiar texto pronto para envio por e-mail ao solicitante">Copiar Resumo E-mail</button>
               <button id="btnCliDownloadZip" type="button" class="btn btn-sm btn-success" style="font-weight:800;" onclick="baixarAtendimentoClienteZip()">📦 Baixar Selecionados (.ZIP)</button>
             </div>
           </div>
@@ -2863,13 +2885,13 @@
           </div>
           <div class="field">
             <label for="adestPersonNomeGuerra">Nome de Guerra *</label>
-            <input id="adestPersonNomeGuerra" type="text" placeholder="Ex.: SARDI, GUALBERTO..." />
+            <input id="adestPersonNomeGuerra" data-uppercase="1" type="text" placeholder="EX.: SARDI, GUALBERTO..." />
           </div>
         </div>
         <div style="display:grid;grid-template-columns:1.5fr 1fr;gap:8px;">
           <div class="field">
             <label for="adestPersonNomeCompleto">Nome Completo (opcional — usado na OS)</label>
-            <input id="adestPersonNomeCompleto" type="text" placeholder="Ex.: SIDNEI SARDI DOS SANTOS" />
+            <input id="adestPersonNomeCompleto" data-uppercase="1" type="text" placeholder="EX.: SIDNEI SARDI DOS SANTOS" />
           </div>
           <div class="field">
             <label for="adestPersonNip">NIP (obrigatório — formato 00.0000.00) *</label>
@@ -2893,7 +2915,14 @@
           </div>
           <div class="field">
             <label for="adestPersonOrigin">Setor / Divisão de Origem</label>
-            <input id="adestPersonOrigin" type="text" placeholder="Ex.: CH-12.2, CH-13, CH-30..." />
+            <select id="adestPersonOrigin">
+              <option value="CH12.1">CH12.1</option>
+              <option value="CH12.2" selected>CH12.2</option>
+              <option value="CH12.3">CH12.3</option>
+              <option value="CH11">CH11</option>
+              <option value="SECRETARIA">SECRETARIA</option>
+              <option value="OUTROS">OUTROS</option>
+            </select>
           </div>
           <div class="field">
             <label for="adestPersonStatus">Status Atual</label>
@@ -3224,7 +3253,7 @@
       </div>
       <div class="std-modal-body" style="display:flex;flex-direction:column;gap:10px;">
         <div id="sitrepAlertMeta" style="font-size:0.80rem;color:var(--text-muted);">Resumo automático consolidado com as confirmações do celular e afastamentos vigentes da ficha.</div>
-        <textarea id="sitrepAlertText" class="notes-area mono" style="min-height:240px;font-size:0.84rem;line-height:1.5;" readonly></textarea>
+        <textarea id="sitrepAlertText" class="notes-area mono" style="min-height:240px;font-size:0.84rem;line-height:1.5;background:#0b192c;color:#f1f5f9;border-color:#334155;" readonly></textarea>
       </div>
       <div class="std-modal-foot" style="justify-content:space-between;flex-wrap:wrap;gap:6px;">
         <button class="btn" onclick="fecharModal('sitrepAlertBackdrop')">Depois</button>
@@ -3444,23 +3473,111 @@
   <div id="printArea"></div>
   <div id="toastWrap" class="toast-wrap"></div>
 
+  <!-- OVERLAY TELA CHEIA: CHECKLIST MONTÁVEL (?modo=checklist) -->
+  <div id="smmChecklistFullscreenHost" class="smm-fs-host" role="region" aria-label="Checklist em Tela Cheia"></div>
+
+  <!-- MODAL LIGHTBOX REAL: VISUALIZADOR DE CARTAS SINÓTICAS, PDFs E ARQUIVOS -->
+  <div id="smmLightboxModal" class="modal-backdrop" style="z-index:10045;" role="dialog" aria-modal="true" onclick="if(event.target===this)fecharLightboxArquivoV45()">
+    <div class="std-modal smm-lb-modal">
+      <div class="std-modal-head">
+        <div>
+          <h3 id="smmLightboxTitle" style="margin:0;">Visualizador de Arquivo</h3>
+          <small id="smmLightboxMeta" style="color:var(--text-muted);font-size:0.74rem;"></small>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <div id="smmLightboxZoomControls" style="display:none;gap:4px;align-items:center;">
+            <button type="button" class="btn btn-xs" onclick="ajustarZoomLightboxV45(-0.2)">−</button>
+            <span id="smmLightboxZoomLbl" class="mono" style="font-size:0.74rem;min-width:42px;text-align:center;">100%</span>
+            <button type="button" class="btn btn-xs" onclick="ajustarZoomLightboxV45(0.2)">+</button>
+            <button type="button" class="btn btn-xs" onclick="ajustarZoomLightboxV45(0)">100%</button>
+          </div>
+          <button type="button" class="btn btn-xs btn-info" onclick="baixarArquivoLightboxV45()">⬇ Baixar</button>
+          <button type="button" class="btn btn-xs btn-danger" onclick="fecharLightboxArquivoV45()">✕</button>
+        </div>
+      </div>
+      <div id="smmLightboxBody" class="std-modal-body smm-lb-body"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: DIAGNÓSTICO PRÉ-UPLOAD POR PASTA (ANO/MÊS) -->
+  <div id="smmUploadDiagModal" class="modal-backdrop" style="z-index:10046;" role="dialog" aria-modal="true">
+    <div class="std-modal" style="max-width:760px;width:96vw;">
+      <div class="std-modal-head">
+        <h3>📊 Diagnóstico da Pasta Antes do Upload</h3>
+        <button type="button" class="btn btn-xs" id="btnUploadDiagCloseTop" onclick="document.getElementById('btnUploadDiagCancel')?.click()">✕</button>
+      </div>
+      <div class="std-modal-body" style="display:flex;flex-direction:column;gap:10px;">
+        <div id="smmUploadDiagSummary"></div>
+        <div style="font-size:0.78rem;font-weight:700;color:var(--accent);">Estrutura detectada por Pasta (Ano / Mês):</div>
+        <div id="smmUploadDiagFolders" class="smm-diag-folders-list"></div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:0.80rem;background:var(--bg-subtle);padding:8px 10px;border-radius:8px;border:1px solid var(--border);cursor:pointer;">
+          <input id="chkUploadDiagSubirDireto" type="checkbox" />
+          <span><b>Autorizar subir direto nas próximas vezes</b> (pular esta tela automática de diagnóstico quando todos os arquivos forem reconhecidos)</span>
+        </label>
+      </div>
+      <div class="std-modal-foot">
+        <button id="btnUploadDiagCancel" type="button" class="btn">Cancelar</button>
+        <button id="btnUploadDiagConfirm" type="button" class="btn btn-success" style="font-weight:800;">✅ Autorizar e Iniciar Upload</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: MODO ADMINISTRADOR (SENHA DE MANUTENÇÃO DO SISTEMA) -->
+  <div id="smmAdminModal" class="modal-backdrop" style="z-index:10050;" role="dialog" aria-modal="true" onclick="if(event.target===this)fecharModalAdminV45()">
+    <div class="std-modal" style="max-width:460px;width:94vw;">
+      <div class="std-modal-head">
+        <h3>🛡️ Modo Administrador do Sistema</h3>
+        <button type="button" class="btn btn-xs" onclick="fecharModalAdminV45()">✕</button>
+      </div>
+      <div class="std-modal-body" style="display:flex;flex-direction:column;gap:10px;">
+        <div id="smmAdminErr" style="color:#f87171;font-size:0.78rem;font-weight:700;"></div>
+        <div id="smmAdminLockedBox" style="display:flex;flex-direction:column;gap:8px;">
+          <p style="margin:0;font-size:0.80rem;color:var(--text-muted);">Informe a senha de administrador para liberar funções avançadas de manutenção (Recuperar da Nuvem, Padronização, Ler e Corrigir, Usuários, Admin &amp; Sistema e Lixeira).</p>
+          <div class="field">
+            <label for="smmAdminPassInput">Senha de Administrador</label>
+            <input id="smmAdminPassInput" type="password" placeholder="Digite a senha admin..." onkeydown="if(event.key==='Enter')validarSenhaAdminV45()" />
+          </div>
+          <button type="button" class="btn btn-primary" onclick="validarSenhaAdminV45()">🔓 Desbloquear Modo Admin</button>
+        </div>
+        <div id="smmAdminUnlockedBox" style="display:none;flex-direction:column;gap:8px;">
+          <div style="background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.45);border-radius:8px;padding:9px;font-size:0.80rem;color:#6ee7b7;">
+            ✅ Modo Administrador ativo nesta sessão.
+          </div>
+          <div class="field">
+            <label for="smmAdminNewPass">Nova Senha de Administrador (opcional)</label>
+            <input id="smmAdminNewPass" type="password" placeholder="Mínimo 4 caracteres" />
+          </div>
+          <div class="field">
+            <label for="smmAdminConfirmPass">Confirmar Nova Senha</label>
+            <input id="smmAdminConfirmPass" type="password" placeholder="Repita a nova senha" onkeydown="if(event.key==='Enter')alterarSenhaAdminV45()" />
+          </div>
+          <div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;">
+            <button type="button" class="btn btn-info" onclick="alterarSenhaAdminV45()">🔑 Atualizar Senha</button>
+            <button type="button" class="btn btn-danger" onclick="sairModoAdminV45()">🔒 Bloquear / Sair do Admin</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- =========================================================================
        MOTOR JAVASCRIPT COMPLETO
        ========================================================================= -->
-  <script src="assets/js/00-assets-b64.js?v=44.0"></script>
-  <script src="assets/js/01-core-operacao.js?v=44.0"></script>
-  <script src="assets/js/02-sync-chat-secao.js?v=44.0"></script>
-  <script src="assets/js/03-auditoria-sgq-comando.js?v=44.0"></script>
-  <script src="assets/js/04-secao122-sitrep.js?v=44.0"></script>
-  <script src="assets/js/05-usuarios-nav.js?v=44.0"></script>
-  <script src="assets/js/06-pwa-storage-audit.js?v=44.0"></script>
-  <script src="assets/js/07-collab-merge.js?v=44.0"></script>
-  <script src="assets/js/08-ai-gemini-preditivo.js?v=44.0"></script>
-  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=44.0"></script>
-  <script src="assets/js/11-submoura-sgq-docs.js?v=44.0"></script>
-  <script src="assets/js/12-perf-odt-v43.js?v=44.0"></script>
-  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=44.0"></script>
-  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=44.0"></script>
-  <script src="assets/js/15-comp-motor-colab-v44.js?v=44.0"></script>
+  <script src="assets/js/00-assets-b64.js?v=45.0"></script>
+  <script src="assets/js/01-core-operacao.js?v=45.0"></script>
+  <script src="assets/js/02-sync-chat-secao.js?v=45.0"></script>
+  <script src="assets/js/03-auditoria-sgq-comando.js?v=45.0"></script>
+  <script src="assets/js/04-secao122-sitrep.js?v=45.0"></script>
+  <script src="assets/js/05-usuarios-nav.js?v=45.0"></script>
+  <script src="assets/js/06-pwa-storage-audit.js?v=45.0"></script>
+  <script src="assets/js/07-collab-merge.js?v=45.0"></script>
+  <script src="assets/js/08-ai-gemini-preditivo.js?v=45.0"></script>
+  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=45.0"></script>
+  <script src="assets/js/11-submoura-sgq-docs.js?v=45.0"></script>
+  <script src="assets/js/12-perf-odt-v43.js?v=45.0"></script>
+  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=45.0"></script>
+  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=45.0"></script>
+  <script src="assets/js/15-comp-motor-colab-v44.js?v=45.0"></script>
+  <script src="assets/js/16-ux-operacional-admin-v45.js?v=45.0"></script>
 </body>
 </html>

@@ -741,14 +741,62 @@ async function baixarPlanilhaSubMouraXlsx(canal, ano = new Date().getFullYear())
 // -----------------------------------------------------------------------------
 function abrirModalPlanilhasSubMoura(canalPref = null, anoPref = null, mesPref = null) {
   if (canalPref) subMouraModalCanal = canalPref;
-  const curDt = String((typeof state !== 'undefined' && (state?.txDate || state?.serviceDate)) || '').slice(0, 10);
+  const nowDt = typeof formatDateISO === 'function' ? formatDateISO(new Date()) : new Date().toISOString().slice(0, 10);
+  const curDt = /^\d{4}-\d{2}/.test(nowDt) ? nowDt : String((typeof state !== 'undefined' && (state?.txDate || state?.serviceDate)) || '').slice(0, 10);
   if (anoPref) subMouraModalAno = Number(anoPref);
   else if (/^\d{4}-/.test(curDt)) subMouraModalAno = Number(curDt.slice(0, 4));
   if (mesPref) subMouraModalMes = Number(mesPref);
   else if (/^\d{4}-\d{2}/.test(curDt)) subMouraModalMes = Number(curDt.slice(5, 7));
   subMouraEditingDayIso = '';
-  renderizarModalPlanilhasSubMoura();
+  renderizarModalPlanilhasSubMoura(true);
   document.getElementById('subMouraSheetsBackdrop')?.classList.add('open');
+  setTimeout(() => {
+    document.getElementById('smSubMouraTodayRow')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, 90);
+}
+
+function salvarCelulaInlineSubMouraV45(iso, slotKind, colIdx, val) {
+  const livro = obterLivroTransmissoesConsolidadoSMM(null);
+  const rec = JSON.parse(JSON.stringify(livro[iso] || {}));
+  const isIr = subMouraModalCanal === 'IRIDIUM';
+  const v = String(val || '').trim();
+  const cIdx = Number(colIdx);
+
+  if (slotKind === '0730' || slotKind === '1930') {
+    const key = isIr ? (slotKind === '0730' ? 'ir07' : 'ir19') : (slotKind === '0730' ? 'sn07' : 'sn19');
+    const arr = Array.isArray(rec[key]) ? [...rec[key]] : ['', '', '', ''];
+    while (arr.length < 4) arr.push('');
+    const mapColToArr = { 1: 0, 2: 1, 4: 2, 5: 3 };
+    if (mapColToArr[cIdx] !== undefined) {
+      arr[mapColToArr[cIdx]] = v;
+      rec[key] = arr;
+    }
+  } else if (slotKind === 'av') {
+    if (!Array.isArray(rec.av) || !rec.av.length) rec.av = [{ nr: '', sn: ['', '', '', ''], ir: ['', '', '', ''] }];
+    const av0 = rec.av[0];
+    if (cIdx === 3) av0.nr = v;
+    else {
+      const chKey = isIr ? 'ir' : 'sn';
+      const arr = Array.isArray(av0[chKey]) ? [...av0[chKey]] : ['', '', '', ''];
+      while (arr.length < 4) arr.push('');
+      const mapColToArr = { 1: 0, 2: 1, 4: 2, 5: 3 };
+      if (mapColToArr[cIdx] !== undefined) arr[mapColToArr[cIdx]] = v;
+      av0[chKey] = arr;
+    }
+  }
+  rec.updatedAt = new Date().toISOString();
+
+  const histMap = typeof carregarMapaHistorico === 'function' ? carregarMapaHistorico() : {};
+  if (!histMap.__subMouraOverrides || typeof histMap.__subMouraOverrides !== 'object') {
+    histMap.__subMouraOverrides = {};
+  }
+  histMap.__subMouraOverrides[iso] = rec;
+  if (typeof salvarMapaHistoricoLocalSMM === 'function') salvarMapaHistoricoLocalSMM(histMap);
+  else if (typeof HISTORY_KEY !== 'undefined') localStorage.setItem(HISTORY_KEY, JSON.stringify(histMap));
+  _subMouraBookCache.sig = '';
+  if (typeof agendarPushCloudSync === 'function') agendarPushCloudSync();
+  renderizarModalPlanilhasSubMoura(false);
+  if (typeof mostrarToast === 'function') mostrarToast(`💾 Célula de ${iso.split('-').reverse().join('/')} salva!`);
 }
 
 function editarDiaPlanilhaSubMoura(iso) {
@@ -793,9 +841,11 @@ function salvarEdicaoDiaPlanilhaSubMoura(iso) {
   if (typeof mostrarToast === 'function') mostrarToast(`💾 Registro de ${iso.split('-').reverse().join('/')} atualizado!`);
 }
 
-function renderizarModalPlanilhasSubMoura() {
+function renderizarModalPlanilhasSubMoura(scrollToToday = false) {
   const body = document.getElementById('subMouraSheetsBody');
   if (!body) return;
+  const prevScrollTop = !scrollToToday ? (document.getElementById('smSubMouraTableScroll')?.scrollTop || 0) : 0;
+  const todayIsoV45 = typeof formatDateISO === 'function' ? formatDateISO(new Date()) : new Date().toISOString().slice(0, 10);
   if (typeof SMM_SUBMOURA_TX_SEED === 'undefined' && typeof garantirSubMouraSeedCarregadoSMM === 'function') {
     body.innerHTML = `<div class="empty-state" style="padding:26px;">⏳ Carregando histórico consolidado 2025–2026...</div>`;
     garantirSubMouraSeedCarregadoSMM().then(() => {
@@ -851,8 +901,13 @@ function renderizarModalPlanilhasSubMoura() {
       </div>`;
   }
 
+  let todayRowMarked = false;
   const trs = rows.slice(1).map(r => {
     const clsTr = r.isAvisoRow ? 'is-aviso-row' : (r.status === 'A' ? 'is-late-cell' : '');
+    const isTodayMatch = r.iso === todayIsoV45 && !todayRowMarked;
+    if (isTodayMatch) todayRowMarked = true;
+    const trIdAttr = isTodayMatch ? 'id="smSubMouraTodayRow"' : '';
+    const todayCls = r.iso === todayIsoV45 ? 'smm-today-row' : '';
     const stTag = r.isAvisoRow
       ? '<span style="color:#365314;background:#d9f99d;padding:1px 5px;border-radius:4px;font-size:0.65rem;">AVISOS</span>'
       : (r.status === 'N' ? '<span class="badge badge-success" style="font-size:0.62rem;">N</span>'
@@ -861,12 +916,16 @@ function renderizarModalPlanilhasSubMoura() {
     const tds = [0, 1, 2, 3, 4, 5].map(idx => {
       const val = r.cells[idx] ?? '';
       const clsTd = (r.status === 'A' && idx === 1) ? 'status-a' : (r.status === 'X' && idx === 1 ? 'status-x' : '');
-      return `<td class="${clsTd}">${esc(val)}</td>`;
+      const editable = idx > 0 && (r.isAvisoRow || idx !== 3);
+      if (editable) {
+        return `<td class="${clsTd}" style="padding:2px 3px;"><input class="sm-inline-cell" type="text" value="${esc(val)}" title="Edição direta — salva ao sair do campo" onchange="salvarCelulaInlineSubMouraV45('${r.iso}','${r.slotKind}',${idx},this.value)" /></td>`;
+      }
+      return `<td class="${clsTd}">${esc(val)}${isTodayMatch && idx === 0 ? ' <span class="badge badge-info" style="font-size:0.58rem;">HOJE</span>' : ''}</td>`;
     }).join('');
     const editBtn = r.slotKind === '0730'
-      ? `<button type="button" class="btn btn-xs" style="padding:1px 5px;" onclick="editarDiaPlanilhaSubMoura('${r.iso}')" title="Ajustar dia">✏️</button>`
+      ? `<button type="button" class="btn btn-xs" style="padding:1px 5px;" onclick="editarDiaPlanilhaSubMoura('${r.iso}')" title="Abrir editor completo do dia">✏️</button>`
       : '';
-    return `<tr class="${clsTr}">${tds}<td style="text-align:center;">${stTag}</td><td style="text-align:center;">${editBtn}</td></tr>`;
+    return `<tr ${trIdAttr} class="${clsTr} ${todayCls}">${tds}<td style="text-align:center;">${stTag}</td><td style="text-align:center;">${editBtn}</td></tr>`;
   }).join('');
 
   body.innerHTML = `
@@ -894,12 +953,18 @@ function renderizarModalPlanilhasSubMoura() {
       <span style="color:var(--text-muted);">Alimentada automaticamente pelo dia a dia na aba Transmissões (linhas em verde = Avisos de Mau Tempo).</span>
     </div>
     ${editHtml}
-    <div style="overflow:auto;max-height:54vh;border:1px solid var(--border);border-radius:8px;">
+    <div id="smSubMouraTableScroll" style="overflow:auto;max-height:58vh;border:1px solid var(--border);border-radius:8px;">
       <table class="submoura-ods-table">
         <thead><tr>${hdrCells.map(c => `<th>${esc(c)}</th>`).join('')}<th>ITRMET</th><th>Ação</th></tr></thead>
         <tbody>${trs}</tbody>
       </table>
     </div>`;
+  if (scrollToToday) {
+    setTimeout(() => document.getElementById('smSubMouraTodayRow')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60);
+  } else if (prevScrollTop > 0) {
+    const scEl = document.getElementById('smSubMouraTableScroll');
+    if (scEl) scEl.scrollTop = prevScrollTop;
+  }
 }
 
 // -----------------------------------------------------------------------------

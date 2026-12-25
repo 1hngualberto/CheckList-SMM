@@ -606,16 +606,16 @@
       const isMm = fMod === 'METEOROMARINHA';
       if (isAv) {
         thead.innerHTML = `
-          <tr><th colspan="11" class="audit-th-sys">DADOS AUTOMÁTICOS DO SISTEMA — AVISOS INCORRETOS (A..K)</th><th colspan="5" class="audit-th-edit">PREENCHA APENAS SE FOR REVISAR ESTA LINHA (L..O)</th></tr>
-          <tr><th>Mês</th><th>Nº Aviso</th><th>Área</th><th>Tipo</th><th>Vigência</th><th>Previsto</th><th>Observado</th><th>Desvio</th><th>Fonte</th><th>Diagnóstico</th><th>Status</th><th>Classificação</th><th>Justificativa Técnica</th><th>Evidência / Fonte</th><th>Revisor</th><th>Ação</th></tr>`;
+          <tr><th colspan="11" class="audit-th-sys">DADOS AUTOMÁTICOS DO SISTEMA — AVISOS INCORRETOS (A..K)</th><th colspan="4" class="audit-th-edit">PREENCHA APENAS SE FOR REVISAR ESTA LINHA</th></tr>
+          <tr><th>Mês</th><th>Nº Aviso</th><th>Área</th><th>Tipo</th><th>Vigência</th><th>Previsto</th><th>Observado</th><th>Desvio</th><th>Fonte</th><th>Diagnóstico</th><th>Status</th><th>Classificação</th><th>Justificativa Técnica</th><th>Evidência / Fonte</th><th>Ação</th></tr>`;
       } else if (isMm) {
         thead.innerHTML = `
-          <tr><th colspan="10" class="audit-th-sys">DADOS AUTOMÁTICOS DO SISTEMA — METEOROMARINHA INCORRETO (A..J)</th><th colspan="5" class="audit-th-edit">PREENCHA APENAS SE FOR REVISAR ESTA LINHA (K..N)</th></tr>
-          <tr><th>Data</th><th>Prazo</th><th>Área</th><th>Parâmetro</th><th>Previsão Emitida</th><th>Observado Real</th><th>Desvio</th><th>Fonte Atual</th><th>Diagnóstico</th><th>Status</th><th>Classificação</th><th>Justificativa Obrig.</th><th>Evidência Comprob.</th><th>Revisor</th><th>Ação</th></tr>`;
+          <tr><th colspan="10" class="audit-th-sys">DADOS AUTOMÁTICOS DO SISTEMA — METEOROMARINHA INCORRETO (A..J)</th><th colspan="4" class="audit-th-edit">PREENCHA APENAS SE FOR REVISAR ESTA LINHA</th></tr>
+          <tr><th>Data</th><th>Prazo</th><th>Área</th><th>Parâmetro</th><th>Previsão Emitida</th><th>Observado Real</th><th>Desvio</th><th>Fonte Atual</th><th>Diagnóstico</th><th>Status</th><th>Classificação</th><th>Justificativa Obrig.</th><th>Evidência Comprob.</th><th>Ação</th></tr>`;
       } else {
         thead.innerHTML = `
-          <tr><th colspan="8" class="audit-th-sys">DADOS AUTOMÁTICOS DO SISTEMA (AVISOS + METEOROMARINHA)</th><th colspan="5" class="audit-th-edit">REVISÃO TÉCNICA AUDITÁVEL</th></tr>
-          <tr><th>Módulo</th><th>Ref./Data</th><th>Área</th><th>Tipo / Parâm.</th><th>Previsto</th><th>Observado</th><th>Diagnóstico</th><th>Status</th><th>Classificação</th><th>Justificativa</th><th>Evidência</th><th>Revisor</th><th>Ação</th></tr>`;
+          <tr><th colspan="8" class="audit-th-sys">DADOS AUTOMÁTICOS DO SISTEMA (AVISOS + METEOROMARINHA)</th><th colspan="4" class="audit-th-edit">REVISÃO TÉCNICA AUDITÁVEL</th></tr>
+          <tr><th>Módulo</th><th>Ref./Data</th><th>Área</th><th>Tipo / Parâm.</th><th>Previsto</th><th>Observado</th><th>Diagnóstico</th><th>Status</th><th>Classificação</th><th>Justificativa</th><th>Evidência</th><th>Ação</th></tr>`;
       }
 
       const cap = secAuditShowAll ? filtered.length : 120;
@@ -623,7 +623,7 @@
       if (rowInfo) rowInfo.textContent = filtered.length > visible.length ? `Mostrando ${visible.length} de ${filtered.length}` : `${filtered.length} linha(s)`;
 
       const clsOpts = ['', 'CORRETO', 'ACEITÁVEL', 'NÃO OBSERVADO', 'INCORRETO'];
-      const colCount = isAv ? 16 : isMm ? 15 : 13;
+      const colCount = isAv ? 15 : isMm ? 14 : 12;
 
       if (!visible.length) {
         tbody.innerHTML = `<tr><td colspan="${colCount}"><div class="empty-state" style="padding:20px;">Nenhum registro de auditoria encontrado neste filtro.</div></td></tr>`;
@@ -653,7 +653,6 @@
           </td>
           <td class="audit-cell-edit"><input id="aud_jus_${it.id}" class="inline-input" style="width:170px;" ${disAttr} value="${escapeHtml(jusVal)}" placeholder="${it.modulo === 'METEOROMARINHA' ? 'Obrigatória (mín 5 chars)' : 'Motivo técnico...'}" oninput="registrarRascunhoAuditoria('${it.id}')" /></td>
           <td class="audit-cell-edit"><input id="aud_evi_${it.id}" class="inline-input" list="auditEvidenciaList" style="width:145px;" ${disAttr} value="${escapeHtml(eviVal)}" placeholder="ASCAT, Carta, Boia..." oninput="registrarRascunhoAuditoria('${it.id}')" /></td>
-          <td class="audit-cell-edit"><input id="aud_rev_${it.id}" class="inline-input ${sessOn && (!isRev || draft) ? 'audit-rev-locked' : ''}" style="width:118px;" readonly value="${escapeHtml(revDisplay)}" placeholder="${sessOn ? escapeHtml(auditReviewerSession.nome) : '🔒 Inicie sessão'}" title="${sessOn ? 'Travado com o nome da sessão ativa' : 'Inicie a sessão acima para preencher'}" /></td>
           <td class="audit-cell-edit" style="white-space:nowrap;">
             <button id="aud_ai_btn_${it.id}" type="button" class="btn btn-xs btn-warn" onclick="sugerirLinhaAuditoriaComIA('${it.id}')" title="Sugerir classificação, justificativa técnica CHM e evidência com IA Gemini">✨</button>
             <button class="btn btn-xs btn-primary" ${disAttr} onclick="aplicarRevisaoAuditoriaIncorreto('${it.id}')" title="Aplicar esta linha imediatamente e recalcular IAAMT/SGQ">💾</button>
@@ -3373,7 +3372,7 @@
         const actBtn = it.kind === 'DRIVE_ONLY'
           ? `<a class="btn btn-xs btn-info" href="${escapeHtml(it.driveUrl)}" target="_blank" rel="noreferrer" style="text-decoration:none;">↗ Drive</a>`
           : it.kind === 'SUPABASE_FILE'
-            ? `<button class="btn btn-xs btn-info" onclick="visualizarTextoAnexoSecao('${it.refObj.id}');trocarSubAbaSecao('arquivos')" title="Ver conteúdo">👁️</button> <button class="btn btn-xs" onclick="baixarAnexoSecaoNuvem('${it.refObj.id}')" title="Baixar">⬇️</button>`
+            ? `<button class="btn btn-xs btn-info" onclick="visualizarTextoAnexoSecao('${it.refObj.id}')" title="Visualizar imagem/PDF/conteúdo sem sair do Atendimento">👁️ Ver</button> <button class="btn btn-xs" onclick="baixarAnexoSecaoNuvem('${it.refObj.id}')" title="Baixar">⬇️</button>`
             : it.kind === 'CNPA_RECORD'
               ? `<button class="btn btn-xs btn-info" onclick="abrirArteSecCnpaNaGaleria('${it.refObj.id}');trocarSubAbaSecao('cnpa')" title="Ver arte">🖼️</button>`
               : `<button class="btn btn-xs" onclick="baixarItemHistTxtCliente('${it.id}')" title="Baixar TXT">⬇️</button>`;
@@ -3414,6 +3413,30 @@
       const estKb = Math.round(selArr.reduce((s, x) => s + (x.sizeBytes || 0), 0) / 1024);
       if (el) el.textContent = `${cliItemsFound.length} item(ns) • ${selArr.length} selecionado(s)${estKb ? ` • ~${estKb} KB` : ''}`;
       if (mChk) mChk.checked = cliItemsFound.length > 0 && selArr.length === cliItemsFound.length;
+    }
+
+    function copiarResumoAtendimentoEmailV45() {
+      const selArr = cliItemsFound.filter(x => cliSelectedIds.has(x.id));
+      const base = selArr.length ? selArr : cliItemsFound.slice(0, 30);
+      if (!base.length) {
+        mostrarToast('⚠️ Nenhum item listado no Atendimento para copiar.');
+        return;
+      }
+      const solic = (document.getElementById('secCliRequester')?.value || 'Solicitante não informado').trim();
+      const linhas = base.map((it, idx) => `${idx + 1}. [${it.date ? formatDateBR(it.date) : '—'}] ${it.name} (${it.tipoLbl})`);
+      const txt = [
+        'MARINHA DO BRASIL — CENTRO DE HIDROGRAFIA DA MARINHA (CH-12.2 / SMM)',
+        `ATENDIMENTO AO CLIENTE — RESUMO PARA ENVIO (${new Date().toLocaleDateString('pt-BR')})`,
+        `Solicitante / Órgão: ${solic}`,
+        `Total de arquivo(s) selecionado(s): ${base.length}`,
+        '',
+        'Relação dos produtos/documentos encaminhados:',
+        ...linhas,
+        '',
+        'Atenciosamente,',
+        'Seção de Serviço Meteorológico Marinho — CH-12.2 / CHM'
+      ].join('\n');
+      copiarTexto(txt, '📧 Resumo formatado para e-mail copiado!');
     }
 
     async function baixarAtendimentoClienteZip() {
@@ -7207,7 +7230,9 @@
       document.getElementById('adestPersonSecRoleWrap').style.display = isSec ? 'flex' : 'none';
       document.getElementById('adestPersonSecRole').value = p?.sectionRole || '';
       document.getElementById('adestPersonServesSmm').checked = p ? (p.servesSmm !== false) : true;
-      document.getElementById('adestPersonOrigin').value = p?.originSector || (isSec ? 'CH-12.2' : '');
+      document.getElementById('adestPersonOrigin').value = typeof normalizarDivisaoOficialV45 === 'function'
+        ? normalizarDivisaoOficialV45(p?.originSector || (isSec ? 'CH12.2' : 'OUTROS'))
+        : (p?.originSector || (isSec ? 'CH12.2' : 'OUTROS'));
       document.getElementById('adestPersonStatus').value = p?.status || 'ADESTRAMENTO';
       document.getElementById('adestPersonObs').value = p?.obs || '';
       adestModalPhotoDataUrl = p?.photoDataUrl || '';
@@ -7250,7 +7275,9 @@
         isSectionMember,
         servesSmm: document.getElementById('adestPersonServesSmm').checked,
         sectionRole: isSectionMember ? (document.getElementById('adestPersonSecRole').value || '').trim() : '',
-        originSector: (document.getElementById('adestPersonOrigin').value || '').trim() || (isSectionMember ? 'CH-12.2' : ''),
+        originSector: typeof normalizarDivisaoOficialV45 === 'function'
+          ? normalizarDivisaoOficialV45(document.getElementById('adestPersonOrigin').value || (isSectionMember ? 'CH12.2' : 'OUTROS'))
+          : ((document.getElementById('adestPersonOrigin').value || '').trim() || (isSectionMember ? 'CH12.2' : '')),
         status: document.getElementById('adestPersonStatus').value || 'ADESTRAMENTO',
         qualifiedRoles,
         photoDataUrl: adestModalPhotoDataUrl || '',
@@ -7665,9 +7692,9 @@
         <div id="adestNewSheetQuickBox" style="display:${adestNewSheetMode === 'new' ? 'grid' : 'none'};grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:9px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.42);border-radius:8px;padding:10px 11px;">
           <div class="field"><label for="adestQuickCircle">Círculo *</label><select id="adestQuickCircle" onchange="ajustarModeloPapeletaPorCirculo(this.value)"><option value="Praça" selected>Praça (Supervisor / Auxiliar SMM)</option><option value="Oficial">Oficial (Previsor SMM)</option></select></div>
           <div class="field"><label for="adestQuickRank">Posto / Graduação *</label><input id="adestQuickRank" list="adestQuickRanksList" type="text" placeholder="Ex.: 1ºSG-HN, 2ºSG-HN, CB, CT..." /><datalist id="adestQuickRanksList"><option value="SO-HN"></option><option value="1ºSG-HN"></option><option value="2ºSG-HN"></option><option value="3ºSG-HN"></option><option value="CB-HN"></option><option value="MN"></option><option value="CF"></option><option value="CC"></option><option value="CT"></option><option value="1ºTen"></option><option value="2ºTen"></option><option value="GM"></option></datalist></div>
-          <div class="field"><label for="adestQuickNomeGuerra">Nome de Guerra *</label><input id="adestQuickNomeGuerra" type="text" placeholder="Ex.: SILVA, SANTOS..." style="text-transform:uppercase;" onkeydown="if(event.key==='Enter')criarPapeletaDoModal()" /></div>
-          <div class="field"><label for="adestQuickPhone">WhatsApp / Celular (opcional)</label><input id="adestQuickPhone" type="tel" placeholder="(21) 99999-9999" /></div>
-          <div class="field"><label for="adestQuickOrigin">Seção / Divisão de Origem (opc.)</label><input id="adestQuickOrigin" type="text" placeholder="Ex.: CH-12.2, CH-13, CH-30..." /></div>
+          <div class="field"><label for="adestQuickNomeGuerra">Nome de Guerra *</label><input id="adestQuickNomeGuerra" data-uppercase="1" type="text" placeholder="EX.: SILVA, SANTOS..." style="text-transform:uppercase;" onkeydown="if(event.key==='Enter')criarPapeletaDoModal()" /></div>
+          <div class="field"><label for="adestQuickPhone">WhatsApp / Celular (opcional)</label><input id="adestQuickPhone" data-mask="phone-br" type="tel" placeholder="(21)98711-5622" /></div>
+          <div class="field"><label for="adestQuickOrigin">Seção / Divisão de Origem</label><select id="adestQuickOrigin">${(typeof montarOpcoesDivisaoSelectV45 === 'function' ? montarOpcoesDivisaoSelectV45('CH12.2') : '<option value="CH12.1">CH12.1</option><option value="CH12.2" selected>CH12.2</option><option value="CH12.3">CH12.3</option><option value="CH11">CH11</option><option value="SECRETARIA">SECRETARIA</option><option value="OUTROS">OUTROS</option>')}</select></div>
           <div style="grid-column:1 / -1;font-size:0.73rem;color:#6ee7b7;line-height:1.4;">
             💡 <b>Sem travar no NIP:</b> o militar já entra automaticamente na lista do Efetivo SMM como <b>Em Adestramento</b> e ele mesmo preenche <b>Nome Completo e NIP</b> pelo celular ao abrir o link.
           </div>
@@ -9037,8 +9064,66 @@
       if (box) box.innerHTML = montarHtmlOsOficialA4(lerDadosModalOs());
     }
 
-    function copiarTextoOsSigad() {
-      copiarTexto(montarTextoOsSigad(lerDadosModalOs()), '📋 Minuta da OS copiada no formato SIGAD!');
+    function montarHtmlOsSigadV45(o) {
+      const numTxt = o.osNumber ? `${escapeHtml(o.osNumber)}-${escapeHtml(o.osYear)}` : `&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-${escapeHtml(o.osYear)}`;
+      const ident = escapeHtml([o.rank, o.nip, o.nomeCompleto].filter(Boolean).join(' ') || '[POSTO/GRAD NIP NOME COMPLETO]');
+      const distLines = String(o.distribution || '').split('\n').map(s => s.trim()).filter(Boolean)
+        .map(l => `<p style="margin:0;padding:0;font-family:'Times New Roman',Times,serif;font-size:11pt;line-height:1.3;color:#000000;">${escapeHtml(l)}</p>`).join('');
+      return `<div style="font-family:'Times New Roman',Times,serif;font-size:12pt;line-height:1.45;color:#000000;background:#ffffff;">
+        <p align="center" style="margin:0;text-align:center;font-weight:bold;font-size:12pt;">MARINHA DO BRASIL</p>
+        <p align="center" style="margin:0 0 14pt 0;text-align:center;font-weight:bold;font-size:12pt;">CENTRO DE HIDROGRAFIA DA MARINHA</p>
+        <p style="margin:0;">ORDEM DE SERVIÇO Nº ${numTxt}</p>
+        <p style="margin:0 0 12pt 0;">${escapeHtml(o.nup || 'NUP: ______________________')}</p>
+        <p style="margin:0 0 14pt 0;">Assunto: Qualificação de Militar - SMM</p>
+        <p align="center" style="margin:0 0 10pt 0;text-align:center;font-weight:bold;">1. QUALIFICAÇÃO PARA O SERVIÇO</p>
+        <p style="margin:0 0 18pt 0;text-align:justify;text-indent:1.25cm;">O ${ident} encontra-se apto, a contar a partir de ${escapeHtml(formatarDataMilitarOS(o.effectiveDate))}, a concorrer à escala de ${escapeHtml(o.roleName || '[FUNÇÃO]')} do Serviço Meteorológico Marinho, de acordo com o ${escapeHtml(o.oiRef)}.</p>
+        <p align="center" style="margin:0 0 32pt 0;text-align:center;">${escapeHtml(o.city || 'Niterói, RJ')}, ${escapeHtml(formatarDataExtensoOS(o.issueDate))}.</p>
+        <p align="center" style="margin:0;text-align:center;">${escapeHtml(o.directorName || '')}</p>
+        <p align="center" style="margin:0;text-align:center;">${escapeHtml(o.directorRank || '')}</p>
+        <p align="center" style="margin:0 0 22pt 0;text-align:center;">${escapeHtml(o.directorTitle || '')}</p>
+        <p style="margin:0;font-size:11pt;">Distribuição:</p>
+        ${distLines}
+      </div>`;
+    }
+
+    async function copiarTextoOsSigad() {
+      const o = lerDadosModalOs();
+      const plain = montarTextoOsSigad(o);
+      const html = montarHtmlOsSigadV45(o);
+      let okRich = false;
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.write === 'function' && typeof ClipboardItem === 'function') {
+          await navigator.clipboard.write([
+            new ClipboardItem({
+              'text/html': new Blob([html], { type: 'text/html' }),
+              'text/plain': new Blob([plain], { type: 'text/plain' })
+            })
+          ]);
+          okRich = true;
+        }
+      } catch (_) {}
+      if (!okRich && typeof document !== 'undefined' && document.body) {
+        try {
+          const box = document.createElement('div');
+          box.setAttribute('contenteditable', 'true');
+          box.style.cssText = 'position:fixed;left:-9999px;top:0;background:#fff;color:#000;';
+          box.innerHTML = html;
+          document.body.appendChild(box);
+          const range = document.createRange();
+          range.selectNodeContents(box);
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(range);
+          okRich = document.execCommand('copy');
+          sel.removeAllRanges();
+          box.remove();
+        } catch (_) {}
+      }
+      if (okRich) {
+        mostrarToast('📋 Minuta da OS copiada com formatação limpa para colar no SIGAD!', 'success');
+      } else {
+        copiarTexto(plain, '📋 Minuta da OS copiada no formato SIGAD!');
+      }
     }
 
     function imprimirOsAdestA4() {
@@ -9352,7 +9437,6 @@
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
             <strong style="color:var(--accent);font-size:0.88rem;">🧩 Editando Ficha de Capacitação: ${escapeHtml(active.displayTitle || active.roleName)}</strong>
             <div style="display:flex;gap:5px;flex-wrap:wrap;">
-              ${hasOfficialDef ? `<button class="btn btn-xs btn-warn" onclick="restaurarModeloOficialCapacitacao('${active.id}')" title="Restaurar os itens oficiais da Marinha/CHM">🔄 Padrão CHM</button>` : ''}
               <button class="btn btn-xs btn-info" onclick="clonarModeloPapeleta('${active.id}')">📋 Clonar</button>
               <button class="btn btn-xs" onclick="imprimirModeloEmBrancoA4('${active.id}')">🖨️ A4 em Branco</button>
               <button class="btn btn-xs btn-danger" onclick="excluirModeloPapeleta('${active.id}')">🗑️ Excluir</button>
@@ -9553,7 +9637,7 @@
             <div style="display:grid;grid-template-columns:1fr;gap:8px;">
               <div>
                 <label style="display:block;font-size:0.70rem;color:#94a3b8;margin-bottom:3px;font-weight:700;">Nome Completo</label>
-                <input class="adest-pub-input" type="text" value="${escapeHtml(sh.traineeSelfData?.fullName || '')}" ${locked ? 'disabled' : ''} placeholder="SEU NOME COMPLETO EM MAIÚSCULAS" oninput="atualizarDadosPessoaisPapeletaPublica('fullName', this.value)" />
+                <input data-uppercase="1" class="adest-pub-input" type="text" value="${escapeHtml(sh.traineeSelfData?.fullName || '')}" ${locked ? 'disabled' : ''} placeholder="SEU NOME COMPLETO EM MAIÚSCULAS" oninput="this.value=this.value.toUpperCase();atualizarDadosPessoaisPapeletaPublica('fullName', this.value)" />
               </div>
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
                 <div>
@@ -9562,12 +9646,12 @@
                 </div>
                 <div>
                   <label style="display:block;font-size:0.70rem;color:#94a3b8;margin-bottom:3px;font-weight:700;">Seção / Divisão</label>
-                  <input class="adest-pub-input" type="text" value="${escapeHtml(sh.traineeSelfData?.originSector || '')}" ${locked ? 'disabled' : ''} placeholder="Ex.: CH-12.2, CH-13" oninput="atualizarDadosPessoaisPapeletaPublica('originSector', this.value)" />
+                  <select class="adest-pub-input" ${locked ? 'disabled' : ''} onchange="atualizarDadosPessoaisPapeletaPublica('originSector', this.value)">${(typeof montarOpcoesDivisaoSelectV45 === 'function' ? montarOpcoesDivisaoSelectV45(sh.traineeSelfData?.originSector || 'CH12.2') : '<option value="CH12.1">CH12.1</option><option value="CH12.2" selected>CH12.2</option><option value="CH12.3">CH12.3</option><option value="CH11">CH11</option><option value="SECRETARIA">SECRETARIA</option><option value="OUTROS">OUTROS</option>')}</select>
                 </div>
               </div>
               <div>
                 <label style="display:block;font-size:0.70rem;color:#94a3b8;margin-bottom:3px;font-weight:700;">Celular / WhatsApp (com DDD)</label>
-                <input class="adest-pub-input" type="tel" value="${escapeHtml(sh.traineeSelfData?.phone || '')}" ${locked ? 'disabled' : ''} placeholder="(21) 99999-9999" oninput="atualizarDadosPessoaisPapeletaPublica('phone', this.value)" />
+                <input data-mask="phone-br" class="adest-pub-input" type="tel" value="${escapeHtml(sh.traineeSelfData?.phone || '')}" ${locked ? 'disabled' : ''} placeholder="(21)98711-5622" oninput="this.value=(typeof formatarTelefoneBrV45==='function'?formatarTelefoneBrV45(this.value):this.value);atualizarDadosPessoaisPapeletaPublica('phone', this.value)" />
               </div>
             </div>
           </div>

@@ -2757,6 +2757,20 @@
       const todosIdentificadosComSeguranca = items.length > 0 && items.every(it => it.info && it.info.dateDetected && it.info.catDetected);
       pendingUploadBatch = { items, chamadoDeDentroDaSecao, origCategory: category, refDateBase, modoAcervo, autoSaved: todosIdentificadosComSeguranca };
       if (todosIdentificadosComSeguranca && !opts?.forceConfirmModal) {
+        const subirDireto = typeof obterPrefUploadDiretoV45 === 'function' && obterPrefUploadDiretoV45();
+        if (!subirDireto && !opts?.skipDiagnostic && typeof exibirDiagnosticoUploadV45 === 'function') {
+          if (prog) prog.textContent = `📊 Diagnóstico pronto para ${items.length} arquivo(s) — aguardando sua autorização...`;
+          const diagItems = items.map(it => ({
+            file: it.file,
+            category: it.info.category,
+            year: String(it.info.refDate || '').slice(0, 4),
+            month: String(it.info.refDate || '').slice(5, 7),
+            relOrigin: it.info.sourceSubfolder || '',
+            sizeBytes: it.file?.size || 0
+          }));
+          exibirDiagnosticoUploadV45(diagItems, () => { confirmarEnvioAnexosDestino(); }, () => { cancelarConfirmacaoUpload(); });
+          return;
+        }
         if (prog) prog.textContent = `📁 Ano e mês identificados automaticamente — salvando ${items.length} arquivo(s) nas pastas corretas...`;
         await confirmarEnvioAnexosDestino();
         return;
@@ -2879,10 +2893,25 @@
           total: items.length
         });
       }
+      const folderProgV45 = {};
+      items.forEach(it => {
+        const anoP0 = String(it.info?.refDate || '').slice(0, 4) || '----';
+        const mesP0 = String(it.info?.refDate || '').slice(5, 7) || '--';
+        const kP0 = `${it.info?.category || 'outros'}::${anoP0}/${mesP0}`;
+        if (!folderProgV45[kP0]) {
+          folderProgV45[kP0] = { label: `${String(it.info?.category || '').toUpperCase()} • ${anoP0}/${mesP0}`, done: 0, total: 0, active: false };
+        }
+        folderProgV45[kP0].total++;
+      });
+      if (typeof atualizarProgressoPastasUploadV45 === 'function') atualizarProgressoPastasUploadV45(folderProgV45);
       try {
         for (let idxItem = 0; idxItem < items.length; idxItem++) {
           const it = items[idxItem];
           const { file, texto, info } = it;
+          const kP = `${info.category || 'outros'}::${String(info.refDate || '').slice(0, 4) || '----'}/${String(info.refDate || '').slice(5, 7) || '--'}`;
+          Object.values(folderProgV45).forEach(fp => { fp.active = false; });
+          if (folderProgV45[kP]) folderProgV45[kP].active = true;
+          if (typeof atualizarProgressoPastasUploadV45 === 'function') atualizarProgressoPastasUploadV45(folderProgV45);
           try {
             if (typeof atualizarHudProgressoSMM === 'function') {
               atualizarHudProgressoSMM('upload_nuvem', {
@@ -2979,6 +3008,11 @@
             const anoP = String(info.refDate || '').slice(0, 4);
             const mesP = String(info.refDate || '').slice(5, 7);
             if (anoP && mesP) pastasDestinoSet.add(`${anoP}/${PASTAS_MESES_OFICIAIS[mesP] || mesP}`);
+            if (folderProgV45[kP]) {
+              folderProgV45[kP].done++;
+              folderProgV45[kP].active = folderProgV45[kP].done < folderProgV45[kP].total;
+              if (typeof atualizarProgressoPastasUploadV45 === 'function') atualizarProgressoPastasUploadV45(folderProgV45);
+            }
             okCount++;
             if (okCount > 0 && okCount % 25 === 0) {
               if (typeof atualizarHudProgressoSMM === 'function') {
@@ -3207,14 +3241,23 @@
       mostrarToast(motivoAuto || '🔒 Sessão encerrada — Área da Seção e fichas dos Oficiais bloqueadas.');
     }
 
+    if (typeof window !== 'undefined') {
+      window.getSectionDataV45 = () => sectionData;
+    }
+
     function trocarSubAbaSecao(aba, _skipHist = false) {
+      if ((aba === 'tarefas' || aba === 'usuarios') && typeof estaModoAdminAtivoV45 === 'function' && !estaModoAdminAtivoV45()) {
+        if (typeof abrirModalAdminV45 === 'function') abrirModalAdminV45();
+        mostrarToast('🔒 Função restrita ao Administrador. Informe a senha Admin.');
+        return;
+      }
       if (!_skipHist && typeof registrarPassoNavegacao === 'function') registrarPassoNavegacao();
       const map = {
         arquivos: ['secSubArquivos', 'secTabArquivos'],
-        avisos: ['secSubAvisos', 'secTabAvisos'],
-        meteoro: ['secSubMeteoro', 'secTabMeteoro'],
+        avisos: ['secSubAvisos', 'secTabArquivos'],
+        meteoro: ['secSubMeteoro', 'secTabArquivos'],
         cnpa: ['secSubCnpa', 'secTabCnpa'],
-        auditoria: ['secSubAuditoria', 'secTabAuditoria'],
+        auditoria: ['secSubAuditoria', 'secTabArquivos'],
         graficos: ['secSubGraficos', 'secTabGraficos'],
         comando: ['secSubComando', 'secTabComando'],
         atendimento: ['secSubAtendimento', 'secTabAtendimento'],
@@ -3229,6 +3272,14 @@
       const [viewId, tabId] = map[aba] || map.arquivos;
       document.getElementById(viewId)?.classList.add('active');
       document.getElementById(tabId)?.classList.add('active');
+      const isUnifiedComp = ['arquivos', 'avisos', 'meteoro', 'auditoria'].includes(aba);
+      const compBar = document.getElementById('secCompUnifiedTabsBar');
+      if (compBar) {
+        compBar.style.display = isUnifiedComp ? 'flex' : 'none';
+        compBar.querySelectorAll('.sec-comp-subtab').forEach(b => {
+          b.classList.toggle('active', b.dataset.subtab === aba);
+        });
+      }
       if (aba === 'avisos') atualizarResumoEntradaAvisos();
       if (aba === 'meteoro') atualizarResumoEntradaMeteoro();
       if (aba === 'cnpa' && typeof renderizarCnpaSecao === 'function') renderizarCnpaSecao();
@@ -3497,9 +3548,17 @@
       const tb = document.getElementById('secFilesTableBody');
       if (!tb) return;
       if (!filtered.length) {
-        tb.innerHTML = `<tr><td colspan="6"><div class="empty-state" style="padding:22px;">Nenhum arquivo ou lote do Drive neste filtro de ano/trimestre. Use as abas de ano acima ou clique em "➕ Anexar Arquivos Aqui".</div></td></tr>`;
+        tb.innerHTML = `<tr><td colspan="7"><div class="empty-state" style="padding:22px;">Nenhum arquivo ou lote neste filtro de ano/mês. Use as abas de ano acima ou clique em "➕ Anexar Arquivos Aqui".</div></td></tr>`;
         return;
       }
+      const selIds = globalThis.__secSelectedFileIds || (globalThis.__secSelectedFileIds = new Set());
+      const updateSelBar = () => {
+        const bar = document.getElementById('secCompSelectionBar');
+        const cntEl = document.getElementById('secCompSelCount');
+        if (cntEl) cntEl.textContent = String(selIds.size);
+        if (bar) bar.style.display = selIds.size > 0 ? 'flex' : 'none';
+      };
+      updateSelBar();
 
       const pagState = globalThis.__secFilesPag || (globalThis.__secFilesPag = { limit: 200, sig: '' });
       const sigFiltro = `${secFilesSelectedYear}|${fTri}|${fMes}|${fCat}|${q}|${secAvisosSortDir}`;
@@ -3550,10 +3609,11 @@
         const countLbl = sliceItems.length < g.items.length
           ? `${sliceItems.length} de ${g.items.length} documento(s)`
           : `${g.items.length} documento(s)`;
-        const headerRow = `<tr class="files-tri-group-row"><td colspan="6">📁 PASTA ${escapeHtml(g.anoCal)} / ${escapeHtml(pastaMesLbl)} &nbsp;•&nbsp; ${escapeHtml(g.tri)} (Ciclo SGQ ${escapeHtml(g.ciclo)}) — ${countLbl}</td></tr>`;
+        const headerRow = `<tr class="files-tri-group-row"><td colspan="7">📁 PASTA ${escapeHtml(g.anoCal)} / ${escapeHtml(pastaMesLbl)} &nbsp;•&nbsp; ${escapeHtml(g.tri)} (Ciclo SGQ ${escapeHtml(g.ciclo)}) — ${countLbl}</td></tr>`;
         const rowsHtml = sliceItems.map(u => {
           if (u.kind === 'HIST_RUN' || u.kind === 'DRIVE_RUN') {
             return `<tr style="background:rgba(16,185,129,0.06);">
+              <td style="text-align:center;">—</td>
               <td class="mono">${escapeHtml(u.mesNum)}/${escapeHtml(u.anoCal)}</td>
               <td><span class="badge badge-success">${escapeHtml(u.origCatLabel)}</span></td>
               <td>
@@ -3569,7 +3629,9 @@
           }
           const renomeado = u.originalName && u.originalName !== u.fileName;
           const badgeLeve = u.textDeferred ? ` <span class="badge badge-info" style="font-size:0.62rem;" title="Texto integral compactado do índice; carregado da nuvem ao abrir/comparar">🗜️ Leve</span>` : '';
-          return `<tr>
+          const isChecked = selIds.has(u.id);
+          return `<tr class="${isChecked ? 'is-row-done' : ''}">
+            <td style="text-align:center;"><input type="checkbox" class="sec-file-select-chk" ${isChecked ? 'checked' : ''} onchange="alternarSelecaoArquivoSecaoV45('${u.id}', this.checked)" title="Selecionar para comparação" /></td>
             <td class="mono">${escapeHtml(formatDateBR(u.refDate || ''))}</td>
             <td><span class="badge badge-info">${escapeHtml(formatarCategoriaAnexo(u.category))}</span>${badgeLeve}</td>
             <td>
@@ -3579,7 +3641,7 @@
             <td class="mono">${Math.max(1, Math.round((u.size || 0) / 1024))} KB</td>
             <td>${escapeHtml(u.uploadedBy || 'Serviço')}</td>
             <td style="white-space:nowrap;">
-              <button class="btn btn-xs btn-info" onclick="visualizarTextoAnexoSecao('${u.id}')" title="Ver texto extraído">👁️</button>
+              <button class="btn btn-xs btn-info" onclick="visualizarTextoAnexoSecao('${u.id}')" title="Visualizar arquivo (imagem, PDF ou texto)">👁️</button>
               <button class="btn btn-xs" onclick="baixarAnexoSecaoNuvem('${u.id}')" title="Baixar com nome padronizado">⬇️</button>
               <button class="btn btn-xs btn-danger" onclick="excluirAnexoSecao('${u.id}')" title="Excluir anexo">🗑️</button>
             </td>
@@ -3588,13 +3650,56 @@
         chunksHtml.push(headerRow + rowsHtml);
       }
       if (filtered.length > renderedCount) {
-        chunksHtml.push(`<tr><td colspan="6" style="text-align:center;padding:14px;background:rgba(14,165,233,0.06);">
+        chunksHtml.push(`<tr><td colspan="7" style="text-align:center;padding:14px;background:rgba(14,165,233,0.06);">
           <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:8px;">Exibindo <strong>${renderedCount}</strong> de <strong>${filtered.length}</strong> registro(s) nesta visão (paginação automática para fluidez do navegador).</div>
           <button type="button" class="btn btn-xs btn-primary" onclick="carregarMaisArquivosSecaoSMM()">📄 Carregar mais 200</button>
           <button type="button" class="btn btn-xs" style="margin-left:6px;" onclick="mostrarTodosArquivosSecaoSMM(${filtered.length})">📚 Mostrar todos (${filtered.length})</button>
         </td></tr>`);
       }
       tb.innerHTML = chunksHtml.join('');
+    }
+
+    function alternarSelecaoArquivoSecaoV45(id, checked) {
+      const selIds = globalThis.__secSelectedFileIds || (globalThis.__secSelectedFileIds = new Set());
+      if (checked) selIds.add(id); else selIds.delete(id);
+      const cntEl = document.getElementById('secCompSelCount');
+      const bar = document.getElementById('secCompSelectionBar');
+      if (cntEl) cntEl.textContent = String(selIds.size);
+      if (bar) bar.style.display = selIds.size > 0 ? 'flex' : 'none';
+    }
+
+    function limparSelecaoArquivosSecaoV45() {
+      const selIds = globalThis.__secSelectedFileIds || (globalThis.__secSelectedFileIds = new Set());
+      selIds.clear();
+      renderizarArquivosSecao();
+    }
+
+    async function compararArquivosSelecionadosV45() {
+      const selIds = Array.from(globalThis.__secSelectedFileIds || []);
+      if (!selIds.length) {
+        mostrarToast('⚠️ Selecione pelo menos um arquivo de Aviso ou Meteoromarinha para comparar.');
+        return;
+      }
+      const chosen = (sectionData.files || []).filter(f => selIds.includes(f.id));
+      const avSel = chosen.filter(f => f.category === 'avisos' && !f.isTemplate);
+      const mmSel = chosen.filter(f => f.category === 'meteoromarinha' && !f.isTemplate);
+      if (!avSel.length && !mmSel.length) {
+        mostrarToast('⚠️ Os arquivos selecionados não são Avisos nem Meteoromarinha. Selecione ao menos um boletim ou aviso.');
+        return;
+      }
+      if (avSel.length >= mmSel.length) {
+        const per = String(avSel[0].refDate || '').slice(0, 7);
+        const inp = document.getElementById('secAvisosPeriod');
+        if (inp && per) inp.value = per;
+        trocarSubAbaSecao('avisos');
+        await executarComparacaoAvisosWeb(false, { periodo: per, selectedIds: avSel.map(x => x.id), forceFull: true });
+      } else {
+        const per = String(mmSel[0].refDate || '').slice(0, 7);
+        const inp = document.getElementById('secMeteoroPeriod');
+        if (inp && per) inp.value = per;
+        trocarSubAbaSecao('meteoro');
+        await executarComparacaoMeteoroWeb(false, { periodo: per, selectedIds: mmSel.map(x => x.id), forceFull: true });
+      }
     }
 
     function carregarMaisArquivosSecaoSMM() {
@@ -3610,6 +3715,9 @@
     }
 
     async function visualizarTextoAnexoSecao(id) {
+      if (typeof abrirVisualizadorArquivoSecaoV45 === 'function') {
+        return await abrirVisualizadorArquivoSecaoV45(id);
+      }
       const f = (sectionData.files || []).find(x => x.id === id);
       if (!f) return;
       document.getElementById('secFilePreviewTitle').textContent = `👁️ ${f.fileName} (${formatarCategoriaAnexo(f.category)} • ${formatDateBR(f.refDate)})`;
@@ -4153,6 +4261,14 @@
       return out;
     }
 
+    function gerarSigArquivoCompV45(f) {
+      return `${f?.fileName || ''}|${f?.size || 0}|${f?.uploadedAt || ''}|${(f?.text || '').length}`;
+    }
+
+    function gerarSigLoteCompV45(arr) {
+      return (Array.isArray(arr) ? arr : []).map(gerarSigArquivoCompV45).sort().join(';;');
+    }
+
     async function executarComparacaoAvisosWeb(silencioso = false, opts = {}) {
       if (autoCompRunning.avisos) return;
       const perRaw = String(opts.periodo || document.getElementById('secAvisosPeriod')?.value || '').slice(0, 7);
@@ -4197,7 +4313,9 @@
         return;
       }
 
-      const avisosFiles = (sectionData.files || []).filter(f => f && f.category === 'avisos' && !f.isTemplate && String(f.refDate || '').startsWith(per));
+      const selIdSet = Array.isArray(opts.selectedIds) && opts.selectedIds.length ? new Set(opts.selectedIds) : null;
+      const avisosFilesAll = (sectionData.files || []).filter(f => f && f.category === 'avisos' && !f.isTemplate && String(f.refDate || '').startsWith(per));
+      const avisosFiles = selIdSet ? avisosFilesAll.filter(f => selIdSet.has(f.id)) : avisosFilesAll;
       if (!avisosFiles.length) {
         if (!silencioso) mostrarToast(`⚠️ Nenhum Aviso de Mau Tempo válido encontrado em ${perBr}.`);
         return;
@@ -4210,6 +4328,49 @@
       const shipFiles = (sectionData.files || []).filter(f => f && f.category === 'ship' && (
         String(f.refDate || '').startsWith(per) || f.refDate === dtPrevEnd || f.refDate === dtNextStart
       ));
+      const detFilesMes = (sectionData.files || []).filter(f => f && f.category === 'detalhe' && String(f.refDate || '').startsWith(per));
+      const curFileSigs = {};
+      avisosFiles.forEach(f => { curFileSigs[f.fileName] = gerarSigArquivoCompV45(f); });
+      const curShipSig = gerarSigLoteCompV45(shipFiles);
+      const curDetSig = gerarSigLoteCompV45(detFilesMes);
+      const curBundleSigAv = `${gerarSigLoteCompV45(avisosFiles)}##${curShipSig}##${curDetSig}`;
+      const engExpected = typeof SMM_V44_ENGINE_VERSION !== 'undefined' ? SMM_V44_ENGINE_VERSION : '43.2';
+      const prevRunAv = (!opts.forceFull && !selIdSet)
+        ? (sectionData.runs || []).find(r => r.tipo === 'AVISOS' && r.periodo === per && (r.engineVersion || '43.2') === engExpected)
+        : null;
+
+      if (prevRunAv && prevRunAv.bundleSig === curBundleSigAv) {
+        const nowIsoQuick = new Date().toISOString();
+        if (prevRunAv.receipt) {
+          prevRunAv.receipt.executadoEm = nowIsoQuick;
+          prevRunAv.receipt.executadoEmBR = new Date(nowIsoQuick).toLocaleString('pt-BR');
+          prevRunAv.receipt.modo = `⚡ Leitura Rápida Incremental (${perBr} — sem alterações nos arquivos)`;
+        }
+        currentAvisosRun = prevRunAv;
+        const progQ = document.getElementById('secAvisosProgress');
+        if (progQ) { progQ.classList.add('visible'); progQ.textContent = `⚡ Leitura rápida (${perBr}): nenhuma mudança detectada — ${prevRunAv.rows?.length || 0} linha(s) reaproveitadas.`; }
+        renderizarResultadoAvisos(prevRunAv);
+        if (typeof renderizarReciboRodadaComparacaoSMM === 'function') renderizarReciboRodadaComparacaoSMM('AVISOS', prevRunAv);
+        if (!silencioso) mostrarToast(`⚡ Leitura rápida (${perBr}): nenhuma mudança detectada — resultado reaproveitado.`);
+        return;
+      }
+
+      let avisosToProcess = avisosFiles;
+      let reusedRowsAv = [];
+      if (prevRunAv && prevRunAv.fileSigs && prevRunAv.shipSig === curShipSig && prevRunAv.detSig === curDetSig && Array.isArray(prevRunAv.rows)) {
+        const changedList = avisosFiles.filter(f => prevRunAv.fileSigs[f.fileName] !== curFileSigs[f.fileName]);
+        const unchangedNames = new Set(avisosFiles.filter(f => prevRunAv.fileSigs[f.fileName] === curFileSigs[f.fileName]).map(f => f.fileName));
+        if (unchangedNames.size > 0 && changedList.length > 0 && changedList.length < avisosFiles.length) {
+          const matchedRows = prevRunAv.rows.filter(r => {
+            const src = String(r.srcFileName || r.arquivoOrigem || '').trim();
+            return src && src.split(' + ').every(part => unchangedNames.has(part.trim()));
+          });
+          if (matchedRows.length > 0) {
+            avisosToProcess = changedList;
+            reusedRowsAv = matchedRows;
+          }
+        }
+      }
 
       autoCompRunning.avisos = true;
       if (typeof smmCompCancelRequested !== 'undefined') smmCompCancelRequested = false;
@@ -4228,7 +4389,7 @@
         const detalheMap = detInfo?.days || {};
 
         const shipHidratados = await hidratarListaArquivosParaLeituraSMM(shipFiles, prog, 'SHIP');
-        const avisosHidratados = await hidratarListaArquivosParaLeituraSMM(avisosFiles, prog, 'Avisos');
+        const avisosHidratados = await hidratarListaArquivosParaLeituraSMM(avisosToProcess, prog, 'Avisos');
         const useV44 = typeof decodificarShipColabV44 === 'function' && typeof auditarAvisoColabV44 === 'function';
         const shipObs = useV44
           ? decodificarShipColabV44(shipHidratados, yyP, mmP)
@@ -4285,6 +4446,7 @@
               arquivosIgnorados.push({ fileName: fObj.fileName, motivo: 'Sem linhas válidas extraídas' });
               return;
             }
+            parsedRows.forEach(r => { r.srcFileName = fObj.fileName; });
             arquivosUsados.push({ cat: 'AVISO', fileName: fObj.fileName, refDate: fObj.refDate || '' });
             linhas.push(...parsedRows);
           });
@@ -4354,6 +4516,7 @@
             else sensoresResumo.contingencia++;
             // Remove campos pesados internos de geometria antes de salvar no JSON da nuvem
             const { dtIni: _di, dtFim: _df, geom: _g, geomCosta: _gc, bbox: _bb, ...slimRow } = avRes;
+            slimRow.srcFileName = avRes.arquivoOrigem || it.arquivoOrigem || it.srcFileName || '';
             linhasFinais.push(slimRow);
           } else {
             const obsAreaShip = shipObs.filter(o => o.areas.includes(it.area));
@@ -4373,7 +4536,7 @@
           if (i % 10 === 0 && typeof smmYieldMainThread === 'function') await smmYieldMainThread();
         }
 
-        const linhasProcessadas = linhasFinais.slice(0, avalCount);
+        const linhasProcessadas = [...reusedRowsAv, ...linhasFinais.slice(0, avalCount)];
         const nowIso = new Date().toISOString();
         const prevOrigCounts = {
           texto: linhasProcessadas.filter(x => x.previsorOrigem === 'texto').length,
@@ -4418,6 +4581,10 @@
           createdAt: nowIso,
           shipCount: shipObs.length,
           rows: linhasProcessadas,
+          bundleSig: curBundleSigAv,
+          shipSig: curShipSig,
+          detSig: curDetSig,
+          fileSigs: curFileSigs,
           receipt
         };
 
@@ -4671,7 +4838,9 @@
         return;
       }
 
-      const metFiles = (sectionData.files || []).filter(f => f && f.category === 'meteoromarinha' && !f.isTemplate && String(f.refDate || '').startsWith(per));
+      const selIdSetMm = Array.isArray(opts.selectedIds) && opts.selectedIds.length ? new Set(opts.selectedIds) : null;
+      const metFilesAll = (sectionData.files || []).filter(f => f && f.category === 'meteoromarinha' && !f.isTemplate && String(f.refDate || '').startsWith(per));
+      const metFiles = selIdSetMm ? metFilesAll.filter(f => selIdSetMm.has(f.id)) : metFilesAll;
       if (!metFiles.length) {
         if (!silencioso) mostrarToast(`⚠️ Nenhum boletim Meteoromarinha válido encontrado em ${perBr}.`);
         return;
@@ -4685,6 +4854,27 @@
         String(f.refDate || '').startsWith(per) || f.refDate === dtMPrev1 || f.refDate === dtMPrev2
       ));
       const shipFiles = (sectionData.files || []).filter(f => f && f.category === 'ship' && String(f.refDate || '').startsWith(per));
+      const detFilesMesMm = (sectionData.files || []).filter(f => f && f.category === 'detalhe' && String(f.refDate || '').startsWith(per));
+      const curBundleSigMm = `${gerarSigLoteCompV45(metFilesContext)}##${gerarSigLoteCompV45(shipFiles)}##${gerarSigLoteCompV45(detFilesMesMm)}`;
+      const engExpectedMm = typeof SMM_V44_ENGINE_VERSION !== 'undefined' ? SMM_V44_ENGINE_VERSION : '43.2';
+      const prevRunMm = (!opts.forceFull && !selIdSetMm)
+        ? (sectionData.runs || []).find(r => r.tipo === 'METEOROMARINHA' && r.periodo === per && (r.engineVersion || '43.2') === engExpectedMm)
+        : null;
+      if (prevRunMm && prevRunMm.bundleSig === curBundleSigMm) {
+        const nowIsoQuickMm = new Date().toISOString();
+        if (prevRunMm.receipt) {
+          prevRunMm.receipt.executadoEm = nowIsoQuickMm;
+          prevRunMm.receipt.executadoEmBR = new Date(nowIsoQuickMm).toLocaleString('pt-BR');
+          prevRunMm.receipt.modo = `⚡ Leitura Rápida Incremental (${perBr} — sem alterações nos boletins/sensores)`;
+        }
+        currentMeteoroRun = prevRunMm;
+        const progQmm = document.getElementById('secMeteoroProgress');
+        if (progQmm) { progQmm.classList.add('visible'); progQmm.textContent = `⚡ Leitura rápida (${perBr}): nenhuma mudança detectada — ${prevRunMm.rows?.length || 0} linha(s) reaproveitadas.`; }
+        renderizarResultadoMeteoro(prevRunMm);
+        if (typeof renderizarReciboRodadaComparacaoSMM === 'function') renderizarReciboRodadaComparacaoSMM('METEOROMARINHA', prevRunMm);
+        if (!silencioso) mostrarToast(`⚡ Leitura rápida Meteoromarinha (${perBr}): nenhuma alteração detectada!`);
+        return;
+      }
 
       autoCompRunning.meteoro = true;
       if (typeof smmCompCancelRequested !== 'undefined') smmCompCancelRequested = false;
@@ -4807,6 +4997,7 @@
           createdAt: nowIso,
           shipCount: shipObs.length,
           rows: linhasProcessadas,
+          bundleSig: curBundleSigMm,
           receipt
         };
 

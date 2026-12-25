@@ -476,6 +476,7 @@
       stateSaveLocalTimer = setTimeout(() => {
         stateSaveLocalTimer = null;
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+        if (typeof emitirPingChecklistV45 === 'function') emitirPingChecklistV45('portal');
       }, 120);
       clearTimeout(historySaveTimer);
       historySaveTimer = setTimeout(() => {
@@ -483,6 +484,11 @@
         salvarDiaNoHistorico(false);
       }, 2500);
       agendarPushCloudSync();
+    }
+    if (typeof window !== 'undefined') {
+      window.getSmmStateV45 = () => state;
+      window.getSmmScheduledTasksV45 = () => getAllScheduledTasks();
+      window.getSmmMeteoroStepsV45 = () => METEOROMARINHA_STEPS;
     }
     function registrarLog(text) { state.logs.unshift({ at: formatTimeHMS(new Date()), text }); if (state.logs.length > 160) state.logs.length = 160; }
 
@@ -1046,19 +1052,20 @@
         else if (diff <= 0) { cls = 'state-due'; badge = `<span class="badge badge-danger">${diff === 0 ? 'AGORA' : `-${Math.abs(diff)}m`}</span>`; }
         else if (diff <= 20) { cls = 'state-soon'; badge = `<span class="badge badge-warn">${diff}m</span>`; }
 
+        const isRowDone = st.status === 'done' || st.status === 'na';
         let acts = !activeToday
-          ? `<button class="btn btn-xs" onclick="ativarBriefingExtra('${task.id}')">${task.conditionalCnpa ? 'Houve CNPA' : 'Ativar'}</button>`
+          ? `<button class="btn btn-sm btn-ghost" onclick="ativarBriefingExtra('${task.id}')">${task.conditionalCnpa ? 'Houve CNPA' : 'Ativar'}</button>`
           : st.status === 'pending'
-            ? `<button class="btn btn-xs btn-success" onclick="marcarTarefaAgendada('${task.id}','done')">✓</button>
+            ? `<button class="smm-chk-btn" onclick="marcarTarefaAgendada('${task.id}','done')">CONCLUIR ✓</button>
                <button class="btn btn-xs btn-warn" onclick="adiarTarefa('${task.id}',10)" title="Adiar +10m">+10m</button>
                <button class="btn btn-xs" onclick="marcarTarefaAgendada('${task.id}','na')">N/A</button>
                <button class="btn btn-xs btn-ghost" onclick="editarNotaTarefa('${task.id}')" title="Nota">📝</button>`
-            : `<button class="btn btn-xs" onclick="marcarTarefaAgendada('${task.id}','pending')">↩</button>
+            : `<button class="smm-chk-btn is-checked" onclick="marcarTarefaAgendada('${task.id}','pending')">✓ FEITA (Desfazer)</button>
                <button class="btn btn-xs btn-ghost" onclick="editarNotaTarefa('${task.id}')" title="Nota">📝</button>`;
         if (task.isCustom) acts += `<button class="btn btn-xs btn-ghost" onclick="removerFainaCustom('${task.id}')">🗑️</button>`;
 
         parts.push(`
-          <div class="task-row ${cls}" title="${escapeHtml(task.desc)}">
+          <div class="task-row ${cls} ${isRowDone ? 'is-row-done' : ''}" title="${escapeHtml(task.desc)}">
             <div class="task-hhmm">${escapeHtml(task.time)}</div>
             <div class="task-main">
               <div class="task-title-line">
@@ -3038,10 +3045,10 @@
             <button class="btn btn-xs btn-ghost" onclick="removerEvento('${ev.id}')">🗑️</button>
           </div>
           <div class="event-steps-grid">${ev.steps.map(s => `
-            <label class="mm-chk ${s.done ? 'checked' : ''}" style="padding:3px 6px;">
-              <input type="checkbox" ${s.done ? 'checked' : ''} onchange="alternarEtapaEvento('${ev.id}','${s.id}')" />
+            <button type="button" class="smm-chk-btn smm-mm-push-btn ${s.done ? 'is-checked is-row-done' : ''}" onclick="alternarEtapaEvento('${ev.id}','${s.id}')">
+              <span class="smm-push-state">${s.done ? '✓' : '○'}</span>
               <span class="mm-lbl">${escapeHtml(s.label)}</span>
-            </label>`).join('')}</div>
+            </button>`).join('')}</div>
           ${tpl.hint ? `<div class="event-hint">💡 ${escapeHtml(tpl.hint)}</div>` : ''}
         </div>`;
       }).join('');
@@ -3647,12 +3654,12 @@
           </div>
           <div class="mm-grid-3">${METEOROMARINHA_STEPS.map((s, idx) => {
             const ck = r.checks[s.id] || { done: false, at: null };
-            return `<label class="mm-chk ${ck.done ? 'checked' : ''} ${s.sub ? 'is-sub' : ''}" title="${escapeHtml(s.hint)}">
-              <input type="checkbox" ${ck.done ? 'checked' : ''} onchange="alternarEtapaMM('${r.id}','${s.id}')" />
+            return `<button type="button" class="smm-chk-btn smm-mm-push-btn ${ck.done ? 'is-checked is-row-done' : ''} ${s.sub ? 'is-sub' : ''}" title="${escapeHtml(s.hint)}" onclick="alternarEtapaMM('${r.id}','${s.id}')">
+              <span class="smm-push-state">${ck.done ? '✓' : '○'}</span>
               <span class="mm-lbl">${idx + 1}. ${escapeHtml(s.label)}</span>
               ${ck.done && ck.at ? `<span class="mm-time">${ck.at}</span>` : ''}
               <span class="mm-tag ${s.mode === 'auto' ? 'aut' : 'man'}">${s.mode === 'auto' ? 'AUT' : 'MAN'}</span>
-            </label>`;
+            </button>`;
           }).join('')}</div>
         </div>`;
     }
@@ -5171,6 +5178,8 @@
     function renderizarTudo() {
       aplicarTemaUI(); renderizarCabecalhoInfo(); renderizarFainasProgramadas();
       renderizarBpmeChecklist(); renderizarMeteoromarinha(); renderizarFainasEventuais();
+      if (typeof renderizarChecklistMontavelV45 === 'function') renderizarChecklistMontavelV45();
+      if (typeof renderizarFullscreenChecklistV45 === 'function') renderizarFullscreenChecklistV45();
       const bandActive = document.getElementById('viewBandeiras')?.classList.contains('active');
       if (bandActive) renderizarBandeiras();
       else {

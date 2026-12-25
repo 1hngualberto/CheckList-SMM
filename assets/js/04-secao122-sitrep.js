@@ -642,13 +642,13 @@
         <!-- PANE 1: CONTROLE DE BUSCA & PESSOAL -->
         <div class="sec122-ficha-pane ${secFichaActiveTab === 'busca' ? 'active' : ''}">
           <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;">
-            <div class="field"><label for="sfNomeGuerra">Nome de Guerra</label><input id="sfNomeGuerra" type="text" value="${escapeHtml(p.nomeGuerra || '')}" /></div>
+            <div class="field"><label for="sfNomeGuerra">Nome de Guerra</label><input id="sfNomeGuerra" data-uppercase="1" type="text" value="${escapeHtml(p.nomeGuerra || '')}" /></div>
             <div class="field"><label for="sfSectionRole">Função na Seção CH-12.2</label><input id="sfSectionRole" type="text" value="${escapeHtml(p.sectionRole || '')}" placeholder="Ex.: Encarregado, Supervisor..." /></div>
             <div class="field"><label for="sfBirthDate">🎂 Data de Nascimento</label><input id="sfBirthDate" type="date" value="${escapeHtml(prof.birthDate || '')}" /></div>
             <div class="field"><label for="sfEmbarkDate">⚓ Data de Embarque (CHM)</label><input id="sfEmbarkDate" type="date" value="${escapeHtml(prof.embarkDate || '')}" /></div>
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
-            <div class="field"><label for="sfPhone">📞 Telefone / WhatsApp (usado p/ links e lembretes)</label><input id="sfPhone" type="text" value="${escapeHtml(prof.phone || '')}" placeholder="(21) 99999-9999" /></div>
+            <div class="field"><label for="sfPhone">📞 Telefone / WhatsApp (usado p/ links e lembretes)</label><input id="sfPhone" data-mask="phone-br" type="tel" value="${escapeHtml(prof.phone || '')}" placeholder="(21)98711-5622" /></div>
             <div class="field"><label for="sfEmailZimbra">✉️ E-mail Zimbra (MB)</label><input id="sfEmailZimbra" type="email" value="${escapeHtml(prof.emailZimbra || '')}" placeholder="nome@marinha.mil.br" /></div>
             <div class="field"><label for="sfEmailPessoal">📧 E-mail Pessoal</label><input id="sfEmailPessoal" type="email" value="${escapeHtml(prof.emailPessoal || '')}" placeholder="nome@gmail.com" /></div>
           </div>
@@ -657,9 +657,9 @@
             <div class="field"><label for="sfAddressRef">📍 Ponto de Referência</label><input id="sfAddressRef" type="text" value="${escapeHtml(prof.addressRef || '')}" placeholder="Próximo a..." /></div>
           </div>
           <div style="display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:8px;">
-            <div class="field"><label for="sfEmergName">🆘 Contato de Emergência (Nome)</label><input id="sfEmergName" type="text" value="${escapeHtml(prof.emergencyName || '')}" placeholder="Nome do familiar/contato" /></div>
+            <div class="field"><label for="sfEmergName">🆘 Contato de Emergência (Nome)</label><input id="sfEmergName" data-uppercase="1" type="text" value="${escapeHtml(prof.emergencyName || '')}" placeholder="NOME DO FAMILIAR/CONTATO" /></div>
             <div class="field"><label for="sfEmergRel">Parentesco / Vínculo</label><input id="sfEmergRel" type="text" value="${escapeHtml(prof.emergencyRelation || '')}" placeholder="Esposa, Mãe, Pai..." /></div>
-            <div class="field"><label for="sfEmergPhone">Telefone de Emergência</label><input id="sfEmergPhone" type="text" value="${escapeHtml(prof.emergencyPhone || '')}" placeholder="(21) 98888-8888" /></div>
+            <div class="field"><label for="sfEmergPhone">Telefone de Emergência</label><input id="sfEmergPhone" data-mask="phone-br" type="tel" value="${escapeHtml(prof.emergencyPhone || '')}" placeholder="(21)98711-5622" /></div>
           </div>
           <div style="display:grid;grid-template-columns:110px 1fr 1fr 1fr 1fr;gap:8px;">
             <div class="field">
@@ -1151,7 +1151,7 @@
             <div class="adest-pub-item-fields">
               <div><label style="display:block;font-size:0.74rem;color:#94a3b8;margin-bottom:3px;font-weight:700;">🎂 Data de Nascimento</label><input class="adest-pub-input" type="date" value="${escapeHtml(pr.birthDate || '')}" onchange="atualizarCampoFichaPublica('birthDate',this.value)" /></div>
               <div><label style="display:block;font-size:0.74rem;color:#94a3b8;margin-bottom:3px;font-weight:700;">⚓ Data de Embarque (CHM)</label><input class="adest-pub-input" type="date" value="${escapeHtml(pr.embarkDate || '')}" onchange="atualizarCampoFichaPublica('embarkDate',this.value)" /></div>
-              <div><label style="display:block;font-size:0.74rem;color:#94a3b8;margin-bottom:3px;font-weight:700;">📞 Telefone / WhatsApp</label><input class="adest-pub-input" type="tel" value="${escapeHtml(pr.phone || '')}" placeholder="(21) 99999-9999" oninput="atualizarCampoFichaPublica('phone',this.value,true)" /></div>
+              <div><label style="display:block;font-size:0.74rem;color:#94a3b8;margin-bottom:3px;font-weight:700;">📞 Telefone / WhatsApp</label><input id="pubPersonalPhone" data-mask="phone-br" class="adest-pub-input" type="tel" value="${escapeHtml(pr.phone || '')}" placeholder="(21)98711-5622" oninput="this.value=(typeof formatarTelefoneBrV45==='function'?formatarTelefoneBrV45(this.value):this.value);atualizarCampoFichaPublica('phone',this.value,true)" /></div>
             </div>
             <div class="adest-pub-item-fields">
               <div>
@@ -1181,9 +1181,9 @@
             </div>
 
             <div class="adest-pub-item-fields">
-              <div><label style="display:block;font-size:0.74rem;color:#94a3b8;margin-bottom:3px;font-weight:700;">🆘 Contato de Emergência (Nome)</label><input class="adest-pub-input" type="text" value="${escapeHtml(pr.emergencyName || '')}" placeholder="Nome completo" oninput="atualizarCampoFichaPublica('emergencyName',this.value,true)" /></div>
+              <div><label style="display:block;font-size:0.74rem;color:#94a3b8;margin-bottom:3px;font-weight:700;">🆘 Contato de Emergência (Nome)</label><input id="pubPersonalEmergName" data-uppercase="1" class="adest-pub-input" type="text" value="${escapeHtml(pr.emergencyName || '')}" placeholder="NOME COMPLETO" oninput="this.value=this.value.toUpperCase();atualizarCampoFichaPublica('emergencyName',this.value,true)" /></div>
               <div><label style="display:block;font-size:0.74rem;color:#94a3b8;margin-bottom:3px;font-weight:700;">Parentesco</label><input class="adest-pub-input" type="text" value="${escapeHtml(pr.emergencyRelation || '')}" placeholder="Esposa, Mãe, Pai..." oninput="atualizarCampoFichaPublica('emergencyRelation',this.value,true)" /></div>
-              <div><label style="display:block;font-size:0.74rem;color:#94a3b8;margin-bottom:3px;font-weight:700;">Telefone de Emergência</label><input class="adest-pub-input" type="tel" value="${escapeHtml(pr.emergencyPhone || '')}" placeholder="(21) 98888-8888" oninput="atualizarCampoFichaPublica('emergencyPhone',this.value,true)" /></div>
+              <div><label style="display:block;font-size:0.74rem;color:#94a3b8;margin-bottom:3px;font-weight:700;">Telefone de Emergência</label><input id="pubPersonalEmergPhone" data-mask="phone-br" class="adest-pub-input" type="tel" value="${escapeHtml(pr.emergencyPhone || '')}" placeholder="(21)98711-5622" oninput="this.value=(typeof formatarTelefoneBrV45==='function'?formatarTelefoneBrV45(this.value):this.value);atualizarCampoFichaPublica('emergencyPhone',this.value,true)" /></div>
             </div>
 
             <!-- CNH -->
@@ -6404,16 +6404,16 @@ function baixarJson(){
             <div class="adest-pub-item-fields">
               <div><label style="font-size:0.72rem;color:#94a3b8;display:block;font-weight:700;">Círculo *</label><select id="pCapCircle" class="adest-pub-input" onchange="const t=this.value==='Oficial'?'tpl_previsor':'tpl_supervisor';const s=document.getElementById('pCapTpl');if(s)s.value=t;"><option value="Praça">Praça</option><option value="Oficial">Oficial</option></select></div>
               <div><label style="font-size:0.72rem;color:#94a3b8;display:block;font-weight:700;">Posto / Graduação *</label><input id="pCapRank" class="adest-pub-input" placeholder="Ex.: 2ºSG-HN, CT..." /></div>
-              <div><label style="font-size:0.72rem;color:#94a3b8;display:block;font-weight:700;">Nome de Guerra *</label><input id="pCapGuerra" class="adest-pub-input" placeholder="Ex.: SILVA" /></div>
+              <div><label style="font-size:0.72rem;color:#94a3b8;display:block;font-weight:700;">Nome de Guerra *</label><input id="pCapGuerra" data-uppercase="1" class="adest-pub-input" placeholder="EX.: SILVA" /></div>
             </div>
             <div class="adest-pub-item-fields">
-              <div><label style="font-size:0.72rem;color:#94a3b8;display:block;font-weight:700;">Nome Completo *</label><input id="pCapNome" class="adest-pub-input" placeholder="NOME COMPLETO" /></div>
+              <div><label style="font-size:0.72rem;color:#94a3b8;display:block;font-weight:700;">Nome Completo *</label><input id="pCapNome" data-uppercase="1" class="adest-pub-input" placeholder="NOME COMPLETO" /></div>
               <div><label style="font-size:0.72rem;color:#94a3b8;display:block;font-weight:700;">NIP (obrigatório: 00.0000.00) *</label><input id="pCapNip" class="adest-pub-input mono" inputmode="numeric" maxlength="10" placeholder="04.0115.11" oninput="aplicarMascaraNipInput(this)" /></div>
-              <div><label style="font-size:0.72rem;color:#94a3b8;display:block;font-weight:700;">Telefone / WhatsApp *</label><input id="pCapPhone" class="adest-pub-input" type="tel" placeholder="(21) 99999-9999" /></div>
+              <div><label style="font-size:0.72rem;color:#94a3b8;display:block;font-weight:700;">Telefone / WhatsApp *</label><input id="pCapPhone" data-mask="phone-br" class="adest-pub-input" type="tel" placeholder="(21)98711-5622" /></div>
             </div>
             <div class="adest-pub-item-fields">
               <div><label style="font-size:0.72rem;color:#94a3b8;display:block;font-weight:700;">Função da Capacitação *</label><select id="pCapTpl" class="adest-pub-input">${tpls.map(t => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.displayTitle || t.roleName)} (${(t.items || []).length} itens)</option>`).join('')}</select></div>
-              <div><label style="font-size:0.72rem;color:#94a3b8;display:block;font-weight:700;">Setor / Divisão de Origem</label><input id="pCapOrigin" class="adest-pub-input" placeholder="Ex.: CH-12.2, CH-13..." /></div>
+              <div><label style="font-size:0.72rem;color:#94a3b8;display:block;font-weight:700;">Setor / Divisão de Origem</label><select id="pCapOrigin" class="adest-pub-input">${(typeof montarOpcoesDivisaoSelectV45 === 'function' ? montarOpcoesDivisaoSelectV45('CH12.2') : '<option value="CH12.1">CH12.1</option><option value="CH12.2" selected>CH12.2</option><option value="CH12.3">CH12.3</option><option value="CH11">CH11</option><option value="SECRETARIA">SECRETARIA</option><option value="OUTROS">OUTROS</option>')}</select></div>
             </div>
             <button type="button" class="adest-pub-btn" style="background:#10b981;color:#042f2e;padding:13px;font-size:0.95rem;" onclick="enviarCadastroCapacitacaoPortal()">🚀 Gerar Meu Link Pessoal de Capacitação</button>
           </div>
@@ -6778,9 +6778,9 @@ function baixarJson(){
 
     function garantirSitrepCfg() {
       if (!adestData.sitrepConfig || typeof adestData.sitrepConfig !== 'object') {
-        adestData.sitrepConfig = { alertTime: '09:30', headerText: '*Bom dia, SITREP do 122.*', alarmEnabled: true };
+        adestData.sitrepConfig = { alertTime: '09:30', headerText: '*Bom dia, SITREP do 122.*', alarmEnabled: false };
       }
-      if (adestData.sitrepConfig.alarmEnabled === undefined) adestData.sitrepConfig.alarmEnabled = true;
+      if (adestData.sitrepConfig.alarmEnabled === undefined) adestData.sitrepConfig.alarmEnabled = false;
       if (!adestData.sitrepConfig.alertTime) adestData.sitrepConfig.alertTime = '09:30';
       if (!adestData.sitrepConfig.headerText) adestData.sitrepConfig.headerText = '*Bom dia, SITREP do 122.*';
       if (!adestData.sitrepDays || typeof adestData.sitrepDays !== 'object') adestData.sitrepDays = {};
@@ -7725,7 +7725,27 @@ function baixarJson(){
       enviarSitrepDiaWhatsapp(todayIso);
     }
 
-    // --- LINK FIXO MOBILE-FIRST DO SITREP DIÁRIO (?sitrep=1 — SEM CÓDIGO DIÁRIO) ---
+    // --- LINK FIXO MOBILE-FIRST DO SITREP DIÁRIO (?sitrep=1 — LOOP 09:30 <-> 00:00) ---
+    let sitrepPubLoopTimerV45 = null;
+    function ehHorarioConsolidadoSitrepV45(now = new Date()) {
+      const mins = now.getHours() * 60 + now.getMinutes();
+      return mins >= (9 * 60 + 30); // 09:30 ate 23:59; 00:00 volta automaticamente para o formulario
+    }
+
+    function montarTextoConsolidadoSitrepPublicoV45(st, isToday, isFds) {
+      const linhas = [st.headerText || '*Bom dia, SITREP do 122.*'];
+      st.roster.forEach(m => {
+        const ent = st.entries[m.id];
+        const autoAway = (!ent && isToday) ? m.autoAway : null;
+        let sitTxt = 'a bordo';
+        if (ent) sitTxt = `${ent.status || 'a bordo'}${ent.detail ? ' ' + ent.detail : ''}`;
+        else if (autoAway) sitTxt = autoAway.label || 'afastado';
+        else if (isFds) sitTxt = 'folga';
+        linhas.push(`${m.rank} ${m.nomeGuerra}: ${sitTxt}`);
+      });
+      return linhas.join('\n');
+    }
+
     async function iniciarModoSitrepPublico() {
       cloudSyncCfg = carregarConfigCloudSync();
       document.title = 'SITREP Diário — Seção CH-12.2';
@@ -7738,8 +7758,28 @@ function baixarJson(){
       host.classList.add('active');
       host.innerHTML = `<div class="adest-pub-shell"><div class="adest-pub-card" style="text-align:center;padding:34px 18px;">⏳ Carregando lista do SITREP de hoje...</div></div>`;
       const todayIso = formatDateISO(new Date());
-      sitrepPubState = { dateIso: todayIso, roster: [], entries: {}, pickedId: '', headerText: '*Bom dia, SITREP do 122.*' };
+      sitrepPubState = { dateIso: todayIso, roster: [], entries: {}, pickedId: '', forceEditMode: false, headerText: '*Bom dia, SITREP do 122.*' };
       await carregarDadosSitrepPublico(todayIso);
+
+      if (sitrepPubLoopTimerV45) clearInterval(sitrepPubLoopTimerV45);
+      let prevToday = todayIso;
+      let prevConsol = ehHorarioConsolidadoSitrepV45(new Date());
+      sitrepPubLoopTimerV45 = setInterval(async () => {
+        const now = new Date();
+        const curToday = formatDateISO(now);
+        const curConsol = ehHorarioConsolidadoSitrepV45(now);
+        if (curToday !== prevToday) {
+          prevToday = curToday;
+          prevConsol = curConsol;
+          sitrepPubState.pickedId = '';
+          sitrepPubState.forceEditMode = false;
+          await carregarDadosSitrepPublico(curToday);
+        } else if (curConsol !== prevConsol) {
+          prevConsol = curConsol;
+          if (!curConsol) sitrepPubState.forceEditMode = false;
+          renderizarSitrepPublicoMobile();
+        }
+      }, 30000);
     }
 
     async function carregarDadosSitrepPublico(isoDate) {
@@ -7770,6 +7810,10 @@ function baixarJson(){
       }
     }
 
+    function copiarTextoConsolidadoSitrepPublicoV45() {
+      copiarTexto(window.__sitrepPubTextoConsolidadoV45 || '', '📋 SITREP consolidado copiado!');
+    }
+
     function renderizarSitrepPublicoMobile() {
       const host = document.getElementById('adestPublicHost');
       if (!host) return;
@@ -7796,6 +7840,40 @@ function baixarJson(){
         <button type="button" class="adest-pub-btn" style="flex:1;min-height:36px;padding:6px 8px;font-size:0.78rem;background:${isToday ? '#0284c7' : '#1e293b'};color:#fff;" onclick="sitrepPubState.pickedId='';carregarDadosSitrepPublico('${todayIso}')">📅 Hoje (${formatarDataBRCurta(todayIso)})</button>
         <button type="button" class="adest-pub-btn" style="flex:1;min-height:36px;padding:6px 8px;font-size:0.78rem;background:${!isToday ? '#0284c7' : '#1e293b'};color:#fff;" onclick="sitrepPubState.pickedId='';carregarDadosSitrepPublico('${tomorrowIso}')">⏭️ Amanhã (${formatarDataBRCurta(tomorrowIso)})</button>
       </div>`;
+
+      const isConsolidadoWindow = isToday && ehHorarioConsolidadoSitrepV45(new Date()) && !st.pickedId && !st.forceEditMode;
+      if (isConsolidadoWindow) {
+        const textoConsolidado = montarTextoConsolidadoSitrepPublicoV45(st, isToday, isFds);
+        const rowsQuadro = st.roster.length ? st.roster.map(m => {
+          const ent = st.entries[m.id];
+          const autoAway = (!ent && isToday) ? m.autoAway : null;
+          const sitLbl = ent ? `${ent.status}${ent.detail ? ' ' + ent.detail : ''}` : (autoAway ? autoAway.label : (isFds ? 'folga' : 'a bordo'));
+          const badgeClr = ent ? '#10b981' : (autoAway ? '#38bdf8' : '#f59e0b');
+          return `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-bottom:1px solid rgba(148,163,184,0.16);gap:8px;">
+            <strong style="color:#f8fafc;font-size:0.88rem;">${escapeHtml(m.rank)} ${escapeHtml(m.nomeGuerra)}</strong>
+            <span style="font-size:0.78rem;font-weight:800;color:${badgeClr};">${escapeHtml(sitLbl)}${ent?.returnDate ? ` • volta ${formatarDataBRCurta(ent.returnDate)}` : ''}</span>
+          </div>`;
+        }).join('') : `<div style="padding:18px;text-align:center;color:#94a3b8;">Lista da Seção CH-12.2 vazia.</div>`;
+        const waHref = `https://wa.me/?text=${encodeURIComponent(textoConsolidado)}`;
+        window.__sitrepPubTextoConsolidadoV45 = textoConsolidado;
+        host.innerHTML = `<div class="adest-pub-shell">
+          ${head}
+          <div class="adest-pub-card" style="padding:12px;border-color:#10b981;background:rgba(16,185,129,0.09);margin-bottom:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+              <strong style="color:#34d399;font-size:0.92rem;">📋 SITREP Consolidado do Dia (a partir das 09:30)</strong>
+              <span style="font-size:0.70rem;color:#94a3b8;">Retorna ao formulário às 00:00</span>
+            </div>
+            <div style="background:#0f172a;border:1px solid #334155;border-radius:8px;overflow:hidden;margin-bottom:10px;">${rowsQuadro}</div>
+            <pre style="white-space:pre-wrap;background:#0b192c;color:#f1f5f9;border:1px solid #334155;border-radius:8px;padding:10px;font-size:0.80rem;margin:0 0 10px 0;">${escapeHtml(textoConsolidado)}</pre>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="adest-pub-btn" style="flex:1;background:#0284c7;color:#fff;padding:11px;font-size:0.86rem;" onclick="copiarTextoConsolidadoSitrepPublicoV45()">📋 Copiar SITREP</button>
+              <a href="${escapeHtml(waHref)}" target="_blank" rel="noreferrer" class="adest-pub-btn" style="flex:1;background:#10b981;color:#042f2e;padding:11px;font-size:0.86rem;text-decoration:none;text-align:center;">💬 Enviar WhatsApp</a>
+            </div>
+          </div>
+          <button type="button" class="adest-pub-btn" style="width:100%;background:#f59e0b;color:#1e293b;padding:13px;font-size:0.94rem;font-weight:900;" onclick="sitrepPubState.forceEditMode=true;renderizarSitrepPublicoMobile()">✏️ Esqueci / Atualizar minha situação de hoje</button>
+        </div>`;
+        return;
+      }
 
       if (st.pickedId) {
         const mil = st.roster.find(m => m.id === st.pickedId);
@@ -7871,6 +7949,7 @@ function baixarJson(){
 
       host.innerHTML = `<div class="adest-pub-shell">
         ${head}
+        ${(isToday && ehHorarioConsolidadoSitrepV45(new Date())) ? `<button type="button" class="adest-pub-btn" style="width:100%;background:#0f766e;color:#fff;padding:10px;font-size:0.84rem;margin-bottom:8px;" onclick="sitrepPubState.forceEditMode=false;renderizarSitrepPublicoMobile()">📊 Ver Quadro Consolidado do Dia (09:30)</button>` : ''}
         ${listHtml}
         <div style="font-size:0.73rem;color:#94a3b8;text-align:center;padding:8px 4px;">
           Quem estiver de férias, licença, dispensa ou destaque já aparece marcado automaticamente. Quem não responder até 09:30 em dia útil entra como <b>a bordo</b>.
