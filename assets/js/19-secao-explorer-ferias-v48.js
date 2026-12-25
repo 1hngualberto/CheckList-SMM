@@ -709,66 +709,40 @@
     if (!box) return;
     const esc = getEscV48();
     const files = Array.isArray(getSecDataV48().files) ? getSecDataV48().files : [];
-    const yrSel = secExplorerPathV48.year || (document.getElementById('secFilterMonth')?.value || '').slice(0, 4);
-    const monSel = secExplorerPathV48.month || (document.getElementById('secFilterMonth')?.value !== 'ALL' ? document.getElementById('secFilterMonth')?.value : '') || '';
-    const catSel = secExplorerPathV48.category || (document.getElementById('secFilterCat')?.value !== 'ALL' ? document.getElementById('secFilterCat')?.value : '') || '';
+    const yrSel = secExplorerPathV48.year || (typeof global.secFilesSelectedYear !== 'undefined' && global.secFilesSelectedYear !== 'ALL' ? global.secFilesSelectedYear : '') || (document.getElementById('secFilterMonth')?.value || '').slice(0, 4);
+    const monRaw = document.getElementById('secFilterMonth')?.value || 'ALL';
+    const triRaw = document.getElementById('secFilterTri')?.value || 'ALL';
+    const catRaw = document.getElementById('secFilterCat')?.value || 'ALL';
+    const monSel = secExplorerPathV48.month || (monRaw !== 'ALL' ? monRaw : '');
+    const catSel = secExplorerPathV48.category || (catRaw !== 'ALL' ? catRaw : '');
+
+    const catLabels = {
+      avisos: 'Avisos',
+      meteoromarinha: 'Meteoromarinha',
+      ship: 'Navios / SHIP',
+      detalhe: 'Detalhes',
+      carta_sinotica: 'Cartas Sinóticas',
+      drive_lote: 'Rodadas'
+    };
 
     const crumbs = [
-      `<button type="button" class="smm-exp-crumb" onclick="abrirPastaExplorerV48('','','')">🗄️ Acervo CH-12.2 (${files.length})</button>`
+      `<button type="button" class="smm-exp-crumb" onclick="abrirPastaExplorerV48('','','')">Acervo (${files.length})</button>`
     ];
     if (yrSel && yrSel !== 'ALL') {
-      crumbs.push(`<span class="smm-exp-sep">›</span><button type="button" class="smm-exp-crumb" onclick="abrirPastaExplorerV48('${esc(yrSel)}','','')">📁 ${esc(yrSel)}</button>`);
+      crumbs.push(`<span class="smm-exp-sep">›</span><button type="button" class="smm-exp-crumb" onclick="abrirPastaExplorerV48('${esc(yrSel)}','','')">${esc(yrSel)}</button>`);
+    }
+    if (catSel && catSel !== 'ALL') {
+      crumbs.push(`<span class="smm-exp-sep">›</span><button type="button" class="smm-exp-crumb" onclick="abrirPastaExplorerV48('${esc(yrSel)}','','${esc(catSel)}')">${esc(catLabels[catSel] || catSel)}</button>`);
     }
     if (monSel && monSel !== 'ALL') {
       const mm = monSel.slice(5, 7);
-      crumbs.push(`<span class="smm-exp-sep">›</span><button type="button" class="smm-exp-crumb" onclick="abrirPastaExplorerV48('${esc(monSel.slice(0, 4))}','${esc(monSel)}','')">📂 ${esc(PASTAS_MESES_V48[mm] || monSel)}</button>`);
-    }
-    if (catSel && catSel !== 'ALL') {
-      crumbs.push(`<span class="smm-exp-sep">›</span><span class="smm-exp-crumb is-current">🗂️ ${esc(catSel.toUpperCase())}</span>`);
-    }
-
-    let cardsHtml = '';
-    if (!yrSel || yrSel === 'ALL') {
-      const yrCounts = {};
-      files.forEach(f => { const y = String(f.refDate || '').slice(0, 4) || 'Outros'; yrCounts[y] = (yrCounts[y] || 0) + 1; });
-      const yrs = Object.keys(yrCounts).sort().reverse();
-      cardsHtml = yrs.map(y => `<button type="button" class="smm-exp-folder-card" onclick="abrirPastaExplorerV48('${esc(y)}','','')"><span>📁</span><strong>${esc(y)}</strong><small>${yrCounts[y]} arq.</small></button>`).join('');
-    } else if (!monSel || monSel === 'ALL') {
-      const monCounts = {};
-      files.filter(f => String(f.refDate || '').startsWith(yrSel)).forEach(f => {
-        const ym = String(f.refDate || '').slice(0, 7);
-        if (/^\d{4}-\d{2}$/.test(ym)) monCounts[ym] = (monCounts[ym] || 0) + 1;
-      });
-      cardsHtml = Object.keys(monCounts).sort().reverse().map(ym => {
-        const mm = ym.slice(5, 7);
-        return `<button type="button" class="smm-exp-folder-card" onclick="abrirPastaExplorerV48('${esc(yrSel)}','${esc(ym)}','')"><span>📂</span><strong>${esc(PASTAS_MESES_V48[mm] || ym)}</strong><small>${monCounts[ym]} arq.</small></button>`;
-      }).join('');
-    } else if (!catSel || catSel === 'ALL') {
-      const catNames = { avisos: '⚠️ Avisos', meteoromarinha: '🌊 Meteoromarinha', ship: '🚢 Navios / SHIP', detalhe: '📋 Detalhe', carta_sinotica: '🗺️ Cartas' };
-      const catCounts = {};
-      files.filter(f => String(f.refDate || '').startsWith(monSel)).forEach(f => {
-        const c = f.category || 'outros';
-        catCounts[c] = (catCounts[c] || 0) + 1;
-      });
-      cardsHtml = Object.keys(catCounts).map(c =>
-        `<button type="button" class="smm-exp-folder-card" onclick="abrirPastaExplorerV48('${esc(yrSel)}','${esc(monSel)}','${esc(c)}')"><span>🗂️</span><strong>${esc(catNames[c] || c)}</strong><small>${catCounts[c]} arq.</small></button>`
-      ).join('');
+      const yrM = monSel.slice(0, 4);
+      crumbs.push(`<span class="smm-exp-sep">›</span><span class="smm-exp-crumb is-current">${esc(PASTAS_MESES_V48[mm] || monSel)} / ${esc(yrM)}</span>`);
+    } else if (triRaw && triRaw !== 'ALL') {
+      crumbs.push(`<span class="smm-exp-sep">›</span><span class="smm-exp-crumb is-current">${esc(triRaw)}</span>`);
     }
 
-    const selCnt = global.secFilesSelectedIdsV45 instanceof Set ? global.secFilesSelectedIdsV45.size : 0;
-    box.innerHTML = `
-      <div class="smm-explorer-breadcrumb">
-        <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;flex:1;">
-          ${(yrSel || monSel || catSel) ? `<button type="button" class="btn btn-xs" onclick="subirNivelExplorerV48()" title="Subir um nível">⬆️</button>` : ''}
-          ${crumbs.join('')}
-        </div>
-        <div style="display:flex;gap:5px;flex-wrap:wrap;">
-          ${selCnt ? `<button type="button" class="btn btn-xs btn-warn" onclick="excluirArquivosSelecionadosV48()">🗑️ Excluir Selecionados (${selCnt})</button>` : ''}
-          <button type="button" class="btn btn-xs btn-danger" onclick="excluirPastaAtualArquivosV48()" title="Excluir todos os arquivos visíveis na pasta/filtro atual">🧹 Excluir Pasta Atual</button>
-          <button type="button" class="btn btn-xs btn-danger" onclick="abrirModalLimparAcervoV48()" title="Limpar todo o acervo de arquivos da nuvem (com confirmação EXCLUIR)">💣 Limpar Todo Acervo</button>
-        </div>
-      </div>
-      ${cardsHtml ? `<div class="smm-explorer-folder-grid">${cardsHtml}</div>` : ''}`;
+    box.innerHTML = crumbs.join('');
   }
 
   async function removerLoteArquivosSecaoV48(listaParaRemover, descTitulo = '') {
@@ -785,9 +759,9 @@
       });
     }
     sec.files = (sec.files || []).filter(f => !idsSet.has(f.id));
-    if (global.secFilesSelectedIdsV45 instanceof Set) {
-      idsSet.forEach(id => global.secFilesSelectedIdsV45.delete(id));
-    }
+    [global.__secSelectedFileIds, global.secFilesSelectedIdsV45].forEach(selSet => {
+      if (selSet instanceof Set) idsSet.forEach(id => selSet.delete(id));
+    });
     for (const f of list) {
       if ((f.docKey || f.storagePath) && typeof global.excluirArquivoStorageOuLegadoSMM === 'function') {
         await global.excluirArquivoStorageOuLegadoSMM(f.docKey, f.storagePath || '').catch(() => {});
@@ -801,7 +775,9 @@
 
   function excluirArquivosSelecionadosV48() {
     const sec = getSecDataV48();
-    const sel = global.secFilesSelectedIdsV45 instanceof Set ? global.secFilesSelectedIdsV45 : new Set();
+    const sel = (global.__secSelectedFileIds instanceof Set && global.__secSelectedFileIds.size)
+      ? global.__secSelectedFileIds
+      : (global.secFilesSelectedIdsV45 instanceof Set ? global.secFilesSelectedIdsV45 : new Set());
     const targets = (sec.files || []).filter(f => sel.has(f.id));
     if (!targets.length) {
       if (typeof global.mostrarToast === 'function') global.mostrarToast('⚠️ Nenhum arquivo marcado nos checkboxes.');
@@ -859,6 +835,263 @@
     if (typeof global.fecharModal === 'function') global.fecharModal('secBulkDeleteModalV48');
     await removerLoteArquivosSecaoV48(allFiles, 'Limpeza total do acervo');
     return true;
+  }
+
+  /* --------------------------------------------------------------------------
+     4B. EXPLORADOR 2 COLUNAS, HIGIENE (MODELO/TESTE), DEDUPLICACAO & MENUS (v49.0)
+     -------------------------------------------------------------------------- */
+  let secFilesTreeModeV49 = 'mes'; // 'mes' | 'tri'
+  let secFilesShowModelsV49 = false;
+  let secFilesSidebarCollapsedV49 = false;
+
+  function ehArquivoModeloOuTesteV49(item) {
+    if (!item || typeof item !== 'object') return false;
+    if (item.isTemplate) return true;
+    const raw = `${item.fileName || ''} ${item.originalName || ''}`.trim();
+    const norm = raw.normalize ? raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : raw;
+    return /(^|[\s._\-\/])(modelo|modelos|teste|testes|test|fraseologia)([\s._\-\/]|$)/i.test(norm) || /^modelo/i.test(norm);
+  }
+
+  function chaveDedupArquivoV49(item) {
+    if (!item || typeof item !== 'object') return '';
+    const cat = String(item.category || 'outros').toLowerCase();
+    const ym = String(item.refDate || '').slice(0, 7) || '0000-00';
+    const rawName = String(item.fileName || item.originalName || '').trim().toLowerCase();
+    const normName = (rawName.normalize ? rawName.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : rawName).replace(/\s+/g, ' ');
+    return `${cat}|${ym}|${normName}`;
+  }
+
+  function obterStatusComparacaoMesV49(cat, ym) {
+    if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return 'none';
+    const tipo = cat === 'avisos' ? 'AVISOS' : (cat === 'meteoromarinha' ? 'METEOROMARINHA' : '');
+    if (!tipo) return 'none';
+    const sec = getSecDataV48();
+    const runs = (sec.runs || []).filter(r => r.tipo === tipo && String(r.periodo || '').startsWith(ym));
+    const v44Run = runs.find(r => parseFloat(String(r.engineVersion || '0')) >= 44 || String(r.origem || '') === 'DRIVE_COLAB');
+    const filesMes = (sec.files || []).filter(f => f && f.category === cat && !ehArquivoModeloOuTesteV49(f) && String(f.refDate || '').startsWith(ym));
+    if (!v44Run) return filesMes.length ? 'pending' : 'none';
+    const runTs = Date.parse(v44Run.executadoEm || v44Run.receipt?.executadoEm || v44Run.createdAt || '') || 0;
+    const hasNewer = runTs > 0 && filesMes.some(f => {
+      const fTs = Date.parse(f.uploadedAt || '') || 0;
+      return fTs > (runTs + 60000);
+    });
+    return hasNewer ? 'pending' : 'compared';
+  }
+
+  function fecharDropdownsV49() {
+    if (typeof document === 'undefined') return;
+    document.querySelectorAll('.smm-dropdown-menu.is-open').forEach(el => el.classList.remove('is-open'));
+  }
+
+  function alternarDropdownMenuV49(menuId, ev) {
+    if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+    const menu = document.getElementById(menuId);
+    if (!menu) return;
+    const wasOpen = menu.classList.contains('is-open');
+    fecharDropdownsV49();
+    if (!wasOpen) menu.classList.add('is-open');
+  }
+
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    document.addEventListener('click', (ev) => {
+      if (!ev?.target?.closest || !ev.target.closest('.smm-dropdown-wrap')) {
+        fecharDropdownsV49();
+      }
+    });
+  }
+
+  function alternarSidebarArquivosV49() {
+    secFilesSidebarCollapsedV49 = !secFilesSidebarCollapsedV49;
+    const shell = document.getElementById('secFilesExplorerShellV49');
+    if (shell) shell.classList.toggle('is-sidebar-collapsed', secFilesSidebarCollapsedV49);
+  }
+
+  function definirModoArvoreArquivosV49(mode) {
+    secFilesTreeModeV49 = mode === 'tri' ? 'tri' : 'mes';
+    if (secFilesTreeModeV49 === 'mes') {
+      const triSel = document.getElementById('secFilterTri');
+      if (triSel) triSel.value = 'ALL';
+    } else {
+      const mSel = document.getElementById('secFilterMonth');
+      if (mSel) mSel.value = 'ALL';
+    }
+    if (typeof global.renderizarArquivosSecao === 'function') global.renderizarArquivosSecao();
+  }
+
+  function alternarMostrarModelosArquivosV49() {
+    secFilesShowModelsV49 = !secFilesShowModelsV49;
+    fecharDropdownsV49();
+    const btn = document.getElementById('btnToggleShowModelsV49');
+    if (btn) btn.textContent = secFilesShowModelsV49 ? '👁️ Modelos/Testes: Visíveis' : '👁️ Modelos/Testes: Ocultos';
+    if (typeof global.renderizarArquivosSecao === 'function') global.renderizarArquivosSecao();
+  }
+
+  function selecionarItemArvoreArquivosV49(cat = 'ALL', subKey = 'ALL', mode = 'mes') {
+    const cSel = document.getElementById('secFilterCat');
+    const mSel = document.getElementById('secFilterMonth');
+    const tSel = document.getElementById('secFilterTri');
+    if (cSel) cSel.value = cat || 'ALL';
+    if (mode === 'tri') {
+      if (tSel) tSel.value = subKey || 'ALL';
+      if (mSel) mSel.value = 'ALL';
+    } else {
+      if (mSel) mSel.value = subKey || 'ALL';
+      if (tSel) tSel.value = 'ALL';
+    }
+    const yrCur = (typeof global.secFilesSelectedYear !== 'undefined' && global.secFilesSelectedYear !== 'ALL')
+      ? global.secFilesSelectedYear
+      : (subKey && subKey !== 'ALL' && mode === 'mes' ? subKey.slice(0, 4) : '');
+    secExplorerPathV48 = {
+      year: yrCur,
+      month: (mode === 'mes' && subKey !== 'ALL') ? subKey : '',
+      category: (cat && cat !== 'ALL') ? cat : ''
+    };
+    if (typeof global.renderizarArquivosSecao === 'function') global.renderizarArquivosSecao();
+  }
+
+  function renderizarArvoreArquivosV49(unifiedClean) {
+    const treeBox = document.getElementById('secFilesTreeCategoriesV49');
+    const yearSel = document.getElementById('secFilesYearSelectV49');
+    if (!treeBox) return;
+    const esc = getEscV48();
+    const list = Array.isArray(unifiedClean) ? unifiedClean : [];
+
+    // Popula dropdown de anos
+    const anosMap = {};
+    list.forEach(u => {
+      const y = String(u.anoCal || String(u.refDate || '').slice(0, 4) || '2026');
+      anosMap[y] = (anosMap[y] || 0) + 1;
+    });
+    const anosOrd = Object.keys(anosMap).sort((a, b) => Number(b) - Number(a));
+    const curYr = typeof global.secFilesSelectedYear !== 'undefined' ? global.secFilesSelectedYear : 'ALL';
+    if (yearSel) {
+      yearSel.innerHTML = `<option value="ALL">Todos os anos (${list.length})</option>` +
+        anosOrd.map(y => `<option value="${esc(y)}" ${curYr === y ? 'selected' : ''}>Ano ${esc(y)} (${anosMap[y]})</option>`).join('');
+      yearSel.value = curYr;
+    }
+
+    const btnMes = document.getElementById('btnTreeModeMesV49');
+    const btnTri = document.getElementById('btnTreeModeTriV49');
+    if (btnMes) btnMes.classList.toggle('is-active', secFilesTreeModeV49 === 'mes');
+    if (btnTri) btnTri.classList.toggle('is-active', secFilesTreeModeV49 === 'tri');
+
+    const byYear = curYr === 'ALL' ? list : list.filter(u => String(u.anoCal || '') === curYr);
+    const fCat = document.getElementById('secFilterCat')?.value || 'ALL';
+    const fMes = document.getElementById('secFilterMonth')?.value || 'ALL';
+    const fTri = document.getElementById('secFilterTri')?.value || 'ALL';
+
+    const catsMeta = [
+      ['ALL', '🗄️ Todos os arquivos'],
+      ['avisos', '⚠️ Avisos'],
+      ['meteoromarinha', '🌊 Meteoromarinha'],
+      ['ship', '🚢 Navios / SHIP'],
+      ['detalhe', '📋 Detalhes de Serviço'],
+      ['carta_sinotica', '🗺️ Cartas Sinóticas'],
+      ['drive_lote', '📊 Rodadas Consolidadas']
+    ];
+
+    const html = catsMeta.map(([catKey, catLbl]) => {
+      const catItems = catKey === 'ALL' ? byYear : byYear.filter(u => u.category === catKey);
+      const isActiveCat = fCat === catKey;
+      let subHtml = '';
+
+      if (isActiveCat && catItems.length) {
+        if (secFilesTreeModeV49 === 'tri') {
+          const triList = ['1º TRI', '2º TRI', '3º TRI', '4º TRI'];
+          const triCounts = { '1º TRI': 0, '2º TRI': 0, '3º TRI': 0, '4º TRI': 0 };
+          catItems.forEach(u => { if (triCounts[u.tri] !== undefined) triCounts[u.tri]++; });
+          subHtml = `<div class="smm-tree-sub-list">
+            <button type="button" class="smm-tree-sub-btn ${fTri === 'ALL' ? 'is-active' : ''}" onclick="selecionarItemArvoreArquivosV49('${esc(catKey)}','ALL','tri')">
+              <span>Todos os trimestres</span><span class="smm-tree-count">${catItems.length}</span>
+            </button>
+            ${triList.filter(t => triCounts[t] > 0).map(t => `
+              <button type="button" class="smm-tree-sub-btn ${fTri === t ? 'is-active' : ''}" onclick="selecionarItemArvoreArquivosV49('${esc(catKey)}','${esc(t)}','tri')">
+                <span>${esc(t)}</span><span class="smm-tree-count">${triCounts[t]}</span>
+              </button>`).join('')}
+          </div>`;
+        } else {
+          const mMap = {};
+          catItems.forEach(u => {
+            const ym = String(u.refDate || '').slice(0, 7);
+            if (/^\d{4}-\d{2}$/.test(ym)) mMap[ym] = (mMap[ym] || 0) + 1;
+          });
+          const meses = Object.keys(mMap).sort().reverse();
+          subHtml = `<div class="smm-tree-sub-list">
+            <button type="button" class="smm-tree-sub-btn ${fMes === 'ALL' ? 'is-active' : ''}" onclick="selecionarItemArvoreArquivosV49('${esc(catKey)}','ALL','mes')">
+              <span>Todos os meses</span><span class="smm-tree-count">${catItems.length}</span>
+            </button>
+            ${meses.map(ym => {
+              const mm = ym.slice(5, 7);
+              const yy = ym.slice(0, 4);
+              const pNome = (PASTAS_MESES_V48[mm] || mm).replace(/^\d+_/, '');
+              const lbl = curYr === 'ALL' ? `${pNome}/${yy.slice(-2)}` : pNome;
+              const st = obterStatusComparacaoMesV49(catKey, ym);
+              const dotHtml = st === 'compared'
+                ? `<span class="smm-dot-status smm-dot-compared" title="Já comparado no Motor v44"></span>`
+                : (st === 'pending' ? `<span class="smm-dot-status smm-dot-pending" title="Arquivos novos aguardando comparação v44"></span>` : '');
+              return `<button type="button" class="smm-tree-sub-btn ${fMes === ym ? 'is-active' : ''}" onclick="selecionarItemArvoreArquivosV49('${esc(catKey)}','${esc(ym)}','mes')">
+                <span style="display:inline-flex;align-items:center;gap:6px;min-width:0;overflow:hidden;text-overflow:ellipsis;">${dotHtml}<span>${esc(lbl)}</span></span>
+                <span class="smm-tree-count">${mMap[ym]}</span>
+              </button>`;
+            }).join('')}
+          </div>`;
+        }
+      }
+
+      return `<div class="smm-tree-cat-group">
+        <button type="button" class="smm-tree-cat-btn ${isActiveCat ? 'is-active' : ''}" onclick="selecionarItemArvoreArquivosV49('${esc(catKey)}','ALL','${esc(secFilesTreeModeV49)}')">
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(catLbl)}</span>
+          <span class="smm-tree-count">${catItems.length}</span>
+        </button>
+        ${subHtml}
+      </div>`;
+    }).join('');
+
+    treeBox.innerHTML = html;
+  }
+
+  function deduplicarAcervoArquivosNuvemV49(skipConfirm = false) {
+    const sec = getSecDataV48();
+    const files = Array.isArray(sec.files) ? sec.files : [];
+    const groups = new Map();
+    files.forEach(f => {
+      if (!f) return;
+      const k = chaveDedupArquivoV49(f);
+      if (!k) return;
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(f);
+    });
+
+    const toRemove = [];
+    groups.forEach(arr => {
+      if (arr.length <= 1) return;
+      arr.sort((a, b) => {
+        if (Boolean(b.cloudSaved) !== Boolean(a.cloudSaved)) return (b.cloudSaved ? 1 : 0) - (a.cloudSaved ? 1 : 0);
+        const ta = Date.parse(a.uploadedAt || '') || 0;
+        const tb = Date.parse(b.uploadedAt || '') || 0;
+        if (tb !== ta) return tb - ta;
+        return (Number(b.size) || 0) - (Number(a.size) || 0);
+      });
+      toRemove.push(...arr.slice(1));
+    });
+
+    if (!toRemove.length) {
+      if (typeof global.mostrarToast === 'function') global.mostrarToast('✅ Nenhuma duplicata encontrada no acervo!');
+      return 0;
+    }
+
+    if (!skipConfirm && typeof global.abrirConfirmacao === 'function') {
+      global.abrirConfirmacao(
+        '🧹 Deduplicar Acervo na Nuvem',
+        `Foram encontradas ${toRemove.length} cópia(s) duplicada(s) (mesma categoria, mês e nome de arquivo). Deseja manter a versão mais recente de cada e remover as cópias duplicadas?`,
+        () => removerLoteArquivosSecaoV48(toRemove, `Deduplicação (${toRemove.length} duplicatas)`),
+        `Remover ${toRemove.length} duplicatas`,
+        true
+      );
+      return toRemove.length;
+    }
+    removerLoteArquivosSecaoV48(toRemove, `Deduplicação (${toRemove.length} duplicatas)`);
+    return toRemove.length;
   }
 
   /* --------------------------------------------------------------------------
@@ -1247,4 +1480,16 @@
   global.reordenarPessoasPorDragV48 = reordenarPessoasPorDragV48;
   global.instalarDragDropOrdemMilitaresV48 = instalarDragDropOrdemMilitaresV48;
   global.propagarAlteracoesMilitarSistemaV48 = propagarAlteracoesMilitarSistemaV48;
+
+  global.ehArquivoModeloOuTesteV49 = ehArquivoModeloOuTesteV49;
+  global.chaveDedupArquivoV49 = chaveDedupArquivoV49;
+  global.obterStatusComparacaoMesV49 = obterStatusComparacaoMesV49;
+  global.fecharDropdownsV49 = fecharDropdownsV49;
+  global.alternarDropdownMenuV49 = alternarDropdownMenuV49;
+  global.alternarSidebarArquivosV49 = alternarSidebarArquivosV49;
+  global.definirModoArvoreArquivosV49 = definirModoArvoreArquivosV49;
+  global.alternarMostrarModelosArquivosV49 = alternarMostrarModelosArquivosV49;
+  global.selecionarItemArvoreArquivosV49 = selecionarItemArvoreArquivosV49;
+  global.renderizarArvoreArquivosV49 = renderizarArvoreArquivosV49;
+  global.deduplicarAcervoArquivosNuvemV49 = deduplicarAcervoArquivosNuvemV49;
 })(typeof window !== 'undefined' ? window : globalThis);

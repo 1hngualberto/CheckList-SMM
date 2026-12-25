@@ -740,9 +740,11 @@
     return diag;
   }
 
+  let _smmUploadToastHideTimerV49 = null;
   function atualizarProgressoPastasUploadV45(folderStats) {
     const panel = document.getElementById('smmUploadFolderProgressPanel');
     if (!panel) return;
+    if (_smmUploadToastHideTimerV49) { clearTimeout(_smmUploadToastHideTimerV49); _smmUploadToastHideTimerV49 = null; }
     if (!folderStats || !Object.keys(folderStats).length) {
       panel.style.display = 'none';
       panel.innerHTML = '';
@@ -751,10 +753,12 @@
     const esc = global.escapeHtml || (s => String(s || ''));
     panel.style.display = 'block';
     const entries = Object.values(folderStats);
+    const doneFolders = entries.filter(x => x.done >= x.total).length;
+    const allFinished = entries.length > 0 && doneFolders >= entries.length;
     panel.innerHTML = `
-      <div style="font-size:11px;font-weight:800;color:#7dd3fc;margin-bottom:6px;display:flex;justify-content:space-between;">
-        <span>📡 Progresso do Upload por Pasta (Ano/Mês)</span>
-        <span>${entries.filter(x => x.done >= x.total).length}/${entries.length} pastas concluídas</span>
+      <div style="font-size:11px;font-weight:800;color:#7dd3fc;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <span>📡 ${allFinished ? 'Upload concluído!' : 'Enviando por Pasta'} (${doneFolders}/${entries.length})</span>
+        <button type="button" class="btn btn-xs btn-ghost" style="padding:1px 5px;" onclick="const p=document.getElementById('smmUploadFolderProgressPanel');if(p)p.style.display='none';" title="Fechar aviso">✕</button>
       </div>
       <div class="smm-up-folder-list">
         ${entries.map(x => {
@@ -770,6 +774,12 @@
           </div>`;
         }).join('')}
       </div>`;
+    if (allFinished) {
+      _smmUploadToastHideTimerV49 = setTimeout(() => {
+        const p = document.getElementById('smmUploadFolderProgressPanel');
+        if (p) p.style.display = 'none';
+      }, 4200);
+    }
   }
 
   /* --------------------------------------------------------------------------

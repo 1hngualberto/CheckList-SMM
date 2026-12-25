@@ -2931,10 +2931,14 @@
           if (info.category === 'ship') { dispararAvisos = true; dispararMeteoro = true; }
           if (info.category === 'meteoromarinha') dispararMeteoro = true;
 
+          const candKey = typeof chaveDedupArquivoV49 === 'function'
+            ? chaveDedupArquivoV49({ category: info.category, refDate: info.refDate, fileName: info.fileName, originalName: info.originalName })
+            : '';
           const dupIdx = (sectionData.files || []).findIndex(ex =>
             ex.category === info.category && (
               ex.fileName === info.fileName ||
-              (ex.originalName && ex.originalName === info.originalName && ex.refDate === info.refDate)
+              (ex.originalName && ex.originalName === info.originalName && ex.refDate === info.refDate) ||
+              (candKey && typeof chaveDedupArquivoV49 === 'function' && chaveDedupArquivoV49(ex) === candKey)
             )
           );
           const oldDocKey = dupIdx >= 0 ? sectionData.files[dupIdx].docKey : null;
@@ -3420,9 +3424,31 @@
 
       // Unifica exclusivamente dados internos armazenados no Supabase (arquivos + rodadas consolidadas)
       const unified = [];
+      let hiddenModelCountV49 = 0;
+      let dupGroupedCountV49 = 0;
+      const showModelsV49 = typeof window !== 'undefined' && typeof secFilesShowModelsV49 !== 'undefined'
+        ? Boolean(secFilesShowModelsV49)
+        : false;
+      const seenDedupV49 = new Map();
+
       files.forEach(f => {
+        if (!showModelsV49 && typeof ehArquivoModeloOuTesteV49 === 'function' && ehArquivoModeloOuTesteV49(f)) {
+          hiddenModelCountV49++;
+          return;
+        }
         const mt = getMetaTriDt(f.refDate);
-        unified.push({ kind: 'FILE', refDate: f.refDate || '', category: f.category, fileName: f.fileName, originalName: f.originalName, numAviso: f.numAviso || '', targetFolder: f.targetFolder || '', sourceSubfolder: f.sourceSubfolder || '', detectedMeta: f.detectedMeta || '', size: f.size || 0, uploadedBy: f.uploadedBy || 'Serviço', id: f.id, textDeferred: Boolean(f.textDeferred), tri: mt.tri, ciclo: mt.ciclo, anoCal: mt.anoCal, mesNum: mt.mesNum });
+        const item = { kind: 'FILE', refDate: f.refDate || '', category: f.category, fileName: f.fileName, originalName: f.originalName, numAviso: f.numAviso || '', targetFolder: f.targetFolder || '', sourceSubfolder: f.sourceSubfolder || '', detectedMeta: f.detectedMeta || '', size: f.size || 0, uploadedBy: f.uploadedBy || 'Serviço', id: f.id, textDeferred: Boolean(f.textDeferred), cloudSaved: Boolean(f.cloudSaved), uploadedAt: f.uploadedAt || '', tri: mt.tri, ciclo: mt.ciclo, anoCal: mt.anoCal, mesNum: mt.mesNum, _dupCount: 1 };
+        if (typeof chaveDedupArquivoV49 === 'function') {
+          const dk = chaveDedupArquivoV49(item);
+          if (seenDedupV49.has(dk)) {
+            const prev = seenDedupV49.get(dk);
+            prev._dupCount = (prev._dupCount || 1) + 1;
+            dupGroupedCountV49++;
+            return;
+          }
+          seenDedupV49.set(dk, item);
+        }
+        unified.push(item);
       });
       driveRuns.forEach(r => {
         const per = String(r.periodo || '');
@@ -3448,24 +3474,31 @@
       });
 
       const badge = document.getElementById('secFilesCountBadge');
-      if (badge) badge.textContent = String(files.length + driveRuns.length);
+      if (badge) badge.textContent = String(unified.length);
 
-      // Nível 1: Pastas automáticas por Ano Civil (2026, 2027, 2028... criadas sozinhas conforme chegam documentos)
-      const anosMap = {};
-      unified.forEach(u => { anosMap[u.anoCal] = (anosMap[u.anoCal] || 0) + 1; });
-      const anosOrd = Object.keys(anosMap).sort((a, b) => Number(b) - Number(a));
-      if (secFilesSelectedYear !== 'ALL' && !anosMap[secFilesSelectedYear]) secFilesSelectedYear = 'ALL';
-      const yearTabsEl = document.getElementById('secFilesYearTabs');
-      if (yearTabsEl) {
-        yearTabsEl.innerHTML = `<span style="font-size:0.72rem;font-weight:800;color:var(--text-muted);margin-right:2px;">📅 PASTAS POR ANO:</span>`
-          + `<button type="button" class="files-year-btn ${secFilesSelectedYear === 'ALL' ? 'active' : ''}" onclick="selecionarAnoArquivosSecao('ALL')">Todos (${unified.length})</button>`
-          + anosOrd.map(yr => `<button type="button" class="files-year-btn ${secFilesSelectedYear === yr ? 'active' : ''}" onclick="selecionarAnoArquivosSecao('${yr}')">📁 ${yr} <span class="badge badge-muted" style="font-size:0.65rem;">${anosMap[yr]}</span></button>`).join('');
+      const hygieneBar = document.getElementById('secFilesHygieneBarV49');
+      if (hygieneBar) {
+        if (hiddenModelCountV49 > 0 || dupGroupedCountV49 > 0) {
+          hygieneBar.style.display = 'flex';
+          const parts = [];
+          if (hiddenModelCountV49 > 0) parts.push(`${hiddenModelCountV49} arquivo(s) de teste/modelo ocultos`);
+          if (dupGroupedCountV49 > 0) parts.push(`${dupGroupedCountV49} cópia(s) duplicada(s) unificadas na exibição`);
+          hygieneBar.innerHTML = `<span>ℹ️ ${escapeHtml(parts.join(' • '))}</span>
+            <div style="display:flex;gap:8px;align-items:center;">
+              ${hiddenModelCountV49 > 0 ? `<button type="button" class="btn btn-xs btn-ghost" onclick="alternarMostrarModelosArquivosV49()">Mostrar modelos</button>` : ''}
+              ${dupGroupedCountV49 > 0 ? `<button type="button" class="btn btn-xs btn-ghost" data-admin-only="1" onclick="deduplicarAcervoArquivosNuvemV49()">Limpar duplicatas</button>` : ''}
+            </div>`;
+        } else {
+          hygieneBar.style.display = 'none';
+        }
       }
 
-      // Base filtrada pelo Ano Civil selecionado
+      const anosMap = {};
+      unified.forEach(u => { anosMap[u.anoCal] = (anosMap[u.anoCal] || 0) + 1; });
+      if (secFilesSelectedYear !== 'ALL' && !anosMap[secFilesSelectedYear]) secFilesSelectedYear = 'ALL';
+
       const byYear = secFilesSelectedYear === 'ALL' ? unified : unified.filter(u => u.anoCal === secFilesSelectedYear);
 
-      // Atualiza seletor e subpastas visuais de Mês (01_JANEIRO .. 12_DEZEMBRO)
       const mesesMap = {};
       byYear.forEach(u => {
         const ym = String(u.refDate || '').slice(0, 7);
@@ -3482,60 +3515,12 @@
         }).join('');
         if (meses.includes(prev)) mSel.value = prev;
       }
-      const fMesAtual = mSel?.value || 'ALL';
-      const monthFoldersEl = document.getElementById('secFilesMonthFolders');
-      if (monthFoldersEl) {
-        if (!meses.length) {
-          monthFoldersEl.innerHTML = '';
-        } else {
-          const yrLabel = secFilesSelectedYear === 'ALL' ? 'SUBPASTAS (ANO / MÊS):' : `SUBPASTAS DE ${secFilesSelectedYear}:`;
-          monthFoldersEl.innerHTML = `<span style="font-size:0.72rem;font-weight:800;color:var(--text-muted);margin-right:2px;">📂 ${yrLabel}</span>`
-            + `<button type="button" class="files-year-btn ${fMesAtual === 'ALL' ? 'active' : ''}" onclick="selecionarPastaMesArquivosSecao('ALL')">Todos (${byYear.length})</button>`
-            + meses.map(ym => {
-              const [yy, mm] = ym.split('-');
-              const pMes = PASTAS_MESES_OFICIAIS[mm] || mm;
-              const lbl = secFilesSelectedYear === 'ALL' ? `${yy}/${pMes}` : pMes;
-              return `<button type="button" class="files-year-btn ${fMesAtual === ym ? 'active' : ''}" onclick="selecionarPastaMesArquivosSecao('${ym}')">📁 ${escapeHtml(lbl)} <span class="badge badge-muted" style="font-size:0.65rem;">${mesesMap[ym]}</span></button>`;
-            }).join('');
-        }
-      }
 
-      // Filtro rápido de Trimestres SGQ (mantido ao lado das pastas de Ano/Mês)
       const triSel = document.getElementById('secFilterTri');
       const fTri = triSel?.value || 'ALL';
-      const pillsEl = document.getElementById('secFilesTriPills');
-      if (pillsEl) {
-        const triCounts = { '1º TRI': 0, '2º TRI': 0, '3º TRI': 0, '4º TRI': 0 };
-        byYear.forEach(u => { triCounts[u.tri] = (triCounts[u.tri] || 0) + 1; });
-        const yrTag = secFilesSelectedYear === 'ALL' ? '' : ` (${secFilesSelectedYear})`;
-        const triOpts = [
-          ['ALL', `Todos os trimestres SGQ${yrTag} (${byYear.length})`],
-          ['1º TRI', `1º TRI DEZ–FEV (${triCounts['1º TRI']})`],
-          ['2º TRI', `2º TRI MAR–MAI (${triCounts['2º TRI']})`],
-          ['3º TRI', `3º TRI JUN–AGO (${triCounts['3º TRI']})`],
-          ['4º TRI', `4º TRI SET–NOV (${triCounts['4º TRI']})`]
-        ];
-        pillsEl.innerHTML = `<span style="font-size:0.70rem;font-weight:800;color:var(--text-muted);margin-right:3px;">📊 Trimestre SGQ:</span>` + triOpts.map(([k, lbl]) =>
-          `<button type="button" class="audit-diag-chip ${fTri === k ? 'active' : ''}" onclick="document.getElementById('secFilterTri').value='${k}';renderizarArquivosSecao()">${escapeHtml(lbl)}</button>`
-        ).join('');
-      }
-
-      // Barra nativa de pastas internas do sistema (ZERO Google Drive!)
-      const drvBar = document.getElementById('secFilesDriveLinksBar');
       const fCatAtual = document.getElementById('secFilterCat')?.value || 'ALL';
-      if (drvBar) {
-        const cntBy = c => unified.filter(u => u.category === c).length;
-        const btns = [
-          ['ALL', `🗄️ Todas (${unified.length})`],
-          ['avisos', `⚠️ Avisos (${cntBy('avisos')})`],
-          ['meteoromarinha', `🌊 Meteoromarinha (${cntBy('meteoromarinha')})`],
-          ['ship', `🚢 Navios / SHIP (${cntBy('ship')})`],
-          ['detalhe', `📋 Detalhes de Serviço (${cntBy('detalhe')})`],
-          ['carta_sinotica', `🗺️ Cartas Sinóticas (${cntBy('carta_sinotica')})`],
-          ['drive_lote', `📊 Rodadas Consolidadas (${cntBy('drive_lote')})`]
-        ];
-        drvBar.innerHTML = `<strong style="color:var(--accent);">🗄️ Pastas Internas (100% Supabase):</strong> ` +
-          btns.map(([k, lbl]) => `<button type="button" class="btn btn-xs ${fCatAtual === k ? 'btn-primary' : ''}" onclick="filtrarPastaInternaArquivos('${k}')">${escapeHtml(lbl)}</button>`).join('');
+      if (typeof renderizarArvoreArquivosV49 === 'function') {
+        renderizarArvoreArquivosV49(unified);
       }
 
       const fMes = document.getElementById('secFilterMonth')?.value || 'ALL';
@@ -3551,8 +3536,14 @@
 
       const tb = document.getElementById('secFilesTableBody');
       if (!tb) return;
+      const isInsideFolder = fCat !== 'ALL' && !q;
+      const tblEl = document.getElementById('secFilesTableV49');
+      if (tblEl) tblEl.classList.toggle('is-hide-cat-col', isInsideFolder);
+      const colSpanTbl = isInsideFolder ? 6 : 7;
+
       if (!filtered.length) {
-        tb.innerHTML = `<tr><td colspan="7"><div class="empty-state" style="padding:22px;">Nenhum arquivo ou lote neste filtro de ano/mês. Use as abas de ano acima ou clique em "➕ Anexar Arquivos Aqui".</div></td></tr>`;
+        tb.innerHTML = `<tr><td colspan="${colSpanTbl}"><div class="empty-state" style="padding:22px;">Nenhum arquivo nesta pasta ou filtro. Selecione outra categoria à esquerda ou clique em "＋ Importar".</div></td></tr>`;
+        if (typeof renderizarExplorerBreadcrumbV48 === 'function') renderizarExplorerBreadcrumbV48();
         return;
       }
       const selIds = globalThis.__secSelectedFileIds || (globalThis.__secSelectedFileIds = new Set());
@@ -3613,16 +3604,16 @@
         const countLbl = sliceItems.length < g.items.length
           ? `${sliceItems.length} de ${g.items.length} documento(s)`
           : `${g.items.length} documento(s)`;
-        const headerRow = `<tr class="files-tri-group-row"><td colspan="7">📁 PASTA ${escapeHtml(g.anoCal)} / ${escapeHtml(pastaMesLbl)} &nbsp;•&nbsp; ${escapeHtml(g.tri)} (Ciclo SGQ ${escapeHtml(g.ciclo)}) — ${countLbl}</td></tr>`;
+        const headerRow = `<tr class="files-tri-group-row"><td colspan="${colSpanTbl}">📁 ${escapeHtml(g.anoCal)} / ${escapeHtml(pastaMesLbl)} &nbsp;•&nbsp; ${escapeHtml(g.tri)} — ${countLbl}</td></tr>`;
         const rowsHtml = sliceItems.map(u => {
           if (u.kind === 'HIST_RUN' || u.kind === 'DRIVE_RUN') {
             return `<tr style="background:rgba(16,185,129,0.06);">
               <td style="text-align:center;">—</td>
               <td class="mono">${escapeHtml(u.mesNum)}/${escapeHtml(u.anoCal)}</td>
-              <td><span class="badge badge-success">${escapeHtml(u.origCatLabel)}</span></td>
+              <td class="col-cat-v49"><span class="badge badge-success">${escapeHtml(u.origCatLabel)}</span></td>
               <td>
-                <strong style="color:var(--accent);">${escapeHtml(u.fileName)}</strong>
-                <div style="font-size:0.69rem;color:var(--text-muted);">📁 <code>${escapeHtml(u.targetFolder)}</code> • ${escapeHtml(u.detectedMeta)}</div>
+                <strong style="color:var(--text);">${escapeHtml(u.fileName)}</strong>
+                ${isInsideFolder ? '' : `<div style="font-size:0.69rem;color:var(--text-muted);">📁 <code>${escapeHtml(u.targetFolder)}</code> • ${escapeHtml(u.detectedMeta)}</div>`}
               </td>
               <td class="mono">Consolidado</td>
               <td>${escapeHtml(u.uploadedBy)}</td>
@@ -3632,21 +3623,25 @@
             </tr>`;
           }
           const renomeado = u.originalName && u.originalName !== u.fileName;
-          const badgeLeve = u.textDeferred ? ` <span class="badge badge-info" style="font-size:0.62rem;" title="Texto integral compactado do índice; carregado da nuvem ao abrir/comparar">🗜️ Leve</span>` : '';
+          const badgeLeve = u.textDeferred ? ` <span class="badge badge-info" style="font-size:0.62rem;" title="Texto integral carregado sob demanda da nuvem">🗜️ Leve</span>` : '';
+          const badgeDup = (u._dupCount || 1) > 1 ? ` <span class="badge badge-muted" style="font-size:0.62rem;" title="${u._dupCount} cópias idênticas agrupadas">×${u._dupCount}</span>` : '';
+          const subMeta = isInsideFolder
+            ? [u.detectedMeta || '', renomeado ? `← ${u.originalName}` : ''].filter(Boolean).join(' • ')
+            : `📁 <code>${escapeHtml(u.targetFolder || '')}</code>${u.sourceSubfolder ? ` • 🗂️ <code>${escapeHtml(u.sourceSubfolder)}</code>` : ''}${u.detectedMeta ? ` • ${escapeHtml(u.detectedMeta)}` : ''}${renomeado ? ` • <i>← ${escapeHtml(u.originalName)}</i>` : ''}`;
           const isChecked = selIds.has(u.id);
           return `<tr class="${isChecked ? 'is-row-done' : ''}">
             <td style="text-align:center;"><input type="checkbox" class="sec-file-select-chk" ${isChecked ? 'checked' : ''} onchange="alternarSelecaoArquivoSecaoV45('${u.id}', this.checked)" title="Selecionar para comparação" /></td>
             <td class="mono">${escapeHtml(formatDateBR(u.refDate || ''))}</td>
-            <td><span class="badge badge-info">${escapeHtml(formatarCategoriaAnexo(u.category))}</span>${badgeLeve}</td>
+            <td class="col-cat-v49"><span class="badge badge-info">${escapeHtml(formatarCategoriaAnexo(u.category))}</span>${badgeLeve}</td>
             <td>
-              <strong style="color:var(--accent);">${escapeHtml(u.fileName)}</strong>
-              <div style="font-size:0.69rem;color:var(--text-muted);">📁 <code>${escapeHtml(u.targetFolder || '')}</code>${u.sourceSubfolder ? ` • 🗂️ Origem: <code>${escapeHtml(u.sourceSubfolder)}</code>` : ''}${u.detectedMeta ? ` • ${escapeHtml(u.detectedMeta)}` : ''}${renomeado ? ` • <i>← original: ${escapeHtml(u.originalName)}</i>` : ''}</div>
+              <strong style="color:var(--text);">${escapeHtml(u.fileName)}</strong>${badgeDup}${isInsideFolder ? badgeLeve : ''}
+              ${subMeta ? `<div style="font-size:0.69rem;color:var(--text-muted);">${isInsideFolder ? escapeHtml(subMeta) : subMeta}</div>` : ''}
             </td>
             <td class="mono">${Math.max(1, Math.round((u.size || 0) / 1024))} KB</td>
             <td>${escapeHtml(u.uploadedBy || 'Serviço')}</td>
             <td style="white-space:nowrap;">
-              <button class="btn btn-xs btn-info" onclick="visualizarTextoAnexoSecao('${u.id}')" title="Visualizar arquivo (imagem, PDF ou texto)">👁️</button>
-              <button class="btn btn-xs" onclick="baixarAnexoSecaoNuvem('${u.id}')" title="Baixar com nome padronizado">⬇️</button>
+              <button class="btn btn-xs btn-info" onclick="visualizarTextoAnexoSecao('${u.id}')" title="Visualizar arquivo">👁️</button>
+              <button class="btn btn-xs" onclick="baixarAnexoSecaoNuvem('${u.id}')" title="Baixar original">⬇️</button>
               <button class="btn btn-xs btn-danger" onclick="excluirAnexoSecao('${u.id}')" title="Excluir anexo">🗑️</button>
             </td>
           </tr>`;
@@ -3654,7 +3649,7 @@
         chunksHtml.push(headerRow + rowsHtml);
       }
       if (filtered.length > renderedCount) {
-        chunksHtml.push(`<tr><td colspan="7" style="text-align:center;padding:14px;background:rgba(14,165,233,0.06);">
+        chunksHtml.push(`<tr><td colspan="${colSpanTbl}" style="text-align:center;padding:14px;background:rgba(2,132,199,0.06);">
           <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:8px;">Exibindo <strong>${renderedCount}</strong> de <strong>${filtered.length}</strong> registro(s) nesta visão (paginação automática para fluidez do navegador).</div>
           <button type="button" class="btn btn-xs btn-primary" onclick="carregarMaisArquivosSecaoSMM()">📄 Carregar mais 200</button>
           <button type="button" class="btn btn-xs" style="margin-left:6px;" onclick="mostrarTodosArquivosSecaoSMM(${filtered.length})">📚 Mostrar todos (${filtered.length})</button>

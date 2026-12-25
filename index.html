@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="assets/css/smm-styles.css?v=48.0" />
+  <link rel="stylesheet" href="assets/css/smm-styles.css?v=49.0" />
 </head>
 <body>
 
@@ -2147,69 +2147,116 @@
           <button type="button" class="sec-comp-subtab" data-subtab="meteoro" data-smm-icon="wave" onclick="trocarSubAbaSecao('meteoro')">Meteoromarinha</button>
           <button type="button" class="sec-comp-subtab" data-subtab="auditoria" data-smm-icon="search" onclick="trocarSubAbaSecao('auditoria')">Auditoria SGQ</button>
         </div>
-        <!-- SUB-ABA 1: ARQUIVOS DO SERVIÇO -->
+        <!-- SUB-ABA 1: ARQUIVOS DO SERVIÇO (EXPLORADOR ENXUTO EM 2 COLUNAS v49.0) -->
         <div id="secSubArquivos" class="section-subview active">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-              <select id="secFilterTri" class="inline-input" style="display:none;" onchange="renderizarArquivosSecao()">
-                <option value="ALL">Todos os trimestres</option>
-                <option value="1º TRI">1º TRI (DEZ–FEV)</option>
-                <option value="2º TRI">2º TRI (MAR–MAI)</option>
-                <option value="3º TRI">3º TRI (JUN–AGO)</option>
-                <option value="4º TRI">4º TRI (SET–NOV)</option>
-              </select>
-              <select id="secFilterMonth" class="inline-input" style="width:136px;" onchange="renderizarArquivosSecao()"><option value="ALL">Todos meses/anos</option></select>
-              <select id="secFilterCat" class="inline-input" style="width:162px;" onchange="renderizarArquivosSecao()">
-                <option value="ALL">Todas categorias</option>
-                <option value="meteoromarinha">🌊 Meteoromarinha</option>
-                <option value="avisos">⚠️ Avisos de Mau Tempo</option>
-                <option value="ship">🚢 Mensagens SHIP</option>
-                <option value="detalhe">📋 Detalhe de Serviço</option>
-                <option value="carta_sinotica">🗺️ Carta Sinótica</option>
-                <option value="drive_lote">🗄️ Rodadas Consolidadas</option>
-              </select>
-              <input id="secFilesSearch" class="inline-input" style="width:205px;" type="text" placeholder="🔍 Buscar arquivo, lote ou pasta..." oninput="renderizarArquivosSecao()" />
-            </div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-              <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.72rem;font-weight:700;cursor:pointer;padding:3px 7px;border:1px solid var(--border);border-radius:6px;background:var(--bg-subtle);" title="Marque para subir automaticamente sem abrir o diagnóstico pré-upload"><input id="chkUploadDiretoToolbarV45" type="checkbox" onchange="definirPrefUploadDiretoV45(this.checked)" /> ⚡ Subir direto</label>
-              <button id="btnSecFilesSortDir" type="button" class="btn btn-xs" onclick="alternarOrdemNumericaAvisos()" title="Inverter ordenação numérica dos Avisos (Decrescente 865→1 / Crescente 1→865)">↕️ Ordem: Desc</button>
-              <button type="button" class="btn btn-xs btn-warn" data-admin-only="1" style="font-weight:800;" onclick="lerECorrigirAbaAtivaSecao()" title="Lê o conteúdo interno dos arquivos da categoria selecionada (Avisos, Meteoromarinha ou Cartas Sinóticas), padroniza nomes, datas, tipos e áreas">🔎 Ler e Corrigir</button>
-              <button type="button" class="btn btn-xs btn-info" data-admin-only="1" style="font-weight:800;" onclick="reindexarArquivosDaNuvemSecao()" title="Recupera automaticamente do Storage (smm-arquivos) e do banco legado arquivos enviados em outro PC (ex.: do trabalho) que não apareceram no índice">🚑 Recuperar da Nuvem</button>
-              <button type="button" class="btn btn-xs btn-info" data-admin-only="1" style="font-weight:800;" onclick="abrirConfigPastasPC()" title="Vincular pastas fixas do computador do trabalho para puxar arquivos e comparar automaticamente">🖥️ Pastas do PC <span id="secPcFoldersBadge" class="badge badge-muted" style="margin-left:2px;">0/5</span></button>
-              <button type="button" class="btn btn-xs btn-success" style="font-weight:800;" onclick="document.getElementById('secFilesFolderImport').click()" title="Importar uma pasta inteira do PC (ex.: Navios/SHIP, Avisos, Meteoromarinha, Detalhes de Serviço) direto para o banco interno Supabase">📁 Importar Pasta do PC</button>
-              <input id="secFilesFolderImport" type="file" webkitdirectory multiple style="display:none" onchange="enviarAnexosServico('auto', this, true, { modoAcervo: true })" />
-              <button id="btnSecAttachHereV47" data-drop-cat="auto" data-drop-sec="1" class="btn btn-xs btn-primary" onclick="abrirModalUploadServico()" title="Clique ou arraste arquivos aqui para anexar">➕ Anexar Arquivos Aqui</button>
-              <button type="button" class="btn btn-xs btn-warn" onclick="if(typeof excluirPastaAtualArquivosV48==='function')excluirPastaAtualArquivosV48()" title="Excluir todos os arquivos da pasta/filtro atual">🗑️ Excluir Pasta Atual</button>
-              <button type="button" class="btn btn-xs btn-danger" data-admin-only="1" onclick="if(typeof abrirModalLimparAcervoV48==='function')abrirModalLimparAcervoV48()" title="Excluir todo o acervo de arquivos (requer confirmação)">⚠️ Limpar Todo Acervo</button>
+          <!-- Estados ocultos para retrocompatibilidade dos seletores e uploads -->
+          <select id="secFilterTri" style="display:none;" onchange="renderizarArquivosSecao()">
+            <option value="ALL">Todos os trimestres</option>
+            <option value="1º TRI">1º TRI (DEZ–FEV)</option>
+            <option value="2º TRI">2º TRI (MAR–MAI)</option>
+            <option value="3º TRI">3º TRI (JUN–AGO)</option>
+            <option value="4º TRI">4º TRI (SET–NOV)</option>
+          </select>
+          <select id="secFilterMonth" style="display:none;" onchange="renderizarArquivosSecao()"><option value="ALL">Todos meses/anos</option></select>
+          <select id="secFilterCat" style="display:none;" onchange="renderizarArquivosSecao()">
+            <option value="ALL">Todas categorias</option>
+            <option value="avisos">Avisos</option>
+            <option value="meteoromarinha">Meteoromarinha</option>
+            <option value="ship">SHIP</option>
+            <option value="detalhe">Detalhes</option>
+            <option value="carta_sinotica">Cartas</option>
+            <option value="drive_lote">Rodadas</option>
+          </select>
+          <div id="secFilesYearTabs" style="display:none;"></div>
+          <div id="secFilesMonthFolders" style="display:none;"></div>
+          <div id="secFilesTriPills" style="display:none;"></div>
+          <div id="secFilesDriveLinksBar" style="display:none;"></div>
+          <input id="secFilesFolderImport" type="file" webkitdirectory multiple style="display:none" onchange="enviarAnexosServico('auto', this, true, { modoAcervo: true })" />
+
+          <div id="secFilesExplorerShellV49" class="smm-files-explorer-v49">
+            <!-- COLUNA ESQUERDA: ÁRVORE DE ANOS / CATEGORIAS / MESES OU TRIMESTRES -->
+            <aside id="secFilesTreeSidebarV49" class="smm-files-tree-col" aria-label="Árvore de pastas do acervo">
+              <div class="smm-files-tree-head">
+                <select id="secFilesYearSelectV49" class="inline-input" style="flex:1;font-weight:700;" onchange="selecionarAnoArquivosSecao(this.value)" title="Selecionar Ano Civil">
+                  <option value="ALL">Todos os anos</option>
+                </select>
+              </div>
+              <div id="secFilesTreeModeBarV49" class="smm-tree-mode-switch" role="tablist">
+                <button type="button" id="btnTreeModeMesV49" class="smm-tree-mode-btn is-active" onclick="definirModoArvoreArquivosV49('mes')">Mês</button>
+                <button type="button" id="btnTreeModeTriV49" class="smm-tree-mode-btn" onclick="definirModoArvoreArquivosV49('tri')">Trimestre SGQ</button>
+              </div>
+              <div id="secFilesTreeCategoriesV49"></div>
+            </aside>
+
+            <!-- COLUNA DIREITA: BARRA ÚNICA + TABELA ENXUTA -->
+            <div id="secFilesMainColV49" class="smm-files-main-col">
+              <div class="smm-files-topbar-v49">
+                <div class="smm-files-topbar-left">
+                  <button type="button" class="btn btn-xs" onclick="alternarSidebarArquivosV49()" title="Recolher/expandir árvore de pastas">◧</button>
+                  <div id="secExplorerBreadcrumbV48" style="display:flex;align-items:center;gap:4px;flex-wrap:nowrap;"></div>
+                </div>
+                <div class="smm-files-topbar-right">
+                  <input id="secFilesSearch" class="inline-input" style="width:195px;" type="text" placeholder="🔍 Buscar arquivo..." oninput="renderizarArquivosSecao()" />
+
+                  <div class="smm-dropdown-wrap">
+                    <button id="btnImportMenuV49" type="button" class="btn btn-sm btn-primary" data-drop-cat="auto" data-drop-sec="1" onclick="alternarDropdownMenuV49('secImportMenuV49', event)" title="Importar pasta do PC ou anexar arquivos">＋ Importar ▾</button>
+                    <div id="secImportMenuV49" class="smm-dropdown-menu">
+                      <button type="button" class="smm-dropdown-item" onclick="fecharDropdownsV49();document.getElementById('secFilesFolderImport').click()"><span>📁 Importar Pasta do PC</span><small style="color:#64748B;">Lote</small></button>
+                      <button type="button" class="smm-dropdown-item" onclick="fecharDropdownsV49();abrirModalUploadServico()"><span>📎 Anexar Arquivos</span><small style="color:#64748B;">Único</small></button>
+                      <button type="button" class="smm-dropdown-item" data-admin-only="1" onclick="fecharDropdownsV49();abrirConfigPastasPC()"><span>🖥️ Pastas Fixas do PC</span><span id="secPcFoldersBadge" class="badge badge-muted">0/5</span></button>
+                      <div class="smm-dropdown-sep"></div>
+                      <label class="smm-dropdown-item" style="cursor:pointer;">
+                        <span>⚡ Subir direto (pular diag.)</span>
+                        <input id="chkUploadDiretoToolbarV45" type="checkbox" onchange="definirPrefUploadDiretoV45(this.checked)" />
+                      </label>
+                    </div>
+                  </div>
+
+                  <div class="smm-dropdown-wrap">
+                    <button id="btnFilesMoreMenuV49" type="button" class="btn btn-sm" onclick="alternarDropdownMenuV49('secFilesMoreMenuV49', event)" title="Mais opções e manutenção do acervo">⋮</button>
+                    <div id="secFilesMoreMenuV49" class="smm-dropdown-menu">
+                      <button id="btnSecFilesSortDir" type="button" class="smm-dropdown-item" onclick="alternarOrdemNumericaAvisos()">↕️ Ordem: Desc</button>
+                      <button id="btnToggleShowModelsV49" type="button" class="smm-dropdown-item" onclick="alternarMostrarModelosArquivosV49()">👁️ Modelos/Testes: Ocultos</button>
+                      <button type="button" class="smm-dropdown-item" data-admin-only="1" onclick="fecharDropdownsV49();lerECorrigirAbaAtivaSecao()">🔎 Ler e Corrigir Nomes/Datas</button>
+                      <button type="button" class="smm-dropdown-item" data-admin-only="1" onclick="fecharDropdownsV49();reindexarArquivosDaNuvemSecao()">🚑 Recuperar da Nuvem</button>
+                      <button type="button" class="smm-dropdown-item" data-admin-only="1" onclick="fecharDropdownsV49();deduplicarAcervoArquivosNuvemV49()">🧹 Deduplicar Acervo na Nuvem</button>
+                      <div class="smm-dropdown-sep"></div>
+                      <button type="button" class="smm-dropdown-item is-danger" onclick="fecharDropdownsV49();excluirPastaAtualArquivosV48()">🗑️ Excluir Pasta Atual</button>
+                      <button type="button" class="smm-dropdown-item is-danger" data-admin-only="1" onclick="fecharDropdownsV49();abrirModalLimparAcervoV48()">⚠️ Limpar Todo Acervo</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div id="secFilesHygieneBarV49" class="smm-files-hygiene-bar" style="display:none;"></div>
+
+              <div id="secCompSelectionBar" class="smm-comp-sel-bar" style="display:none;">
+                <span><strong id="secCompSelCount">0</strong> arquivo(s) selecionado(s)</span>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-xs btn-primary" onclick="compararArquivosSelecionadosV45()">⚡ Comparar Selecionados</button>
+                  <button type="button" class="btn btn-xs btn-danger" onclick="excluirArquivosSelecionadosV48()">🗑️ Excluir Selecionados</button>
+                  <button type="button" class="btn btn-xs btn-ghost" onclick="limparSelecaoArquivosSecaoV45()">Limpar</button>
+                </div>
+              </div>
+
+              <div class="sec-table-wrap">
+                <table id="secFilesTableV49" class="sec-table">
+                  <thead><tr><th style="width:32px;text-align:center;">☑</th><th>Data Ref.</th><th class="col-cat-v49">Categoria</th><th>Arquivo (Padronizado)</th><th>Tamanho</th><th>Enviado por</th><th>Ações</th></tr></thead>
+                  <tbody id="secFilesTableBody"></tbody>
+                </table>
+              </div>
+              <div id="secFilePreviewBox" style="display:none;background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:9px 11px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
+                  <strong id="secFilePreviewTitle" style="font-size:0.80rem;color:var(--accent);">Prévia do arquivo</strong>
+                  <button class="btn btn-xs" onclick="document.getElementById('secFilePreviewBox').style.display='none'">✕</button>
+                </div>
+                <pre id="secFilePreviewText" style="max-height:200px;overflow:auto;white-space:pre-wrap;font-size:0.74rem;margin:0;color:var(--text);"></pre>
+              </div>
             </div>
           </div>
-          <div id="secExplorerBreadcrumbV48"></div>
-          <div id="secFilesYearTabs" class="files-year-tabs" aria-label="Pastas por Ano Civil"></div>
-          <div id="secFilesMonthFolders" class="files-year-tabs" aria-label="Subpastas por Mês"></div>
-          <div id="secFilesTriPills" class="files-tri-pills" aria-label="Filtro rápido de Trimestres SGQ"></div>
-          <div id="secFilesDriveLinksBar" class="native-folder-bar"></div>
+
+          <!-- Toast Flutuante Discreto no Canto Inferior Direito (só visível durante upload ativo) -->
           <div id="smmUploadFolderProgressPanel" class="smm-up-progress-panel" style="display:none;"></div>
-          <div id="secCompSelectionBar" class="smm-comp-sel-bar" style="display:none;">
-            <span><strong id="secCompSelCount">0</strong> arquivo(s) selecionado(s) para comparação</span>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-xs btn-primary" style="font-weight:800;" onclick="compararArquivosSelecionadosV45()">⚡ Comparar Selecionados</button>
-              <button type="button" class="btn btn-xs btn-danger" style="font-weight:800;" onclick="if(typeof excluirArquivosSelecionadosV48==='function')excluirArquivosSelecionadosV48()">🗑️ Excluir Selecionados</button>
-              <button type="button" class="btn btn-xs btn-ghost" onclick="limparSelecaoArquivosSecaoV45()">Limpar Seleção</button>
-            </div>
-          </div>
-          <div class="sec-table-wrap">
-            <table class="sec-table">
-              <thead><tr><th style="width:32px;text-align:center;">☑</th><th>Data Ref.</th><th>Categoria</th><th>Arquivo (Padronizado) &amp; Pasta Destino</th><th>Tamanho</th><th>Enviado por</th><th>Ações</th></tr></thead>
-              <tbody id="secFilesTableBody"></tbody>
-            </table>
-          </div>
-          <div id="secFilePreviewBox" style="display:none;background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:9px 11px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
-              <strong id="secFilePreviewTitle" style="font-size:0.80rem;color:var(--accent);">Prévia do arquivo</strong>
-              <button class="btn btn-xs" onclick="document.getElementById('secFilePreviewBox').style.display='none'">✕</button>
-            </div>
-            <pre id="secFilePreviewText" style="max-height:200px;overflow:auto;white-space:pre-wrap;font-size:0.74rem;margin:0;color:var(--text);"></pre>
-          </div>
         </div>
 
         <!-- SUB-ABA 2: COMPARAÇÃO DE AVISOS (IAAMT) -->
@@ -3834,24 +3881,24 @@
     </div>
   </div>
 
-  <script src="assets/js/00-assets-b64.js?v=48.0"></script>
-  <script src="assets/js/01-core-operacao.js?v=48.0"></script>
-  <script src="assets/js/02-sync-chat-secao.js?v=48.0"></script>
-  <script src="assets/js/03-auditoria-sgq-comando.js?v=48.0"></script>
-  <script src="assets/js/04-secao122-sitrep.js?v=48.0"></script>
-  <script src="assets/js/05-usuarios-nav.js?v=48.0"></script>
-  <script src="assets/js/06-pwa-storage-audit.js?v=48.0"></script>
-  <script src="assets/js/07-collab-merge.js?v=48.0"></script>
-  <script src="assets/js/08-ai-gemini-preditivo.js?v=48.0"></script>
-  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=48.0"></script>
-  <script src="assets/js/11-submoura-sgq-docs.js?v=48.0"></script>
-  <script src="assets/js/12-perf-odt-v43.js?v=48.0"></script>
-  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=48.0"></script>
-  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=48.0"></script>
-  <script src="assets/js/15-comp-motor-colab-v44.js?v=48.0"></script>
-  <script src="assets/js/16-ux-operacional-admin-v45.js?v=48.0"></script>
-  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=48.0"></script>
-  <script src="assets/js/18-ux-clean-v47.js?v=48.0"></script>
-  <script src="assets/js/19-secao-explorer-ferias-v48.js?v=48.0"></script>
+  <script src="assets/js/00-assets-b64.js?v=49.0"></script>
+  <script src="assets/js/01-core-operacao.js?v=49.0"></script>
+  <script src="assets/js/02-sync-chat-secao.js?v=49.0"></script>
+  <script src="assets/js/03-auditoria-sgq-comando.js?v=49.0"></script>
+  <script src="assets/js/04-secao122-sitrep.js?v=49.0"></script>
+  <script src="assets/js/05-usuarios-nav.js?v=49.0"></script>
+  <script src="assets/js/06-pwa-storage-audit.js?v=49.0"></script>
+  <script src="assets/js/07-collab-merge.js?v=49.0"></script>
+  <script src="assets/js/08-ai-gemini-preditivo.js?v=49.0"></script>
+  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=49.0"></script>
+  <script src="assets/js/11-submoura-sgq-docs.js?v=49.0"></script>
+  <script src="assets/js/12-perf-odt-v43.js?v=49.0"></script>
+  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=49.0"></script>
+  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=49.0"></script>
+  <script src="assets/js/15-comp-motor-colab-v44.js?v=49.0"></script>
+  <script src="assets/js/16-ux-operacional-admin-v45.js?v=49.0"></script>
+  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=49.0"></script>
+  <script src="assets/js/18-ux-clean-v47.js?v=49.0"></script>
+  <script src="assets/js/19-secao-explorer-ferias-v48.js?v=49.0"></script>
 </body>
 </html>
