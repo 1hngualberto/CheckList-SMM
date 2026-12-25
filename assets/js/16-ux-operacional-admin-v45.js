@@ -537,15 +537,17 @@
       } else if (f.dataBase64 && typeof global.base64ParaUint8Array === 'function') {
         bytes = global.base64ParaUint8Array(f.dataBase64);
       } else if (typeof global.baixarArquivoStorageOuLegadoSMM === 'function' && (f.docKey || f.storagePath)) {
-        const res = await global.baixarArquivoStorageOuLegadoSMM(f.docKey, f.storagePath || (f.docKey ? `secao/${f.docKey}` : ''));
+        const res = await global.baixarArquivoStorageOuLegadoSMM(f.docKey, f.storagePath || '');
         if (res && res.bytes) bytes = res.bytes;
         if (res && res.mimeType) resMime = String(res.mimeType);
       }
     } catch (e) {
-      console.warn('[v46 Lightbox] Falha ao baixar binario:', e);
+      console.warn('[v48 Lightbox] Falha ao baixar binario:', e);
     }
 
     const mime = resMime && resMime !== 'application/octet-stream' ? detectarMimeArquivoV45({ ...f, mimeType: resMime }, bytes) : detectarMimeArquivoV45(f, bytes);
+    const lowName = String(fName || '').toLowerCase();
+    const isRichDoc = /\.(odt|docx|doc|ods|xlsx|xls|rtf|html|htm)$/i.test(lowName) || /oasis\.opendocument|wordprocessing|msword|spreadsheetml|rtf/i.test(mime);
     if (metaEl && mime) {
       metaEl.textContent = `${f.category || 'ARQUIVO'} · ${f.year || '----'}/${f.month || '--'} · ${fSize ? Math.round(fSize / 1024) + ' KB · ' : (bytes ? Math.round(bytes.length / 1024) + ' KB · ' : '')}${mime}`;
     }
@@ -571,15 +573,62 @@
     if (bytes && mime === 'application/pdf') {
       const blob = new Blob([bytes], { type: 'application/pdf' });
       currentLightboxUrl = URL.createObjectURL(blob);
-      bodyEl.innerHTML = `<iframe id="smmLightboxPdf" src="${currentLightboxUrl}" title="${esc(f.name || 'PDF')}" style="width:100%;height:74vh;border:0;border-radius:8px;background:#fff;"></iframe>`;
+      bodyEl.innerHTML = `
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-bottom:6px;flex-wrap:wrap;">
+          <a class="btn btn-xs btn-info" href="${currentLightboxUrl}" target="_blank" rel="noreferrer" style="text-decoration:none;">🔗 Abrir PDF em nova aba</a>
+          <button type="button" class="btn btn-xs btn-success" onclick="baixarArquivoLightboxV45()">⬇️ Baixar Original</button>
+        </div>
+        <iframe id="smmLightboxPdf" src="${currentLightboxUrl}" title="${esc(f.name || 'PDF')}" style="width:100%;height:72vh;border:0;border-radius:8px;background:#fff;"></iframe>`;
+      return;
+    }
+
+    if (bytes && isRichDoc) {
+      currentLightboxUrl = URL.createObjectURL(new Blob([bytes], { type: mime || 'application/octet-stream' }));
+      let docText = '';
+      if (typeof global.extrairTextoDeArquivoAnexado === 'function') {
+        try {
+          const fakeFile = typeof File === 'function'
+            ? new File([bytes], fName, { type: mime || 'application/octet-stream' })
+            : { name: fName, size: bytes.length, arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), text: async () => new TextDecoder('utf-8', { fatal: false }).decode(bytes) };
+          docText = await global.extrairTextoDeArquivoAnexado(fakeFile);
+        } catch (_) {}
+      }
+      if ((!docText || docText.length < 10) && typeof global.garantirTextoCompletoArquivoSecaoSMM === 'function') {
+        try { docText = await global.garantirTextoCompletoArquivoSecaoSMM(f); } catch (_) {}
+      }
+      const txtFinal = docText || f.text || `(Documento ${fName} carregado — ${Math.round(bytes.length / 1024)} KB)`;
+      currentLightboxFileMeta = { ...f, text: txtFinal };
+      bodyEl.innerHTML = `
+        <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;">
+          <span class="badge badge-info">📄 Conteúdo extraído (${esc(fName)})</span>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn btn-xs btn-info" onclick="if(typeof copiarTexto==='function')copiarTexto(currentLightboxFileMeta?.text||'','📋 Texto copiado!')">📋 Copiar Texto</button>
+            <button type="button" class="btn btn-xs btn-success" onclick="baixarArquivoLightboxV45()">⬇️ Baixar Original</button>
+          </div>
+        </div>
+        <pre class="smm-lb-pre">${esc(txtFinal)}</pre>`;
       return;
     }
 
     if (bytes && (mime.startsWith('text/') || mime.includes('json') || mime.includes('xml'))) {
       const txt = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
       currentLightboxUrl = URL.createObjectURL(new Blob([bytes], { type: mime }));
-      bodyEl.innerHTML = `<pre class="smm-lb-pre">${esc(txt)}</pre>`;
+      bodyEl.innerHTML = `
+        <div style="display:flex;justify-content:flex-end;gap:6px;margin-bottom:6px;">
+          <button type="button" class="btn btn-xs btn-success" onclick="baixarArquivoLightboxV45()">⬇️ Baixar Original</button>
+        </div>
+        <pre class="smm-lb-pre">${esc(txt)}</pre>`;
       return;
+    }
+
+    if ((f.textDeferred || !f.text) && typeof global.garantirTextoCompletoArquivoSecaoSMM === 'function') {
+      try {
+        const hydratedTxt = await global.garantirTextoCompletoArquivoSecaoSMM(f);
+        if (hydratedTxt) {
+          bodyEl.innerHTML = `<pre class="smm-lb-pre">${esc(hydratedTxt)}</pre>`;
+          return;
+        }
+      } catch (_) {}
     }
 
     if (f.text) {
@@ -904,6 +953,31 @@
       if (typeof global.renderizarTudo === 'function') global.renderizarTudo();
     }
     if (typeof global.vibrarFeedbackSmmV47 === 'function') global.vibrarFeedbackSmmV47(12);
+    if (typeof global.tocarSomConfirmacao === 'function') global.tocarSomConfirmacao();
+    renderizarFullscreenChecklistV45();
+  }
+
+  function carimbarHoraCampoChecklistV48(kind, targetKey, subField = '') {
+    const now = new Date();
+    const hhmm = `${String(now.getUTCHours()).padStart(2, '0')}:${String(now.getUTCMinutes()).padStart(2, '0')}`;
+    const zVal = kind === 'port' ? `${hhmm}Z` : hhmm;
+    if (kind === 'port' && typeof global.atualizarTxMetaCampoV46 === 'function') {
+      global.atualizarTxMetaCampoV46(targetKey, zVal);
+    } else if (kind === 'safety' && typeof global.atualizarCampoSafetyV46 === 'function') {
+      global.atualizarCampoSafetyV46(targetKey, subField, zVal);
+    }
+    if (typeof global.tocarSomConfirmacao === 'function') global.tocarSomConfirmacao();
+    if (typeof global.vibrarFeedbackSmmV47 === 'function') global.vibrarFeedbackSmmV47(12);
+    renderizarFullscreenChecklistV45();
+  }
+
+  function alternarSomChecklistFsV48() {
+    if (typeof global.ativarOuAlternarAudio === 'function') {
+      global.ativarOuAlternarAudio();
+    } else {
+      const st = getSmmStateV45();
+      if (st?.settings) st.settings.audioEnabled = !(st.settings.audioEnabled !== false);
+    }
     renderizarFullscreenChecklistV45();
   }
 
@@ -976,7 +1050,7 @@
         <div class="smm-fs-tx-grid">
           <div class="smm-fs-tx-box" style="grid-column:span 3;">
             <label>PORT (${isP18 ? '18Z' : (is12z ? '12Z' : '00Z')} — Nº / Hora)</label>
-            <input type="text" class="mono" value="${esc(portVal)}" placeholder="Ex: ${is12z ? '12 - 12:30Z' : (isP18 ? '18 - 18:30Z' : '00 - 00:30Z')}" oninput="atualizarTxMetaCampoV46('${portKey}',this.value)" />
+            <div style="display:flex;gap:4px;"><input type="text" class="mono" style="flex:1;" value="${esc(portVal)}" placeholder="Ex: ${is12z ? '12 - 12:30Z' : (isP18 ? '18 - 18:30Z' : '00 - 00:30Z')}" oninput="atualizarTxMetaCampoV46('${portKey}',this.value)" /><button type="button" class="btn btn-xs btn-info" onclick="carimbarHoraCampoChecklistV48('port','${portKey}')" title="Carimbar hora Zulu atual em 1 clique">⏱️</button></div>
           </div>
           ${isP18 ? '<div class="smm-fs-tx-note">PORT 18: sem envio de SafetyNET / SafetyCAST</div>' : `
           <div class="smm-fs-tx-box">
@@ -989,7 +1063,7 @@
           </div>
           <div class="smm-fs-tx-box">
             <label>SafetyNET — Hora INS (Z)</label>
-            <input type="text" class="mono" value="${esc(sd.snHora || '')}" placeholder="19:25" oninput="atualizarCampoSafetyV46('${slot}','snHora',this.value)" />
+            <div style="display:flex;gap:4px;"><input type="text" class="mono" style="flex:1;" value="${esc(sd.snHora || '')}" placeholder="19:25" oninput="atualizarCampoSafetyV46('${slot}','snHora',this.value)" /><button type="button" class="btn btn-xs btn-info" onclick="carimbarHoraCampoChecklistV48('safety','${slot}','snHora')" title="Carimbar hora Zulu atual">⏱️</button></div>
           </div>
           <div class="smm-fs-tx-box">
             <label>SafetyCAST — Reference ID</label>
@@ -997,7 +1071,7 @@
           </div>
           <div class="smm-fs-tx-box">
             <label>SafetyCAST — Hora INS (Z)</label>
-            <input type="text" class="mono" value="${esc(sd.irHora || '')}" placeholder="19:25" oninput="atualizarCampoSafetyV46('${slot}','irHora',this.value)" />
+            <div style="display:flex;gap:4px;"><input type="text" class="mono" style="flex:1;" value="${esc(sd.irHora || '')}" placeholder="19:25" oninput="atualizarCampoSafetyV46('${slot}','irHora',this.value)" /><button type="button" class="btn btn-xs btn-info" onclick="carimbarHoraCampoChecklistV48('safety','${slot}','irHora')" title="Carimbar hora Zulu atual">⏱️</button></div>
           </div>
           <div class="smm-fs-tx-box">
             <label>SafetyCAST — Tamanho (KB)</label>
@@ -1019,13 +1093,19 @@
       </div>`;
     }).join('');
 
-    const activeBpmes = (Array.isArray(st.bpmes) ? st.bpmes : []).filter(b => b && b.cat !== 'AGUARDANDO');
-    const bpmeHtml = activeBpmes.length ? `<div class="smm-fs-card">
-      <div class="smm-fs-card-title">🚨 BPME em Vigor <span>${activeBpmes.length} ativa(s)</span></div>
-      ${activeBpmes.map(b => {
+    const allActiveBpmes = (Array.isArray(st.bpmes) ? st.bpmes : []).filter(b => b && b.cat !== 'AGUARDANDO');
+    const isNightShift = fsTurnoAtivoV47 === 'noturno';
+    const visibleBpmes = isNightShift
+      ? allActiveBpmes.filter(b => extrairCanaisBpmeV47(b).some(c => !c.done))
+      : allActiveBpmes;
+    const bpmeDensityCls = visibleBpmes.length >= 25 ? 'is-ultra-dense-bpme' : (visibleBpmes.length >= 12 ? 'is-dense-bpme' : '');
+    const bpmeHtml = visibleBpmes.length ? `<div class="smm-fs-card">
+      <div class="smm-fs-card-title">🚨 BPME em Vigor <span>${visibleBpmes.length}${isNightShift ? ' pendente(s) da manhã' : ' ativa(s)'}</span></div>
+      <div class="smm-bpme-grid-v48 ${bpmeDensityCls}">
+      ${visibleBpmes.map(b => {
         const chs = extrairCanaisBpmeV47(b);
         const btnsHtml = chs.map(c => `
-          <button type="button" class="smm-chk-btn ${c.done ? 'is-checked' : ''}" style="min-width:96px;padding:7px 12px;" onclick="alternarEnvioBpmeChecklistV47('${esc(b.id)}','${esc(c.key)}')">
+          <button type="button" class="smm-chk-btn ${c.done ? 'is-checked' : ''}" onclick="alternarEnvioBpmeChecklistV47('${esc(b.id)}','${esc(c.key)}')">
             ${c.done ? '✓ ' + esc(c.label) : esc(c.label)}
           </button>`).join('');
         return `<div class="smm-bpme-clean-card">
@@ -1036,7 +1116,8 @@
           <div class="smm-bpme-clean-btns">${btnsHtml}</div>
         </div>`;
       }).join('')}
-    </div>` : '';
+      </div>
+    </div>` : (isNightShift && allActiveBpmes.length ? `<div class="smm-fs-card"><div style="font-size:12px;color:#6ee7b7;font-weight:700;">✅ Sem BPMEs pendentes para o turno noturno (todas as ${allActiveBpmes.length} BPMEs da manhã já foram enviadas).</div></div>` : '');
 
     const optionalGroups = [
       { key: 'avisos', title: '⚠️ Avisos de Mau Tempo (Checklist Completo)', prefix: 'av_', steps: getSmmEventStepsV46('aviso') },
@@ -1084,6 +1165,7 @@
           <button type="button" class="btn btn-sm ${cards.avisos ? 'btn-primary' : 'btn-ghost'}" onclick="alternarCardMontavelV45('avisos')">${cards.avisos ? '✓' : '+'} Avisos</button>
           <button type="button" class="btn btn-sm ${cards.notaImprensa ? 'btn-primary' : 'btn-ghost'}" onclick="alternarCardMontavelV45('notaImprensa')">${cards.notaImprensa ? '✓' : '+'} Nota à Imprensa</button>
           <button type="button" class="btn btn-sm ${cards.alertaCnpa ? 'btn-primary' : 'btn-ghost'}" onclick="alternarCardMontavelV45('alertaCnpa')">${cards.alertaCnpa ? '✓' : '+'} Alerta CNPA</button>
+          <button type="button" class="btn btn-sm ${st.settings?.audioEnabled === false ? 'btn-ghost' : 'btn-success'}" onclick="alternarSomChecklistFsV48()" title="Ativar ou silenciar o som ao clicar no envio">${st.settings?.audioEnabled === false ? '🔇 Som Mudo' : '🔊 Som Ativo'}</button>
           <button type="button" class="btn btn-sm btn-ghost" onclick="abrirModalPersonalizarChecklistV46()">⚙️ Personalizar</button>
           <button type="button" class="btn btn-sm btn-info" onclick="baixarChecklistHtmlSeparadoV45()">⬇️ Baixar HTML Completo</button>
           <button type="button" class="btn btn-sm btn-warn" onclick="fecharChecklistTelaCheiaV45()">↩️ Retornar</button>
@@ -1297,8 +1379,9 @@
       'const INIT = ' + jsonPayload + ';',
       "const KEY = 'smm_standalone_checklist_v47';",
       "const BC = typeof BroadcastChannel === 'function' ? new BroadcastChannel('smm_checklist_sync_v45') : null;",
-      "let state = JSON.parse(localStorage.getItem(KEY) || 'null') || INIT;",
+      'let state = JSON.parse(localStorage.getItem(KEY) || \'null\') || INIT;',
       "if (!state.shift) state.shift = (new Date().getHours() >= 7 && new Date().getHours() < 19) ? 'diurno' : 'noturno';",
+      "function beepClick(){ try{ if(state.muted) return; const C = window.AudioContext || window.webkitAudioContext; if(!C) return; const ctx = window.__smmAc || (window.__smmAc = new C()); const o = ctx.createOscillator(); const g = ctx.createGain(); o.type='sine'; o.frequency.value=880; g.gain.setValueAtTime(0.08, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime+0.09); o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime+0.09); }catch(e){} }",
       'function saveAndSync(){',
       '  localStorage.setItem(KEY, JSON.stringify(state));',
       '  const schedMap = {};',
@@ -1308,16 +1391,21 @@
       "  if(BC) BC.postMessage({ ts: Date.now(), source: 'standalone-html', scheduled: schedMap, mmRounds: state.mmRounds, bpmes: state.bpmes, optDone, cards: state.cards });",
       '  render();',
       '}',
+      'function toggleMute(){ state.muted = !state.muted; saveAndSync(); }',
+      'function nowZ(){ const d = new Date(); return String(d.getUTCHours()).padStart(2,"0")+":"+String(d.getUTCMinutes()).padStart(2,"0"); }',
+      'function stampPort(rIdx){ if(state.mmRounds?.[rIdx]){ state.mmRounds[rIdx].portVal = nowZ()+"Z"; beepClick(); saveAndSync(); } }',
+      'function stampSafety(rIdx, field){ if(state.mmRounds?.[rIdx]){ if(!state.mmRounds[rIdx].safety) state.mmRounds[rIdx].safety = {}; state.mmRounds[rIdx].safety[field] = nowZ(); beepClick(); saveAndSync(); } }',
       'function setShift(sh){ state.shift = sh === "noturno" ? "noturno" : "diurno"; saveAndSync(); }',
-      'function toggleTask(id){ const t = (state.scheduled || []).find(x => x.id === id); if(t){ t.done = !t.done; saveAndSync(); } }',
-      'function toggleMmStep(rIdx, sIdx){ const s = state.mmRounds?.[rIdx]?.steps?.[sIdx]; if(s){ s.done = !s.done; saveAndSync(); } }',
+      'function toggleTask(id){ const t = (state.scheduled || []).find(x => x.id === id); if(t){ t.done = !t.done; beepClick(); saveAndSync(); } }',
+      'function toggleMmStep(rIdx, sIdx){ const s = state.mmRounds?.[rIdx]?.steps?.[sIdx]; if(s){ s.done = !s.done; beepClick(); saveAndSync(); } }',
       'function setPortVal(rIdx, val){ if(state.mmRounds?.[rIdx]){ state.mmRounds[rIdx].portVal = val; saveAndSync(); } }',
       'function setSafetyVal(rIdx, field, val){ if(state.mmRounds?.[rIdx]){ if(!state.mmRounds[rIdx].safety) state.mmRounds[rIdx].safety = {}; state.mmRounds[rIdx].safety[field] = val; saveAndSync(); } }',
-      'function toggleBpmeCh(bIdx, chIdx){ const ch = state.bpmes?.[bIdx]?.channels?.[chIdx]; if(ch){ ch.done = !ch.done; saveAndSync(); } }',
-      'function toggleOptStep(groupKey, idx){ const it = state.optDefs?.[groupKey]?.[idx]; if(it){ it.done = !it.done; saveAndSync(); } }',
+      'function toggleBpmeCh(bIdx, chIdx){ const ch = state.bpmes?.[bIdx]?.channels?.[chIdx]; if(ch){ ch.done = !ch.done; beepClick(); saveAndSync(); } }',
+      'function toggleOptStep(groupKey, idx){ const it = state.optDefs?.[groupKey]?.[idx]; if(it){ it.done = !it.done; beepClick(); saveAndSync(); } }',
       'function toggleCard(k){ state.cards[k] = !state.cards[k]; saveAndSync(); }',
       'function esc(v){ return String(v||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }',
       'function render(){',
+      '  const mb = document.getElementById("btnMute"); if(mb){ mb.textContent = state.muted ? "🔇 Silenciado" : "🔊 Som Ativo"; mb.classList.toggle("on", !state.muted); }',
       '  document.getElementById("tAvisos").classList.toggle("on", !!state.cards.avisos);',
       '  document.getElementById("tNota").classList.toggle("on", !!state.cards.notaImprensa);',
       '  document.getElementById("tCnpa").classList.toggle("on", !!state.cards.alertaCnpa);',
@@ -1326,14 +1414,17 @@
       '  const mmFiltered = (state.mmRounds || []).map((r, ri) => ({ r, ri })).filter(item => { const nm = String(item.r.name || item.r.id || "").toLowerCase(); return state.shift === "diurno" ? (nm.includes("12z") || nm.includes("18") || !nm.includes("00z")) : (nm.includes("00z") || (!nm.includes("12z") && !nm.includes("18"))); });',
       '  const mmHtml = mmFiltered.map(({ r, ri }) => {',
       '    const sd = r.safety || {};',
-      '    const tx = \'<div class="tx-grid"><div class="tx-box" style="grid-column:span 2;"><label>PORT (Nº / Hora)</label><input value="\'+esc(r.portVal)+\'" onchange="setPortVal(\'+ri+\',this.value)"></div>\' + (r.isPort18 ? \'<div style="grid-column:1/-1;font-size:12px;color:#fbbf24;">PORT 18: sem SafetyNET/SafetyCAST</div>\' : \'<div class="tx-box"><label>SafetyNET — Reference Number</label><input value="\'+esc(sd.snId)+\'" placeholder="Ex: 1320241" onchange="setSafetyVal(\'+ri+\',\\\'snId\\\',this.value)"></div><div class="tx-box"><label>SafetyNET — EGC ID</label><input value="\'+esc(sd.snEgc)+\'" placeholder="EGC ID" onchange="setSafetyVal(\'+ri+\',\\\'snEgc\\\',this.value)"></div><div class="tx-box"><label>SafetyNET — Hora INS (Z)</label><input value="\'+esc(sd.snHora)+\'" placeholder="19:25" onchange="setSafetyVal(\'+ri+\',\\\'snHora\\\',this.value)"></div><div class="tx-box"><label>SafetyCAST — Reference ID</label><input value="\'+esc(sd.irId)+\'" placeholder="ID Iridium" onchange="setSafetyVal(\'+ri+\',\\\'irId\\\',this.value)"></div><div class="tx-box"><label>SafetyCAST — Hora INS (Z)</label><input value="\'+esc(sd.irHora)+\'" placeholder="19:25" onchange="setSafetyVal(\'+ri+\',\\\'irHora\\\',this.value)"></div><div class="tx-box"><label>SafetyCAST — Tamanho (KB)</label><input value="\'+esc(sd.irKb)+\'" placeholder="2,568" onchange="setSafetyVal(\'+ri+\',\\\'irKb\\\',this.value)"></div>\') + \'</div>\';',
+      '    const tx = \'<div class="tx-grid"><div class="tx-box" style="grid-column:span 2;"><label>PORT (Nº / Hora)</label><div style="display:flex;gap:4px;"><input style="flex:1;" value="\'+esc(r.portVal)+\'" onchange="setPortVal(\'+ri+\',this.value)"><button class="btn-stamp" onclick="stampPort(\'+ri+\')" title="Carimbar hora Zulu">⏱️</button></div></div>\' + (r.isPort18 ? \'<div style="grid-column:1/-1;font-size:12px;color:#fbbf24;">PORT 18: sem SafetyNET/SafetyCAST</div>\' : \'<div class="tx-box"><label>SafetyNET — Reference Number</label><input value="\'+esc(sd.snId)+\'" placeholder="Ex: 1320241" onchange="setSafetyVal(\'+ri+\',\\\'snId\\\',this.value)"></div><div class="tx-box"><label>SafetyNET — EGC ID</label><input value="\'+esc(sd.snEgc)+\'" placeholder="EGC ID" onchange="setSafetyVal(\'+ri+\',\\\'snEgc\\\',this.value)"></div><div class="tx-box"><label>SafetyNET — Hora INS (Z)</label><div style="display:flex;gap:4px;"><input style="flex:1;" value="\'+esc(sd.snHora)+\'" placeholder="19:25" onchange="setSafetyVal(\'+ri+\',\\\'snHora\\\',this.value)"><button class="btn-stamp" onclick="stampSafety(\'+ri+\',\\\'snHora\\\')">⏱️</button></div></div><div class="tx-box"><label>SafetyCAST — Reference ID</label><input value="\'+esc(sd.irId)+\'" placeholder="ID Iridium" onchange="setSafetyVal(\'+ri+\',\\\'irId\\\',this.value)"></div><div class="tx-box"><label>SafetyCAST — Hora INS (Z)</label><div style="display:flex;gap:4px;"><input style="flex:1;" value="\'+esc(sd.irHora)+\'" placeholder="19:25" onchange="setSafetyVal(\'+ri+\',\\\'irHora\\\',this.value)"><button class="btn-stamp" onclick="stampSafety(\'+ri+\',\\\'irHora\\\')">⏱️</button></div></div><div class="tx-box"><label>SafetyCAST — Tamanho (KB)</label><input value="\'+esc(sd.irKb)+\'" placeholder="2,568" onchange="setSafetyVal(\'+ri+\',\\\'irKb\\\',this.value)"></div>\') + \'</div>\';',
       '    const rows = (r.steps || []).map((s, si) => \'<div class="row \'+(s.done?"is-row-done":"")+\'"><div class="ttl">\'+esc(s.label)+\'</div><button class="btn-push \'+(s.done?"is-checked":"")+\'" onclick="toggleMmStep(\'+ri+\',\'+si+\')">\'+(s.done?"✓ FEITO":"MARCAR")+\'</button></div>\').join("");',
       '    return \'<div class="card"><div class="card-h"><span>\'+esc(r.name)+\'</span><span>\'+(r.steps||[]).filter(s=>s.done).length+\'/\'+(r.steps||[]).length+\'</span></div>\'+tx+rows+\'</div>\';',
       '  }).join("");',
-      '  const bpmeHtml = (state.bpmes || []).map((b, bi) => {',
-      '    const btns = (b.channels || []).map((ch, ci) => \'<button class="btn-push \'+(ch.done?"is-checked":"")+\'" onclick="toggleBpmeCh(\'+bi+\',\'+ci+\')">\'+(ch.done?"✓ ":"")+esc(ch.label)+\'</button>\').join("");',
-      '    return \'<div class="card"><div class="card-h"><span>\'+esc(b.name)+\'</span>\'+(b.cat?\'<span style="font-size:11px;color:#fbbf24;">\'+esc(b.cat)+\'</span>\':"")+\'</div><div class="bpme-row">\'+btns+\'</div></div>\';',
-      '  }).join("");',
+      '  const bpIndexed = (state.bpmes || []).map((b, bi) => ({ b, bi }));',
+      '  const bpFiltered = state.shift === "noturno" ? bpIndexed.filter(x => (x.b.channels || []).some(c => !c.done)) : bpIndexed;',
+      '  const bpCls = bpFiltered.length >= 25 ? "ultra" : (bpFiltered.length >= 12 ? "dense" : "");',
+      '  const bpmeHtml = bpFiltered.length ? (\'<div class="card"><div class="card-h"><span>🚨 BPME em Vigor</span><span>\'+bpFiltered.length+(state.shift==="noturno"?" pendente(s)":"")+\'</span></div><div class="bpme-grid \'+bpCls+\'">\' + bpFiltered.map(({ b, bi }) => {',
+      '    const btns = (b.channels || []).map((ch, ci) => \'<button class="btn-push btn-bpme \'+(ch.done?"is-checked":"")+\'" onclick="toggleBpmeCh(\'+bi+\',\'+ci+\')">\'+(ch.done?"✓ ":"")+esc(ch.label)+\'</button>\').join("");',
+      '    return \'<div class="bpme-cell"><div class="bpme-nm">\'+esc(b.name)+\'</div><div class="bpme-row">\'+btns+\'</div></div>\';',
+      '  }).join("") + \'</div></div>\') : (state.shift==="noturno" && (state.bpmes||[]).length ? \'<div class="card" style="color:#6ee7b7;font-size:12px;font-weight:700;">✅ Sem BPMEs pendentes para o turno noturno.</div>\' : "");',
       '  document.getElementById("colMm").innerHTML = shBar + mmHtml + bpmeHtml;',
       '  const optMap = [{k:"avisos",t:"⚠️ Avisos de Mau Tempo"},{k:"notaImprensa",t:"📰 Nota à Imprensa"},{k:"alertaCnpa",t:"🚨 Alerta CNPA"}];',
       '  document.getElementById("colOpt").innerHTML = optMap.filter(g => state.cards[g.k]).map(g => { const arr = state.optDefs?.[g.k] || []; return \'<div class="card"><div class="card-h"><span>\'+g.t+\'</span><div style="display:flex;gap:8px;align-items:center;"><span>\'+arr.filter(x=>x.done).length+\'/\'+arr.length+\'</span><button class="btn-retirar" onclick="toggleCard(\\\'\'+g.k+\'\\\')">✕ Retirar</button></div></div>\'+arr.map((it, idx) => \'<div class="row \'+(it.done?"is-row-done":"")+\'"><div class="ttl">\'+(idx+1)+\'. \'+esc(it.label)+\'</div><button class="btn-push \'+(it.done?"is-checked":"")+\'" onclick="toggleOptStep(\\\'\'+g.k+\'\\\',\'+idx+\')">\'+(it.done?"✓ FEITO":"MARCAR")+\'</button></div>\').join("")+\'</div>\'; }).join("") || "<div style=\'font-size:13px;color:#94a3b8;padding:12px;\'>Ative Avisos, Nota à Imprensa ou Alerta CNPA acima quando houver emissão.</div>";',
@@ -1418,11 +1509,22 @@
       '.tx-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:4px;}',
       '.tx-box{display:flex;flex-direction:column;gap:2px;} .tx-box label{font-size:10.5px;color:#94a3b8;font-weight:700;text-transform:uppercase;}',
       '.tx-box input{background:#07111f;border:1px solid #334155;border-radius:6px;color:#f8fafc;padding:6px 8px;font-size:13px;font-family:monospace;}',
-      '.bpme-row{display:flex;flex-wrap:wrap;gap:7px;margin-top:4px;}',
+      '.btn-stamp{padding:4px 7px;border-radius:6px;border:1px solid #38bdf8;background:#0c2a44;color:#e0f2fe;font-size:12px;cursor:pointer;font-weight:800;}',
+      '.bpme-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:6px;}',
+      '.bpme-grid.dense{grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:4px;}',
+      '.bpme-grid.ultra{grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:3px;}',
+      '.bpme-cell{background:#091729;border:1px solid #1e3a5f;border-radius:7px;padding:6px;display:flex;flex-direction:column;gap:4px;}',
+      '.bpme-grid.ultra .bpme-cell{padding:4px;gap:3px;}',
+      '.bpme-nm{font-size:11px;font-weight:800;color:#bae6fd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
+      '.bpme-grid.ultra .bpme-nm{font-size:10px;}',
+      '.bpme-row{display:flex;flex-wrap:wrap;gap:4px;}',
+      '.btn-bpme{min-width:0;padding:4px 6px;font-size:10.5px;flex:1;}',
+      '.bpme-grid.ultra .btn-bpme{padding:3px 4px;font-size:9.5px;}',
       '</style></head><body>',
       '<div class="top"><div><h1>Checklist Completo &amp; Montável SMM (Sincronizado ao Vivo)</h1>',
       '<small id="statusTxt">Parte Fixa + Meteoromarinha + PORT/Safety + BPMEs + Avisos + Nota à Imprensa + Alerta CNPA</small></div>',
       '<div style="display:flex;gap:8px;flex-wrap:wrap;">',
+      '<button class="pill" id="btnMute" onclick="toggleMute()">🔊 Som Ativo</button>',
       '<button class="pill" id="tAvisos" onclick="toggleCard(\'avisos\')">+ Avisos</button>',
       '<button class="pill" id="tNota" onclick="toggleCard(\'notaImprensa\')">+ Nota Imprensa</button>',
       '<button class="pill" id="tCnpa" onclick="toggleCard(\'alertaCnpa\')">+ Alerta CNPA</button>',
@@ -1516,6 +1618,8 @@
   }
 
   global.alternarFiltroAtendimentoBtnV46 = alternarFiltroAtendimentoBtnV46;
+  global.carimbarHoraCampoChecklistV48 = carimbarHoraCampoChecklistV48;
+  global.alternarSomChecklistFsV48 = alternarSomChecklistFsV48;
   global.selecionarTurnoChecklistV47 = selecionarTurnoChecklistV47;
   global.extrairCanaisBpmeV47 = extrairCanaisBpmeV47;
   global.alternarEnvioBpmeChecklistV47 = alternarEnvioBpmeChecklistV47;

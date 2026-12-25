@@ -303,6 +303,16 @@ function converterTxMetaParaRegistroDiaSMM(txMeta, avisosStr = '') {
       out.nil = 1;
     }
   }
+  const dr = (m.delayReasons && typeof m.delayReasons === 'object') ? m.delayReasons : {};
+  const reasons = {};
+  if (dr.sn0730?.motivo) reasons.sn07 = String(dr.sn0730.motivo).trim();
+  if (dr.sn1930?.motivo) reasons.sn19 = String(dr.sn1930.motivo).trim();
+  if (dr.ir0730?.motivo) reasons.ir07 = String(dr.ir0730.motivo).trim();
+  if (dr.ir1930?.motivo) reasons.ir19 = String(dr.ir1930.motivo).trim();
+  if (dr.met12?.motivo) reasons.recim12 = String(dr.met12.motivo).trim();
+  if (dr.met18?.motivo) reasons.recim18 = String(dr.met18.motivo).trim();
+  if (dr.met00?.motivo) reasons.recim00 = String(dr.met00.motivo).trim();
+  if (Object.keys(reasons).length) out.reasons = reasons;
   return out;
 }
 
@@ -328,6 +338,9 @@ function mesclarRegistroDiaSMM(base, patch) {
     delete res.nil;
   } else if (p.nil && !res.av) {
     res.nil = 1;
+  }
+  if (p.reasons && typeof p.reasons === 'object') {
+    res.reasons = { ...(b.reasons || {}), ...p.reasons };
   }
   return res;
 }
@@ -551,7 +564,8 @@ function montarLinhasAbaMesSubMouraSMM(canal, ano, mes, livro) {
       iso,
       slotKind: '0730',
       cells: [`${d}/${mes}/${yy2} 7:25`, slot07[0] || '', trm07Default, '', slot07[2] || '', slot07[3] || ''],
-      status: iso <= todayIso ? classificarTransmissaoBoletimSMM(isIr ? 'iridium' : 'inmarsat', '0730', slot07) : ''
+      status: iso <= todayIso ? classificarTransmissaoBoletimSMM(isIr ? 'iridium' : 'inmarsat', '0730', slot07) : '',
+      reason: String(rec?.reasons?.[isIr ? 'ir07' : 'sn07'] || '').trim()
     });
 
     // Linha 2: AVISOS (fundo verde-limão #9ACD32)
@@ -574,7 +588,8 @@ function montarLinhasAbaMesSubMouraSMM(canal, ano, mes, livro) {
       iso,
       slotKind: '1930',
       cells: [`${d}/${mes}/${yy2} 19:25`, slot19[0] || '', trm19Default, '', slot19[2] || '', slot19[3] || ''],
-      status: iso <= todayIso ? classificarTransmissaoBoletimSMM(isIr ? 'iridium' : 'inmarsat', '1930', slot19) : ''
+      status: iso <= todayIso ? classificarTransmissaoBoletimSMM(isIr ? 'iridium' : 'inmarsat', '1930', slot19) : '',
+      reason: String(rec?.reasons?.[isIr ? 'ir19' : 'sn19'] || '').trim()
     });
   }
   return rows;
@@ -1031,6 +1046,11 @@ function salvarEdicaoDiaPlanilhaSubMoura(iso) {
     document.getElementById('smEdit19Ref')?.value.trim() || '',
     document.getElementById('smEdit19Ex')?.value.trim() || ''
   ];
+  const r07 = document.getElementById('smEdit07Reason')?.value.trim() || '';
+  const r19 = document.getElementById('smEdit19Reason')?.value.trim() || '';
+  if (!rec.reasons || typeof rec.reasons !== 'object') rec.reasons = {};
+  if (r07) rec.reasons[k07] = r07; else delete rec.reasons[k07];
+  if (r19) rec.reasons[k19] = r19; else delete rec.reasons[k19];
   rec.updatedAt = new Date().toISOString();
 
   const histMap = typeof carregarMapaHistorico === 'function' ? carregarMapaHistorico() : {};
@@ -1086,6 +1106,8 @@ function renderizarModalPlanilhasSubMoura(scrollToToday = false) {
     const isIr = subMouraModalCanal === 'IRIDIUM';
     const d07 = (isIr ? rec.ir07 : rec.sn07) || ['', '', '', ''];
     const d19 = (isIr ? rec.ir19 : rec.sn19) || ['', '', '', ''];
+    const r07 = rec?.reasons?.[isIr ? 'ir07' : 'sn07'] || '';
+    const r19 = rec?.reasons?.[isIr ? 'ir19' : 'sn19'] || '';
     editHtml = `
       <div style="background:rgba(14,165,233,0.1);border:1px solid rgba(56,189,248,0.45);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:7px;">
         <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -1097,12 +1119,14 @@ function renderizarModalPlanilhasSubMoura(scrollToToday = false) {
           <div class="field"><label>07:30 TRM Z</label><input id="smEdit07Trm" class="inline-input mono" value="${esc(d07[1] || '')}" placeholder="07:30" /></div>
           <div class="field"><label>07:30 Ref #</label><input id="smEdit07Ref" class="inline-input mono" value="${esc(d07[2] || '')}" /></div>
           <div class="field"><label>${isIr ? '07:30 KB' : '07:30 EGC'}</label><input id="smEdit07Ex" class="inline-input mono" value="${esc(d07[3] || '')}" /></div>
+          <div class="field"><label>Motivo 07:30 (A/X)</label><input id="smEdit07Reason" class="inline-input" value="${esc(r07)}" placeholder="Motivo do atraso ou não envio..." /></div>
         </div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px;">
           <div class="field"><label>19:25 INS Z</label><input id="smEdit19Ins" class="inline-input mono" value="${esc(d19[0] || '')}" placeholder="16:20" /></div>
           <div class="field"><label>19:30 TRM Z</label><input id="smEdit19Trm" class="inline-input mono" value="${esc(d19[1] || '')}" placeholder="19:30" /></div>
           <div class="field"><label>19:30 Ref #</label><input id="smEdit19Ref" class="inline-input mono" value="${esc(d19[2] || '')}" /></div>
           <div class="field"><label>${isIr ? '19:30 KB' : '19:30 EGC'}</label><input id="smEdit19Ex" class="inline-input mono" value="${esc(d19[3] || '')}" /></div>
+          <div class="field"><label>Motivo 19:30 (A/X)</label><input id="smEdit19Reason" class="inline-input" value="${esc(r19)}" placeholder="Motivo do atraso ou não envio..." /></div>
         </div>
         <div style="display:flex;justify-content:flex-end;">
           <button type="button" class="btn btn-xs btn-success" onclick="salvarEdicaoDiaPlanilhaSubMoura('${subMouraEditingDayIso}')">💾 Salvar Alteração</button>
@@ -1110,6 +1134,8 @@ function renderizarModalPlanilhasSubMoura(scrollToToday = false) {
       </div>`;
   }
 
+  const axReasonsA = rows.filter(r => r.status === 'A').map(r => `${r.iso.split('-').reverse().join('/')} (${r.slotKind}): ${r.reason || 'Sem motivo lançado (use ✏️ p/ registrar)'}`);
+  const axReasonsX = rows.filter(r => r.status === 'X').map(r => `${r.iso.split('-').reverse().join('/')} (${r.slotKind}): ${r.reason || 'Não enviado / aguardando justificativa'}`);
   let todayRowMarked = false;
   const trs = rows.slice(1).map(r => {
     const clsTr = r.isAvisoRow ? 'is-aviso-row' : (r.status === 'A' ? 'is-late-cell' : '');
@@ -1117,11 +1143,14 @@ function renderizarModalPlanilhasSubMoura(scrollToToday = false) {
     if (isTodayMatch) todayRowMarked = true;
     const trIdAttr = isTodayMatch ? 'id="smSubMouraTodayRow"' : '';
     const todayCls = r.iso === todayIsoV45 ? 'smm-today-row' : '';
+    const motivoSlot = r.reason
+      ? r.reason
+      : (r.status === 'A' ? 'Atrasado — clique em ✏️ no dia para registrar/ver motivo' : (r.status === 'X' ? 'Não enviado — clique em ✏️ no dia para registrar motivo' : ''));
     const stTag = r.isAvisoRow
       ? '<span style="color:#365314;background:#d9f99d;padding:1px 5px;border-radius:4px;font-size:0.65rem;">AVISOS</span>'
-      : (r.status === 'N' ? '<span class="badge badge-success" style="font-size:0.62rem;">N</span>'
-        : (r.status === 'A' ? '<span class="badge badge-danger" style="font-size:0.62rem;">A</span>'
-          : (r.status === 'X' ? '<span class="badge badge-warn" style="font-size:0.62rem;">X</span>' : '—')));
+      : (r.status === 'N' ? '<span class="badge badge-success smm-sub-legend-tip" style="font-size:0.62rem;" title="NORMAL (N) — transmitido no prazo oficial">N</span>'
+        : (r.status === 'A' ? `<span class="badge badge-danger smm-sub-legend-tip" style="font-size:0.62rem;cursor:help;" data-reason="${esc(motivoSlot)}" title="${esc(motivoSlot)}">A</span>`
+          : (r.status === 'X' ? `<span class="badge badge-warn smm-sub-legend-tip" style="font-size:0.62rem;cursor:help;" data-reason="${esc(motivoSlot)}" title="${esc(motivoSlot)}">X</span>` : '—')));
     const tds = [0, 1, 2, 3, 4, 5].map(idx => {
       const val = r.cells[idx] ?? '';
       const clsTd = (r.status === 'A' && idx === 1) ? 'status-a' : (r.status === 'X' && idx === 1 ? 'status-x' : '');
@@ -1156,13 +1185,13 @@ function renderizarModalPlanilhasSubMoura(scrollToToday = false) {
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:0.74rem;">
       <span class="badge badge-info">📅 ${SMM_SUBMOURA_MESES_ABR[subMouraModalMes - 1]} ${subMouraModalAno}</span>
-      <span class="badge badge-success">NORMAL (N): ${n} (${pctN}%)</span>
-      <span class="badge badge-danger">ATRASADO (A): ${a}</span>
-      <span class="badge badge-warn">NÃO ENVIADO (X): ${x}</span>
+      <span class="badge badge-success smm-sub-legend-tip" data-reason="Transmissão realizada dentro da janela oficial de horário." title="Transmissão realizada dentro da janela oficial de horário.">NORMAL (N): ${n} (${pctN}%)</span>
+      <span class="badge badge-danger smm-sub-legend-tip" data-reason="${esc(axReasonsA.length ? axReasonsA.slice(0, 6).join(' | ') : 'Nenhum atraso registrado neste mês.')}" title="${esc(axReasonsA.length ? axReasonsA.slice(0, 8).join('\n') : 'Nenhum atraso registrado neste mês.')}">ATRASADO (A): ${a}</span>
+      <span class="badge badge-warn smm-sub-legend-tip" data-reason="${esc(axReasonsX.length ? axReasonsX.slice(0, 6).join(' | ') : 'Nenhum não-envio pendente neste mês.')}" title="${esc(axReasonsX.length ? axReasonsX.slice(0, 8).join('\n') : 'Nenhum não-envio pendente neste mês.')}">NÃO ENVIADO (X): ${x}</span>
       <span style="color:var(--text-muted);">Alimentada automaticamente pelo dia a dia na aba Transmissões (linhas em verde = Avisos de Mau Tempo).</span>
     </div>
     ${editHtml}
-    <div id="smSubMouraTableScroll" style="overflow:auto;max-height:58vh;border:1px solid var(--border);border-radius:8px;">
+    <div id="smSubMouraTableScroll" style="overflow:auto;max-height:70vh;border:1px solid var(--border);border-radius:8px;">
       <table class="submoura-ods-table">
         <thead><tr>${hdrCells.map(c => `<th>${esc(c)}</th>`).join('')}<th>ITRMET</th><th>Ação</th></tr></thead>
         <tbody>${trs}</tbody>

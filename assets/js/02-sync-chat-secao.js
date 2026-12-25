@@ -3252,12 +3252,13 @@
         return;
       }
       if (!_skipHist && typeof registrarPassoNavegacao === 'function') registrarPassoNavegacao();
+      const auditTabTarget = (document.getElementById('secAuditModuleFilter')?.value === 'METEOROMARINHA') ? 'secTabMeteoro' : 'secTabAvisos';
       const map = {
         arquivos: ['secSubArquivos', 'secTabArquivos'],
-        avisos: ['secSubAvisos', 'secTabArquivos'],
-        meteoro: ['secSubMeteoro', 'secTabArquivos'],
+        avisos: ['secSubAvisos', 'secTabAvisos'],
+        meteoro: ['secSubMeteoro', 'secTabMeteoro'],
         cnpa: ['secSubCnpa', 'secTabCnpa'],
-        auditoria: ['secSubAuditoria', 'secTabArquivos'],
+        auditoria: ['secSubAuditoria', auditTabTarget],
         graficos: ['secSubGraficos', 'secTabGraficos'],
         comando: ['secSubComando', 'secTabComando'],
         atendimento: ['secSubAtendimento', 'secTabAtendimento'],
@@ -3272,18 +3273,21 @@
       const [viewId, tabId] = map[aba] || map.arquivos;
       document.getElementById(viewId)?.classList.add('active');
       document.getElementById(tabId)?.classList.add('active');
-      const isUnifiedComp = ['arquivos', 'avisos', 'meteoro', 'auditoria'].includes(aba);
       const compBar = document.getElementById('secCompUnifiedTabsBar');
-      if (compBar) {
-        compBar.style.display = isUnifiedComp ? 'flex' : 'none';
-        compBar.querySelectorAll('.sec-comp-subtab').forEach(b => {
-          b.classList.toggle('active', b.dataset.subtab === aba);
-        });
+      if (compBar) compBar.style.display = 'none';
+      if (aba === 'arquivos' && typeof renderizarExplorerBreadcrumbV48 === 'function') renderizarExplorerBreadcrumbV48();
+      if (aba === 'avisos') {
+        atualizarResumoEntradaAvisos();
+        if (typeof renderizarSeletorArquivosCompV48 === 'function') renderizarSeletorArquivosCompV48('AVISOS');
       }
-      if (aba === 'avisos') atualizarResumoEntradaAvisos();
-      if (aba === 'meteoro') atualizarResumoEntradaMeteoro();
+      if (aba === 'meteoro') {
+        atualizarResumoEntradaMeteoro();
+        if (typeof renderizarSeletorArquivosCompV48 === 'function') renderizarSeletorArquivosCompV48('METEOROMARINHA');
+      }
       if (aba === 'cnpa' && typeof renderizarCnpaSecao === 'function') renderizarCnpaSecao();
-      if (aba === 'auditoria' && typeof renderizarAuditoriaIncorretos === 'function') renderizarAuditoriaIncorretos();
+      if (aba === 'auditoria' && typeof renderizarAuditoriaIncorretos === 'function') {
+        renderizarAuditoriaIncorretos();
+      }
       if (aba === 'graficos' && typeof renderizarGraficosSgq === 'function') renderizarGraficosSgq();
       if (aba === 'comando' && typeof renderizarPainelComando === 'function') renderizarPainelComando();
       if (aba === 'atendimento' && typeof abrirSubAbaAtendimentoCliente === 'function') abrirSubAbaAtendimentoCliente();
@@ -3657,6 +3661,7 @@
         </td></tr>`);
       }
       tb.innerHTML = chunksHtml.join('');
+      if (typeof renderizarExplorerBreadcrumbV48 === 'function') renderizarExplorerBreadcrumbV48();
     }
 
     function alternarSelecaoArquivoSecaoV45(id, checked) {
@@ -4325,10 +4330,14 @@
       const [yyP, mmP] = per.split('-').map(n => parseInt(n, 10));
       const dtPrevEnd = new Date(Date.UTC(yyP, mmP - 1, 0)).toISOString().slice(0, 10);
       const dtNextStart = new Date(Date.UTC(yyP, mmP, 1)).toISOString().slice(0, 10);
-      const shipFiles = (sectionData.files || []).filter(f => f && f.category === 'ship' && (
+      const selShipSet = Array.isArray(opts.shipIds) && opts.shipIds.length ? new Set(opts.shipIds) : null;
+      const selDetSet = Array.isArray(opts.detIds) && opts.detIds.length ? new Set(opts.detIds) : null;
+      const shipFilesAll = (sectionData.files || []).filter(f => f && f.category === 'ship' && (
         String(f.refDate || '').startsWith(per) || f.refDate === dtPrevEnd || f.refDate === dtNextStart
       ));
-      const detFilesMes = (sectionData.files || []).filter(f => f && f.category === 'detalhe' && String(f.refDate || '').startsWith(per));
+      const shipFiles = selShipSet ? shipFilesAll.filter(f => selShipSet.has(f.id)) : shipFilesAll;
+      const detFilesMesAll = (sectionData.files || []).filter(f => f && f.category === 'detalhe' && String(f.refDate || '').startsWith(per));
+      const detFilesMes = selDetSet ? detFilesMesAll.filter(f => selDetSet.has(f.id)) : detFilesMesAll;
       const curFileSigs = {};
       avisosFiles.forEach(f => { curFileSigs[f.fileName] = gerarSigArquivoCompV45(f); });
       const curShipSig = gerarSigLoteCompV45(shipFiles);
@@ -4853,7 +4862,9 @@
       const metFilesContext = (sectionData.files || []).filter(f => f && f.category === 'meteoromarinha' && !f.isTemplate && (
         String(f.refDate || '').startsWith(per) || f.refDate === dtMPrev1 || f.refDate === dtMPrev2
       ));
-      const shipFiles = (sectionData.files || []).filter(f => f && f.category === 'ship' && String(f.refDate || '').startsWith(per));
+      const selShipMmSet = Array.isArray(opts.shipIds) && opts.shipIds.length ? new Set(opts.shipIds) : null;
+      const shipFilesAllMm = (sectionData.files || []).filter(f => f && f.category === 'ship' && String(f.refDate || '').startsWith(per));
+      const shipFiles = selShipMmSet ? shipFilesAllMm.filter(f => selShipMmSet.has(f.id)) : shipFilesAllMm;
       const detFilesMesMm = (sectionData.files || []).filter(f => f && f.category === 'detalhe' && String(f.refDate || '').startsWith(per));
       const curBundleSigMm = `${gerarSigLoteCompV45(metFilesContext)}##${gerarSigLoteCompV45(shipFiles)}##${gerarSigLoteCompV45(detFilesMesMm)}`;
       const engExpectedMm = typeof SMM_V44_ENGINE_VERSION !== 'undefined' ? SMM_V44_ENGINE_VERSION : '43.2';

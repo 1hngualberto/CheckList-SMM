@@ -303,8 +303,8 @@ async function baixarArquivoStorageOuLegadoSMM(docKey, storagePath = '') {
   if (!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey) return null;
   await renovarTokenSupabaseAuthSePreciso();
 
-  // 1) Se tiver storagePath, baixa binário nativo do bucket privado smm-arquivos
-  if (storagePath && smmAuthSession?.access_token) {
+  // 1) Se tiver storagePath e bucket existir, baixa binário nativo do bucket privado smm-arquivos
+  if (storagePath && smmStorageBucketReady !== false && smmAuthSession?.access_token) {
     try {
       const dlUrl = `${cloudSyncCfg.url.replace(/\/+$/, '')}/storage/v1/object/authenticated/${SMM_STORAGE_BUCKET}/${encodeStorageObjectPath(storagePath)}`;
       const r = typeof fetchSupabaseComAuthRetrySMM === 'function'
@@ -316,6 +316,7 @@ async function baixarArquivoStorageOuLegadoSMM(docKey, storagePath = '') {
           }
         });
       if (r.ok) {
+        smmStorageBucketReady = true;
         const ab = await r.arrayBuffer();
         return {
           bytes: new Uint8Array(ab),
@@ -323,6 +324,10 @@ async function baixarArquivoStorageOuLegadoSMM(docKey, storagePath = '') {
           fileName: storagePath.split('/').pop() || docKey,
           source: 'storage'
         };
+      }
+      if (r.status === 400 || r.status === 404) {
+        const errTxt = await r.text().catch(() => '');
+        if (/bucket.*not found|not_found/i.test(errTxt)) smmStorageBucketReady = false;
       }
     } catch (e) {}
   }

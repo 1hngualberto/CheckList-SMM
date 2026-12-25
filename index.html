@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="assets/css/smm-styles.css?v=47.0" />
+  <link rel="stylesheet" href="assets/css/smm-styles.css?v=48.0" />
 </head>
 <body>
 
@@ -132,7 +132,6 @@
       <button class="btn btn-icon btn-info smm-desktop-tool" onclick="abrirModalApoioMeteo()" title="Apoio Meteo: Marés, Boias SiMCosta RJ, METAR/SPECI, TAF, Defesa Civil e Satélite GOES">🛰️</button>
       <button class="btn btn-icon btn-info smm-desktop-tool" onclick="abrirResumoPassagemCentral(false)" title="Resumo Centralizado de Passagem de Serviço">📢</button>
       <button class="btn btn-icon smm-desktop-tool" onclick="abrirModalBizu()" title="Bizu rápido e ramais (sem senhas)">📖</button>
-      <button class="btn btn-icon smm-desktop-tool" onclick="abrirModalConfig()" title="Configurações Gerais: Paleta de Cores, Histórico, Modo Guia, Modo TV 42&quot;, Lixeira, Horários e Backup">⚙️</button>
       <button class="btn btn-primary btn-sm smm-desktop-tool" style="padding:4px 7px;font-size:0.74rem;font-weight:800;" onclick="abrirModalIniciarTurno()" title="Iniciar Serviço Diurno (07:30) ou Assumir Turno Noturno (19:00) com Ordens Permanentes e Voz">⚓ Turno</button>
       <button id="btnMobileMoreTools" type="button" class="btn btn-sm btn-ghost smm-mobile-only-btn" onclick="abrirMenuFerramentasMobileSMM()" aria-label="Abrir mais ferramentas do sistema">⋯</button>
     </div>
@@ -1269,7 +1268,6 @@
         </div>
         <div style="display:flex;gap:6px;align-items:center;">
           <button id="btnRefreshMeteo" class="btn btn-xs btn-primary" onclick="atualizarPainelApoioMeteo(true)">🔄 Atualizar Agora</button>
-          <button class="btn btn-xs" onclick="fecharModal('meteoSupportBackdrop');abrirModalConfig()" title="Configurar chave gratuita x-api-key do SiMCosta">⚙️ API SiMCosta</button>
           <button class="btn btn-xs" onclick="fecharModal('meteoSupportBackdrop')">✕</button>
         </div>
       </div>
@@ -2121,9 +2119,9 @@
       <div id="secWsShell" class="section-ws-shell">
       <nav class="section-ws-tabs" aria-label="Navegação da Área Exclusiva">
         <div class="sec-nav-group-title">Operação &amp; SGQ</div>
-        <button id="secTabArquivos" class="pill-btn active" title="Pasta Unificada de Comparações &amp; Arquivos (Ano/Mês, Avisos, Meteoromarinha e Auditoria)" onclick="trocarSubAbaSecao('arquivos')"><span class="nav-ico">📂</span><span class="nav-lbl">Comparações &amp; Arq.</span><span id="secFilesCountBadge" class="badge badge-info">0</span></button>
-        <button id="secTabAvisos" class="pill-btn" style="display:none;" title="Comparação de Avisos de Mau Tempo" onclick="trocarSubAbaSecao('avisos')"><span class="nav-ico">⚠️</span><span class="nav-lbl">Comparar Avisos</span></button>
-        <button id="secTabMeteoro" class="pill-btn" style="display:none;" title="Comparação de Meteoromarinha" onclick="trocarSubAbaSecao('meteoro')"><span class="nav-ico">🌊</span><span class="nav-lbl">Meteoromarinha</span></button>
+        <button id="secTabArquivos" class="pill-btn active" title="Explorer de Arquivos e Pastas (Ano/Mês/Categoria) + Importação do PC" onclick="trocarSubAbaSecao('arquivos')"><span class="nav-ico">📁</span><span class="nav-lbl">Arquivos</span><span id="secFilesCountBadge" class="badge badge-info">0</span></button>
+        <button id="secTabAvisos" class="pill-btn" title="Comparação de Avisos de Mau Tempo, Gráficos e Auditoria" onclick="trocarSubAbaSecao('avisos')"><span class="nav-ico">⚠️</span><span class="nav-lbl">Comp. Avisos</span></button>
+        <button id="secTabMeteoro" class="pill-btn" title="Comparação de Meteoromarinha 24H/48H, Gráficos e Auditoria" onclick="trocarSubAbaSecao('meteoro')"><span class="nav-ico">🌊</span><span class="nav-lbl">Comp. Meteoromarinha</span></button>
         <button id="secTabCnpa" class="pill-btn" title="Alertas CNPA" onclick="trocarSubAbaSecao('cnpa')"><span class="nav-ico">🚨</span><span class="nav-lbl">Alertas CNPA</span><span id="secCnpaCountBadge" class="badge badge-purple">0</span></button>
         <button id="secTabAuditoria" class="pill-btn" style="display:none;" title="Auditoria de Incorretos" onclick="trocarSubAbaSecao('auditoria')"><span class="nav-ico">🔎</span><span class="nav-lbl">Auditoria SGQ</span><span id="secAuditCountBadge" class="badge badge-danger">0</span></button>
         <button id="secTabGraficos" class="pill-btn" title="Gráficos e Relatórios SGQ" onclick="trocarSubAbaSecao('graficos')"><span class="nav-ico">📊</span><span class="nav-lbl">Gráficos SGQ</span></button>
@@ -2143,7 +2141,7 @@
 
       <div class="section-ws-body">
         <div id="secAgendaAlertBannerV47" class="smm-alert-strip is-info" style="display:none;margin-bottom:8px;"></div>
-        <div id="secCompUnifiedTabsBar" class="sec-comp-unified-bar">
+        <div id="secCompUnifiedTabsBar" class="sec-comp-unified-bar" style="display:none;">
           <button type="button" class="sec-comp-subtab active" data-subtab="arquivos" data-smm-icon="folder" onclick="trocarSubAbaSecao('arquivos')">Arquivos &amp; Pastas (Ano/Mês)</button>
           <button type="button" class="sec-comp-subtab" data-subtab="avisos" data-smm-icon="alert" onclick="trocarSubAbaSecao('avisos')">Comparar Avisos</button>
           <button type="button" class="sec-comp-subtab" data-subtab="meteoro" data-smm-icon="wave" onclick="trocarSubAbaSecao('meteoro')">Meteoromarinha</button>
@@ -2181,8 +2179,11 @@
               <button type="button" class="btn btn-xs btn-success" style="font-weight:800;" onclick="document.getElementById('secFilesFolderImport').click()" title="Importar uma pasta inteira do PC (ex.: Navios/SHIP, Avisos, Meteoromarinha, Detalhes de Serviço) direto para o banco interno Supabase">📁 Importar Pasta do PC</button>
               <input id="secFilesFolderImport" type="file" webkitdirectory multiple style="display:none" onchange="enviarAnexosServico('auto', this, true, { modoAcervo: true })" />
               <button id="btnSecAttachHereV47" data-drop-cat="auto" data-drop-sec="1" class="btn btn-xs btn-primary" onclick="abrirModalUploadServico()" title="Clique ou arraste arquivos aqui para anexar">➕ Anexar Arquivos Aqui</button>
+              <button type="button" class="btn btn-xs btn-warn" onclick="if(typeof excluirPastaAtualArquivosV48==='function')excluirPastaAtualArquivosV48()" title="Excluir todos os arquivos da pasta/filtro atual">🗑️ Excluir Pasta Atual</button>
+              <button type="button" class="btn btn-xs btn-danger" data-admin-only="1" onclick="if(typeof abrirModalLimparAcervoV48==='function')abrirModalLimparAcervoV48()" title="Excluir todo o acervo de arquivos (requer confirmação)">⚠️ Limpar Todo Acervo</button>
             </div>
           </div>
+          <div id="secExplorerBreadcrumbV48"></div>
           <div id="secFilesYearTabs" class="files-year-tabs" aria-label="Pastas por Ano Civil"></div>
           <div id="secFilesMonthFolders" class="files-year-tabs" aria-label="Subpastas por Mês"></div>
           <div id="secFilesTriPills" class="files-tri-pills" aria-label="Filtro rápido de Trimestres SGQ"></div>
@@ -2192,6 +2193,7 @@
             <span><strong id="secCompSelCount">0</strong> arquivo(s) selecionado(s) para comparação</span>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
               <button type="button" class="btn btn-xs btn-primary" style="font-weight:800;" onclick="compararArquivosSelecionadosV45()">⚡ Comparar Selecionados</button>
+              <button type="button" class="btn btn-xs btn-danger" style="font-weight:800;" onclick="if(typeof excluirArquivosSelecionadosV48==='function')excluirArquivosSelecionadosV48()">🗑️ Excluir Selecionados</button>
               <button type="button" class="btn btn-xs btn-ghost" onclick="limparSelecaoArquivosSecaoV45()">Limpar Seleção</button>
             </div>
           </div>
@@ -2212,6 +2214,7 @@
 
         <!-- SUB-ABA 2: COMPARAÇÃO DE AVISOS (IAAMT) -->
         <div id="secSubAvisos" class="section-subview">
+          <div id="secAvisosCompWorkspaceV48"></div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:8px 10px;">
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
               <label style="font-size:0.76rem;font-weight:700;">Mês da Comparação:</label>
@@ -2257,7 +2260,7 @@
             </div>
             <div id="secAvisosAreaStats" style="display:flex;gap:5px;flex-wrap:wrap;"></div>
           </div>
-          <div class="sec-table-wrap">
+          <div id="secAvisosTableWrap" class="sec-table-wrap">
             <table class="sec-table">
               <thead><tr><th>Aviso / Tipo</th><th>Área</th><th>Janela (UTC)</th><th>Previsto</th><th>Obs. SHIP / Marine</th><th>Veredito</th><th>Observação / Revisão</th><th>Previsor</th></tr></thead>
               <tbody id="secAvisosResultBody"></tbody>
@@ -2271,6 +2274,7 @@
 
         <!-- SUB-ABA 3: COMPARAÇÃO METEOROMARINHA (24H/48H) -->
         <div id="secSubMeteoro" class="section-subview">
+          <div id="secMeteoroCompWorkspaceV48"></div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:8px 10px;">
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
               <label style="font-size:0.76rem;font-weight:700;">Mês da Comparação:</label>
@@ -2313,7 +2317,7 @@
             <span id="secMeteoroRowInfo" class="badge badge-muted"></span>
           </div>
           <div id="secMeteoroPrevStats" style="display:flex;gap:5px;flex-wrap:wrap;"></div>
-          <div class="sec-table-wrap">
+          <div id="secMeteoroTableWrap" class="sec-table-wrap">
             <table class="sec-table">
               <thead><tr><th>Data</th><th>Prazo</th><th>Área</th><th>Previsão</th><th>Obs. SHIP / Marine</th><th>Veredito</th><th>Previsor</th><th>Analista</th></tr></thead>
               <tbody id="secMeteoroResultBody"></tbody>
@@ -3414,7 +3418,6 @@
         <button type="button" class="smm-mtool-btn" onclick="fecharModal('smmMobileToolsBackdrop');trocarAbaPrincipal('limpeza')"><span>🧹</span><strong>Limpeza</strong><small>Escala limpeza</small></button>
         <button type="button" class="smm-mtool-btn" onclick="fecharModal('smmMobileToolsBackdrop');abrirModalBizu()"><span>📖</span><strong>Bizu</strong><small>Consulta rápida</small></button>
         <button type="button" class="smm-mtool-btn" onclick="fecharModal('smmMobileToolsBackdrop');ativarOuAlternarAudio()"><span>🔊</span><strong>Alertas Som</strong><small>Ligar / Silenciar</small></button>
-        <button type="button" class="smm-mtool-btn" onclick="fecharModal('smmMobileToolsBackdrop');abrirModalConfig()"><span>⚙️</span><strong>Configurações</strong><small>Tema, guia, TV</small></button>
         <button type="button" class="smm-mtool-btn" onclick="fecharModal('smmMobileToolsBackdrop');acionarInstalacaoPwaSMM()"><span>📲</span><strong>Instalar App</strong><small>Atalho celular</small></button>
       </div>
     </div>
@@ -3431,7 +3434,7 @@
 
   <!-- MODAL: PLANILHAS AUTOMÁTICAS DO SUB MOURA (SAFETYNET INMARSAT & SAFETYCAST IRIDIUM) -->
   <div id="subMouraSheetsBackdrop" class="modal-backdrop" style="z-index:9685;" role="dialog" aria-modal="true" onclick="if(event.target===this)fecharModal('subMouraSheetsBackdrop')">
-    <div class="std-modal" style="max-width:1280px;width:98vw;max-height:94vh;display:flex;flex-direction:column;">
+    <div class="std-modal" style="width:90vw;max-width:92vw;height:88vh;max-height:90vh;display:flex;flex-direction:column;">
       <div class="std-modal-head">
         <h3 id="subMouraSheetsTitle">📊 Planilhas Automáticas de Transmissão (SafetyNET &amp; SafetyCast-Iridium)</h3>
         <button class="btn btn-xs" onclick="fecharModal('subMouraSheetsBackdrop')">✕</button>
@@ -3706,6 +3709,14 @@
             <div><strong style="font-size:0.84rem;">🗑️ Lixeira <span id="secTrashCountBadge" class="badge badge-muted">0</span><span id="secCfgTrashBadgeV47" class="badge badge-muted" style="display:none;">0</span></strong><div style="font-size:0.74rem;color:var(--text-muted);margin-top:3px;">Restaurar registros excluídos por engano antes da remoção final.</div></div>
             <button type="button" class="btn btn-sm btn-ghost" onclick="fecharModal('secSettingsModalV47');abrirModalLixeiraSMM()">Abrir Lixeira</button>
           </div>
+          <div class="smm-sec-cfg-card">
+            <div><strong style="font-size:0.84rem;">⚙️ Configurações Gerais do Sistema</strong><div style="font-size:0.74rem;color:var(--text-muted);margin-top:3px;">Paleta de cores, Histórico, Horários, Modo TV 42", API SiMCosta e Backup.</div></div>
+            <button type="button" class="btn btn-sm btn-info" onclick="fecharModal('secSettingsModalV47');abrirModalConfig()">Abrir Aparência &amp; Gerais</button>
+          </div>
+          <div class="smm-sec-cfg-card">
+            <div><strong style="font-size:0.84rem;">📝 Autoridade Documentos (Por ordem:)</strong><div style="font-size:0.74rem;color:var(--text-muted);margin-top:3px;">Edite nome, posto e cargo usados por padrão nos Requerimentos de Férias e documentos.</div></div>
+            <button type="button" class="btn btn-sm btn-primary" onclick="const cfg=obterConfigAutoridadeDocsV48();const n=prompt('Nome completo da autoridade (Por ordem:):',cfg.porOrdemNome||'');if(n===null)return;const po=prompt('Posto por extenso:',cfg.porOrdemPosto||'Capitão de Corveta');const ca=prompt('Cargo:',cfg.porOrdemCargo||'Superintendente de Administração');salvarConfigAutoridadeDocsV48({porOrdemNome:n.toUpperCase(),porOrdemPosto:po||cfg.porOrdemPosto,porOrdemCargo:ca||cfg.porOrdemCargo});">Editar Autoridade</button>
+          </div>
         </div>
       </div>
       <div class="std-modal-foot">
@@ -3788,23 +3799,59 @@
     </div>
   </div>
 
-  <script src="assets/js/00-assets-b64.js?v=47.0"></script>
-  <script src="assets/js/01-core-operacao.js?v=47.0"></script>
-  <script src="assets/js/02-sync-chat-secao.js?v=47.0"></script>
-  <script src="assets/js/03-auditoria-sgq-comando.js?v=47.0"></script>
-  <script src="assets/js/04-secao122-sitrep.js?v=47.0"></script>
-  <script src="assets/js/05-usuarios-nav.js?v=47.0"></script>
-  <script src="assets/js/06-pwa-storage-audit.js?v=47.0"></script>
-  <script src="assets/js/07-collab-merge.js?v=47.0"></script>
-  <script src="assets/js/08-ai-gemini-preditivo.js?v=47.0"></script>
-  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=47.0"></script>
-  <script src="assets/js/11-submoura-sgq-docs.js?v=47.0"></script>
-  <script src="assets/js/12-perf-odt-v43.js?v=47.0"></script>
-  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=47.0"></script>
-  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=47.0"></script>
-  <script src="assets/js/15-comp-motor-colab-v44.js?v=47.0"></script>
-  <script src="assets/js/16-ux-operacional-admin-v45.js?v=47.0"></script>
-  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=47.0"></script>
-  <script src="assets/js/18-ux-clean-v47.js?v=47.0"></script>
+  <!-- MODAL v48.0: REQUERIMENTO DE FÉRIAS EDITÁVEL + .ODT + SIGAD + IMPRESSÃO -->
+  <div id="reqFeriasModalV48" class="modal-backdrop" style="z-index:10075;" role="dialog" aria-modal="true" onclick="if(event.target===this)fecharModal('reqFeriasModalV48')">
+    <div class="std-modal" style="width:92vw;max-width:1180px;max-height:92vh;display:flex;flex-direction:column;">
+      <div class="std-modal-head">
+        <h3>📝 Requerimento de Férias Oficial — Editável, .ODT &amp; SIGAD</h3>
+        <button type="button" class="btn btn-xs" onclick="fecharModal('reqFeriasModalV48')">✕</button>
+      </div>
+      <div id="reqFeriasModalBodyV48" class="std-modal-body" style="overflow:auto;"></div>
+      <div class="std-modal-foot">
+        <button type="button" class="btn" onclick="fecharModal('reqFeriasModalV48')">Fechar</button>
+        <button type="button" class="btn btn-info" onclick="copiarSigadReqFeriasV48()">📋 Copiar p/ SIGAD</button>
+        <button type="button" class="btn btn-primary" onclick="imprimirReqFeriasV48()">🖨️ Imprimir / PDF</button>
+        <button type="button" class="btn btn-success" style="font-weight:800;" onclick="baixarOdtReqFeriasV48()">📄 Baixar .ODT Oficial</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL v48.0: CONFIRMAÇÃO SEGURA PARA LIMPAR TODO ACERVO -->
+  <div id="secBulkDeleteModalV48" class="modal-backdrop" style="z-index:10080;" role="dialog" aria-modal="true" onclick="if(event.target===this)fecharModal('secBulkDeleteModalV48')">
+    <div class="std-modal" style="max-width:480px;width:94vw;">
+      <div class="std-modal-head">
+        <h3>⚠️ Confirmar Exclusão em Massa do Acervo</h3>
+        <button type="button" class="btn btn-xs" onclick="fecharModal('secBulkDeleteModalV48')">✕</button>
+      </div>
+      <div class="std-modal-body" style="display:flex;flex-direction:column;gap:10px;">
+        <div style="font-size:0.84rem;color:#fca5a5;">Você está prestes a remover <strong id="secBulkDeleteCountLblV48">0 arquivo(s)</strong> do acervo da Seção (índice e nuvem). Para evitar exclusão acidental, digite <strong class="mono">EXCLUIR</strong> abaixo:</div>
+        <input id="secBulkDeleteConfirmInputV48" type="text" class="inline-input mono" placeholder="Digite EXCLUIR para confirmar" style="text-transform:uppercase;" />
+      </div>
+      <div class="std-modal-foot">
+        <button type="button" class="btn" onclick="fecharModal('secBulkDeleteModalV48')">Cancelar</button>
+        <button type="button" class="btn btn-danger" style="font-weight:800;" onclick="confirmarLimparTodoAcervoV48()">🗑️ Confirmar Exclusão Total</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/js/00-assets-b64.js?v=48.0"></script>
+  <script src="assets/js/01-core-operacao.js?v=48.0"></script>
+  <script src="assets/js/02-sync-chat-secao.js?v=48.0"></script>
+  <script src="assets/js/03-auditoria-sgq-comando.js?v=48.0"></script>
+  <script src="assets/js/04-secao122-sitrep.js?v=48.0"></script>
+  <script src="assets/js/05-usuarios-nav.js?v=48.0"></script>
+  <script src="assets/js/06-pwa-storage-audit.js?v=48.0"></script>
+  <script src="assets/js/07-collab-merge.js?v=48.0"></script>
+  <script src="assets/js/08-ai-gemini-preditivo.js?v=48.0"></script>
+  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=48.0"></script>
+  <script src="assets/js/11-submoura-sgq-docs.js?v=48.0"></script>
+  <script src="assets/js/12-perf-odt-v43.js?v=48.0"></script>
+  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=48.0"></script>
+  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=48.0"></script>
+  <script src="assets/js/15-comp-motor-colab-v44.js?v=48.0"></script>
+  <script src="assets/js/16-ux-operacional-admin-v45.js?v=48.0"></script>
+  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=48.0"></script>
+  <script src="assets/js/18-ux-clean-v47.js?v=48.0"></script>
+  <script src="assets/js/19-secao-explorer-ferias-v48.js?v=48.0"></script>
 </body>
 </html>

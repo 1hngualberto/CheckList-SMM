@@ -752,6 +752,7 @@
     const ad = getAdestDataV46();
     if (!ad) return null;
     garantirDelegacaoConfigV46();
+    const myEmail = String(global.smmAuthSession?.email || '').trim().toLowerCase();
     const req = {
       id: 'req_' + Date.now() + '_' + Math.floor(Math.random() * 999),
       kind: payload.kind || 'SOLICITACAO_RH', // 'CADASTRO_FICHA' | 'SOLICITACAO_RH'
@@ -764,6 +765,8 @@
       attachmentName: payload.attachmentName || '',
       attachmentDataUrl: payload.attachmentDataUrl || '',
       profilePatch: payload.profilePatch || null,
+      createdByEmail: String(payload.createdByEmail || myEmail || '').toLowerCase(),
+      createdOrigin: payload.createdOrigin || 'pc',
       status: 'PENDENTE',
       createdAt: new Date().toISOString()
     };
@@ -840,7 +843,9 @@
 
   function renderizarBannerAprovacoesSupervisorV46() {
     const ad = getAdestDataV46();
-    const pend = (ad?.pendingApprovals || []).filter(x => x.status === 'PENDENTE');
+    const isVerifFn = typeof global.alertaFoiVerificadoV48 === 'function' ? global.alertaFoiVerificadoV48 : () => false;
+    const isSelfFn = typeof global.ehAcaoDaPropriaContaLogadaV48 === 'function' ? global.ehAcaoDaPropriaContaLogadaV48 : () => false;
+    const pend = (ad?.pendingApprovals || []).filter(x => x.status === 'PENDENTE' && !isVerifFn('rh_' + x.id) && !isSelfFn(x));
     const canApprove = usuarioAtualPodeAprovarComoSupervisorV46();
     const btn = document.getElementById('btnSupPendingApprovals');
     if (btn) {
@@ -855,6 +860,7 @@
           <div><strong>🔔 ${pend.length} pendência(s) aguardando aprovação do Supervisor:</strong> ${esc(pend[0].personName)} — ${esc(pend[0].subType)}</div>
           <div style="display:flex;gap:6px;">
             <button type="button" class="btn btn-xs btn-success" onclick="aprovarPendenciaSupervisorV46('${esc(pend[0].id)}')">✅ Aprovar</button>
+            <button type="button" class="btn btn-xs" onclick="if(typeof marcarAlertaVerificadoV48==='function')marcarAlertaVerificadoV48('rh_${esc(pend[0].id)}');renderizarBannerAprovacoesSupervisorV46();" title="Remover aviso após conferência">✓ Verificado</button>
             <button type="button" class="btn btn-xs btn-primary" onclick="abrirModalAprovacoesSupervisorV46()">Ver Todas (${pend.length})</button>
           </div>`;
       } else {

@@ -779,6 +779,9 @@
           <button class="btn" onclick="fecharModal('secFichaBackdrop')">Fechar</button>
           <button class="btn btn-primary" style="font-weight:800;" onclick="salvarFichaSecaoCH122()">💾 Salvar Ficha da Seção CH-12.2</button>`;
       }
+      if (typeof preencherSelectPostoProfV46 === 'function') {
+        preencherSelectPostoProfV46('sfPostoV48', 'sfProfV48', p.rank || '');
+      }
       if (secFichaActiveTab === 'carreira') atualizarCardsCalculadosFicha();
     }
 
@@ -849,13 +852,34 @@
       p.secProfile.profileUpdatedAt = nowIso;
       if (p.secProfile.profileStatus === 'RECEBIDA') p.secProfile.profileStatus = 'CONFERIDA';
       p.updatedAt = nowIso;
+      const sitTodayEl = document.getElementById('sfSitrepHojeV48');
+      const todayIso = formatDateISO(new Date());
+      if (sitTodayEl && sitTodayEl.value && typeof adestData !== 'undefined') {
+        if (!adestData.sitrepDays) adestData.sitrepDays = {};
+        if (!adestData.sitrepDays[todayIso]) adestData.sitrepDays[todayIso] = { entries: {}, sentAt: '' };
+        if (!adestData.sitrepDays[todayIso].entries) adestData.sitrepDays[todayIso].entries = {};
+        const curSt = adestData.sitrepDays[todayIso].entries[p.id];
+        if (!curSt || curSt.status !== sitTodayEl.value) {
+          adestData.sitrepDays[todayIso].entries[p.id] = {
+            status: sitTodayEl.value,
+            detail: curSt?.detail || '',
+            returnDate: curSt?.returnDate || '',
+            source: 'ficha_secao',
+            updatedAt: nowIso
+          };
+          if (typeof publicarDiaSitrepNuvem === 'function') publicarDiaSitrepNuvem(todayIso).catch(() => {});
+        }
+      }
       await salvarAdestNuvem();
       if (p.secProfile.profileToken) {
         await publicarEspelhoFichaSecao(p);
       }
+      if (typeof propagarAlteracoesMilitarSistemaV48 === 'function') {
+        propagarAlteracoesMilitarSistemaV48(p.id);
+      }
       fecharModal('secFichaBackdrop');
       renderizarPainelAdestramento();
-      mostrarToast(`✅ Ficha completa de ${p.rank} ${p.nomeGuerra} salva!`);
+      mostrarToast(`✅ Ficha completa de ${p.rank} ${p.nomeGuerra} salva e propagada no sistema!`);
     }
 
     // --- 24.2 LINK INDIVIDUAL MOBILE-FIRST DA FICHA DA SEÇÃO (?ficha=TOKEN) ---
@@ -3101,6 +3125,7 @@ function baixarJson(){
 
       let perigos = [];
       if (metarRes.ok && metarRes.lines.length) {
+        window.smmUltimoMetarSpeciCacheV48 = metarRes.lines.find(l => /SBRJ/i.test(l)) || metarRes.lines[0] || '';
         perigos = analisarPerigoMetarSpeci(metarRes.lines);
         if (alertChip) {
           alertChip.textContent = perigos.length ? `🚨 ${perigos.length} PERIGO(S) DETECTADO(S)` : '✅ Sem Perigo no METAR';
@@ -4487,7 +4512,8 @@ function baixarJson(){
       '10+20': { label: '10 + 20 dias (2 etapas)', parts: [10, 20] },
       '20+10': { label: '20 + 10 dias (2 etapas)', parts: [20, 10] },
       '15+15': { label: '15 + 15 dias (2 etapas)', parts: [15, 15] },
-      '10+10+10': { label: '10 + 10 + 10 dias (3 etapas)', parts: [10, 10, 10] }
+      '10+10+10': { label: '10 + 10 + 10 dias (3 etapas)', parts: [10, 10, 10] },
+      'livre': { label: 'Livre / Personalizado (escolher dias)', parts: [15, 15], custom: true }
     };
 
     const CLUBES_BRASIL_META = [
@@ -4822,13 +4848,16 @@ function baixarJson(){
     function coletarAlertasSecaoCH122() {
       const list = obterPessoasOrdenadasAdest().filter(p => p.isSectionMember);
       const alerts = [];
+      const isSelfFn = typeof ehAcaoDaPropriaContaLogadaV48 === 'function' ? ehAcaoDaPropriaContaLogadaV48 : () => false;
+      const isVerifFn = typeof alertaFoiVerificadoV48 === 'function' ? alertaFoiVerificadoV48 : () => false;
       list.forEach(p => {
         if (militarEstaBloqueadoOficial(p)) return; // Oficiais ficam ocultos dos alertas até desbloquear Senha dos Oficiais!
         const prof = garantirPerfilSecaoMilitar(p);
         const nm = `${p.rank} ${p.nomeGuerra}`.trim();
 
-        if (prof.profileStatus === 'RECEBIDA') {
+        if (prof.profileStatus === 'RECEBIDA' && !isSelfFn(prof)) {
           alerts.push({
+            sig: `ficha_recebida_${p.id}`,
             personId: p.id, tab: 'busca', severity: 'warn', priority: 14,
             title: `🔔 Ficha atualizada pelo celular — ${nm}`,
             detail: `Recebida em ${prof.profileSubmittedAt ? new Date(prof.profileSubmittedAt).toLocaleString('pt-BR') : 'recentemente'}.`,
@@ -4843,6 +4872,7 @@ function baixarJson(){
             ? `Olá, ${nm}! *ALERTA DE INSPEÇÃO DE SAÚDE (SEÇÃO CH-12.2)*: sua IS venceu em ${formatarDataBRCurta(isSt.expiryDate)} (${Math.abs(isSt.daysToExpiry)}d em atraso). Favor providenciar a renovação imediatamente e avisar quando concluir.`
             : `Olá, ${nm}! *LEMBRETE DE INSPEÇÃO DE SAÚDE — ${isSt.stageLabel} (SEÇÃO CH-12.2)*: sua IS vence em ${formatarDataBRCurta(isSt.expiryDate)} (faltam ${isSt.daysToExpiry} dias). Favor programar/realizar a inspeção e informar quando já tiver realizado.`;
           alerts.push({
+            sig: `is_${p.id}_${isSt.stageLabel || isSt.status}`,
             personId: p.id, tab: 'carreira', severity: isSt.severity, priority: isVenc ? 1 : (isSt.daysToExpiry <= 30 ? 4 : 10),
             title: `🩺 IS [${isSt.stageLabel}] — ${nm}`,
             detail: isVenc ? `Vencida em ${formatarDataBRCurta(isSt.expiryDate)} (${Math.abs(isSt.daysToExpiry)}d atrás).` : `Vence em ${formatarDataBRCurta(isSt.expiryDate)} (faltam ${isSt.daysToExpiry}d — cronograma 4m/3m/2m/10d).`,
@@ -4858,6 +4888,7 @@ function baixarJson(){
             const d = diffDiasHojeISO(st.startDate);
             if (d !== null && d >= 0 && d <= 7) {
               alerts.push({
+                sig: `ferias_${p.id}_${st.startDate}`,
                 personId: p.id, tab: 'afastamentos', severity: 'warn', priority: 12,
                 title: `🏖️ Férias em ${d === 0 ? 'HOJE' : d + 'd'} — ${nm}`,
                 detail: `Ano ${vp.year} (${si + 1}ª etapa • ${st.days}d): ${formatarDataBRCurta(st.startDate)} a ${formatarDataBRCurta(st.endDate)}.`,
@@ -4870,6 +4901,7 @@ function baixarJson(){
         const prSt = calcularStatusPromocaoMilitar(prof);
         if (prSt.status === 'ATRASADO' || prSt.status === 'ATENCAO') {
           alerts.push({
+            sig: `promo_${p.id}_${prSt.nextDate || ''}`,
             personId: p.id, tab: 'carreira', severity: prSt.status === 'ATRASADO' ? 'warn' : 'info', priority: prSt.status === 'ATRASADO' ? 18 : 25,
             title: `📈 Promoção / Interstício — ${nm}`,
             detail: `${prSt.status === 'ATRASADO' ? 'Prazo previsto já atingido' : `Faltam ${prSt.daysLeft} dia(s)`} (${formatarDataBRCurta(prSt.nextDate)})${prof.requiredCourses ? ` • Cursos: ${prof.requiredCourses}` : ''}.`,
@@ -4881,6 +4913,7 @@ function baixarJson(){
           const dCnh = diffDiasHojeISO(prof.cnhExpiry);
           if (dCnh !== null && dCnh <= 60) {
             alerts.push({
+              sig: `cnh_${p.id}_${prof.cnhExpiry}`,
               personId: p.id, tab: 'busca', severity: dCnh < 0 ? 'warn' : 'info', priority: 26,
               title: `🪪 CNH ${dCnh < 0 ? 'Vencida' : `vence em ${dCnh}d`} — ${nm}`,
               detail: `Cat. ${prof.cnhCategory || '—'} • Validade ${formatarDataBRCurta(prof.cnhExpiry)}.`,
@@ -4893,6 +4926,7 @@ function baixarJson(){
           const dTaf = diffDiasHojeISO(prof.tafNextDate);
           if (dTaf !== null && dTaf <= 60) {
             alerts.push({
+              sig: `taf_${p.id}_${prof.tafNextDate}`,
               personId: p.id, tab: 'carreira', severity: dTaf < 0 ? 'crit' : 'warn', priority: dTaf < 0 ? 8 : 20,
               title: `🏃 TAF ${dTaf < 0 ? 'Vencido' : 'Próximo'} — ${nm}`,
               detail: dTaf < 0 ? `TAF venceu em ${formatarDataBRCurta(prof.tafNextDate)}.` : `Próximo TAF em ${formatarDataBRCurta(prof.tafNextDate)} (em ${dTaf}d).`,
@@ -4903,10 +4937,17 @@ function baixarJson(){
 
         const abs = obterAfastamentoAtivoOuProximo(prof.absences, prof.vacationPlans);
         if (abs && !abs.item?.isFeriasPlan) {
+          const absLabel = `${abs.label}${abs.item?.notes ? ` — ${abs.item.notes}` : ''}`;
           alerts.push({
+            sig: `abs_${p.id}_${abs.item?.id || abs.label}_${abs.item?.startDate || ''}`,
+            shortName: nm,
+            groupKey: `abs_${abs.isActive ? 'active' : 'next'}_${absLabel}`,
+            groupTitle: abs.isActive ? 'Afastamento em Curso' : 'Afastamento Próximo',
+            groupTitlePrefix: `📅 ${abs.isActive ? 'Afastamento em Curso' : 'Afastamento Próximo'}`,
+            groupDetail: absLabel,
             personId: p.id, tab: 'afastamentos', severity: 'info', priority: abs.isActive ? 22 : 28,
             title: `📅 ${abs.isActive ? 'Afastamento em Curso' : 'Afastamento Próximo'} — ${nm}`,
-            detail: `${abs.label}${abs.item?.notes ? ` — ${abs.item.notes}` : ''}`,
+            detail: absLabel,
             waMsg: ''
           });
         }
@@ -4914,6 +4955,7 @@ function baixarJson(){
         const bday = calcularProximoAniversario(prof.birthDate);
         if (bday && bday.daysUntil <= 30) {
           alerts.push({
+            sig: `bday_${p.id}_${bday.ddmm}`,
             personId: p.id, tab: 'busca', severity: 'bday', priority: bday.daysUntil === 0 ? 11 : 35,
             title: bday.daysUntil === 0 ? `🎂 ANIVERSÁRIO HOJE — ${nm}!` : `🎂 Aniversário em ${bday.daysUntil}d — ${nm}`,
             detail: `Dia ${bday.ddmm} (completa ${bday.ageNext} anos).`,
@@ -4922,9 +4964,11 @@ function baixarJson(){
         }
       });
 
-      alerts.sort((a, b) => a.priority - b.priority);
-      sec122LastAlerts = alerts;
-      return alerts;
+      const unverified = alerts.filter(a => !isVerifFn(a.sig));
+      const grouped = typeof agruparAlertasSecaoV48 === 'function' ? agruparAlertasSecaoV48(unverified) : unverified;
+      grouped.sort((a, b) => a.priority - b.priority);
+      sec122LastAlerts = grouped;
+      return grouped;
     }
 
     function enviarCopiaAlertaIsWhatsapp(alertIdx, destino) {
@@ -5178,15 +5222,41 @@ function baixarJson(){
       card.setAttribute('aria-hidden', 'true');
     }
 
-    // --- PLANO DE FÉRIAS POR ETAPAS (ANO + PARCELAMENTO 30 / 10+20 / 20+10 / 15+15 / 10+10+10) ---
+    // --- PLANO DE FÉRIAS POR ETAPAS (ANO + PARCELAMENTO 30 / 10+20 / 20+10 / 15+15 / 10+10+10 / LIVRE) ---
     function adicionarPlanoFeriasFicha() {
       const p = lerCamposAtuaisFichaParaObjeto();
       if (!p) return;
       const year = String(document.getElementById('sfNewFeriasYear')?.value || new Date().getFullYear());
       const mode = document.getElementById('sfNewFeriasMode')?.value || '10+10+10';
+      const customDays = Math.min(30, Math.max(1, Number(document.getElementById('sfNewFeriasDaysLivre')?.value) || 0));
       const meta = SEC122_FERIAS_MODOS[mode] || SEC122_FERIAS_MODOS['10+10+10'];
-      const stages = meta.parts.map(d => ({ days: d, startDate: '', endDate: '', notes: '' }));
+      let parts = meta.parts;
+      if (mode === 'livre' && customDays > 0) {
+        parts = customDays < 30 ? [customDays, 30 - customDays] : [customDays];
+      }
+      const stages = parts.map(d => ({ days: d, startDate: '', endDate: '', notes: '' }));
       p.secProfile.vacationPlans.unshift({ id: 'vp_' + Date.now(), year, mode, stages });
+      renderizarModalFichaSecaoCH122();
+    }
+
+    function adicionarEtapaLivreFeriasV48(vpIdx) {
+      const p = lerCamposAtuaisFichaParaObjeto();
+      const vp = p?.secProfile?.vacationPlans?.[vpIdx];
+      if (!vp) return;
+      if (!Array.isArray(vp.stages)) vp.stages = [];
+      const used = vp.stages.reduce((s, st) => s + (Number(st.days) || 0), 0);
+      const rem = Math.max(1, 30 - used);
+      vp.stages.push({ days: rem, startDate: '', endDate: '', notes: '' });
+      vp.mode = 'livre';
+      renderizarModalFichaSecaoCH122();
+    }
+
+    function removerEtapaLivreFeriasV48(vpIdx, stIdx) {
+      const p = lerCamposAtuaisFichaParaObjeto();
+      const vp = p?.secProfile?.vacationPlans?.[vpIdx];
+      if (!vp || !Array.isArray(vp.stages) || vp.stages.length <= 1) return;
+      vp.stages.splice(stIdx, 1);
+      vp.mode = 'livre';
       renderizarModalFichaSecaoCH122();
     }
 
@@ -5196,7 +5266,7 @@ function baixarJson(){
       const st = p.secProfile?.vacationPlans?.[vpIdx]?.stages?.[stIdx];
       if (!st) return;
       if (field === 'days') {
-        st.days = Math.max(1, Number(val) || 10);
+        st.days = Math.min(30, Math.max(1, Number(val) || 1));
         if (st.startDate) st.endDate = calcularFimEtapaFeriasISO(st.startDate, st.days);
       } else if (field === 'startDate') {
         st.startDate = val;
@@ -5237,9 +5307,10 @@ function baixarJson(){
             <div class="sec122-alert-item ${a.severity}">
               <div><strong>${escapeHtml(a.title)}</strong> — ${escapeHtml(a.detail)}</div>
               <div style="display:flex;gap:4px;flex-wrap:wrap;">
-                <button type="button" class="btn btn-xs btn-primary" onclick="abrirModalFichaSecaoCH122('${a.personId}','${a.tab || 'carreira'}')">🗂️ Abrir</button>
+                ${a.personId ? `<button type="button" class="btn btn-xs btn-primary" onclick="abrirModalFichaSecaoCH122('${a.personId}','${a.tab || 'carreira'}')">🗂️ Abrir</button>` : `<button type="button" class="btn btn-xs btn-primary" onclick="trocarSubPainelSecaoCH122('sitrep')">📅 Ver no SITREP</button>`}
                 ${a.waMsg ? `<button type="button" class="btn btn-xs btn-success" onclick="abrirAlertaWhatsappSecao(${aIdx})">📲 Militar</button>` : ''}
                 ${a.isHealthAlert ? `<button type="button" class="btn btn-xs btn-warn" onclick="enviarCopiaAlertaIsWhatsapp(${aIdx},'chefe')" title="Enviar cópia deste alerta de IS para o Chefe da Seção">📲 Cópia Chefe</button><button type="button" class="btn btn-xs btn-info" onclick="enviarCopiaAlertaIsWhatsapp(${aIdx},'supervisor')" title="Enviar cópia deste alerta de IS para o Supervisor">📲 Cópia Sup.</button><button type="button" class="btn btn-xs" onclick="marcarIsJaRealizadaMilitar('${a.personId}')" title="Marcar que o militar já realizou a IS e pausar alertas">✅ IS Feita</button>` : ''}
+                <button type="button" class="btn btn-xs" onclick="if(typeof marcarAlertaVerificadoV48==='function')marcarAlertaVerificadoV48('${escapeHtml(a.sig || '')}')" title="Remover este aviso após conferência">✓ Verificado</button>
               </div>
             </div>`).join('')}
         </div>` : '';
@@ -5256,12 +5327,11 @@ function baixarJson(){
       const rowsHtml = list.length ? list.map((p, idx) => {
         const lockedOff = militarEstaBloqueadoOficial(p);
         if (lockedOff) {
-          return `<tr>
+          return `<tr data-person-id="${p.id}">
             <td style="width:74px;">
               <div class="sec122-order-cell">
                 <span class="mono" style="font-size:0.71rem;font-weight:800;color:var(--text-muted);min-width:20px;">#${idx + 1}</span>
-                <button class="btn btn-xs sec122-order-btn" ${idx === 0 ? 'disabled' : ''} onclick="moverOrdemPessoaAdest('${p.id}',-1,'secao')">▲</button>
-                <button class="btn btn-xs sec122-order-btn" ${idx === list.length - 1 ? 'disabled' : ''} onclick="moverOrdemPessoaAdest('${p.id}',1,'secao')">▼</button>
+                <span class="smm-drag-handle" draggable="true" title="Segure e arraste a linha para ajustar antiguidade" style="cursor:grab;padding:2px 6px;border-radius:5px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.3);font-weight:800;">⠿</span>
               </div>
             </td>
             <td>
@@ -5295,12 +5365,11 @@ function baixarJson(){
         const coursesCnt = (prof.courses || []).length;
         const docsCnt = (prof.attachments || []).length;
 
-        return `<tr>
+        return `<tr data-person-id="${p.id}">
           <td style="width:74px;">
             <div class="sec122-order-cell">
               <span class="mono" style="font-size:0.71rem;font-weight:800;color:var(--text-muted);min-width:20px;">#${idx + 1}</span>
-              <button class="btn btn-xs sec122-order-btn" ${idx === 0 ? 'disabled' : ''} onclick="moverOrdemPessoaAdest('${p.id}',-1,'secao')" title="Subir na antiguidade">▲</button>
-              <button class="btn btn-xs sec122-order-btn" ${idx === list.length - 1 ? 'disabled' : ''} onclick="moverOrdemPessoaAdest('${p.id}',1,'secao')" title="Descer na antiguidade">▼</button>
+              <span class="smm-drag-handle" draggable="true" title="Segure e arraste a linha para ajustar antiguidade" style="cursor:grab;padding:2px 6px;border-radius:5px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.3);font-weight:800;">⠿</span>
             </div>
           </td>
           <td>
@@ -5360,10 +5429,13 @@ function baixarJson(){
         </div>
         <div style="border:1px solid var(--border);border-radius:8px;overflow:auto;">
           <table class="data-table">
-            <thead><tr><th>Antig.</th><th>Militar (Hover p/ Resumo • Clique p/ Aba)</th><th>SITREP / Férias</th><th>Inspeção de Saúde (IS)</th><th>Carreira / Promoção</th><th>Aniv. / Cursos / Time / Insta</th><th>Ações</th></tr></thead>
+            <thead><tr><th title="Segure ⠿ e arraste para ajustar a antiguidade">Antig.</th><th>Militar (Hover p/ Resumo • Clique p/ Aba)</th><th>SITREP / Férias</th><th>Inspeção de Saúde (IS)</th><th>Carreira / Promoção</th><th>Aniv. / Cursos / Time / Insta</th><th>Ações</th></tr></thead>
             <tbody>${rowsHtml}</tbody>
           </table>
         </div>`;
+      if (typeof instalarDragDropOrdemMilitaresV48 === 'function') {
+        instalarDragDropOrdemMilitaresV48(box.querySelector('tbody'), 'secao');
+      }
     }
 
     // --- EVOLUÇÃO DE lerCamposAtuaisFichaParaObjeto & renderizarModalFichaSecaoCH122 (5 ABAS COMPLETAS) ---
@@ -5410,6 +5482,20 @@ function baixarJson(){
       if (secRole !== null) p.sectionRole = secRole;
       const ng = getV('sfNomeGuerra');
       if (ng) p.nomeGuerra = ng.toUpperCase();
+      const nf = getV('sfFullNameV48');
+      if (nf !== null) {
+        p.nomeCompleto = nf.toUpperCase();
+        prof.nomeCompleto = nf.toUpperCase();
+      }
+      if (document.getElementById('sfPostoV48') && typeof lerPostoProfCombinadoV46 === 'function') {
+        const combRank = lerPostoProfCombinadoV46('sfPostoV48', 'sfProfV48', 'sfGradLabel');
+        if (combRank) {
+          p.rank = combRank;
+          prof.currentGradLabel = combRank;
+        }
+      } else if (prof.currentGradLabel) {
+        p.rank = prof.currentGradLabel;
+      }
       const circV = getV('sfCircle');
       if (circV === 'Oficial' || circV === 'Praça') {
         p.circle = circV;
@@ -5458,25 +5544,29 @@ function baixarJson(){
       const plansHtml = (prof.vacationPlans || []).length ? prof.vacationPlans.map((vp, vpIdx) => {
         const totDays = (vp.stages || []).reduce((s, st) => s + (Number(st.days) || 0), 0);
         const ok30 = totDays === 30;
+        const isLivre = vp.mode === 'livre';
         return `<div style="background:var(--bg-subtle);border:1px solid ${ok30 ? 'rgba(16,185,129,0.45)' : 'rgba(245,158,11,0.55)'};border-radius:8px;padding:8px 10px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
-            <strong style="font-size:0.78rem;color:var(--accent);">🏖️ Férias ${escapeHtml(vp.year)} — Parcelamento ${escapeHtml(vp.mode)}</strong>
-            <div style="display:flex;gap:5px;align-items:center;">
-              <span class="badge ${ok30 ? 'badge-success' : 'badge-warn'}">${ok30 ? '✅ Soma exata: 30 dias' : `⚠️ Soma: ${totDays} dias (esperado 30)`}</span>
+            <strong style="font-size:0.78rem;color:var(--accent);">🏖️ Férias ${escapeHtml(vp.year)} — ${isLivre ? 'Livre / Personalizado' : 'Parcelamento ' + escapeHtml(vp.mode)}</strong>
+            <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
+              <span class="badge ${ok30 ? 'badge-success' : 'badge-warn'}">${ok30 ? '✅ Total: 30/30 dias' : `Total: ${totDays}/30 dias`}</span>
+              <button type="button" class="btn btn-xs btn-info" style="font-weight:800;" onclick="if(typeof abrirModalReqFeriasV48==='function')abrirModalReqFeriasV48('${p.id}',${vpIdx})" title="Gerar Requerimento de Férias editável, .ODT oficial e copiar p/ SIGAD">📝 Requerimento de Férias</button>
+              <button type="button" class="btn btn-xs" onclick="adicionarEtapaLivreFeriasV48(${vpIdx})" title="Adicionar mais uma etapa personalizada">➕ Etapa</button>
               <button type="button" class="btn btn-xs btn-danger" onclick="removerPlanoFeriasFicha(${vpIdx})">🗑️</button>
             </div>
           </div>
           <div style="display:flex;flex-direction:column;gap:5px;">
-            ${(vp.stages || []).map((st, si) => `<div style="display:grid;grid-template-columns:86px 72px 140px 140px 1fr;gap:6px;align-items:center;">
+            ${(vp.stages || []).map((st, si) => `<div style="display:grid;grid-template-columns:80px 70px 136px 136px 1fr auto;gap:6px;align-items:center;">
               <span style="font-size:0.74rem;font-weight:700;">${si + 1}ª Etapa</span>
-              <input class="inline-input mono" type="number" min="5" max="30" value="${escapeHtml(st.days)}" onchange="atualizarEtapaPlanoFerias(${vpIdx},${si},'days',this.value)" title="Dias desta etapa" />
+              <input class="inline-input mono" type="number" min="1" max="30" value="${escapeHtml(st.days)}" onchange="atualizarEtapaPlanoFerias(${vpIdx},${si},'days',this.value)" title="Escolha quantos dias (cálculo automático do término e total)" />
               <input class="inline-input" type="date" value="${escapeHtml(st.startDate || '')}" onchange="atualizarEtapaPlanoFerias(${vpIdx},${si},'startDate',this.value)" title="Início da etapa (calcula o término automaticamente)" />
               <input class="inline-input" type="date" value="${escapeHtml(st.endDate || '')}" onchange="atualizarEtapaPlanoFerias(${vpIdx},${si},'endDate',this.value)" title="Término (calculado, editável)" />
               <input class="inline-input" type="text" value="${escapeHtml(st.notes || '')}" placeholder="Portaria / Obs. (opc.)" onchange="atualizarEtapaPlanoFerias(${vpIdx},${si},'notes',this.value)" />
+              ${(vp.stages || []).length > 1 ? `<button type="button" class="btn btn-xs btn-danger" onclick="removerEtapaLivreFeriasV48(${vpIdx},${si})" title="Remover esta etapa">✕</button>` : '<span></span>'}
             </div>`).join('')}
           </div>
         </div>`;
-      }).join('') : `<div style="font-size:0.75rem;color:var(--text-muted);padding:6px 0;">Nenhum plano de férias por etapas lançado ainda. Selecione o ano e o parcelamento (ex.: 10+10+10 ou 10+20) acima.</div>`;
+      }).join('') : `<div style="font-size:0.75rem;color:var(--text-muted);padding:6px 0;">Nenhum plano de férias lançado ainda. Escolha o parcelamento padrão ou <b>Livre / Personalizado</b> acima para calcular os dias e gerar o Requerimento de Férias.</div>`;
 
       const absRows = (prof.absences || []).length ? prof.absences.map((a, idx) => `
         <tr>
@@ -5600,11 +5690,17 @@ function baixarJson(){
 
         <!-- PANE 1: CONTROLE DE BUSCA & PESSOAL -->
         <div class="sec122-ficha-pane ${secFichaActiveTab === 'busca' ? 'active' : ''}">
-          <div style="display:grid;grid-template-columns:120px 1fr 125px 1fr 1fr 1fr;gap:8px;">
+          <div style="display:grid;grid-template-columns:125px 110px 100px 1fr 1.4fr;gap:8px;">
+            <div class="field"><label for="sfPostoV48">🎖️ Posto / Grad.</label><select id="sfPostoV48" onchange="if(document.getElementById('sfGradLabel'))document.getElementById('sfGradLabel').value=typeof lerPostoProfCombinadoV46==='function'?lerPostoProfCombinadoV46('sfPostoV48','sfProfV48','sfGradLabel'):this.value;"></select></div>
+            <div class="field"><label for="sfProfV48">⚓ Profissão</label><select id="sfProfV48" onchange="if(document.getElementById('sfGradLabel'))document.getElementById('sfGradLabel').value=typeof lerPostoProfCombinadoV46==='function'?lerPostoProfCombinadoV46('sfPostoV48','sfProfV48','sfGradLabel'):this.value;"></select></div>
             <div class="field"><label for="sfCircle">${escapeHtml(obterLabelCampoFichaV47('circle', '⭐ Círculo'))}</label><select id="sfCircle"><option value="Praça" ${(p.circle || 'Praça') !== 'Oficial' ? 'selected' : ''}>Praça</option><option value="Oficial" ${p.circle === 'Oficial' ? 'selected' : ''}>Oficial</option></select></div>
-            <div class="field"><label for="sfNomeGuerra">${escapeHtml(obterLabelCampoFichaV47('nomeGuerra', 'Nome de Guerra'))}</label><input id="sfNomeGuerra" type="text" value="${escapeHtml(p.nomeGuerra || '')}" /></div>
+            <div class="field"><label for="sfNomeGuerra">${escapeHtml(obterLabelCampoFichaV47('nomeGuerra', 'Nome de Guerra'))}</label><input id="sfNomeGuerra" type="text" style="text-transform:uppercase;" value="${escapeHtml(p.nomeGuerra || '')}" /></div>
+            <div class="field"><label for="sfFullNameV48">🪪 Nome Completo (documentos / férias)</label><input id="sfFullNameV48" type="text" style="text-transform:uppercase;" value="${escapeHtml(p.nomeCompleto || prof.nomeCompleto || '')}" placeholder="NOME COMPLETO DO MILITAR" /></div>
+          </div>
+          <div style="display:grid;grid-template-columns:125px 1.1fr 1.1fr 1fr 1fr;gap:8px;">
             <div class="field"><label for="sfNip">${escapeHtml(obterLabelCampoFichaV47('nip', 'NIP *'))}</label><input id="sfNip" class="mono" type="text" maxlength="10" value="${escapeHtml(formatarMascaraNip(p.nip || ''))}" placeholder="04.0115.11" oninput="aplicarMascaraNipInput(this)" /></div>
             ${campoBaseFichaVisivelV47('sectionRole') ? `<div class="field"><label for="sfSectionRole">${escapeHtml(obterLabelCampoFichaV47('sectionRole', 'Função na Seção'))}</label><input id="sfSectionRole" type="text" value="${escapeHtml(p.sectionRole || '')}" placeholder="Encarregado, Supervisor..." /></div>` : ''}
+            <div class="field"><label for="sfSitrepHojeV48">📡 Situação SITREP Hoje</label><select id="sfSitrepHojeV48">${SITREP_STATUS_OPTS.map(o => `<option value="${escapeHtml(o.code)}" ${(sitHoje?.status || 'a bordo') === o.code ? 'selected' : ''}>${o.icon} ${escapeHtml(o.label)}</option>`).join('')}</select></div>
             ${campoBaseFichaVisivelV47('birthDate') ? `<div class="field"><label for="sfBirthDate">${escapeHtml(obterLabelCampoFichaV47('birthDate', '🎂 Nascimento'))}</label><input id="sfBirthDate" type="date" value="${escapeHtml(prof.birthDate || '')}" /></div>` : ''}
             ${campoBaseFichaVisivelV47('embarkDate') ? `<div class="field"><label for="sfEmbarkDate">${escapeHtml(obterLabelCampoFichaV47('embarkDate', '⚓ Embarque (CHM)'))}</label><input id="sfEmbarkDate" type="date" value="${escapeHtml(prof.embarkDate || '')}" /></div>` : ''}
           </div>
@@ -5718,9 +5814,10 @@ function baixarJson(){
               <strong style="font-size:0.79rem;color:var(--accent);">🏖️ Plano Anual de Férias por Etapas (alerta 7 dias antes + SITREP automático)</strong>
               <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
                 <input id="sfNewFeriasYear" class="inline-input mono" style="width:74px;" type="number" value="${new Date().getFullYear()}" />
-                <select id="sfNewFeriasMode" class="inline-input" style="width:195px;">
+                <select id="sfNewFeriasMode" class="inline-input" style="width:215px;" onchange="const dw=document.getElementById('sfNewFeriasDaysLivreWrap');if(dw)dw.style.display=this.value==='livre'?'inline-flex':'none';">
                   ${Object.entries(SEC122_FERIAS_MODOS).map(([k, v]) => `<option value="${k}" ${k === '10+10+10' ? 'selected' : ''}>${escapeHtml(v.label)}</option>`).join('')}
                 </select>
+                <span id="sfNewFeriasDaysLivreWrap" style="display:none;align-items:center;gap:4px;"><input id="sfNewFeriasDaysLivre" class="inline-input mono" type="number" min="1" max="30" value="15" style="width:62px;" title="Dias iniciais da 1ª etapa" /><span style="font-size:0.72rem;color:var(--text-muted);">d</span></span>
                 <button type="button" class="btn btn-xs btn-success" style="font-weight:800;" onclick="adicionarPlanoFeriasFicha()">➕ Criar Plano de Férias</button>
               </div>
             </div>
@@ -5791,6 +5888,9 @@ function baixarJson(){
         footEl.innerHTML = `
           <button class="btn" onclick="fecharModal('secFichaBackdrop')">Fechar</button>
           <button class="btn btn-primary" style="font-weight:800;" onclick="salvarFichaSecaoCH122()">💾 Salvar Ficha da Seção CH-12.2</button>`;
+      }
+      if (typeof preencherSelectPostoProfV46 === 'function') {
+        preencherSelectPostoProfV46('sfPostoV48', 'sfProfV48', p.rank || '');
       }
       if (secFichaActiveTab === 'carreira') atualizarCardsCalculadosFicha();
     }
@@ -7240,6 +7340,9 @@ function baixarJson(){
     }
 
     function montarTextoSitrepDia(isoDate, incluirRetorno = sitrepShowReturnInMsg) {
+      if (typeof montarTextoSitrepElaboradoV48 === 'function') {
+        return montarTextoSitrepElaboradoV48(isoDate, incluirRetorno);
+      }
       const cfg = garantirSitrepCfg();
       const secPeople = obterPessoasOrdenadasAdest().filter(p => p.isSectionMember);
       const lines = [cfg.headerText || '*Bom dia, SITREP do 122.*'];
@@ -7757,6 +7860,10 @@ function baixarJson(){
                 ${waOnline ? `<button type="button" class="btn btn-sm btn-success" style="flex:1;font-weight:800;" onclick="enviarViaWhatsappFixoFila('sitrep',document.getElementById('sitrepMsgPreview').value,'${escapeHtml(dk)}')">🤖 Disparar pelo WhatsApp Fixo</button>` : ''}
                 <button type="button" class="btn btn-sm ${waOnline ? 'btn-primary' : 'btn-success'}" style="flex:1;font-weight:800;" onclick="enviarSitrepDiaWhatsapp('${escapeHtml(dk)}')">📲 Enviar no WhatsApp (1 Clique)</button>
                 <button type="button" class="btn btn-sm btn-info" onclick="copiarTexto(document.getElementById('sitrepMsgPreview').value,'📋 SITREP copiado!')">📋 Copiar</button>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-xs btn-primary" style="flex:1;font-weight:800;" onclick="if(typeof copiarOuBaixarCartaoSitrepPngV48==='function')copiarOuBaixarCartaoSitrepPngV48(false)" title="Gera cartão PNG oficial com Brasão da Seção CH-12.2 e copia para colar no WhatsApp">🖼️ Copiar Cartão PNG (Brasão)</button>
+                <button type="button" class="btn btn-xs" style="font-weight:800;" onclick="if(typeof copiarOuBaixarCartaoSitrepPngV48==='function')copiarOuBaixarCartaoSitrepPngV48(true)" title="Baixa imagem PNG oficial do SITREP">⬇️ Baixar PNG</button>
               </div>
             </div>
 

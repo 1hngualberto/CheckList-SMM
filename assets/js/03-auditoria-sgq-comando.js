@@ -58,10 +58,16 @@
 
     function abrirVerificarIncorretos(modulo) {
       const modSel = document.getElementById('secAuditModuleFilter');
-      if (modSel) modSel.value = modulo || 'AVISOS';
+      const targetMod = modulo || 'AVISOS';
+      if (modSel) modSel.value = targetMod;
       secAuditDiagFilter = 'ALL';
       secAuditShowAll = false;
-      trocarSubAbaSecao('auditoria');
+      if ((targetMod === 'AVISOS' || targetMod === 'METEOROMARINHA') && typeof trocarSubAbaResultadoCompV48 === 'function') {
+        trocarSubAbaSecao(targetMod === 'METEOROMARINHA' ? 'meteoro' : 'avisos');
+        trocarSubAbaResultadoCompV48(targetMod, 'auditoria');
+      } else {
+        trocarSubAbaSecao('auditoria');
+      }
     }
 
     function obterTrimestreItemAuditoria(it) {
@@ -7308,6 +7314,7 @@
       }
 
       await salvarAdestNuvem();
+      if (typeof propagarAlteracoesMilitarSistemaV48 === 'function') propagarAlteracoesMilitarSistemaV48(savedObj.id);
       fecharModal('adestPersonBackdrop');
       renderizarPainelAdestramento();
       if (typeof renderizarPainelSecaoCH122 === 'function') renderizarPainelSecaoCH122();
@@ -7480,13 +7487,11 @@
         const secBtn = p.isSectionMember
           ? `<button class="btn btn-xs btn-info" onclick="trocarSubPainelAdestramento('secao');abrirModalFichaSecaoCH122('${p.id}')" title="Abrir Ficha Completa da Seção CH-12.2">🗂️ Ficha 12.2</button>`
           : `<button class="btn btn-xs" style="border-color:rgba(56,189,248,0.5);color:#7dd3fc;" onclick="vincularMilitarASecao('${p.id}',false)" title="Puxar este militar também para o Efetivo da Seção CH-12.2">🏛️ + Seção 12.2</button>`;
-        return `<tr>
+        return `<tr data-person-id="${p.id}">
           <td style="width:74px;">
             <div class="sec122-order-cell">
               <span class="mono" style="font-size:0.71rem;font-weight:800;color:var(--text-muted);min-width:20px;">#${idx + 1}</span>
-              ${canReorder ? `
-                <button class="btn btn-xs sec122-order-btn" ${idx === 0 ? 'disabled' : ''} onclick="moverOrdemPessoaAdest('${p.id}',-1,'smm')" title="Subir na antiguidade">▲</button>
-                <button class="btn btn-xs sec122-order-btn" ${idx === list.length - 1 ? 'disabled' : ''} onclick="moverOrdemPessoaAdest('${p.id}',1,'smm')" title="Descer na antiguidade">▼</button>` : ''}
+              ${canReorder ? `<span class="smm-drag-handle" draggable="true" title="Segure e arraste a linha para ajustar antiguidade" style="cursor:grab;padding:2px 6px;border-radius:5px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.3);font-weight:800;">⠿</span>` : ''}
             </div>
           </td>
           <td>
@@ -7532,10 +7537,13 @@
         </div>
         <div style="border:1px solid var(--border);border-radius:8px;overflow:auto;">
           <table class="data-table">
-            <thead><tr><th title="Ordem hierárquica / antiguidade — use ▲/▼ para mover">Antig.</th><th>Militar (Foto / Posto / Nome)</th><th>Origem</th><th>Funções &amp; OS</th><th>Status</th><th>Ações</th></tr></thead>
+            <thead><tr><th title="Ordem hierárquica / antiguidade — segure ⠿ e arraste para mover">Antig.</th><th>Militar (Foto / Posto / Nome)</th><th>Origem</th><th>Funções &amp; OS</th><th>Status</th><th>Ações</th></tr></thead>
             <tbody>${rowsHtml}</tbody>
           </table>
         </div>`;
+      if (canReorder && typeof instalarDragDropOrdemMilitaresV48 === 'function') {
+        instalarDragDropOrdemMilitaresV48(box.querySelector('tbody'), 'smm');
+      }
     }
 
     function renderizarPainelAdestSecao() {
@@ -7590,12 +7598,11 @@
           : (prof.profileToken ? `<span class="badge badge-muted" style="font-size:0.64rem;">🔗 Link ativo</span>` : '');
         const coursesCnt = (prof.courses || []).length;
 
-        return `<tr>
+        return `<tr data-person-id="${p.id}">
           <td style="width:74px;">
             <div class="sec122-order-cell">
               <span class="mono" style="font-size:0.71rem;font-weight:800;color:var(--text-muted);min-width:20px;">#${idx + 1}</span>
-              <button class="btn btn-xs sec122-order-btn" ${idx === 0 ? 'disabled' : ''} onclick="moverOrdemPessoaAdest('${p.id}',-1,'secao')" title="Subir na antiguidade">▲</button>
-              <button class="btn btn-xs sec122-order-btn" ${idx === list.length - 1 ? 'disabled' : ''} onclick="moverOrdemPessoaAdest('${p.id}',1,'secao')" title="Descer na antiguidade">▼</button>
+              <span class="smm-drag-handle" draggable="true" title="Segure e arraste a linha para ajustar antiguidade" style="cursor:grab;padding:2px 6px;border-radius:5px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.3);font-weight:800;">⠿</span>
             </div>
           </td>
           <td>

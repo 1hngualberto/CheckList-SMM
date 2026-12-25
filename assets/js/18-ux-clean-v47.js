@@ -219,7 +219,7 @@
   function marcarDocsAnexadosHojeV47() {
     const evalRes = avaliarChecklistConcluidoTurnoV47();
     const rec = lerRegistroPostChecklistV47();
-    rec.shiftKey = evalRes.shiftKey || rec.shiftKey;
+    rec.shiftKey = (rec.completedAt && rec.shiftKey) ? rec.shiftKey : (evalRes.shiftKey || rec.shiftKey);
     rec.dismissed = true;
     rec.shown = true;
     salvarRegistroPostChecklistV47(rec);
