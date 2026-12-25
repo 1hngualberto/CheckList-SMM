@@ -651,12 +651,14 @@ function abrirDossieMilitarSMM(personId) {
       </div>
     </div>` : `
     <div class="smm-dos-card">
-      <div class="smm-dos-card-title"><span>🎓 Capacitação &amp; Serviço SMM</span></div>
+      <div class="smm-dos-card-title"><span>🎓 Capacitação, Contatos &amp; Serviço SMM</span></div>
       <div class="smm-dos-kv-grid">
         <div class="smm-dos-kv-item"><small>Origem / Setor</small><strong>${smmEsc(p.originSector || 'Externo à CH-12.2')}</strong></div>
         <div class="smm-dos-kv-item"><small>Status no SMM</small><strong>${smmEsc(stMeta.label)}</strong></div>
         <div class="smm-dos-kv-item"><small>Funções Habilitadas</small><strong>${smmEsc((p.qualifiedRoles || []).join(', ') || 'Em capacitação')}</strong></div>
-        <div class="smm-dos-kv-item"><small>Contato / Celular</small><strong>${smmEsc(p.phone || prof.phone || '—')}</strong></div>
+        <div class="smm-dos-kv-item"><small>Telefone / WhatsApp</small><strong>${smmEsc(p.phone || prof.phone || '—')}</strong></div>
+        <div class="smm-dos-kv-item"><small>E-mail Zimbra</small><strong>${smmEsc(prof.emailZimbra || '—')}</strong></div>
+        <div class="smm-dos-kv-item"><small>E-mail Pessoal</small><strong>${smmEsc(prof.emailPessoal || '—')}</strong></div>
       </div>
       <div style="font-size:0.74rem;color:var(--text-muted);margin-top:4px;">💡 Se este militar passar a integrar a Seção CH-12.2, use o botão <b>🏛️ + Seção 12.2</b> no Efetivo para liberar também a Ficha Administrativa e o controle diário de SITREP.</div>
     </div>`;
@@ -664,13 +666,14 @@ function abrirDossieMilitarSMM(personId) {
   const cursosHtml = p.isSectionMember ? `
     <div class="smm-dos-card">
       <div class="smm-dos-card-title">
-        <span>🎓 Carreira, Saúde, CNH &amp; Cursos</span>
+        <span>🎓 Carreira, Saúde, Contatos &amp; Cursos</span>
         <span class="badge badge-info">${(prof.courses || []).length} curso(s)</span>
       </div>
       <div class="smm-dos-kv-grid">
         <div class="smm-dos-kv-item"><small>Inspeção de Saúde (IS)</small><strong>${smmEsc(isSt ? `${isSt.shortLabel}${isSt.subLabel ? ' • ' + isSt.subLabel : ''}` : '—')}</strong></div>
         <div class="smm-dos-kv-item"><small>Previsão de Promoção</small><strong>${smmEsc(prSt?.shortLabel || '—')}</strong></div>
-        <div class="smm-dos-kv-item"><small>CNH</small><strong>${smmEsc(prof.cnhCategory ? `Cat. ${prof.cnhCategory}${prof.cnhExpiry ? ` (val. ${smmFormatDataCard(prof.cnhExpiry)})` : ''}` : '—')}</strong></div>
+        <div class="smm-dos-kv-item"><small>Telefone / WhatsApp</small><strong>${smmEsc(prof.phone || p.phone || '—')}</strong></div>
+        <div class="smm-dos-kv-item"><small>E-mails (Zimbra / Pessoal)</small><strong>${smmEsc([prof.emailZimbra, prof.emailPessoal].filter(Boolean).join(' • ') || '—')}</strong></div>
         <div class="smm-dos-kv-item"><small>Aniversário / Time / Sangue</small><strong>${[bday ? `🎂 ${bday.ddmm}` : '', prof.favoriteTeam ? `⚽ ${prof.favoriteTeam}` : '', prof.bloodType ? `🩸 ${prof.bloodType}` : ''].filter(Boolean).join(' • ') || '—'}</strong></div>
         <div class="smm-dos-kv-item" style="grid-column:1/-1;"><small>Endereço (Controle de Busca) &amp; Emergência</small><strong>${smmEsc([prof.address || '', prof.emergencyName ? `Emerg.: ${prof.emergencyName} (${prof.emergencyPhone || 's/ tel'})` : ''].filter(Boolean).join(' • ') || '—')}</strong></div>
       </div>

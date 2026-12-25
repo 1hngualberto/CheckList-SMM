@@ -3525,7 +3525,11 @@
           sizeKb: Math.max(1, Math.round(zipBlob.size / 1024)),
           types: tiposCont,
           zipName,
-          mode: 'ZIP'
+          mode: 'ZIP',
+          prazoStatus: document.getElementById('secCliPrazoStatus')?.value || 'NO_PRAZO',
+          tempoRespostaHoras: document.getElementById('secCliTempoHoras')?.value || '',
+          avaliacaoCliente: document.getElementById('secCliAvaliacao')?.value || '',
+          avaliacaoObs: (document.getElementById('secCliAvaliacaoObs')?.value || '').trim()
         });
       }
       mostrarToast(`📦 ${zipName} baixado com sucesso!`);
@@ -7221,7 +7225,11 @@
       document.getElementById('adestPersonModalTitle').textContent = p ? `✏️ Editar Militar — ${p.rank} ${p.nomeGuerra}` : (presetSecao ? '➕ Novo Militar da Seção CH-12.2' : '➕ Cadastrar Militar');
       document.getElementById('adestPersonId').value = p?.id || '';
       document.getElementById('adestPersonCircle').value = p?.circle || 'Praça';
-      document.getElementById('adestPersonRank').value = p?.rank || '';
+      const rankEl = document.getElementById('adestPersonRank');
+      if (rankEl) rankEl.value = p?.rank || '';
+      if (typeof preencherSelectPostoProfV46 === 'function') {
+        preencherSelectPostoProfV46('adestPersonPosto', 'adestPersonProf', p?.rank || '');
+      }
       document.getElementById('adestPersonNomeGuerra').value = p?.nomeGuerra || '';
       document.getElementById('adestPersonNomeCompleto').value = p?.nomeCompleto || '';
       document.getElementById('adestPersonNip').value = formatarMascaraNip(p?.nip || '');
@@ -7248,20 +7256,24 @@
       document.getElementById('adestPersonBackdrop').classList.add('open');
     }
 
-    async function salvarPessoaAdest() {
+    async function salvarPessoaAdest(opts = {}) {
       const id = document.getElementById('adestPersonId').value;
       const circle = document.getElementById('adestPersonCircle').value;
-      const rank = (document.getElementById('adestPersonRank').value || '').trim();
+      const rankComb = typeof lerPostoProfCombinadoV46 === 'function'
+        ? lerPostoProfCombinadoV46('adestPersonPosto', 'adestPersonProf', 'adestPersonRank')
+        : '';
+      const rank = (rankComb || document.getElementById('adestPersonRank')?.value || '').trim();
       const nomeGuerra = (document.getElementById('adestPersonNomeGuerra').value || '').trim().toUpperCase();
       const nipFmt = formatarMascaraNip(document.getElementById('adestPersonNip').value || '');
+      const allowPendingNip = Boolean(opts?.allowPendingNip);
       if (!rank || !nomeGuerra) {
         mostrarToast('⚠️ Informe Posto/Graduação e Nome de Guerra.');
-        return;
+        return null;
       }
-      if (!/^\d{2}\.\d{4}\.\d{2}$/.test(nipFmt)) {
-        mostrarToast('⚠️ O NIP é obrigatório no formato 00.0000.00 (8 dígitos).');
+      if (!allowPendingNip && !/^\d{2}\.\d{4}\.\d{2}$/.test(nipFmt)) {
+        mostrarToast('⚠️ O NIP é obrigatório no formato 00.0000.00 (8 dígitos). Para enviar link de preenchimento sem NIP, use "🔗 Salvar & Gerar Link".');
         document.getElementById('adestPersonNip')?.focus();
-        return;
+        return null;
       }
       const qualifiedRoles = Array.from(document.querySelectorAll('.adest-role-chk:checked')).map(el => el.value);
       const isSectionMember = document.getElementById('adestPersonIsSec').checked;
@@ -7271,7 +7283,7 @@
         rank,
         nomeGuerra,
         nomeCompleto: (document.getElementById('adestPersonNomeCompleto').value || '').trim().toUpperCase(),
-        nip: nipFmt,
+        nip: /^\d{2}\.\d{4}\.\d{2}$/.test(nipFmt) ? nipFmt : '',
         isSectionMember,
         servesSmm: document.getElementById('adestPersonServesSmm').checked,
         sectionRole: isSectionMember ? (document.getElementById('adestPersonSecRole').value || '').trim() : '',
@@ -7285,18 +7297,33 @@
         updatedAt: new Date().toISOString()
       };
       const idx = (adestData.people || []).findIndex(x => x.id === id);
+      let savedObj = obj;
       if (idx >= 0) {
-        adestData.people.splice(idx, 1, { ...adestData.people[idx], ...obj });
+        savedObj = { ...adestData.people[idx], ...obj };
+        adestData.people.splice(idx, 1, savedObj);
       } else {
         const maxOrd = (adestData.people || []).reduce((m, x) => Math.max(m, Number.isFinite(x.sortOrder) ? x.sortOrder : 0), 0);
-        obj.sortOrder = maxOrd + 10;
-        adestData.people.push(obj);
+        savedObj.sortOrder = maxOrd + 10;
+        adestData.people.push(savedObj);
       }
 
       await salvarAdestNuvem();
       fecharModal('adestPersonBackdrop');
       renderizarPainelAdestramento();
+      if (typeof renderizarPainelSecaoCH122 === 'function') renderizarPainelSecaoCH122();
+      if (typeof renderizarPainelSitrepSecao === 'function') renderizarPainelSitrepSecao();
+      if (typeof renderizarBannerAprovacoesSupervisorV46 === 'function') renderizarBannerAprovacoesSupervisorV46();
       mostrarToast(`✅ Militar "${rank} ${nomeGuerra}" salvo!`);
+      return savedObj;
+    }
+
+    async function salvarPessoaAdestEGerarLinkV46() {
+      const p = await salvarPessoaAdest({ allowPendingNip: true });
+      if (!p) return null;
+      if (typeof gerarECopiarLinkFichaSecao === 'function') {
+        await gerarECopiarLinkFichaSecao(p.id);
+      }
+      return p;
     }
 
     function pesoHierarquiaPostoMB(rank, circle = '') {
@@ -7351,6 +7378,8 @@
       b.sortOrder = tmp;
       await salvarAdestNuvem();
       renderizarPainelAdestramento();
+      if (typeof renderizarPainelSecaoCH122 === 'function') renderizarPainelSecaoCH122();
+      if (typeof renderizarPainelSitrepSecao === 'function') renderizarPainelSitrepSecao();
     }
 
     async function ordenarEfetivoPorPostoGrad() {
@@ -7363,6 +7392,8 @@
       arr.forEach((p, idx) => { p.sortOrder = (idx + 1) * 10; });
       await salvarAdestNuvem();
       renderizarPainelAdestramento();
+      if (typeof renderizarPainelSecaoCH122 === 'function') renderizarPainelSecaoCH122();
+      if (typeof renderizarPainelSitrepSecao === 'function') renderizarPainelSitrepSecao();
       mostrarToast('⚖️ Efetivo ordenado por Posto/Graduação! Use ▲/▼ para ajustar antiguidade.');
     }
 
@@ -7691,7 +7722,7 @@
         </div>
         <div id="adestNewSheetQuickBox" style="display:${adestNewSheetMode === 'new' ? 'grid' : 'none'};grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:9px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.42);border-radius:8px;padding:10px 11px;">
           <div class="field"><label for="adestQuickCircle">Círculo *</label><select id="adestQuickCircle" onchange="ajustarModeloPapeletaPorCirculo(this.value)"><option value="Praça" selected>Praça (Supervisor / Auxiliar SMM)</option><option value="Oficial">Oficial (Previsor SMM)</option></select></div>
-          <div class="field"><label for="adestQuickRank">Posto / Graduação *</label><input id="adestQuickRank" list="adestQuickRanksList" type="text" placeholder="Ex.: 1ºSG-HN, 2ºSG-HN, CB, CT..." /><datalist id="adestQuickRanksList"><option value="SO-HN"></option><option value="1ºSG-HN"></option><option value="2ºSG-HN"></option><option value="3ºSG-HN"></option><option value="CB-HN"></option><option value="MN"></option><option value="CF"></option><option value="CC"></option><option value="CT"></option><option value="1ºTen"></option><option value="2ºTen"></option><option value="GM"></option></datalist></div>
+          <div class="field"><label for="adestQuickRank">Posto / Graduação * <small style="color:var(--text-muted);">(sigla + prof.)</small></label>${typeof montarSelectPostoGradHtmlV46 === 'function' ? montarSelectPostoGradHtmlV46('adestQuickPosto', 'adestQuickProf', '') : ''}<input id="adestQuickRank" list="adestQuickRanksList" type="text" placeholder="Ex.: 1ºSG-HN, 2ºSG-HN, CB, CT..." style="${typeof montarSelectPostoGradHtmlV46 === 'function' ? 'display:none;' : ''}" /><datalist id="adestQuickRanksList"><option value="SO-HN"></option><option value="1ºSG-HN"></option><option value="2ºSG-HN"></option><option value="3ºSG-HN"></option><option value="CB-HN"></option><option value="MN"></option><option value="CF"></option><option value="CC"></option><option value="CT"></option><option value="1ºTen"></option><option value="2ºTen"></option><option value="GM"></option></datalist></div>
           <div class="field"><label for="adestQuickNomeGuerra">Nome de Guerra *</label><input id="adestQuickNomeGuerra" data-uppercase="1" type="text" placeholder="EX.: SILVA, SANTOS..." style="text-transform:uppercase;" onkeydown="if(event.key==='Enter')criarPapeletaDoModal()" /></div>
           <div class="field"><label for="adestQuickPhone">WhatsApp / Celular (opcional)</label><input id="adestQuickPhone" data-mask="phone-br" type="tel" placeholder="(21)98711-5622" /></div>
           <div class="field"><label for="adestQuickOrigin">Seção / Divisão de Origem</label><select id="adestQuickOrigin">${(typeof montarOpcoesDivisaoSelectV45 === 'function' ? montarOpcoesDivisaoSelectV45('CH12.2') : '<option value="CH12.1">CH12.1</option><option value="CH12.2" selected>CH12.2</option><option value="CH12.3">CH12.3</option><option value="CH11">CH11</option><option value="SECRETARIA">SECRETARIA</option><option value="OUTROS">OUTROS</option>')}</select></div>
@@ -7725,7 +7756,10 @@
       let p = null;
       if (adestNewSheetMode === 'new') {
         const circle = document.getElementById('adestQuickCircle')?.value || 'Praça';
-        const rank = (document.getElementById('adestQuickRank')?.value || '').trim();
+        const rankComb = typeof lerPostoProfCombinadoV46 === 'function'
+          ? lerPostoProfCombinadoV46('adestQuickPosto', 'adestQuickProf', 'adestQuickRank')
+          : '';
+        const rank = (rankComb || document.getElementById('adestQuickRank')?.value || '').trim();
         const nomeGuerra = (document.getElementById('adestQuickNomeGuerra')?.value || '').trim().toUpperCase();
         const phone = (document.getElementById('adestQuickPhone')?.value || '').trim();
         const origin = (document.getElementById('adestQuickOrigin')?.value || '').trim();

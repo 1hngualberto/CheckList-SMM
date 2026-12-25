@@ -604,10 +604,12 @@ function montarDadosPlanilhaSubMouraAnoSMM(canal, ano = new Date().getFullYear()
   return sheets;
 }
 
-function gerarBlobOdsNativoSMM(sheets) {
+function gerarBlobOdsNativoSMM(sheets, opts = {}) {
   if (typeof gerarBlobZip !== 'function') throw new Error('gerarBlobZip indisponível');
   const enc = new TextEncoder();
   const now = new Date();
+  const canalLbl = opts.canal === 'IRIDIUM' ? 'SAFETYCAST / IRIDIUM' : 'SAFETYNET / INMARSAT';
+  const anoLbl = opts.ano || new Date().getFullYear();
   const safeSheets = (Array.isArray(sheets) && sheets.length ? sheets : []).map((sh, i) => ({
     name: String(sh.name || `Aba_${i + 1}`).slice(0, 31),
     rows: Array.isArray(sh.rows) ? sh.rows : []
@@ -627,43 +629,93 @@ function gerarBlobOdsNativoSMM(sheets) {
       '<table:table-column table:style-name="coTime"/>',
       '<table:table-column table:style-name="coRef"/>',
       '<table:table-column table:style-name="coWide"/>',
-      '<table:table-column table:style-name="coRef"/>'
+      '<table:table-column table:style-name="coRef"/>',
+      '<table:table-column table:style-name="coStat"/>'
     ].join('');
+    let zebraIdx = 0;
+    let cntN = 0, cntA = 0, cntX = 0;
+    const titleCells = [`MARINHA DO BRASIL — CHM / SEÇÃO CH-12.2 • ${canalLbl} (${sh.name} / ${anoLbl})`, '', '', '', '', '', ''];
+    const titleRowXml = `<table:table-row table:style-name="roTitle">${titleCells.map(v => v ? `<table:table-cell table:style-name="ceTitle" office:value-type="string"><text:p>${escapeXmlOdfSMM(v)}</text:p></table:table-cell>` : '<table:table-cell table:style-name="ceTitle"/>').join('')}</table:table-row>`;
+
     const rowsXml = sh.rows.map(rowObj => {
-      const cells = Array.isArray(rowObj) ? rowObj : (rowObj.cells || []);
+      const cells = Array.isArray(rowObj) ? rowObj.slice(0, 6) : (rowObj.cells ? rowObj.cells.slice(0, 6) : []);
+      while (cells.length < 6) cells.push('');
       const isHdr = Boolean(rowObj.isHeader);
       const isAv = Boolean(rowObj.isAvisoRow);
-      const st = isHdr ? 'ceHead' : (isAv ? 'ceAviso' : 'ceNorm');
-      const cellsXml = cells.map(val => {
+      const stCode = isHdr ? 'ITRMET' : (rowObj.status || '');
+      if (stCode === 'N') cntN++;
+      else if (stCode === 'A') cntA++;
+      else if (stCode === 'X') cntX++;
+      cells.push(stCode);
+
+      let rowStyle = isHdr ? 'ceHead' : (isAv ? 'ceAviso' : (zebraIdx++ % 2 === 1 ? 'ceZebra' : 'ceNorm'));
+      const cellsXml = cells.map((val, cIdx) => {
         const vStr = String(val ?? '');
-        if (!vStr) return `<table:table-cell table:style-name="${st}"/>`;
-        return `<table:table-cell table:style-name="${st}" office:value-type="string"><text:p>${escapeXmlOdfSMM(vStr)}</text:p></table:table-cell>`;
+        let stName = rowStyle;
+        if (cIdx === 6 && !isHdr) {
+          if (vStr === 'N') stName = 'ceStatOk';
+          else if (vStr === 'A') stName = 'ceStatWarn';
+          else if (vStr === 'X') stName = 'ceStatErr';
+        }
+        if (!vStr) return `<table:table-cell table:style-name="${stName}"/>`;
+        return `<table:table-cell table:style-name="${stName}" office:value-type="string"><text:p>${escapeXmlOdfSMM(vStr)}</text:p></table:table-cell>`;
       }).join('');
-      return `<table:table-row table:style-name="roNorm">${cellsXml}</table:table-row>`;
+      return `<table:table-row table:style-name="${isHdr ? 'roHead' : 'roNorm'}">${cellsXml}</table:table-row>`;
     }).join('');
-    return `<table:table table:name="${escapeXmlOdfSMM(sh.name)}" table:style-name="ta1">${colXml}${rowsXml}</table:table>`;
+
+    const sumCells = [`RESUMO ${sh.name}`, `Normal (N): ${cntN}`, `Atrasado (A): ${cntA}`, `Não Transmitido (X): ${cntX}`, '', '', `Total: ${cntN + cntA + cntX}`];
+    const sumRowXml = `<table:table-row table:style-name="roNorm">${sumCells.map(v => v ? `<table:table-cell table:style-name="ceFoot" office:value-type="string"><text:p>${escapeXmlOdfSMM(v)}</text:p></table:table-cell>` : '<table:table-cell table:style-name="ceFoot"/>').join('')}</table:table-row>`;
+
+    return `<table:table table:name="${escapeXmlOdfSMM(sh.name)}" table:style-name="ta1">${colXml}${titleRowXml}${rowsXml}${sumRowXml}</table:table>`;
   }).join('');
 
   const contentXml = `<?xml version="1.0" encoding="UTF-8"?>
 <office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.2">
   <office:automatic-styles>
-    <style:style style:name="coDate" style:family="table-column"><style:table-column-properties style:column-width="4.2cm"/></style:style>
-    <style:style style:name="coTime" style:family="table-column"><style:table-column-properties style:column-width="3.6cm"/></style:style>
+    <style:style style:name="coDate" style:family="table-column"><style:table-column-properties style:column-width="4.4cm"/></style:style>
+    <style:style style:name="coTime" style:family="table-column"><style:table-column-properties style:column-width="3.5cm"/></style:style>
     <style:style style:name="coRef" style:family="table-column"><style:table-column-properties style:column-width="3.4cm"/></style:style>
-    <style:style style:name="coWide" style:family="table-column"><style:table-column-properties style:column-width="5.4cm"/></style:style>
-    <style:style style:name="roNorm" style:family="table-row"><style:table-row-properties style:row-height="0.52cm"/></style:style>
+    <style:style style:name="coWide" style:family="table-column"><style:table-column-properties style:column-width="5.2cm"/></style:style>
+    <style:style style:name="coStat" style:family="table-column"><style:table-column-properties style:column-width="2.4cm"/></style:style>
+    <style:style style:name="roTitle" style:family="table-row"><style:table-row-properties style:row-height="0.72cm"/></style:style>
+    <style:style style:name="roHead" style:family="table-row"><style:table-row-properties style:row-height="0.62cm"/></style:style>
+    <style:style style:name="roNorm" style:family="table-row"><style:table-row-properties style:row-height="0.54cm"/></style:style>
     <style:style style:name="ta1" style:family="table"><style:table-properties table:display="true"/></style:style>
+    <style:style style:name="ceTitle" style:family="table-cell">
+      <style:table-cell-properties fo:background-color="#0F294A" fo:border="0.06pt solid #0F294A" style:vertical-align="middle"/>
+      <style:text-properties fo:color="#FFFFFF" fo:font-weight="bold" fo:font-size="10.5pt"/>
+    </style:style>
     <style:style style:name="ceHead" style:family="table-cell">
-      <style:table-cell-properties fo:background-color="#1E3A5F" fo:border="0.06pt solid #000000" style:vertical-align="middle"/>
+      <style:table-cell-properties fo:background-color="#1B365D" fo:border="0.06pt solid #0F294A" style:vertical-align="middle"/>
       <style:text-properties fo:color="#FFFFFF" fo:font-weight="bold" fo:font-size="9pt"/>
     </style:style>
     <style:style style:name="ceNorm" style:family="table-cell">
-      <style:table-cell-properties fo:border="0.06pt solid #CBD5E1" style:vertical-align="middle"/>
-      <style:text-properties fo:color="#000000" fo:font-size="9.5pt"/>
+      <style:table-cell-properties fo:background-color="#FFFFFF" fo:border="0.06pt solid #CBD5E1" style:vertical-align="middle"/>
+      <style:text-properties fo:color="#0F172A" fo:font-size="9pt"/>
+    </style:style>
+    <style:style style:name="ceZebra" style:family="table-cell">
+      <style:table-cell-properties fo:background-color="#F8FAFC" fo:border="0.06pt solid #CBD5E1" style:vertical-align="middle"/>
+      <style:text-properties fo:color="#0F172A" fo:font-size="9pt"/>
     </style:style>
     <style:style style:name="ceAviso" style:family="table-cell">
-      <style:table-cell-properties fo:background-color="#9ACD32" fo:border="0.06pt solid #000000" style:vertical-align="middle"/>
-      <style:text-properties fo:color="#000000" fo:font-weight="bold" fo:font-size="9.5pt"/>
+      <style:table-cell-properties fo:background-color="#D9F99D" fo:border="0.06pt solid #65A30D" style:vertical-align="middle"/>
+      <style:text-properties fo:color="#1A2E05" fo:font-weight="bold" fo:font-size="9pt"/>
+    </style:style>
+    <style:style style:name="ceStatOk" style:family="table-cell">
+      <style:table-cell-properties fo:background-color="#DCFCE7" fo:border="0.06pt solid #CBD5E1" style:vertical-align="middle"/>
+      <style:text-properties fo:color="#166534" fo:font-weight="bold" fo:font-size="9pt"/>
+    </style:style>
+    <style:style style:name="ceStatWarn" style:family="table-cell">
+      <style:table-cell-properties fo:background-color="#FEF3C7" fo:border="0.06pt solid #CBD5E1" style:vertical-align="middle"/>
+      <style:text-properties fo:color="#92400E" fo:font-weight="bold" fo:font-size="9pt"/>
+    </style:style>
+    <style:style style:name="ceStatErr" style:family="table-cell">
+      <style:table-cell-properties fo:background-color="#FEE2E2" fo:border="0.06pt solid #CBD5E1" style:vertical-align="middle"/>
+      <style:text-properties fo:color="#991B1B" fo:font-weight="bold" fo:font-size="9pt"/>
+    </style:style>
+    <style:style style:name="ceFoot" style:family="table-cell">
+      <style:table-cell-properties fo:background-color="#E2E8F0" fo:border="0.06pt solid #94A3B8" style:vertical-align="middle"/>
+      <style:text-properties fo:color="#0F172A" fo:font-weight="bold" fo:font-size="9pt"/>
     </style:style>
   </office:automatic-styles>
   <office:body><office:spreadsheet>${tablesXml}</office:spreadsheet></office:body>
@@ -697,7 +749,7 @@ async function baixarPlanilhaSubMouraOds(canal, ano = new Date().getFullYear()) 
     }
     const y = Number(ano) || new Date().getFullYear();
     const sheets = montarDadosPlanilhaSubMouraAnoSMM(canal, y, { include2025Tail: canal === 'IRIDIUM' && y === 2026 });
-    const blob = gerarBlobOdsNativoSMM(sheets);
+    const blob = gerarBlobOdsNativoSMM(sheets, { canal, ano: y });
     const nome = canal === 'IRIDIUM'
       ? `CONTROLE DE TRANSMISSAO SAFETYCAST-IRIDIUM_${y}.ods`
       : `CONTROLE DE TRANSMISSAO SAFETYNET ${y}.ods`;
@@ -715,6 +767,161 @@ async function baixarPlanilhaSubMouraOds(canal, ano = new Date().getFullYear()) 
   }
 }
 
+function colIndexToLetterV46(idx) {
+  let n = idx + 1, s = '';
+  while (n > 0) {
+    const r = (n - 1) % 26;
+    s = String.fromCharCode(65 + r) + s;
+    n = Math.floor((n - 1) / 26);
+  }
+  return s;
+}
+
+function gerarBlobXlsxSubMouraEstilizadoV46(canal, ano, rawSheets) {
+  if (typeof gerarBlobZip !== 'function') throw new Error('gerarBlobZip indisponível');
+  const enc = new TextEncoder();
+  const now = new Date();
+  const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const canalLbl = canal === 'IRIDIUM' ? 'SAFETYCAST / IRIDIUM' : 'SAFETYNET / INMARSAT';
+  const sheets = (Array.isArray(rawSheets) ? rawSheets : []).map((sh, i) => ({
+    name: String(sh.name || `Aba_${i + 1}`).replace(/[\[\]\*\?\/\\:]/g, '_').slice(0, 31),
+    rows: Array.isArray(sh.rows) ? sh.rows : []
+  }));
+
+  const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <fonts count="7">
+    <font><sz val="10"/><color rgb="FF0F172A"/><name val="Calibri"/></font>
+    <font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>
+    <font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>
+    <font><b/><sz val="10"/><color rgb="FF1A2E05"/><name val="Calibri"/></font>
+    <font><b/><sz val="10"/><color rgb="FF166534"/><name val="Calibri"/></font>
+    <font><b/><sz val="10"/><color rgb="FF92400E"/><name val="Calibri"/></font>
+    <font><b/><sz val="10"/><color rgb="FF991B1B"/><name val="Calibri"/></font>
+  </fonts>
+  <fills count="10">
+    <fill><patternFill patternType="none"/></fill>
+    <fill><patternFill patternType="gray125"/></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF0F294A"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF1B365D"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFF8FAFC"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFD9F99D"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFDCFCE7"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFFEF3C7"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFFEE2E2"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFE2E8F0"/></patternFill></fill>
+  </fills>
+  <borders count="2">
+    <border><left/><right/><top/><bottom/><diagonal/></border>
+    <border>
+      <left style="thin"><color rgb="FFCBD5E1"/></left>
+      <right style="thin"><color rgb="FFCBD5E1"/></right>
+      <top style="thin"><color rgb="FFCBD5E1"/></top>
+      <bottom style="thin"><color rgb="FFCBD5E1"/></bottom>
+    </border>
+  </borders>
+  <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+  <cellXfs count="9">
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>
+    <xf numFmtId="0" fontId="1" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="2" fillId="3" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="4" borderId="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>
+    <xf numFmtId="0" fontId="3" fillId="5" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>
+    <xf numFmtId="0" fontId="4" fillId="6" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="5" fillId="7" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="6" fillId="8" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="3" fillId="9" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>
+  </cellXfs>
+</styleSheet>`;
+
+  const sheetXmls = sheets.map(sh => {
+    let xmlRows = '';
+    const allMatrix = [];
+    allMatrix.push({ style: 1, cells: [`MARINHA DO BRASIL — CHM / SEÇÃO CH-12.2 • ${canalLbl} (${sh.name} / ${ano})`, '', '', '', '', '', ''] });
+    let z = 0, cntN = 0, cntA = 0, cntX = 0;
+    sh.rows.forEach(r => {
+      const cells = Array.isArray(r) ? r.slice(0, 6) : (r.cells ? r.cells.slice(0, 6) : []);
+      while (cells.length < 6) cells.push('');
+      const stCode = r.isHeader ? 'ITRMET' : (r.status || '');
+      if (stCode === 'N') cntN++;
+      else if (stCode === 'A') cntA++;
+      else if (stCode === 'X') cntX++;
+      cells.push(stCode);
+      const stId = r.isHeader ? 2 : (r.isAvisoRow ? 4 : (z++ % 2 === 1 ? 3 : 0));
+      allMatrix.push({ style: stId, isHeader: Boolean(r.isHeader), cells });
+    });
+    allMatrix.push({ style: 8, cells: [`RESUMO ${sh.name}`, `Normal (N): ${cntN}`, `Atrasado (A): ${cntA}`, `Não Transmitido (X): ${cntX}`, '', '', `Total: ${cntN + cntA + cntX}`] });
+
+    allMatrix.forEach((rowObj, rIdx) => {
+      const rNum = rIdx + 1;
+      const ht = rIdx === 0 ? 24 : (rowObj.isHeader ? 21 : 17);
+      let cXml = '';
+      rowObj.cells.forEach((val, cIdx) => {
+        const ref = `${colIndexToLetterV46(cIdx)}${rNum}`;
+        const vStr = String(val ?? '');
+        let sId = rowObj.style;
+        if (cIdx === 6 && rIdx > 0 && !rowObj.isHeader && rIdx < allMatrix.length - 1) {
+          if (vStr === 'N') sId = 5;
+          else if (vStr === 'A') sId = 6;
+          else if (vStr === 'X') sId = 7;
+        }
+        cXml += `<c r="${ref}" s="${sId}" t="inlineStr"><is><t>${esc(vStr)}</t></is></c>`;
+      });
+      xmlRows += `<row r="${rNum}" ht="${ht}" customHeight="1">${cXml}</row>`;
+    });
+
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <sheetViews><sheetView workbookViewId="0"><pane ySplit="2" topLeftCell="A3" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
+  <cols>
+    <col min="1" max="1" width="24" customWidth="1"/>
+    <col min="2" max="3" width="18" customWidth="1"/>
+    <col min="4" max="4" width="17" customWidth="1"/>
+    <col min="5" max="5" width="28" customWidth="1"/>
+    <col min="6" max="6" width="17" customWidth="1"/>
+    <col min="7" max="7" width="13" customWidth="1"/>
+  </cols>
+  <sheetData>${xmlRows}</sheetData>
+</worksheet>`;
+  });
+
+  const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+  <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+  ${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}
+</Types>`;
+
+  const rootRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+</Relationships>`;
+
+  const wbRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  ${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}
+  <Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+</Relationships>`;
+
+  const workbookXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <sheets>${sheets.map((s, i) => `<sheet name="${esc(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets>
+</workbook>`;
+
+  const entries = [
+    { path: '[Content_Types].xml', bytes: enc.encode(contentTypes), date: now },
+    { path: '_rels/.rels', bytes: enc.encode(rootRels), date: now },
+    { path: 'xl/workbook.xml', bytes: enc.encode(workbookXml), date: now },
+    { path: 'xl/_rels/workbook.xml.rels', bytes: enc.encode(wbRels), date: now },
+    { path: 'xl/styles.xml', bytes: enc.encode(stylesXml), date: now },
+    ...sheetXmls.map((xml, i) => ({ path: `xl/worksheets/sheet${i + 1}.xml`, bytes: enc.encode(xml), date: now }))
+  ];
+  const zipBlob = gerarBlobZip(entries);
+  return new Blob([zipBlob], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+
 async function baixarPlanilhaSubMouraXlsx(canal, ano = new Date().getFullYear()) {
   try {
     if (typeof SMM_SUBMOURA_TX_SEED === 'undefined' && typeof garantirSubMouraSeedCarregadoSMM === 'function') {
@@ -722,15 +929,17 @@ async function baixarPlanilhaSubMouraXlsx(canal, ano = new Date().getFullYear())
     }
     const y = Number(ano) || new Date().getFullYear();
     const rawSheets = montarDadosPlanilhaSubMouraAnoSMM(canal, y, { include2025Tail: canal === 'IRIDIUM' && y === 2026 });
-    const plainSheets = rawSheets.map(sh => ({
-      name: sh.name,
-      rows: sh.rows.map(r => (Array.isArray(r) ? r : (r.cells || [])))
-    }));
     const nome = canal === 'IRIDIUM'
       ? `CONTROLE DE TRANSMISSAO SAFETYCAST-IRIDIUM_${y}.xlsx`
       : `CONTROLE DE TRANSMISSAO SAFETYNET ${y}.xlsx`;
-    if (typeof baixarPlanilhaXlsxNativo === 'function') baixarPlanilhaXlsxNativo(nome, plainSheets);
-    if (typeof mostrarToast === 'function') mostrarToast(`📊 Planilha ${nome} exportada em .XLSX!`);
+    const blob = gerarBlobXlsxSubMouraEstilizadoV46(canal, y, rawSheets);
+    if (typeof baixarBlobGenerico === 'function') baixarBlobGenerico(nome, blob);
+    else {
+      const u = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = u; a.download = nome; document.body.appendChild(a); a.click();
+      setTimeout(() => { try { a.remove(); } catch (e) {} try { URL.revokeObjectURL(u); } catch (e) {} }, 4000);
+    }
+    if (typeof mostrarToast === 'function') mostrarToast(`📊 Planilha ${nome} exportada em .XLSX com formatação profissional!`);
   } catch (err) {
     if (typeof mostrarToast === 'function') mostrarToast('❌ Erro ao gerar .XLSX: ' + (err?.message || err));
   }

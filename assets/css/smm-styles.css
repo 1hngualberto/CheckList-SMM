@@ -6498,3 +6498,139 @@ tr.is-row-done {
   border-color: #38bdf8;
   background: rgba(14, 165, 233, 0.18);
 }
+
+/* =========================================================================
+   ESTILOS v46.0 — CONTRASTE, BOTÕES TÁTEIS, AGENDA, SUPERVISOR & CHECKLIST
+   ========================================================================= */
+.notes-area {
+  background: #0b192c !important;
+  color: #f8fafc !important;
+  border: 1.5px solid #334155 !important;
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.smm-alert-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  margin-bottom: 6px;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  background: rgba(14, 165, 233, 0.12);
+  color: #e0f2fe;
+}
+.smm-alert-strip.is-warn {
+  border-color: rgba(245, 158, 11, 0.5);
+  background: rgba(245, 158, 11, 0.15);
+  color: #fef3c7;
+}
+.smm-alert-strip.is-emerald {
+  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.13);
+  color: #d1fae5;
+}
+
+.smm-toggle-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(148, 163, 184, 0.35);
+  background: rgba(15, 23, 42, 0.6);
+  color: #cbd5e1;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.smm-toggle-pill-btn:hover {
+  border-color: #38bdf8;
+  color: #fff;
+}
+.smm-toggle-pill-btn.is-active {
+  background: rgba(14, 165, 233, 0.25);
+  border-color: #38bdf8;
+  color: #e0f2fe;
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35);
+}
+
+.smm-fs-tx-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 7px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+}
+.smm-fs-tx-box {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.smm-fs-tx-box label {
+  font-size: 0.64rem;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: #94a3b8;
+}
+.smm-fs-tx-box input {
+  background: #07111f;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  color: #f8fafc;
+  padding: 4px 6px;
+  font-size: 0.74rem;
+}
+.smm-fs-tx-note {
+  grid-column: 1 / -1;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #fbbf24;
+  padding-top: 2px;
+}
+.smm-fs-bpme-item {
+  border: 1px solid rgba(248, 113, 113, 0.35);
+  background: rgba(127, 29, 29, 0.14);
+  border-radius: 8px;
+  padding: 7px 8px;
+  margin-bottom: 6px;
+}
+.smm-fs-post-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.smm-fs-post-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1 1 180px;
+}
+.smm-fs-post-item input {
+  flex: 1;
+  min-width: 90px;
+  background: #07111f;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  color: #f8fafc;
+  padding: 4px 7px;
+  font-size: 0.72rem;
+}
+.smm-rank-sel {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  color: var(--text);
+  padding: 6px 8px;
+  font-size: 0.80rem;
+  font-weight: 700;
+}

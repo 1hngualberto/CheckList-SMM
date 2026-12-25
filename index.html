@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://unpkg.com https://esm.sh; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; img-src 'self' data: blob: https://a.espncdn.com https://api.qrserver.com https://*.nesdis.noaa.gov https://satelite.cptec.inpe.br https://*.supabase.co; font-src 'self' data:; media-src 'self' data: blob:; worker-src 'self' blob: https://cdn.jsdelivr.net; frame-src 'self' blob: data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://generativelanguage.googleapis.com https://api.open-meteo.com https://archive-api.open-meteo.com https://historical-forecast-api.open-meteo.com https://marine-api.open-meteo.com https://mesonet.agron.iastate.edu https://viacep.com.br https://aviationweather.gov https://www.redemet.decea.mil.br https://metar.vatsim.net https://simcosta.furg.br https://alertas2.inmet.gov.br https://apiprevmet3.inmet.gov.br https://cdn.jsdelivr.net https://unpkg.com https://esm.sh https://a.espncdn.com; object-src 'none'; base-uri 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://unpkg.com https://esm.sh https://accounts.google.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; img-src 'self' data: blob: https://a.espncdn.com https://api.qrserver.com https://*.nesdis.noaa.gov https://satelite.cptec.inpe.br https://*.supabase.co; font-src 'self' data:; media-src 'self' data: blob:; worker-src 'self' blob: https://cdn.jsdelivr.net; frame-src 'self' blob: data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://generativelanguage.googleapis.com https://api.open-meteo.com https://archive-api.open-meteo.com https://historical-forecast-api.open-meteo.com https://marine-api.open-meteo.com https://mesonet.agron.iastate.edu https://viacep.com.br https://aviationweather.gov https://www.redemet.decea.mil.br https://metar.vatsim.net https://simcosta.furg.br https://alertas2.inmet.gov.br https://apiprevmet3.inmet.gov.br https://cdn.jsdelivr.net https://unpkg.com https://esm.sh https://a.espncdn.com https://accounts.google.com https://www.googleapis.com; object-src 'none'; base-uri 'self';" />
   <title>Sistema de Gestão Operacional — SMM (CHM)</title>
   <meta name="theme-color" content="#071923" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="assets/css/smm-styles.css?v=45.0" />
+  <link rel="stylesheet" href="assets/css/smm-styles.css?v=46.0" />
 </head>
 <body>
 
@@ -123,6 +123,8 @@
       <button id="btnQuickSearchTop" type="button" class="btn btn-sm btn-ghost smm-top-search-btn" onclick="abrirBuscaRapidaSMM()" title="Busca Rápida Universal: localizar telas, funções, ramais, BPMEs, avisos, arquivos e militares (Ctrl+K)">🔍 <span class="smm-btn-lbl">Buscar</span> <kbd class="smm-kbd-hint">Ctrl+K</kbd></button>
       <button id="btnPinnedShortcutsTop" type="button" class="btn btn-sm btn-ghost" style="display:none;padding:3px 8px;font-size:0.73rem;font-weight:800;border-color:rgba(250,204,21,0.5);color:#fde047;" aria-haspopup="true" aria-expanded="false" aria-controls="smmPinnedShortcutsDropdown" aria-label="Meus atalhos fixados" onclick="alternarDropdownAtalhosFixadosSMM(this, event)">⭐ <span id="pinnedShortcutsCountBadge">0</span></button>
       <button id="btnAiHelpTop" type="button" class="btn btn-sm btn-info smm-ai-help-trigger" onclick="abrirAssistenteAjudaIASMM()" title="Assistente de Ajuda com IA: tire dúvidas sobre como o sistema funciona e receba atalhos diretos">🤖 <span class="smm-btn-lbl">Ajuda</span></button>
+      <button id="btnTopAgendaV46" type="button" class="btn btn-sm btn-ghost smm-desktop-tool" onclick="abrirModalAgendaV46()" title="Agenda de Compromissos &amp; Alertas (sincronizável com Google Agenda / .ICS)"><span class="smm-btn-lbl">Agenda</span></button>
+      <button id="btnSupPendingApprovals" type="button" class="btn btn-sm btn-warn" style="display:none;font-weight:800;" onclick="abrirModalAprovacoesSupervisorV46()" title="Aprovações RH &amp; Cadastros pendentes do Supervisor">🔔 Aprovações (0)</button>
       <button id="smmOnlinePresencePill" type="button" class="btn btn-sm btn-ghost smm-presence-pill" style="display:none;padding:3px 9px;font-size:0.72rem;font-weight:700;border-color:rgba(16,185,129,0.45);color:#34d399;gap:5px;align-items:center;" aria-haspopup="true" aria-expanded="false" aria-controls="smmPresenceDropdown" aria-label="Ver usuários online agora" onclick="alternarDropdownPresencaOnline(this, event)">🟢 Online ▾</button>
       <button id="btnPwaInstall" type="button" class="btn btn-success btn-sm smm-desktop-tool" style="display:none;padding:4px 8px;font-size:0.73rem;font-weight:800;" onclick="acionarInstalacaoPwaSMM()" title="Instalar o Sistema SMM como aplicativo no celular ou computador">📲 Instalar App</button>
       <button id="btnAudioToggle" class="btn btn-warn btn-sm smm-desktop-tool" style="padding:4px 8px;font-size:0.74rem;display:inline-flex;align-items:center;gap:4px;" onclick="ativarOuAlternarAudio()" title="Ativar ou silenciar alertas sonoros"></button>
@@ -143,6 +145,9 @@
        HOST 100vh — ZERO ROLAGEM DA PÁGINA INTEIRA
        ========================================================================= -->
   <div class="views-host">
+    <div id="smmAgendaAlertBanner" class="smm-alert-strip is-info" style="display:none;"></div>
+    <div id="smmSupApprovalsBanner" class="smm-alert-strip is-warn" style="display:none;"></div>
+    <div id="smmMilitaryPersonalAlertsBar" class="smm-alert-strip is-emerald" style="display:none;"></div>
 
     <!-- =======================================================================
          ABA 1: CHECKLIST DIÁRIO (2 COLUNAS AMPLAS, COMPACTAS E LIMPAS)
@@ -2234,6 +2239,7 @@
             </div>
           </div>
           <div id="secAvisosMonthPills" class="smm-month-pills"></div>
+          <div style="font-size:0.72rem;color:#7dd3fc;background:rgba(14,165,233,0.08);border:1px solid rgba(56,189,248,0.28);border-radius:6px;padding:4px 9px;">📅 As comparações são executadas mês a mês e consolidadas automaticamente nos gráficos trimestrais do SGQ (1º ao 4º Trimestre).</div>
           <div id="secAvisosPreflight" class="smm-preflight-wrap"></div>
           <div id="secAvisosLegacyBanner" class="smm-legacy-banner" style="display:none;"></div>
           <div id="secAvisosAutoStatus" style="background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:6px 10px;"></div>
@@ -2289,6 +2295,7 @@
             </div>
           </div>
           <div id="secMeteoroMonthPills" class="smm-month-pills"></div>
+          <div style="font-size:0.72rem;color:#7dd3fc;background:rgba(14,165,233,0.08);border:1px solid rgba(56,189,248,0.28);border-radius:6px;padding:4px 9px;">📅 As comparações são executadas mês a mês e consolidadas automaticamente nos gráficos trimestrais do SGQ (1º ao 4º Trimestre).</div>
           <div id="secMeteoroPreflight" class="smm-preflight-wrap"></div>
           <div id="secMeteoroLegacyBanner" class="smm-legacy-banner" style="display:none;"></div>
           <div id="secMeteoroAutoStatus" style="background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:6px 10px;"></div>
@@ -2558,13 +2565,21 @@
               </div>
             </div>
 
-            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-              <label style="font-size:0.75rem;display:inline-flex;align-items:center;gap:4px;cursor:pointer;font-weight:700;"><input id="secCliChkAvisos" type="checkbox" checked onchange="buscarArquivosAtendimentoCliente()" /> ⚠️ Avisos</label>
-              <label style="font-size:0.75rem;display:inline-flex;align-items:center;gap:4px;cursor:pointer;font-weight:700;"><input id="secCliChkMeteoro" type="checkbox" checked onchange="buscarArquivosAtendimentoCliente()" /> 🌊 Meteoromarinha</label>
-              <label style="font-size:0.75rem;display:inline-flex;align-items:center;gap:4px;cursor:pointer;font-weight:700;"><input id="secCliChkShip" type="checkbox" checked onchange="buscarArquivosAtendimentoCliente()" /> 🚢 Navios / SHIP</label>
-              <label style="font-size:0.75rem;display:inline-flex;align-items:center;gap:4px;cursor:pointer;font-weight:700;"><input id="secCliChkDetalhe" type="checkbox" checked onchange="buscarArquivosAtendimentoCliente()" /> 📋 Detalhes</label>
-              <label style="font-size:0.75rem;display:inline-flex;align-items:center;gap:4px;cursor:pointer;font-weight:700;"><input id="secCliChkCartas" type="checkbox" checked onchange="buscarArquivosAtendimentoCliente()" /> 🗺️ Cartas Sinóticas</label>
-              <label style="font-size:0.75rem;display:inline-flex;align-items:center;gap:4px;cursor:pointer;font-weight:700;"><input id="secCliChkCnpa" type="checkbox" checked onchange="buscarArquivosAtendimentoCliente()" /> 🚨 Alertas CNPA</label>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <input id="secCliChkAvisos" type="checkbox" checked style="display:none;" onchange="buscarArquivosAtendimentoCliente()" />
+              <input id="secCliChkMeteoro" type="checkbox" checked style="display:none;" onchange="buscarArquivosAtendimentoCliente()" />
+              <input id="secCliChkShip" type="checkbox" checked style="display:none;" onchange="buscarArquivosAtendimentoCliente()" />
+              <input id="secCliChkDetalhe" type="checkbox" checked style="display:none;" onchange="buscarArquivosAtendimentoCliente()" />
+              <input id="secCliChkCartas" type="checkbox" checked style="display:none;" onchange="buscarArquivosAtendimentoCliente()" />
+              <input id="secCliChkCnpa" type="checkbox" checked style="display:none;" onchange="buscarArquivosAtendimentoCliente()" />
+              <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+                <button type="button" class="smm-toggle-pill-btn is-active" onclick="alternarFiltroAtendimentoBtnV46('secCliChkAvisos', this)">⚠️ Avisos</button>
+                <button type="button" class="smm-toggle-pill-btn is-active" onclick="alternarFiltroAtendimentoBtnV46('secCliChkMeteoro', this)">🌊 Meteoromarinha</button>
+                <button type="button" class="smm-toggle-pill-btn is-active" onclick="alternarFiltroAtendimentoBtnV46('secCliChkShip', this)">🚢 Navios / SHIP</button>
+                <button type="button" class="smm-toggle-pill-btn is-active" onclick="alternarFiltroAtendimentoBtnV46('secCliChkDetalhe', this)">📋 Detalhes</button>
+                <button type="button" class="smm-toggle-pill-btn is-active" onclick="alternarFiltroAtendimentoBtnV46('secCliChkCartas', this)">🗺️ Cartas Sinóticas</button>
+                <button type="button" class="smm-toggle-pill-btn is-active" onclick="alternarFiltroAtendimentoBtnV46('secCliChkCnpa', this)">🚨 Alertas CNPA</button>
+              </div>
               <select id="secCliArea" class="inline-input" style="width:140px;" onchange="buscarArquivosAtendimentoCliente()">
                 <option value="ALL">Todas áreas</option>
                 <option value="ALFA">ALFA</option><option value="BRAVO">BRAVO</option><option value="CHARLIE">CHARLIE</option>
@@ -2572,8 +2587,12 @@
                 <option value="GOLF">GOLF</option><option value="HOTEL">HOTEL</option>
                 <option value="SUL OCEÂNICA">SUL OCEÂNICA</option><option value="NORTE OCEÂNICA">NORTE OCEÂNICA</option>
               </select>
-              <input id="secCliSearch" class="inline-input" style="width:195px;" type="text" placeholder="🔍 Nº aviso, área, hora 00Z..." oninput="buscarArquivosAtendimentoCliente()" />
-              <input id="secCliRequester" class="inline-input" style="width:170px;" type="text" placeholder="Solicitante / Protocolo (opc.)" />
+              <input id="secCliSearch" class="inline-input" style="width:180px;" type="text" placeholder="🔍 Nº aviso, área, hora 00Z..." oninput="buscarArquivosAtendimentoCliente()" />
+              <input id="secCliRequester" class="inline-input" style="width:160px;" type="text" placeholder="Solicitante / Protocolo" />
+              <select id="secCliPrazoStatus" class="inline-input" style="width:105px;" title="Prazo de resposta ao cliente"><option value="NO_PRAZO" selected>✅ No Prazo</option><option value="ATRASADO">⏳ Atrasado</option></select>
+              <input id="secCliTempoHoras" class="inline-input mono" style="width:68px;" type="number" min="0" step="0.5" placeholder="Horas" title="Tempo de resposta (h)" />
+              <select id="secCliAvaliacao" class="inline-input" style="width:88px;" title="Avaliação do cliente (1 a 5 estrelas)"><option value="">⭐ Nota</option><option value="5">5 ★</option><option value="4">4 ★</option><option value="3">3 ★</option><option value="2">2 ★</option><option value="1">1 ★</option></select>
+              <input id="secCliAvaliacaoObs" class="inline-input" style="width:150px;" type="text" placeholder="Feedback cliente (opc.)" />
               <button type="button" class="btn btn-xs btn-primary" onclick="buscarArquivosAtendimentoCliente()">🔎 Buscar</button>
             </div>
           </div>
@@ -2765,6 +2784,8 @@
               <button id="btnSec122DataKeyPill" type="button" class="btn btn-xs btn-info" onclick="abrirModalChaveDadosSecao()" title="Chave de Proteção dos Dados (criptografia ponta a ponta)">🔐 Chave Dados</button>
               <button id="btnSec122OfficerPill" type="button" class="btn btn-xs btn-warn" onclick="clicarBotaoSenhaOficiais()" title="Senha extra e criptografia exclusiva das fichas dos Oficiais">🎖️ Oficiais: 🔒</button>
               <button type="button" class="btn btn-xs btn-primary" style="font-weight:800;" onclick="abrirModalPessoaAdest(null, true)">➕ Novo Militar CH-12.2</button>
+              <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="abrirModalDelegacaoSupervisorV46()" title="Definir Supervisor Substituto ou Olho Atento">🛡️ Delegação / Olho Atento</button>
+              <button type="button" class="btn btn-xs btn-info" style="font-weight:800;" onclick="abrirModalAprovacoesSupervisorV46()" title="Revisar solicitações RH e cadastros enviados pelo celular">🔔 Aprovações RH</button>
               <button type="button" class="btn btn-xs btn-info" style="font-weight:800;" onclick="abrirModalMatrizCursosSecao()">🎓 Cursos da Seção</button>
               <button type="button" class="btn btn-xs btn-success" style="font-weight:800;" onclick="trocarSubPainelSecao122('config')">🔗 Link Geral &amp; QR</button>
               <button type="button" class="btn btn-xs" onclick="abrirModalCamposPersonalizadosFicha()">🧩 Personalizar Ficha</button>
@@ -2880,8 +2901,14 @@
             </select>
           </div>
           <div class="field">
-            <label for="adestPersonRank">Posto / Graduação *</label>
-            <input id="adestPersonRank" type="text" placeholder="Ex.: 1ºSG-HN, CT, 2ºTen..." />
+            <label for="adestPersonPosto">Posto / Graduação * <small style="color:var(--text-muted);">(sigla + profissão editáveis)</small></label>
+            <input id="adestPersonRank" type="hidden" />
+            <div style="display:flex;gap:4px;align-items:center;">
+              <select id="adestPersonPosto" class="smm-rank-sel" style="flex:1;" onchange="document.getElementById('adestPersonRank').value=lerPostoProfCombinadoV46('adestPersonPosto','adestPersonProf')"></select>
+              <button type="button" class="btn btn-xs" title="Adicionar Posto/Grad à lista" onclick="adicionarPostoOuProfPersonalizadoV46('adestPersonPosto','Posto/Grad')">+</button>
+              <select id="adestPersonProf" class="smm-rank-sel" style="width:76px;" onchange="document.getElementById('adestPersonRank').value=lerPostoProfCombinadoV46('adestPersonPosto','adestPersonProf')"></select>
+              <button type="button" class="btn btn-xs" title="Adicionar Profissão (HN, ME, FR...) à lista" onclick="adicionarPostoOuProfPersonalizadoV46('adestPersonProf','Profissão')">+</button>
+            </div>
           </div>
           <div class="field">
             <label for="adestPersonNomeGuerra">Nome de Guerra *</label>
@@ -2949,6 +2976,7 @@
       </div>
       <div class="std-modal-foot">
         <button class="btn" onclick="fecharModal('adestPersonBackdrop')">Cancelar</button>
+        <button class="btn btn-info" style="font-weight:800;" onclick="salvarPessoaAdestEGerarLinkV46()" title="Salva nome/posto inicial e gera o link exclusivo para o militar completar os dados pelo celular">🔗 Salvar &amp; Gerar Link</button>
         <button class="btn btn-primary" style="font-weight:800;" onclick="salvarPessoaAdest()">💾 Salvar Militar</button>
       </div>
     </div>
@@ -3522,6 +3550,87 @@
     </div>
   </div>
 
+  <!-- MODAL: AGENDA DE COMPROMISSOS & GOOGLE AGENDA (v46.0) -->
+  <div id="smmAgendaModal" class="modal-backdrop" style="z-index:9940;" role="dialog" aria-modal="true" onclick="if(event.target===this)fecharModal('smmAgendaModal')">
+    <div class="std-modal" style="max-width:860px;width:96vw;max-height:92vh;display:flex;flex-direction:column;">
+      <div class="std-modal-head">
+        <h3>📅 Agenda de Compromissos &amp; Alertas (SMM + Google Agenda)</h3>
+        <button type="button" class="btn btn-xs" onclick="fecharModal('smmAgendaModal')">✕</button>
+      </div>
+      <div class="std-modal-body" style="overflow:auto;display:flex;flex-direction:column;gap:12px;">
+        <div style="display:grid;grid-template-columns:135px 95px 1.3fr 1.2fr auto;gap:7px;align-items:end;background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:9px;">
+          <div class="field"><label>Data *</label><input id="smmAgendaDate" type="date" /></div>
+          <div class="field"><label>Hora</label><input id="smmAgendaTime" type="time" value="09:00" /></div>
+          <div class="field"><label>Compromisso *</label><input id="smmAgendaTitle" type="text" placeholder="Ex.: Reunião SGQ / Vistoria" /></div>
+          <div class="field"><label>Observação (opc.)</label><input id="smmAgendaNotes" type="text" placeholder="Local / pauta" /></div>
+          <button type="button" class="btn btn-sm btn-success" onclick="salvarCompromissoAgendaV46()">➕ Salvar</button>
+        </div>
+        <div style="display:flex;gap:8px;align-items:end;flex-wrap:wrap;background:rgba(14,165,233,0.08);border:1px solid rgba(56,189,248,0.3);border-radius:8px;padding:9px;">
+          <div class="field" style="flex:1;min-width:220px;"><label>Google OAuth Client ID (opcional, p/ sincronizar online)</label><input id="smmAgendaGoogleClientId" type="text" placeholder="12345-abc.apps.googleusercontent.com" onchange="salvarGoogleClientIdV46(this.value)" /></div>
+          <button type="button" class="btn btn-xs btn-primary" onclick="conectarGoogleAgendaOAuthV46()">☁️ Sincronizar Google Agenda</button>
+          <button type="button" class="btn btn-xs btn-info" onclick="document.getElementById('smmAgendaIcsInput').click()">📥 Importar .ICS</button>
+          <input id="smmAgendaIcsInput" type="file" accept=".ics,text/calendar" style="display:none" onchange="importarArquivoIcsAgendaV46(this)" />
+        </div>
+        <div id="smmAgendaList" style="display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: DELEGAÇÃO DE SUPERVISOR & OLHO ATENTO (v46.0) -->
+  <div id="smmSupDelegationModal" class="modal-backdrop" style="z-index:9945;" role="dialog" aria-modal="true" onclick="if(event.target===this)fecharModal('smmSupDelegationModal')">
+    <div class="std-modal" style="max-width:680px;width:95vw;max-height:90vh;display:flex;flex-direction:column;">
+      <div class="std-modal-head">
+        <h3>🛡️ Delegação de Supervisor &amp; Olho Atento — Seção CH-12.2</h3>
+        <button type="button" class="btn btn-xs" onclick="fecharModal('smmSupDelegationModal')">✕</button>
+      </div>
+      <div id="smmSupDelegationBody" class="std-modal-body" style="overflow:auto;display:flex;flex-direction:column;gap:10px;"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: APROVAÇÕES RH & CADASTROS PENDENTES DO SUPERVISOR (v46.0) -->
+  <div id="smmSupApprovalsModal" class="modal-backdrop" style="z-index:9950;" role="dialog" aria-modal="true" onclick="if(event.target===this)fecharModal('smmSupApprovalsModal')">
+    <div class="std-modal" style="max-width:800px;width:95vw;max-height:90vh;display:flex;flex-direction:column;">
+      <div class="std-modal-head">
+        <h3>🔔 Central de Aprovações do Supervisor (Fichas &amp; RH)</h3>
+        <button type="button" class="btn btn-xs" onclick="fecharModal('smmSupApprovalsModal')">✕</button>
+      </div>
+      <div id="smmSupApprovalsBody" class="std-modal-body" style="overflow:auto;display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: PERSONALIZAR TAREFAS DO CHECKLIST (v46.0) -->
+  <div id="smmChecklistCustomModal" class="modal-backdrop" style="z-index:10060;" role="dialog" aria-modal="true" onclick="if(event.target===this)fecharModal('smmChecklistCustomModal')">
+    <div class="std-modal" style="max-width:860px;width:95vw;max-height:90vh;display:flex;flex-direction:column;">
+      <div class="std-modal-head">
+        <h3>⚙️ Personalizar Fainas Fixas &amp; Adicionais do Checklist</h3>
+        <button type="button" class="btn btn-xs" onclick="fecharModal('smmChecklistCustomModal')">✕</button>
+      </div>
+      <div id="smmChecklistCustomBody" class="std-modal-body" style="overflow:auto;"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: APLICAR RECESSO POR INTERVALO NO SITREP (v46.0) -->
+  <div id="sitrepRecessoModal" class="modal-backdrop" style="z-index:9960;" role="dialog" aria-modal="true" onclick="if(event.target===this)fecharModal('sitrepRecessoModal')">
+    <div class="std-modal" style="max-width:500px;width:94vw;">
+      <div class="std-modal-head">
+        <h3>🎄 Aplicar Recesso p/ Todos — Seção CH-12.2</h3>
+        <button type="button" class="btn btn-xs" onclick="fecharModal('sitrepRecessoModal')">✕</button>
+      </div>
+      <div class="std-modal-body" style="display:flex;flex-direction:column;gap:10px;">
+        <div style="font-size:0.78rem;color:var(--text-muted);">Preenche todos os dias do intervalo no SITREP Diário e registra automaticamente nos afastamentos da Seção (preservando quem estiver em serviço ou férias).</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <div class="field"><label for="sitrepRecessoStart">Início do Recesso *</label><input id="sitrepRecessoStart" type="date" /></div>
+          <div class="field"><label for="sitrepRecessoEnd">Fim do Recesso *</label><input id="sitrepRecessoEnd" type="date" /></div>
+        </div>
+        <div class="field"><label for="sitrepRecessoNote">Observação (opc.)</label><input id="sitrepRecessoNote" type="text" value="Recesso coletivo CH-12.2" /></div>
+      </div>
+      <div class="std-modal-foot">
+        <button type="button" class="btn" onclick="fecharModal('sitrepRecessoModal')">Cancelar</button>
+        <button type="button" class="btn btn-warn" style="font-weight:800;" onclick="confirmarAplicarRecessoIntervaloV46()">🎄 Aplicar ao Efetivo</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: MODO ADMINISTRADOR (SENHA DE MANUTENÇÃO DO SISTEMA) -->
   <div id="smmAdminModal" class="modal-backdrop" style="z-index:10050;" role="dialog" aria-modal="true" onclick="if(event.target===this)fecharModalAdminV45()">
     <div class="std-modal" style="max-width:460px;width:94vw;">
@@ -3563,21 +3672,22 @@
   <!-- =========================================================================
        MOTOR JAVASCRIPT COMPLETO
        ========================================================================= -->
-  <script src="assets/js/00-assets-b64.js?v=45.0"></script>
-  <script src="assets/js/01-core-operacao.js?v=45.0"></script>
-  <script src="assets/js/02-sync-chat-secao.js?v=45.0"></script>
-  <script src="assets/js/03-auditoria-sgq-comando.js?v=45.0"></script>
-  <script src="assets/js/04-secao122-sitrep.js?v=45.0"></script>
-  <script src="assets/js/05-usuarios-nav.js?v=45.0"></script>
-  <script src="assets/js/06-pwa-storage-audit.js?v=45.0"></script>
-  <script src="assets/js/07-collab-merge.js?v=45.0"></script>
-  <script src="assets/js/08-ai-gemini-preditivo.js?v=45.0"></script>
-  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=45.0"></script>
-  <script src="assets/js/11-submoura-sgq-docs.js?v=45.0"></script>
-  <script src="assets/js/12-perf-odt-v43.js?v=45.0"></script>
-  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=45.0"></script>
-  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=45.0"></script>
-  <script src="assets/js/15-comp-motor-colab-v44.js?v=45.0"></script>
-  <script src="assets/js/16-ux-operacional-admin-v45.js?v=45.0"></script>
+  <script src="assets/js/00-assets-b64.js?v=46.0"></script>
+  <script src="assets/js/01-core-operacao.js?v=46.0"></script>
+  <script src="assets/js/02-sync-chat-secao.js?v=46.0"></script>
+  <script src="assets/js/03-auditoria-sgq-comando.js?v=46.0"></script>
+  <script src="assets/js/04-secao122-sitrep.js?v=46.0"></script>
+  <script src="assets/js/05-usuarios-nav.js?v=46.0"></script>
+  <script src="assets/js/06-pwa-storage-audit.js?v=46.0"></script>
+  <script src="assets/js/07-collab-merge.js?v=46.0"></script>
+  <script src="assets/js/08-ai-gemini-preditivo.js?v=46.0"></script>
+  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=46.0"></script>
+  <script src="assets/js/11-submoura-sgq-docs.js?v=46.0"></script>
+  <script src="assets/js/12-perf-odt-v43.js?v=46.0"></script>
+  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=46.0"></script>
+  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=46.0"></script>
+  <script src="assets/js/15-comp-motor-colab-v44.js?v=46.0"></script>
+  <script src="assets/js/16-ux-operacional-admin-v45.js?v=46.0"></script>
+  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=46.0"></script>
 </body>
 </html>

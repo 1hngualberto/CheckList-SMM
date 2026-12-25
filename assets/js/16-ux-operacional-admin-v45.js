@@ -54,6 +54,8 @@
     lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
     unlock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>',
     back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>',
+    returnArrow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>',
+    calendar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
     maximize: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>',
     download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
     upload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
@@ -70,7 +72,9 @@
   }
 
   const NAV_ICON_MAP = {
-    btnMainNavBack: 'back',
+    btnMainNavBack: 'returnArrow',
+    btnSecNavBack: 'returnArrow',
+    btnTopAgendaV46: 'calendar',
     navTabChecklist: 'checklist',
     navTabTransmissoes: 'radio',
     navTabBandeiras: 'flag',
@@ -163,9 +167,16 @@
     return Array.isArray(global.DEFAULT_SCHEDULED_TASKS) ? global.DEFAULT_SCHEDULED_TASKS : [];
   }
 
-  function getSmmMeteoroStepsV45() {
+  function getSmmMeteoroStepsV45(roundId) {
+    if (typeof global.getSmmMeteoroStepsForRoundV46 === 'function') return global.getSmmMeteoroStepsForRoundV46(roundId);
     if (typeof global.getSmmMeteoroStepsV45 === 'function') return global.getSmmMeteoroStepsV45();
     return Array.isArray(global.METEOROMARINHA_STEPS) ? global.METEOROMARINHA_STEPS : [];
+  }
+
+  function getSmmEventStepsV46(tplKey) {
+    if (typeof global.getSmmEventStepsV46 === 'function') return global.getSmmEventStepsV46(tplKey);
+    const tpl = global.EVENT_TEMPLATES?.[tplKey];
+    return Array.isArray(tpl?.steps) ? tpl.steps : [];
   }
 
   function obterAdminHashAtivoV45() {
@@ -416,7 +427,20 @@
     return null;
   }
 
-  function detectarMimeArquivoV45(f) {
+  function detectarMagicMimeV46(bytes) {
+    if (!bytes || bytes.length < 4) return '';
+    if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4E && bytes[3] === 0x47) return 'image/png';
+    if (bytes[0] === 0xFF && bytes[1] === 0xD8 && bytes[2] === 0xFF) return 'image/jpeg';
+    if (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x38) return 'image/gif';
+    if (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) return 'application/pdf';
+    if (bytes.length >= 12 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) return 'image/webp';
+    if ((bytes[0] === 0x49 && bytes[1] === 0x49 && bytes[2] === 0x2A && bytes[3] === 0x00) || (bytes[0] === 0x4D && bytes[1] === 0x4D && bytes[2] === 0x00 && bytes[3] === 0x2A)) return 'image/tiff';
+    return '';
+  }
+
+  function detectarMimeArquivoV45(f, bytes) {
+    const magic = detectarMagicMimeV46(bytes);
+    if (magic) return magic;
     const name = String(f?.name || f?.fileName || '').toLowerCase();
     const mime = String(f?.mimeType || f?.mime || '').toLowerCase();
     if (mime && mime !== 'application/octet-stream') return mime;
@@ -424,6 +448,7 @@
     if (name.endsWith('.jpg') || name.endsWith('.jpeg')) return 'image/jpeg';
     if (name.endsWith('.webp')) return 'image/webp';
     if (name.endsWith('.gif')) return 'image/gif';
+    if (name.endsWith('.tif') || name.endsWith('.tiff')) return 'image/tiff';
     if (name.endsWith('.pdf')) return 'application/pdf';
     if (name.endsWith('.txt') || name.endsWith('.csv') || name.endsWith('.log')) return 'text/plain;charset=utf-8';
     return mime || 'application/octet-stream';
@@ -491,17 +516,19 @@
     if (zoomLbl) zoomLbl.textContent = '100%';
 
     const esc = global.escapeHtml || (s => String(s || ''));
-    if (titleEl) titleEl.textContent = f.name || f.fileName || 'Visualização de Arquivo';
+    const fName = f.name || f.fileName || f.docKey || 'Visualização de Arquivo';
+    const fSize = Number(f.sizeBytes || f.size || 0);
+    if (titleEl) titleEl.textContent = fName;
     if (metaEl) {
-      metaEl.textContent = `${f.category || 'ARQUIVO'} · ${f.year || '----'}/${f.month || '--'} · ${f.sizeBytes ? Math.round(f.sizeBytes / 1024) + ' KB' : ''}`;
+      metaEl.textContent = `${f.category || 'ARQUIVO'} · ${f.year || '----'}/${f.month || '--'} · ${fSize ? Math.round(fSize / 1024) + ' KB' : ''}`;
     }
 
     bodyEl.innerHTML = '<div style="padding:36px;text-align:center;color:#94a3b8;font-size:13px;">⏳ Carregando visualização do arquivo da nuvem/storage...</div>';
     if (zoomControls) zoomControls.style.display = 'none';
     modal.classList.add('open');
 
-    const mime = detectarMimeArquivoV45(f);
     let bytes = null;
+    let resMime = '';
 
     try {
       if (f.rawBytes instanceof Uint8Array) {
@@ -509,18 +536,34 @@
       } else if (f.dataBase64 && typeof global.base64ParaUint8Array === 'function') {
         bytes = global.base64ParaUint8Array(f.dataBase64);
       } else if (typeof global.baixarArquivoStorageOuLegadoSMM === 'function' && (f.docKey || f.storagePath)) {
-        const res = await global.baixarArquivoStorageOuLegadoSMM(f.docKey, f.storagePath);
+        const res = await global.baixarArquivoStorageOuLegadoSMM(f.docKey, f.storagePath || (f.docKey ? `secao/${f.docKey}` : ''));
         if (res && res.bytes) bytes = res.bytes;
+        if (res && res.mimeType) resMime = String(res.mimeType);
       }
     } catch (e) {
-      console.warn('[v45 Lightbox] Falha ao baixar binario:', e);
+      console.warn('[v46 Lightbox] Falha ao baixar binario:', e);
+    }
+
+    const mime = resMime && resMime !== 'application/octet-stream' ? detectarMimeArquivoV45({ ...f, mimeType: resMime }, bytes) : detectarMimeArquivoV45(f, bytes);
+    if (metaEl && mime) {
+      metaEl.textContent = `${f.category || 'ARQUIVO'} · ${f.year || '----'}/${f.month || '--'} · ${fSize ? Math.round(fSize / 1024) + ' KB · ' : (bytes ? Math.round(bytes.length / 1024) + ' KB · ' : '')}${mime}`;
+    }
+
+    if (bytes && mime === 'image/tiff') {
+      const blob = new Blob([bytes], { type: 'image/tiff' });
+      currentLightboxUrl = URL.createObjectURL(blob);
+      bodyEl.innerHTML = `<div style="padding:32px;text-align:center;color:#cbd5e1;">
+        <p style="margin-bottom:10px;">Imagem em formato TIFF (${Math.round(bytes.length / 1024)} KB) — use o botão abaixo para baixar e visualizar.</p>
+        <button type="button" class="btn btn-sm btn-primary" onclick="baixarArquivoLightboxV45()">⬇️ Baixar Carta Sinótica (${esc(fName)})</button>
+      </div>`;
+      return;
     }
 
     if (bytes && mime.startsWith('image/')) {
       const blob = new Blob([bytes], { type: mime });
       currentLightboxUrl = URL.createObjectURL(blob);
       if (zoomControls) zoomControls.style.display = 'flex';
-      bodyEl.innerHTML = `<div class="smm-lb-img-scroll"><img id="smmLightboxImg" src="${currentLightboxUrl}" alt="${esc(f.name || 'Carta Sinótica')}" /></div>`;
+      bodyEl.innerHTML = `<div class="smm-lb-img-scroll"><img id="smmLightboxImg" src="${currentLightboxUrl}" alt="${esc(fName)}" /></div>`;
       return;
     }
 
@@ -727,55 +770,65 @@
     if (!host || !st) return;
     const cards = garantirCardsMontaveisEstadoV45();
     const optDone = st.checklistOptionalDone || {};
+    const avisosSteps = getSmmEventStepsV46('aviso').map((s, idx) => ({ id: 'av_' + s.id, label: `${idx + 1}. ${s.label}` }));
+    const notaSteps = getSmmEventStepsV46('nota_imprensa').map((s, idx) => ({ id: 'ni_' + s.id, label: `${idx + 1}. ${s.label}` }));
+    const cnpaSteps = getSmmEventStepsV46('alerta_cnpa').map((s, idx) => ({ id: 'cnpa_' + s.id, label: `${idx + 1}. ${s.label}` }));
     const defs = [
       {
         key: 'avisos',
-        title: 'Avisos de Mau Tempo (Opcional do Dia)',
+        title: 'Avisos de Mau Tempo (Checklist Completo CHM)',
         badge: 'AVISOS',
-        items: [
-          { id: 'av_confeccao', label: 'Confeccionar Aviso no modelo CHM / Numeração sequencial' },
-          { id: 'av_navtex', label: 'Conferir transmissão NAVTEX / SafetyNET e arquivo na pasta' }
-        ]
+        items: avisosSteps.length ? avisosSteps : [{ id: 'av_conf', label: 'Confeccionar Aviso no modelo CHM / Numeração sequencial' }]
       },
       {
         key: 'notaImprensa',
-        title: 'Nota à Imprensa (Quando Houver)',
+        title: 'Nota à Imprensa (Checklist Completo)',
         badge: 'IMPRENSA',
-        items: [
-          { id: 'ni_minuta', label: 'Elaborar Nota à Imprensa conforme evento severo / Aviso' },
-          { id: 'ni_aprov', label: 'Submeter à CH-12 / Encarregado e divulgar nos canais' }
-        ]
+        items: notaSteps.length ? notaSteps : [{ id: 'ni_minuta', label: 'Elaborar Nota à Imprensa conforme evento severo / Aviso' }]
       },
       {
         key: 'alertaCnpa',
-        title: 'Alerta CNPA — Baía de Guanabara',
+        title: 'Alerta CNPA — Baía de Guanabara (Checklist Completo)',
         badge: 'CNPA',
-        items: [
-          { id: 'cnpa_emissao', label: 'Emitir Alerta CNPA no grupo/site e registrar horário' },
-          { id: 'cnpa_metar', label: 'Monitorar METAR SBRJ/SBGL e registrar comprovação' }
-        ]
+        items: cnpaSteps.length ? cnpaSteps : [{ id: 'cnpa_emissao', label: 'Emitir Alerta CNPA no grupo/site e registrar horário' }]
       }
     ];
 
-    const togglesHtml = defs.map(d => `
-      <button type="button" class="btn btn-sm ${cards[d.key] ? 'btn-primary' : 'btn-ghost'}" onclick="alternarCardMontavelV45('${d.key}')">
-        ${cards[d.key] ? '✓' : '+'} ${d.badge}
-      </button>`).join('');
+    const togglesHtml = `
+      <button type="button" class="btn btn-sm ${cards.avisos ? 'btn-primary' : 'btn-ghost'}" onclick="alternarCardMontavelV45('avisos')">
+        ${cards.avisos ? '✓' : '+'} AVISOS (${avisosSteps.length})
+      </button>
+      <button type="button" class="btn btn-sm ${cards.notaImprensa ? 'btn-primary' : 'btn-ghost'}" onclick="alternarCardMontavelV45('notaImprensa')">
+        ${cards.notaImprensa ? '✓' : '+'} IMPRENSA (${notaSteps.length})
+      </button>
+      <button type="button" class="btn btn-sm ${cards.alertaCnpa ? 'btn-primary' : 'btn-ghost'}" onclick="alternarCardMontavelV45('alertaCnpa')">
+        ${cards.alertaCnpa ? '✓' : '+'} CNPA (${cnpaSteps.length})
+      </button>
+      <button type="button" class="btn btn-sm btn-ghost" onclick="abrirModalPersonalizarChecklistV46()" title="Adicionar tarefas próprias ou ocultar tarefas fixas">
+        ⚙️ Personalizar Fainas
+      </button>
+      <button type="button" class="btn btn-sm btn-ghost" onclick="abrirChecklistTelaCheiaV45()" title="Abrir Checklist em Tela Cheia sem rolagem">
+        ${smmIco('maximize', 'smm-pill-svg')} Tela Cheia
+      </button>
+      <button type="button" class="btn btn-sm btn-ghost" onclick="baixarChecklistHtmlSeparadoV45()" title="Baixar arquivo HTML avulso completo sincronizado">
+        ${smmIco('download', 'smm-pill-svg')} Baixar HTML Completo
+      </button>`;
 
+    const esc = global.escapeHtml || (s => String(s || ''));
     const activeCards = defs.filter(d => cards[d.key]);
     const cardsHtml = activeCards.map(d => `
       <div class="smm-montavel-card">
         <div class="smm-montavel-card-head">
-          <span><strong>${d.title}</strong></span>
+          <span><strong>${esc(d.title)}</strong></span>
           <button type="button" class="btn btn-xs btn-ghost" onclick="alternarCardMontavelV45('${d.key}')">Remover</button>
         </div>
         <div class="smm-montavel-items">
           ${d.items.map(it => {
             const done = !!optDone[it.id];
             return `<div class="task-row ${done ? 'is-done is-row-done' : ''}">
-              <div class="task-body"><div class="task-title">${it.label}</div></div>
+              <div class="task-body"><div class="task-title">${esc(it.label)}</div></div>
               <div class="task-acts">
-                <button type="button" class="smm-chk-btn ${done ? 'is-checked' : ''}" onclick="alternarItemOpcionalMontavelV45('${it.id}')">
+                <button type="button" class="smm-chk-btn ${done ? 'is-checked' : ''}" onclick="alternarItemOpcionalMontavelV45('${esc(it.id)}')">
                   ${done ? '✓ FEITO' : 'MARCAR FEITO'}
                 </button>
               </div>
@@ -801,8 +854,9 @@
     const stMap = st.taskStates || {};
     const events = Array.isArray(st.events) ? st.events : [];
     const cards = garantirCardsMontaveisEstadoV45();
-    const mmSteps = getSmmMeteoroStepsV45();
+    const optDone = st.checklistOptionalDone || {};
     const esc = global.escapeHtml || (s => String(s || ''));
+    const isPort18Fn = global.ehRodadaPort18V46 || ((id) => /port.?18/i.test(String(id || '')));
 
     const fixedDone = scheduled.filter(t => stMap[t.id]?.status === 'done' || stMap[t.id]?.status === 'na').length;
     const pct = scheduled.length ? Math.round((fixedDone / scheduled.length) * 100) : 0;
@@ -820,9 +874,49 @@
     }).join('');
 
     const mmRows = (Array.isArray(st.mmRounds) ? st.mmRounds : []).map(run => {
+      const mmSteps = getSmmMeteoroStepsV45(run);
+      const isP18 = isPort18Fn(run);
+      const is12z = /12z/i.test(String(run.name || run.id || ''));
+      const portKey = isP18 ? 'met18' : (is12z ? 'met12' : 'met00');
+      const portVal = (st.txMeta && st.txMeta[portKey]) || '';
+      const slot = is12z ? '1930' : '0730';
+      const sd = (st.txMeta && st.txMeta['safety' + slot + 'Data']) || {};
       const doneCount = mmSteps.filter(s => run.checks && run.checks[s.id]?.done).length;
+      const fieldsHtml = `
+        <div class="smm-fs-tx-grid">
+          <div class="smm-fs-tx-box" style="grid-column:span 2;">
+            <label>PORT (${isP18 ? '18Z' : (is12z ? '12Z' : '00Z')} — Nº / Hora)</label>
+            <input type="text" class="mono" value="${esc(portVal)}" placeholder="Ex: ${is12z ? '12 - 12:30Z' : (isP18 ? '18 - 18:30Z' : '00 - 00:30Z')}" oninput="atualizarTxMetaCampoV46('${portKey}',this.value)" />
+          </div>
+          ${isP18 ? '<div class="smm-fs-tx-note">PORT 18: sem envio de SafetyNET / SafetyCAST</div>' : `
+          <div class="smm-fs-tx-box">
+            <label>SafetyNET Hora (UTC)</label>
+            <input type="text" class="mono" value="${esc(sd.snHora || '')}" placeholder="12:35" oninput="atualizarCampoSafetyV46('${slot}','snHora',this.value)" />
+          </div>
+          <div class="smm-fs-tx-box">
+            <label>SafetyNET Nº / ID</label>
+            <input type="text" class="mono" value="${esc(sd.snId || '')}" placeholder="MSG" oninput="atualizarCampoSafetyV46('${slot}','snId',this.value)" />
+          </div>
+          <div class="smm-fs-tx-box">
+            <label>SafetyNET EGC</label>
+            <input type="text" class="mono" value="${esc(sd.snEgc || '')}" placeholder="EGC" oninput="atualizarCampoSafetyV46('${slot}','snEgc',this.value)" />
+          </div>
+          <div class="smm-fs-tx-box">
+            <label>SafetyCAST Hora (UTC)</label>
+            <input type="text" class="mono" value="${esc(sd.irHora || '')}" placeholder="12:40" oninput="atualizarCampoSafetyV46('${slot}','irHora',this.value)" />
+          </div>
+          <div class="smm-fs-tx-box">
+            <label>SafetyCAST Nº / ID</label>
+            <input type="text" class="mono" value="${esc(sd.irId || '')}" placeholder="IRIDIUM" oninput="atualizarCampoSafetyV46('${slot}','irId',this.value)" />
+          </div>
+          <div class="smm-fs-tx-box">
+            <label>SafetyCAST KB</label>
+            <input type="text" class="mono" value="${esc(sd.irKb || '')}" placeholder="KB" oninput="atualizarCampoSafetyV46('${slot}','irKb',this.value)" />
+          </div>`}
+        </div>`;
       return `<div class="smm-fs-card">
         <div class="smm-fs-card-title">${esc(run.name || run.id)} <span>${doneCount}/${mmSteps.length}</span></div>
+        ${fieldsHtml}
         ${mmSteps.map(s => {
           const isD = !!(run.checks && run.checks[s.id]?.done);
           return `<div class="smm-fs-row ${isD ? 'is-row-done' : ''}">
@@ -835,36 +929,90 @@
       </div>`;
     }).join('');
 
+    const activeBpmes = (Array.isArray(st.bpmes) ? st.bpmes : []).filter(b => b && b.status === 'ACTIVE');
+    const bpmeHtml = activeBpmes.length ? `<div class="smm-fs-card">
+      <div class="smm-fs-card-title">🚨 BPME em Vigor &amp; Pós-Envios <span>${activeBpmes.length} ativa(s)</span></div>
+      ${activeBpmes.map(b => {
+        const sends = b.postSends || { email: {}, recim: {}, secom: {} };
+        const postKeys = [
+          { k: 'email', label: 'E-mail' },
+          { k: 'recim', label: 'RECIM' },
+          { k: 'secom', label: 'SECOM' }
+        ];
+        const postHtml = postKeys.map(pk => {
+          const done = !!(sends[pk.k] && sends[pk.k].done);
+          const rec = (sends[pk.k] && sends[pk.k].receipt) || '';
+          return `<div class="smm-fs-post-item">
+            <button type="button" class="smm-chk-btn ${done ? 'is-checked' : ''}" style="min-width:96px;padding:5px 8px;" onclick="registrarEnvioBpme('${esc(b.id)}','${pk.k}'); setTimeout(renderizarFullscreenChecklistV45, 40);">${done ? '✓ ' + pk.label : pk.label}</button>
+            <input type="text" value="${esc(rec)}" placeholder="Recibo / obs. ${pk.label}" onchange="registrarEnvioBpme('${esc(b.id)}','${pk.k}',this.value)" />
+          </div>`;
+        }).join('');
+        return `<div class="smm-fs-bpme-item">
+          <div style="font-size:12px;font-weight:800;color:#fca5a5;">BPME Nº ${esc(b.number || b.id)} — ${esc(b.name || b.requester || 'Sem descrição')}</div>
+          <div class="smm-fs-post-row">${postHtml}</div>
+        </div>`;
+      }).join('')}
+    </div>` : '';
+
+    const optionalGroups = [
+      { key: 'avisos', title: '⚠️ Avisos de Mau Tempo (Checklist Completo)', prefix: 'av_', steps: getSmmEventStepsV46('aviso') },
+      { key: 'notaImprensa', title: '📰 Nota à Imprensa (Checklist Completo)', prefix: 'ni_', steps: getSmmEventStepsV46('nota_imprensa') },
+      { key: 'alertaCnpa', title: '🚨 Alerta CNPA — Baía de Guanabara (Checklist Completo)', prefix: 'cnpa_', steps: getSmmEventStepsV46('alerta_cnpa') }
+    ];
+    const optHtml = optionalGroups.filter(g => cards[g.key]).map(g => {
+      const doneCnt = g.steps.filter(s => !!optDone[g.prefix + s.id]).length;
+      return `<div class="smm-fs-card">
+        <div class="smm-fs-card-title">${esc(g.title)} <span>${doneCnt}/${g.steps.length}</span></div>
+        ${g.steps.map((s, idx) => {
+          const itemId = g.prefix + s.id;
+          const isD = !!optDone[itemId];
+          return `<div class="smm-fs-row ${isD ? 'is-row-done' : ''}">
+            <div class="smm-fs-info"><strong>${idx + 1}. ${esc(s.label)}</strong></div>
+            <button type="button" class="smm-chk-btn ${isD ? 'is-checked' : ''}" onclick="alternarItemOpcionalMontavelV45('${esc(itemId)}'); setTimeout(renderizarFullscreenChecklistV45, 30);">
+              ${isD ? '✓ FEITO' : 'MARCAR'}
+            </button>
+          </div>`;
+        }).join('')}
+      </div>`;
+    }).join('');
+
+    const evHtml = events.map(ev => {
+      const steps = Array.isArray(ev.steps) ? ev.steps : [];
+      const evDone = steps.filter(s => s.done).length;
+      return `<div class="smm-fs-card">
+        <div class="smm-fs-card-title">${esc(ev.title || ev.typeLabel)} <span>${evDone}/${steps.length}</span></div>
+        ${steps.map(s => `<div class="smm-fs-row ${s.done ? 'is-row-done' : ''}">
+          <div class="smm-fs-info"><strong>${esc(s.label)}</strong></div>
+          <button type="button" class="smm-chk-btn ${s.done ? 'is-checked' : ''}" onclick="alternarEtapaEvento('${esc(ev.id)}','${esc(s.id)}'); setTimeout(renderizarFullscreenChecklistV45, 30);">
+            ${s.done ? '✓ FEITO' : 'MARCAR'}
+          </button>
+        </div>`).join('')}
+      </div>`;
+    }).join('');
+
     host.innerHTML = `
       <div class="smm-fs-top">
         <div>
-          <h2>Checklist Operacional SMM — Modo Tela Cheia (${fixedDone}/${scheduled.length} · ${pct}%)</h2>
-          <small>Sincronização instantânea ativa com o sistema principal.</small>
+          <h2>Checklist Completo &amp; Montável SMM (${fixedDone}/${scheduled.length} · ${pct}%)</h2>
+          <small>Sincronização instantânea ativa com o sistema principal (sem rolagem).</small>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-          <button type="button" class="btn btn-sm ${cards.avisos ? 'btn-primary' : 'btn-ghost'}" onclick="alternarCardMontavelV45('avisos')">+ Avisos</button>
-          <button type="button" class="btn btn-sm ${cards.notaImprensa ? 'btn-primary' : 'btn-ghost'}" onclick="alternarCardMontavelV45('notaImprensa')">+ Nota à Imprensa</button>
-          <button type="button" class="btn btn-sm ${cards.alertaCnpa ? 'btn-primary' : 'btn-ghost'}" onclick="alternarCardMontavelV45('alertaCnpa')">+ Alerta CNPA</button>
-          <button type="button" class="btn btn-sm btn-info" onclick="baixarChecklistHtmlSeparadoV45()">Baixar .HTML Avulso</button>
-          <button type="button" class="btn btn-sm btn-warn" onclick="fecharChecklistTelaCheiaV45()">Voltar ao Portal</button>
+          <button type="button" class="btn btn-sm ${cards.avisos ? 'btn-primary' : 'btn-ghost'}" onclick="alternarCardMontavelV45('avisos')">${cards.avisos ? '✓' : '+'} Avisos</button>
+          <button type="button" class="btn btn-sm ${cards.notaImprensa ? 'btn-primary' : 'btn-ghost'}" onclick="alternarCardMontavelV45('notaImprensa')">${cards.notaImprensa ? '✓' : '+'} Nota à Imprensa</button>
+          <button type="button" class="btn btn-sm ${cards.alertaCnpa ? 'btn-primary' : 'btn-ghost'}" onclick="alternarCardMontavelV45('alertaCnpa')">${cards.alertaCnpa ? '✓' : '+'} Alerta CNPA</button>
+          <button type="button" class="btn btn-sm btn-ghost" onclick="abrirModalPersonalizarChecklistV46()">⚙️ Personalizar</button>
+          <button type="button" class="btn btn-sm btn-info" onclick="baixarChecklistHtmlSeparadoV45()">⬇️ Baixar HTML Completo</button>
+          <button type="button" class="btn btn-sm btn-warn" onclick="fecharChecklistTelaCheiaV45()">↩️ Retornar</button>
         </div>
       </div>
       <div class="smm-fs-grid">
         <div class="smm-fs-card">
           <div class="smm-fs-card-title">Parte Fixa — Rotina Horária do Serviço</div>
           <div class="smm-fs-list">${fixedRows}</div>
-          <div id="checklistMontavelFsSlot"></div>
-          ${events.length ? `<div class="smm-fs-card"><div class="smm-fs-card-title">Fainas Eventuais Ativas (${events.length})</div><div style="font-size:12px;color:#cbd5e1;">Gerenciadas e sincronizadas em tempo real.</div></div>` : ''}
         </div>
-        ${mmRows}
+        <div class="smm-fs-list">${mmRows}${bpmeHtml || '<div class="smm-fs-card"><div style="font-size:12px;color:#94a3b8;">Nenhuma BPME em vigor no momento.</div></div>'}</div>
+        <div class="smm-fs-list">${optHtml}${evHtml}${(!optHtml && !evHtml) ? '<div class="smm-fs-card"><div style="font-size:12px;color:#94a3b8;">Ative Avisos, Nota à Imprensa ou Alerta CNPA acima quando houver emissão no turno.</div></div>' : ''}</div>
       </div>`;
-
-    const fsSlot = document.getElementById('checklistMontavelFsSlot');
-    const mainMont = document.getElementById('checklistMontavelContainer');
-    if (fsSlot && mainMont) {
-      renderizarChecklistMontavelV45();
-      fsSlot.innerHTML = mainMont.innerHTML;
-    }
   }
 
   function abrirChecklistTelaCheiaV45() {
@@ -902,6 +1050,40 @@
             if (!st.taskStates[k]) st.taskStates[k] = { status: 'pending' };
             st.taskStates[k].status = ev.data.scheduled[k] === 'done' ? 'done' : 'pending';
           });
+          if (ev.data.optDone && typeof ev.data.optDone === 'object') {
+            st.checklistOptionalDone = { ...(st.checklistOptionalDone || {}), ...ev.data.optDone };
+          }
+          if (ev.data.cards && typeof ev.data.cards === 'object') {
+            st.checklistOptionalCards = { ...(st.checklistOptionalCards || {}), ...ev.data.cards };
+          }
+          if (Array.isArray(ev.data.mmRounds) && Array.isArray(st.mmRounds)) {
+            ev.data.mmRounds.forEach(src => {
+              if (src.portKey && typeof src.portVal === 'string') {
+                if (!st.txMeta) st.txMeta = {};
+                st.txMeta[src.portKey] = src.portVal;
+              }
+              if (src.slot && src.safety && typeof global.atualizarCampoSafetyV46 === 'function') {
+                Object.keys(src.safety).forEach(fk => {
+                  if (typeof src.safety[fk] === 'string') global.atualizarCampoSafetyV46(src.slot, fk, src.safety[fk]);
+                });
+              }
+              const dst = st.mmRounds.find(r => r.id === src.id);
+              if (!dst) return;
+              if (Array.isArray(src.steps)) {
+                if (!dst.checks) dst.checks = {};
+                src.steps.forEach(s => {
+                  if (!dst.checks[s.id]) dst.checks[s.id] = { done: false };
+                  dst.checks[s.id].done = !!s.done;
+                });
+              }
+            });
+          }
+          if (Array.isArray(ev.data.bpmes) && Array.isArray(st.bpmes)) {
+            ev.data.bpmes.forEach(src => {
+              const dst = st.bpmes.find(b => b.id === src.id);
+              if (dst && src.postSends) dst.postSends = { ...(dst.postSends || {}), ...src.postSends };
+            });
+          }
           if (typeof global.renderizarTudo === 'function') global.renderizarTudo();
           if (typeof global.salvarEstado === 'function') global.salvarEstado();
         } else {
@@ -921,102 +1103,243 @@
     });
   }
 
+  function abrirModalPersonalizarChecklistV46() {
+    const modal = document.getElementById('smmChecklistCustomModal');
+    const body = document.getElementById('smmChecklistCustomBody');
+    if (!modal || !body) return;
+    const st = getSmmStateV45();
+    const cfg = typeof global.getSmmCustomChecklistCfgV46 === 'function'
+      ? global.getSmmCustomChecklistCfgV46()
+      : (st?.settings?.customChecklistV46 || { hidden: {}, renamed: {}, added: {} });
+    const hiddenMap = cfg.hidden || {};
+    const customList = Array.isArray(st?.customTasks) ? st.customTasks : [];
+    const esc = global.escapeHtml || (s => String(s || ''));
+    const baseTasks = Array.isArray(global.DEFAULT_SCHEDULED_TASKS) ? global.DEFAULT_SCHEDULED_TASKS : [];
+    const baseHtml = baseTasks.map(t => {
+      const hidden = Boolean(hiddenMap[`fixed:${t.id}`]);
+      return `<label style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid var(--border);border-radius:7px;background:var(--bg-subtle);cursor:pointer;">
+        <span style="font-size:0.77rem;"><strong class="mono">${esc(t.time)}</strong> — ${esc(t.title)}</span>
+        <input type="checkbox" ${hidden ? '' : 'checked'} onchange="alternarVisibilidadeFainaPadraoV46('${esc(t.id)}', this.checked)" />
+      </label>`;
+    }).join('');
+    const customHtml = customList.map((t, idx) => `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid rgba(56,189,248,0.35);border-radius:7px;background:rgba(14,165,233,0.08);">
+        <span style="font-size:0.77rem;"><strong class="mono">${esc(t.time)}</strong> — ${esc(t.title)} ${t.desc ? `<small style="color:var(--text-muted);">(${esc(t.desc)})</small>` : ''}</span>
+        <button type="button" class="btn btn-xs btn-danger" onclick="removerFainaCustomizadaV46(${idx})">🗑️</button>
+      </div>`).join('') || '<div style="font-size:0.74rem;color:var(--text-muted);">Nenhuma faina personalizada adicionada ainda.</div>';
+
+    body.innerHTML = `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <strong style="font-size:0.80rem;color:var(--accent);">1. Tarefas Fixas do Checklist (Ativar / Ocultar)</strong>
+          <div style="display:flex;flex-direction:column;gap:5px;max-height:330px;overflow:auto;">${baseHtml}</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <strong style="font-size:0.80rem;color:#34d399;">2. Adicionar Nova Tarefa Personalizada</strong>
+          <div style="display:grid;grid-template-columns:92px 1fr;gap:6px;">
+            <div class="field"><label>Hora</label><input id="chkCustTime" class="mono" type="text" placeholder="14:00" maxlength="5" /></div>
+            <div class="field"><label>Título *</label><input id="chkCustTitle" type="text" placeholder="Ex.: Conferir boia Cabo Frio" /></div>
+          </div>
+          <div class="field"><label>Descrição / Orientação (opc.)</label><input id="chkCustDesc" type="text" placeholder="Reflete automaticamente no Checklist e no HTML completo" /></div>
+          <button type="button" class="btn btn-sm btn-success" onclick="adicionarFainaCustomizadaV46()">➕ Incluir no Checklist</button>
+          <strong style="font-size:0.78rem;color:var(--text-muted);margin-top:6px;">Tarefas Personalizadas (${customList.length})</strong>
+          <div style="display:flex;flex-direction:column;gap:5px;max-height:190px;overflow:auto;">${customHtml}</div>
+        </div>
+      </div>`;
+    modal.classList.add('open');
+  }
+
+  function alternarVisibilidadeFainaPadraoV46(taskId, visible) {
+    const st = getSmmStateV45();
+    if (!st) return;
+    if (!st.settings) st.settings = {};
+    if (!st.settings.customChecklistV46 || typeof st.settings.customChecklistV46 !== 'object') {
+      st.settings.customChecklistV46 = { hidden: {}, renamed: {}, added: {} };
+    }
+    if (!st.settings.customChecklistV46.hidden) st.settings.customChecklistV46.hidden = {};
+    if (visible) delete st.settings.customChecklistV46.hidden[`fixed:${taskId}`];
+    else st.settings.customChecklistV46.hidden[`fixed:${taskId}`] = true;
+    if (typeof global.salvarEstado === 'function') global.salvarEstado();
+    if (typeof global.renderizarTudo === 'function') global.renderizarTudo();
+    renderizarFullscreenChecklistV45();
+  }
+
+  function adicionarFainaCustomizadaV46() {
+    const time = (document.getElementById('chkCustTime')?.value || '00:00').trim();
+    const title = (document.getElementById('chkCustTitle')?.value || '').trim();
+    const desc = (document.getElementById('chkCustDesc')?.value || '').trim();
+    if (!title) {
+      if (typeof global.mostrarToast === 'function') global.mostrarToast('⚠️ Informe o título da tarefa.', 'warn');
+      return;
+    }
+    const st = getSmmStateV45();
+    if (!st) return;
+    if (!Array.isArray(st.customTasks)) st.customTasks = [];
+    st.customTasks.push({ id: 'cust_' + Date.now(), time, title, desc, alertEnabled: true });
+    if (typeof global.salvarEstado === 'function') global.salvarEstado();
+    if (typeof global.renderizarTudo === 'function') global.renderizarTudo();
+    renderizarFullscreenChecklistV45();
+    abrirModalPersonalizarChecklistV46();
+    if (typeof global.mostrarToast === 'function') global.mostrarToast('✅ Tarefa adicionada ao Checklist e ao HTML avulso!');
+  }
+
+  function removerFainaCustomizadaV46(idx) {
+    const st = getSmmStateV45();
+    if (!Array.isArray(st?.customTasks)) return;
+    st.customTasks.splice(idx, 1);
+    if (typeof global.salvarEstado === 'function') global.salvarEstado();
+    if (typeof global.renderizarTudo === 'function') global.renderizarTudo();
+    renderizarFullscreenChecklistV45();
+    abrirModalPersonalizarChecklistV46();
+  }
+
+  function montarScriptChecklistStandaloneV46(jsonPayload) {
+    return [
+      'const INIT = ' + jsonPayload + ';',
+      "const KEY = 'smm_standalone_checklist_v46';",
+      "const BC = typeof BroadcastChannel === 'function' ? new BroadcastChannel('smm_checklist_sync_v45') : null;",
+      "let state = JSON.parse(localStorage.getItem(KEY) || 'null') || INIT;",
+      'function saveAndSync(){',
+      '  localStorage.setItem(KEY, JSON.stringify(state));',
+      '  const schedMap = {};',
+      "  (state.scheduled || []).forEach(x => { if(x.done) schedMap[x.id] = 'done'; });",
+      '  const optDone = {};',
+      '  Object.keys(state.optDefs || {}).forEach(k => (state.optDefs[k] || []).forEach(it => { if(it.done) optDone[it.id] = true; }));',
+      "  if(BC) BC.postMessage({ ts: Date.now(), source: 'standalone-html', scheduled: schedMap, mmRounds: state.mmRounds, bpmes: state.bpmes, optDone, cards: state.cards });",
+      '  render();',
+      '}',
+      'function toggleTask(id){ const t = (state.scheduled || []).find(x => x.id === id); if(t){ t.done = !t.done; saveAndSync(); } }',
+      'function toggleMmStep(rIdx, sIdx){ const s = state.mmRounds?.[rIdx]?.steps?.[sIdx]; if(s){ s.done = !s.done; saveAndSync(); } }',
+      'function setPortVal(rIdx, val){ if(state.mmRounds?.[rIdx]){ state.mmRounds[rIdx].portVal = val; saveAndSync(); } }',
+      'function setSafetyVal(rIdx, field, val){ if(state.mmRounds?.[rIdx]){ if(!state.mmRounds[rIdx].safety) state.mmRounds[rIdx].safety = {}; state.mmRounds[rIdx].safety[field] = val; saveAndSync(); } }',
+      'function toggleBpmePost(bIdx, pk){ const b = state.bpmes?.[bIdx]; if(!b) return; if(!b.postSends) b.postSends = {}; if(!b.postSends[pk]) b.postSends[pk] = {}; b.postSends[pk].done = !b.postSends[pk].done; saveAndSync(); }',
+      'function toggleOptStep(groupKey, idx){ const it = state.optDefs?.[groupKey]?.[idx]; if(it){ it.done = !it.done; saveAndSync(); } }',
+      'function toggleCard(k){ state.cards[k] = !state.cards[k]; saveAndSync(); }',
+      'function esc(v){ return String(v||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }',
+      'function render(){',
+      '  document.getElementById("tAvisos").classList.toggle("on", !!state.cards.avisos);',
+      '  document.getElementById("tNota").classList.toggle("on", !!state.cards.notaImprensa);',
+      '  document.getElementById("tCnpa").classList.toggle("on", !!state.cards.alertaCnpa);',
+      '  document.getElementById("colFixa").innerHTML = (state.scheduled || []).map(t => \'<div class="row \'+(t.done?"is-row-done":"")+\'"><span class="tm">\'+esc(t.time)+\'</span><div class="ttl"><strong>\'+esc(t.title)+\'</strong></div><button class="btn-push \'+(t.done?"is-checked":"")+\'" onclick="toggleTask(\\\'\'+esc(t.id)+\'\\\')">\'+(t.done?"✓ FEITO":"MARCAR")+\'</button></div>\').join("");',
+      '  const mmHtml = (state.mmRounds || []).map((r, ri) => {',
+      '    const sd = r.safety || {};',
+      '    const tx = \'<div class="tx-grid"><div class="tx-box" style="grid-column:span 2;"><label>PORT (Nº / Hora)</label><input value="\'+esc(r.portVal)+\'" onchange="setPortVal(\'+ri+\',this.value)"></div>\' + (r.isPort18 ? \'<div style="grid-column:1/-1;font-size:11px;color:#fbbf24;">PORT 18: sem SafetyNET/SafetyCAST</div>\' : \'<div class="tx-box"><label>SafetyNET Hora</label><input value="\'+esc(sd.snHora)+\'" onchange="setSafetyVal(\'+ri+\',\\\'snHora\\\',this.value)"></div><div class="tx-box"><label>SafetyNET Nº/ID</label><input value="\'+esc(sd.snId)+\'" onchange="setSafetyVal(\'+ri+\',\\\'snId\\\',this.value)"></div><div class="tx-box"><label>SafetyNET EGC</label><input value="\'+esc(sd.snEgc)+\'" onchange="setSafetyVal(\'+ri+\',\\\'snEgc\\\',this.value)"></div><div class="tx-box"><label>SafetyCAST Hora</label><input value="\'+esc(sd.irHora)+\'" onchange="setSafetyVal(\'+ri+\',\\\'irHora\\\',this.value)"></div><div class="tx-box"><label>SafetyCAST Nº/ID</label><input value="\'+esc(sd.irId)+\'" onchange="setSafetyVal(\'+ri+\',\\\'irId\\\',this.value)"></div><div class="tx-box"><label>SafetyCAST KB</label><input value="\'+esc(sd.irKb)+\'" onchange="setSafetyVal(\'+ri+\',\\\'irKb\\\',this.value)"></div>\') + \'</div>\';',
+      '    const rows = (r.steps || []).map((s, si) => \'<div class="row \'+(s.done?"is-row-done":"")+\'"><div class="ttl">\'+esc(s.label)+\'</div><button class="btn-push \'+(s.done?"is-checked":"")+\'" onclick="toggleMmStep(\'+ri+\',\'+si+\')">\'+(s.done?"✓ FEITO":"MARCAR")+\'</button></div>\').join("");',
+      '    return \'<div class="card"><div class="card-h"><span>\'+esc(r.name)+\'</span><span>\'+(r.steps||[]).filter(s=>s.done).length+\'/\'+(r.steps||[]).length+\'</span></div>\'+tx+rows+\'</div>\';',
+      '  }).join("");',
+      '  const bpmeHtml = (state.bpmes || []).map((b, bi) => {',
+      '    const btns = ["email","recim","secom"].map(pk => {',
+      '      const done = !!(b.postSends && b.postSends[pk] && b.postSends[pk].done);',
+      '      return \'<button class="btn-push \'+(done?"is-checked":"")+\'" onclick="toggleBpmePost(\'+bi+\',\\\'\'+pk+\'\\\')">\'+(done?"✓ ":"")+pk.toUpperCase()+\'</button>\';',
+      '    }).join("");',
+      '    return \'<div class="card"><div class="card-h"><span>BPME Nº \'+esc(b.number)+\'</span><span>\'+esc(b.name)+\'</span></div><div class="bpme-row">\'+btns+\'</div></div>\';',
+      '  }).join("");',
+      '  document.getElementById("colMm").innerHTML = mmHtml + bpmeHtml;',
+      '  const optMap = [{k:"avisos",t:"⚠️ Avisos de Mau Tempo"},{k:"notaImprensa",t:"📰 Nota à Imprensa"},{k:"alertaCnpa",t:"🚨 Alerta CNPA"}];',
+      '  document.getElementById("colOpt").innerHTML = optMap.filter(g => state.cards[g.k]).map(g => { const arr = state.optDefs?.[g.k] || []; return \'<div class="card"><div class="card-h"><span>\'+g.t+\'</span><span>\'+arr.filter(x=>x.done).length+\'/\'+arr.length+\'</span></div>\'+arr.map((it, idx) => \'<div class="row \'+(it.done?"is-row-done":"")+\'"><div class="ttl">\'+(idx+1)+\'. \'+esc(it.label)+\'</div><button class="btn-push \'+(it.done?"is-checked":"")+\'" onclick="toggleOptStep(\\\'\'+g.k+\'\\\',\'+idx+\')">\'+(it.done?"✓ FEITO":"MARCAR")+\'</button></div>\').join("")+\'</div>\'; }).join("") || "<div style=\'font-size:12px;color:#94a3b8;padding:12px;\'>Ative Avisos, Nota à Imprensa ou Alerta CNPA acima quando houver emissão.</div>";',
+      '}',
+      'render();'
+    ].join('\n');
+  }
+
   function baixarChecklistHtmlSeparadoV45() {
     const st = getSmmStateV45();
+    const isPort18Fn = global.ehRodadaPort18V46 || ((run) => /port.?18/i.test(String((typeof run === 'object' ? (run?.name || run?.id) : run) || '')));
     const scheduled = getSmmScheduledTasksV45().map(t => ({
       id: t.id, time: t.time, title: t.title, desc: t.desc || '', done: !!(st?.taskStates?.[t.id]?.status === 'done')
     }));
+    const mmRounds = (Array.isArray(st?.mmRounds) ? st.mmRounds : []).map(run => {
+      const isP18 = isPort18Fn(run);
+      const is12z = /12z/i.test(String(run.name || run.id || ''));
+      const portKey = isP18 ? 'met18' : (is12z ? 'met12' : 'met00');
+      const slot = is12z ? '1930' : '0730';
+      const sd = (!isP18 && st?.txMeta && st.txMeta['safety' + slot + 'Data']) || {};
+      return {
+        id: run.id,
+        name: run.name || run.id,
+        isPort18: isP18,
+        portKey,
+        portVal: (st?.txMeta && st.txMeta[portKey]) || '',
+        slot: isP18 ? '' : slot,
+        safety: isP18 ? null : {
+          snHora: sd.snHora || '',
+          snId: sd.snId || '',
+          snEgc: sd.snEgc || '',
+          irHora: sd.irHora || '',
+          irId: sd.irId || '',
+          irKb: sd.irKb || ''
+        },
+        steps: getSmmMeteoroStepsV45(run).map(s => ({
+          id: s.id,
+          label: s.label,
+          done: !!(run.checks && run.checks[s.id]?.done)
+        }))
+      };
+    });
+    const bpmes = (Array.isArray(st?.bpmes) ? st.bpmes : []).filter(b => b && b.status === 'ACTIVE').map(b => ({
+      id: b.id,
+      number: b.number || b.id,
+      name: b.name || b.requester || 'BPME Ativa',
+      postSends: b.postSends || { email: {}, recim: {}, secom: {} }
+    }));
     const cards = garantirCardsMontaveisEstadoV45();
+    const optDone = st?.checklistOptionalDone || {};
+    const optDefs = {
+      avisos: getSmmEventStepsV46('aviso').map(s => ({ id: 'av_' + s.id, label: s.label, done: !!optDone['av_' + s.id] })),
+      notaImprensa: getSmmEventStepsV46('nota_imprensa').map(s => ({ id: 'ni_' + s.id, label: s.label, done: !!optDone['ni_' + s.id] })),
+      alertaCnpa: getSmmEventStepsV46('alerta_cnpa').map(s => ({ id: 'cnpa_' + s.id, label: s.label, done: !!optDone['cnpa_' + s.id] }))
+    };
     const portalOrigin = typeof window !== 'undefined' ? window.location.href.split('?')[0] : '';
-    const jsonPayload = JSON.stringify({ scheduled, cards }).replace(/<\/script>/gi, '<\\/script>');
-    const html = `<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Checklist Montável SMM — Tela Cheia</title>
-<style>
-  *{box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;}
-  body{margin:0;background:#07111f;color:#e2e8f0;padding:18px;}
-  .top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 18px;background:#0f1f36;border:1px solid #1e3a5f;border-radius:12px;margin-bottom:16px;}
-  .top h1{margin:0;font-size:18px;color:#7dd3fc;}
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;}
-  .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-radius:12px;background:#0c1b2e;border:1.5px solid #1e3a5f;transition:background .18s,border-color .18s;}
-  .row.is-row-done{background:rgba(16,185,129,0.22);border-color:#10b981;}
-  .row.is-row-done .ttl{color:#a7f3d0;text-decoration:line-through;}
-  .tm{font-family:monospace;font-weight:800;font-size:15px;color:#38bdf8;min-width:54px;}
-  .btn-push{min-width:132px;padding:12px 16px;border-radius:10px;border:2px solid #38bdf8;background:#102a49;color:#e0f2fe;font-weight:800;font-size:13px;cursor:pointer;transition:.15s;}
-  .btn-push.is-checked{background:#059669;border-color:#34d399;color:#fff;}
-  .pill{padding:8px 14px;border-radius:999px;border:1px solid #38bdf8;background:#0b223a;color:#bae6fd;font-weight:700;cursor:pointer;}
-  .pill.on{background:#0284c7;color:#fff;}
-</style>
-</head>
-<body>
-  <div class="top">
-    <div>
-      <h1>Checklist Montável do Serviço SMM (Tela Cheia Sem Rolagem)</h1>
-      <small id="statusTxt">Sincronizado via BroadcastChannel & localStorage</small>
-    </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;">
-      <button class="pill" id="tAvisos" onclick="toggleCard('avisos')">+ Avisos</button>
-      <button class="pill" id="tNota" onclick="toggleCard('notaImprensa')">+ Nota Imprensa</button>
-      <button class="pill" id="tCnpa" onclick="toggleCard('alertaCnpa')">+ Alerta CNPA</button>
-      ${portalOrigin ? `<a class="pill" href="${portalOrigin}?modo=checklist" style="text-decoration:none;">Abrir Link Online</a>` : ''}
-    </div>
-  </div>
-  <div id="grid" class="grid"></div>
-<script>
-const INIT = ${jsonPayload};
-const KEY = 'smm_standalone_checklist_v45';
-const BC = typeof BroadcastChannel === 'function' ? new BroadcastChannel('smm_checklist_sync_v45') : null;
-let state = JSON.parse(localStorage.getItem(KEY) || 'null') || INIT;
-function saveAndSync(){
-  localStorage.setItem(KEY, JSON.stringify(state));
-  const schedMap = {};
-  state.scheduled.forEach(x => { if(x.done) schedMap[x.id] = 'done'; });
-  if(BC) BC.postMessage({ ts: Date.now(), source: 'standalone-html', scheduled: schedMap, cards: state.cards });
-  render();
-}
-function toggleTask(id){
-  const t = state.scheduled.find(x => x.id === id);
-  if(t){ t.done = !t.done; saveAndSync(); }
-}
-function toggleCard(k){
-  state.cards[k] = !state.cards[k];
-  saveAndSync();
-}
-function render(){
-  const extras = [];
-  if(state.cards.avisos) extras.push({ id:'ext_av', time:'AVISO', title:'Confeccionar e Arquivar Aviso de Mau Tempo', done:!!state.scheduled.find(x=>x.id==='ext_av')?.done });
-  if(state.cards.notaImprensa) extras.push({ id:'ext_ni', time:'NOTA', title:'Nota à Imprensa (Evento Meteorológico)', done:!!state.scheduled.find(x=>x.id==='ext_ni')?.done });
-  if(state.cards.alertaCnpa) extras.push({ id:'ext_cnpa', time:'CNPA', title:'Alerta CNPA Baía de Guanabara + METAR', done:!!state.scheduled.find(x=>x.id==='ext_cnpa')?.done });
-  document.getElementById('tAvisos').classList.toggle('on', !!state.cards.avisos);
-  document.getElementById('tNota').classList.toggle('on', !!state.cards.notaImprensa);
-  document.getElementById('tCnpa').classList.toggle('on', !!state.cards.alertaCnpa);
-  const all = [...state.scheduled.filter(x=>!x.id.startsWith('ext_')), ...extras];
-  document.getElementById('grid').innerHTML = all.map(t =>
-    '<div class="row '+(t.done?'is-row-done':'')+'">'+
-      '<span class="tm">'+t.time+'</span>'+
-      '<div style="flex:1"><div class="ttl"><strong>'+t.title+'</strong></div></div>'+
-      '<button class="btn-push '+(t.done?'is-checked':'')+'" onclick="toggleTask(\\''+t.id+'\\')">'+(t.done?'✓ FEITO':'MARCAR')+'</button>'+
-    '</div>'
-  ).join('');
-}
-render();
-</script>
-</body>
-</html>`;
+    const jsonPayload = JSON.stringify({ scheduled, mmRounds, bpmes, cards, optDefs }).replace(/<\/script>/gi, '<\\/script>');
+    const jsCode = montarScriptChecklistStandaloneV46(jsonPayload);
+    const html = [
+      '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />',
+      '<title>Checklist Completo SMM — Tela Cheia</title><style>',
+      '*{box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;}',
+      'body{margin:0;background:#07111f;color:#e2e8f0;padding:14px;min-height:100vh;display:flex;flex-direction:column;gap:12px;}',
+      '.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px;background:#0f1f36;border:1px solid #1e3a5f;border-radius:12px;}',
+      '.top h1{margin:0;font-size:17px;color:#7dd3fc;}',
+      '.cols{display:grid;grid-template-columns:repeat(3,minmax(300px,1fr));gap:12px;flex:1;align-items:start;}',
+      '@media(max-width:1100px){.cols{grid-template-columns:1fr;}}',
+      '.col{background:#0b1829;border:1px solid #1e3a5f;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;}',
+      '.col h2{margin:0 0 4px;font-size:13px;text-transform:uppercase;color:#38bdf8;letter-spacing:.04em;}',
+      '.card{background:#0f2036;border:1px solid #24456b;border-radius:10px;padding:9px;display:flex;flex-direction:column;gap:6px;}',
+      '.card-h{font-size:13px;font-weight:800;color:#bae6fd;display:flex;justify-content:space-between;align-items:center;}',
+      '.row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:9px;background:#0c1b2e;border:1.5px solid #1e3a5f;transition:background .15s,border-color .15s;}',
+      '.row.is-row-done{background:rgba(16,185,129,0.22);border-color:#10b981;} .row.is-row-done .ttl{color:#a7f3d0;text-decoration:line-through;}',
+      '.tm{font-family:monospace;font-weight:800;font-size:13px;color:#38bdf8;min-width:44px;} .ttl{font-size:12.5px;flex:1;line-height:1.25;}',
+      '.btn-push{min-width:108px;padding:8px 12px;border-radius:8px;border:1.5px solid #38bdf8;background:#102a49;color:#e0f2fe;font-weight:800;font-size:12px;cursor:pointer;flex-shrink:0;}',
+      '.btn-push.is-checked{background:#059669;border-color:#34d399;color:#fff;}',
+      '.pill{padding:7px 12px;border-radius:999px;border:1px solid #38bdf8;background:#0b223a;color:#bae6fd;font-weight:700;cursor:pointer;font-size:12px;} .pill.on{background:#0284c7;color:#fff;}',
+      '.tx-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:4px;}',
+      '.tx-box{display:flex;flex-direction:column;gap:2px;} .tx-box label{font-size:10px;color:#94a3b8;font-weight:700;text-transform:uppercase;}',
+      '.tx-box input{background:#07111f;border:1px solid #334155;border-radius:6px;color:#f8fafc;padding:5px 7px;font-size:12px;font-family:monospace;}',
+      '.bpme-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;}',
+      '</style></head><body>',
+      '<div class="top"><div><h1>Checklist Completo &amp; Montável SMM (Sincronizado ao Vivo)</h1>',
+      '<small id="statusTxt">Parte Fixa + Meteoromarinha + PORT/Safety + BPMEs + Avisos + Nota à Imprensa + Alerta CNPA</small></div>',
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;">',
+      '<button class="pill" id="tAvisos" onclick="toggleCard(\'avisos\')">+ Avisos</button>',
+      '<button class="pill" id="tNota" onclick="toggleCard(\'notaImprensa\')">+ Nota Imprensa</button>',
+      '<button class="pill" id="tCnpa" onclick="toggleCard(\'alertaCnpa\')">+ Alerta CNPA</button>',
+      (portalOrigin ? '<a class="pill" href="' + portalOrigin + '?modo=checklist" style="text-decoration:none;">Abrir Link Online</a>' : ''),
+      '</div></div>',
+      '<div class="cols"><div class="col"><h2>⏰ Parte Fixa do Serviço</h2><div id="colFixa" style="display:flex;flex-direction:column;gap:6px;"></div></div>',
+      '<div class="col"><h2>🌊 Meteoromarinha &amp; BPMEs</h2><div id="colMm" style="display:flex;flex-direction:column;gap:8px;"></div></div>',
+      '<div class="col"><h2>⚠️ Avisos, Nota &amp; CNPA</h2><div id="colOpt" style="display:flex;flex-direction:column;gap:8px;"></div></div></div>',
+      `<script>\n${jsCode}\n</script></body></html>`
+    ].join('\n');
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `Checklist_Montavel_SMM_${new Date().toISOString().slice(0, 10)}.html`;
+    a.download = `Checklist_Completo_SMM_${new Date().toISOString().slice(0, 10)}.html`;
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     if (typeof global.mostrarToast === 'function') {
-      global.mostrarToast('📄 Arquivo HTML avulso do Checklist gerado! Ao marcar na mesma origem ele sincroniza com o sistema.', 'success');
+      global.mostrarToast('📄 HTML Completo do Checklist (Fixo + Meteoromarinha + BPME + Avisos/Nota/CNPA) baixado!', 'success');
     }
   }
 
@@ -1078,8 +1401,23 @@ render();
   global.renderizarChecklistMontavelV45 = renderizarChecklistMontavelV45;
   global.abrirChecklistTelaCheiaV45 = abrirChecklistTelaCheiaV45;
   global.fecharChecklistTelaCheiaV45 = fecharChecklistTelaCheiaV45;
+  function alternarFiltroAtendimentoBtnV46(chkId, btnEl) {
+    const chk = document.getElementById(chkId);
+    if (!chk) return;
+    chk.checked = !chk.checked;
+    if (btnEl) btnEl.classList.toggle('is-active', chk.checked);
+    if (typeof global.buscarArquivosAtendimentoCliente === 'function') {
+      global.buscarArquivosAtendimentoCliente();
+    }
+  }
+
+  global.alternarFiltroAtendimentoBtnV46 = alternarFiltroAtendimentoBtnV46;
   global.renderizarFullscreenChecklistV45 = renderizarFullscreenChecklistV45;
   global.baixarChecklistHtmlSeparadoV45 = baixarChecklistHtmlSeparadoV45;
+  global.abrirModalPersonalizarChecklistV46 = abrirModalPersonalizarChecklistV46;
+  global.alternarVisibilidadeFainaPadraoV46 = alternarVisibilidadeFainaPadraoV46;
+  global.adicionarFainaCustomizadaV46 = adicionarFainaCustomizadaV46;
+  global.removerFainaCustomizadaV46 = removerFainaCustomizadaV46;
 
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') {

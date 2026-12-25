@@ -486,9 +486,21 @@
       agendarPushCloudSync();
     }
     if (typeof window !== 'undefined') {
+      window.DEFAULT_SCHEDULED_TASKS = DEFAULT_SCHEDULED_TASKS;
+      window.EVENT_TEMPLATES = EVENT_TEMPLATES;
       window.getSmmStateV45 = () => state;
       window.getSmmScheduledTasksV45 = () => getAllScheduledTasks();
-      window.getSmmMeteoroStepsV45 = () => METEOROMARINHA_STEPS;
+      window.getSmmMeteoroStepsV45 = (r) => getSmmMeteoroStepsForRoundV46(r);
+      window.getSmmCustomChecklistCfgV46 = () => getCustomChecklistCfgV46();
+      window.atualizarTxMetaCampoV46 = (campo, val) => {
+        if (!state.txMeta) state.txMeta = {};
+        state.txMeta[campo] = String(val || '').trim();
+        if (state.passagem?.systems && campo.startsWith('met')) state.passagem.systems['PORT'] = 'ENVIADO';
+        salvarEstado();
+        if (typeof registrarDiaAtualNoLivroSubMoura === 'function') registrarDiaAtualNoLivroSubMoura();
+        renderizarTudo();
+      };
+      window.atualizarCampoSafetyV46 = (slot, campo, val) => atualizarCampoSafety(slot, campo, val);
     }
     function registrarLog(text) { state.logs.unshift({ at: formatTimeHMS(new Date()), text }); if (state.logs.length > 160) state.logs.length = 160; }
 
@@ -536,13 +548,62 @@
       return new Date(s.getTime() + relativeShiftMinutes(hhmm) * 60000);
     }
 
+    function ehRodadaPort18V46(round) {
+      const nm = String(round?.name || round?.id || '').toUpperCase();
+      return nm.includes('18') && (nm.includes('PORT') || nm.includes('EMENDA') || nm.includes('EXT'));
+    }
+
+    function getCustomChecklistCfgV46() {
+      if (!state || !state.settings) return { hidden: {}, renamed: {}, added: {} };
+      if (!state.settings.customChecklistV46 || typeof state.settings.customChecklistV46 !== 'object') {
+        state.settings.customChecklistV46 = { hidden: {}, renamed: {}, added: {} };
+      }
+      return state.settings.customChecklistV46;
+    }
+
     function getAllScheduledTasks() {
-      const base = DEFAULT_SCHEDULED_TASKS.map(t => {
+      const cfg = getCustomChecklistCfgV46();
+      const base = DEFAULT_SCHEDULED_TASKS.filter(t => !cfg.hidden?.[`fixed:${t.id}`]).map(t => {
         const ov = (state.settings.taskOverrides && state.settings.taskOverrides[t.id]) || {};
-        return { ...t, time: ov.time || t.time, alertEnabled: typeof ov.alertEnabled === 'boolean' ? ov.alertEnabled : t.alertEnabled, isCustom: false };
+        return {
+          ...t,
+          title: cfg.renamed?.[`fixed:${t.id}`] || t.title,
+          time: ov.time || t.time,
+          alertEnabled: typeof ov.alertEnabled === 'boolean' ? ov.alertEnabled : t.alertEnabled,
+          isCustom: false
+        };
       });
       return [...base, ...(state.customTasks || []).map(t => ({ ...t, isCustom: true }))]
         .sort((a, b) => relativeShiftMinutes(a.time) - relativeShiftMinutes(b.time));
+    }
+
+    function getSmmMeteoroStepsForRoundV46(round) {
+      const cfg = getCustomChecklistCfgV46();
+      const isP18 = ehRodadaPort18V46(round);
+      const port18Skip = new Set(['safetynet', 'safetynet_planilha', 'iridium', 'iridium_planilha']);
+      const base = METEOROMARINHA_STEPS.filter(s => {
+        if (isP18 && port18Skip.has(s.id)) return false;
+        if (cfg.hidden?.[`mm:${s.id}`]) return false;
+        return true;
+      }).map(s => ({
+        ...s,
+        label: cfg.renamed?.[`mm:${s.id}`] || (s.id === 'port18_sigad' ? 'PORT 18 via SIGAD (sem SafetyNET/SafetyCAST)' : s.label)
+      }));
+      const added = Array.isArray(cfg.added?.mm) ? cfg.added.mm.filter(x => !cfg.hidden?.[`mm:${x.id}`]) : [];
+      return [...base, ...added];
+    }
+
+    function getSmmEventStepsV46(eventType) {
+      const cfg = getCustomChecklistCfgV46();
+      const aliasMap = { nota: 'nota_imprensa', cnpa: 'alerta_cnpa', avisos: 'aviso' };
+      const canonKey = aliasMap[eventType] || eventType;
+      const baseTpl = EVENT_TEMPLATES[canonKey] || EVENT_TEMPLATES[eventType] || EVENT_TEMPLATES.aviso;
+      const base = (baseTpl.steps || []).filter(s => !cfg.hidden?.[`${canonKey}:${s.id}`]).map(s => ({
+        ...s,
+        label: cfg.renamed?.[`${canonKey}:${s.id}`] || s.label
+      }));
+      const added = Array.isArray(cfg.added?.[canonKey]) ? cfg.added[canonKey].filter(x => !cfg.hidden?.[`${canonKey}:${x.id}`]) : [];
+      return [...base, ...added];
     }
 
     function isTaskActiveToday(task, now = new Date()) {
@@ -3639,20 +3700,23 @@
 
       const r = state.mmRounds.find(x => x.id === state.activeMMRoundId) || state.mmRounds[0];
       if (!r) return;
+      const stepsRound = getSmmMeteoroStepsForRoundV46(r);
       const btn = document.getElementById('btnMmReady');
       btn.textContent = r.readyAt ? `✓ Pronto ${r.readyAt}` : '▶ Pronto Revisor';
       btn.className = r.readyAt ? 'btn btn-xs btn-success' : 'btn btn-xs btn-primary';
 
-      const doneRound = METEOROMARINHA_STEPS.filter(s => r.checks[s.id]?.done).length;
+      const doneRound = stepsRound.filter(s => r.checks[s.id]?.done).length;
       const iconRound = r.id === 'mm_00z' ? '🌙' : '☀️';
-      const prazoHint = r.id === 'mm_00z' ? 'Prazo PORT 00: até 02:30P (05:30Z)' : 'Prazos PORT 12: até 14:30P (17:30Z) • PORT 18: até 20:30P (23:30Z)';
+      const prazoHint = ehRodadaPort18V46(r)
+        ? 'PORT 18 (até 20:30P / 23:30Z) — Somente PORT via SIGAD (sem SafetyNET e sem SafetyCAST)'
+        : (r.id === 'mm_00z' ? 'Prazo PORT 00: até 02:30P (05:30Z)' : 'Prazos PORT 12: até 14:30P (17:30Z) • PORT 18: até 20:30P (23:30Z — sem SafetyNET/SafetyCAST)');
       document.getElementById('mmContent').innerHTML = `
         <div class="mm-round-box">
           <div class="mm-round-banner">
-            <span>${iconRound} ${escapeHtml(r.name)} (${doneRound}/${total})</span>
+            <span>${iconRound} ${escapeHtml(r.name)} (${doneRound}/${stepsRound.length})</span>
             <span style="font-weight:700;color:var(--warn);">${prazoHint}</span>
           </div>
-          <div class="mm-grid-3">${METEOROMARINHA_STEPS.map((s, idx) => {
+          <div class="mm-grid-3">${stepsRound.map((s, idx) => {
             const ck = r.checks[s.id] || { done: false, at: null };
             return `<button type="button" class="smm-chk-btn smm-mm-push-btn ${ck.done ? 'is-checked is-row-done' : ''} ${s.sub ? 'is-sub' : ''}" title="${escapeHtml(s.hint)}" onclick="alternarEtapaMM('${r.id}','${s.id}')">
               <span class="smm-push-state">${ck.done ? '✓' : '○'}</span>

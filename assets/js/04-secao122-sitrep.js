@@ -985,8 +985,19 @@
         (rows || []).forEach(row => {
           const remote = row?.state_json;
           if (!remote || !remote.token || remote.profileStatus === 'REVOGADA') return;
-          const p = (adestData.people || []).find(x => x.isSectionMember && (x.secProfile?.profileToken === remote.token || x.id === remote.personId));
+          const p = (adestData.people || []).find(x => (x.secProfile?.profileToken === remote.token || x.id === remote.personId));
           if (!p) return;
+          if (Array.isArray(remote.rhRequests) && remote.rhRequests.length) {
+            if (!Array.isArray(adestData.pendingApprovals)) adestData.pendingApprovals = [];
+            const existIds = new Set(adestData.pendingApprovals.map(q => q.id));
+            remote.rhRequests.forEach(req => {
+              if (req && req.id && !existIds.has(req.id)) {
+                adestData.pendingApprovals.unshift(req);
+                existIds.add(req.id);
+                changed++;
+              }
+            });
+          }
           const prof = garantirPerfilSecaoMilitar(p);
           const rTime = String(remote.updatedAt || row.updated_at || '');
           const lTime = String(prof.profileUpdatedAt || '');
@@ -1009,6 +1020,7 @@
           }
         });
         if (changed > 0) await salvarAdestNuvem();
+        if (typeof renderizarBannerAprovacoesSupervisorV46 === 'function') renderizarBannerAprovacoesSupervisorV46();
         return { changed, submittedNames };
       } catch (e) {
         return { changed: 0, submittedNames: [] };
@@ -1079,9 +1091,16 @@
       const escudoHtml = pr.favoriteTeam ? renderEscudoTimeSvg(pr.favoriteTeam, 24) : '';
       const instaHtml = pr.instagram ? renderInstagramChipHtml(pr.instagram) : '';
 
-      const statusBanner = st.profileStatus === 'RECEBIDA'
-        ? `<div class="adest-pub-card" style="border-color:#10b981;background:rgba(16,185,129,0.16);"><strong style="color:#34d399;">✅ Ficha enviada para a Seção CH-12.2!</strong><div style="font-size:0.84rem;color:#d1fae5;margin-top:3px;">Se precisar corrigir ou atualizar algum dado (endereço, curso, férias, anexos ou inspeção), basta editar abaixo e tocar novamente em Enviar.</div></div>`
+      const personalAlerts = typeof obterAlertasPessoaisMilitarV46 === 'function'
+        ? obterAlertasPessoaisMilitarV46({ ...st, secProfile: pr })
+        : [];
+      const alertsBannerHtml = personalAlerts.length
+        ? `<div class="adest-pub-card" style="border-color:#f59e0b;background:rgba(245,158,11,0.14);"><strong style="color:#fbbf24;">⚠️ Avisos &amp; Fainas Pessoais:</strong><div style="display:flex;flex-direction:column;gap:4px;margin-top:4px;font-size:0.82rem;color:#fef3c7;">${personalAlerts.map(a => `<span>${escapeHtml(a.text)}</span>`).join('')}</div></div>`
         : '';
+      const statusBanner = alertsBannerHtml +
+        (st.profileStatus === 'RECEBIDA'
+        ? `<div class="adest-pub-card" style="border-color:#10b981;background:rgba(16,185,129,0.16);"><strong style="color:#34d399;">✅ Ficha enviada para a Seção CH-12.2!</strong><div style="font-size:0.84rem;color:#d1fae5;margin-top:3px;">Se precisar corrigir ou atualizar algum dado (endereço, curso, férias, anexos ou inspeção), basta editar abaixo e tocar novamente em Enviar. Caso altere algo, uma pendência será enviada para validação do Supervisor.</div></div>`
+        : '');
 
       const crsHtml = pr.courses.length ? pr.courses.map((c, i) => `
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:rgba(15,23,42,0.7);border:1px solid rgba(148,163,184,0.22);border-radius:8px;padding:8px 10px;">
@@ -1278,6 +1297,17 @@
             </div>
             ${docsHtml}
           </div>
+
+          <!-- 6. SOLICITAÇÃO RH DIRETA AO SUPERVISOR -->
+          <div class="adest-pub-card" style="display:flex;flex-direction:column;gap:9px;border-color:rgba(245,158,11,0.4);">
+            <div style="font-size:0.84rem;font-weight:800;color:#fbbf24;text-transform:uppercase;border-bottom:1px solid rgba(245,158,11,0.22);padding-bottom:5px;">📝 6. Enviar Solicitação de RH / Alteração ao Supervisor</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
+              <div><label style="display:block;font-size:0.72rem;color:#94a3b8;margin-bottom:2px;">Tipo de Solicitação</label><select id="pubRhReqTipo" class="adest-pub-input"><option value="FERIAS">🏖️ Férias / Etapa</option><option value="DISPENSA">🏠 Dispensa</option><option value="TROCA_SVC">🔄 Troca de Serviço</option><option value="ALTERACAO_CADASTRAL">✏️ Alteração Cadastral / Anexo</option><option value="OUTROS">📌 Outra Solicitação</option></select></div>
+              <div><label style="display:block;font-size:0.72rem;color:#94a3b8;margin-bottom:2px;">Data Prevista (opc.)</label><input id="pubRhReqDate" class="adest-pub-input" type="date" /></div>
+            </div>
+            <div><label style="display:block;font-size:0.72rem;color:#94a3b8;margin-bottom:2px;">Motivo / Justificativa</label><input id="pubRhReqDesc" class="adest-pub-input" type="text" placeholder="Descreva sua solicitação para aprovação do Supervisor..." /></div>
+            <button type="button" class="adest-pub-btn" style="background:#d97706;color:#fff;font-size:0.84rem;padding:9px;" onclick="enviarSolicitacaoRhFichaPublicaV46()">📨 Enviar Solicitação ao Supervisor</button>
+          </div>
         </div>
 
         <div class="adest-pub-sticky-bar">
@@ -1465,11 +1495,66 @@
     }
 
     function enviarFichaPublicaParaSecao() {
-      abrirConfirmacao('📤 Enviar Ficha para a Seção CH-12.2', 'Confirmar o envio dos seus dados pessoais, carreira, inspeções e cursos para a Seção CH-12.2?', async () => {
+      abrirConfirmacao('📤 Enviar Ficha para a Seção CH-12.2', 'Confirmar o envio dos seus dados pessoais, carreira, inspeções e cursos para aprovação do Supervisor da Seção CH-12.2?', async () => {
+        if (secFichaPublicState) {
+          if (!Array.isArray(secFichaPublicState.rhRequests)) secFichaPublicState.rhRequests = [];
+          const reqObj = {
+            id: 'req_ficha_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+            kind: 'CADASTRO_FICHA',
+            subType: 'Atualização / Cadastro de Ficha',
+            personId: secFichaPublicState.personId || '',
+            personName: `${secFichaPublicState.rank || ''} ${secFichaPublicState.nomeGuerra || ''}`.trim().toUpperCase(),
+            notes: 'Ficha cadastral preenchida/atualizada via link mobile — aguardando aprovação do Supervisor.',
+            profilePatch: secFichaPublicState.profile || {},
+            status: 'PENDENTE',
+            createdAt: new Date().toISOString()
+          };
+          secFichaPublicState.rhRequests.unshift(reqObj);
+          if (typeof registrarSolicitacaoRhV46 === 'function') {
+            try { registrarSolicitacaoRhV46(reqObj); } catch (_) {}
+          }
+        }
         const ok = await salvarFichaPublicaAgora(true, false);
-        renderizarFichaPublicaMobile(ok ? '✅ Enviada!' : '⚠️ Erro ao enviar');
-        mostrarToast(ok ? '✅ Ficha enviada! A Seção CH-12.2 receberá automaticamente.' : '⚠️ Erro de rede ao enviar.');
+        renderizarFichaPublicaMobile(ok ? '✅ Enviada p/ Aprovação!' : '⚠️ Erro ao enviar');
+        mostrarToast(ok ? '✅ Ficha enviada! O Supervisor recebeu o aviso na tela para aprovação.' : '⚠️ Erro de rede ao enviar.');
       }, 'Enviar Agora', false);
+    }
+
+    async function enviarSolicitacaoRhFichaPublicaV46() {
+      if (!secFichaPublicState) return;
+      const tipoSel = document.getElementById('pubRhReqTipo');
+      const subType = tipoSel?.options?.[tipoSel.selectedIndex]?.textContent?.trim() || tipoSel?.value || 'Solicitação RH';
+      const dt = document.getElementById('pubRhReqDate')?.value || '';
+      const desc = (document.getElementById('pubRhReqDesc')?.value || '').trim();
+      if (!desc) {
+        mostrarToast('⚠️ Descreva o motivo/detalhe da solicitação antes de enviar.');
+        return;
+      }
+      if (!Array.isArray(secFichaPublicState.rhRequests)) secFichaPublicState.rhRequests = [];
+      const reqObj = {
+        id: 'req_rh_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+        kind: 'SOLICITACAO_RH',
+        subType,
+        personId: secFichaPublicState.personId || '',
+        personName: `${secFichaPublicState.rank || ''} ${secFichaPublicState.nomeGuerra || ''}`.trim().toUpperCase(),
+        startDate: dt,
+        endDate: dt,
+        notes: desc,
+        status: 'PENDENTE',
+        createdAt: new Date().toISOString()
+      };
+      secFichaPublicState.rhRequests.unshift(reqObj);
+      if (typeof registrarSolicitacaoRhV46 === 'function') {
+        try { registrarSolicitacaoRhV46(reqObj); } catch (_) {}
+      }
+      const ok = await salvarFichaPublicaAgora(false, false);
+      if (ok) {
+        const inp = document.getElementById('pubRhReqDesc');
+        if (inp) inp.value = '';
+        mostrarToast('✅ Solicitação enviada para aprovação do Supervisor!');
+        return;
+      }
+      mostrarToast('⚠️ Não foi possível enviar a solicitação no momento.');
     }
 
     // --- 24.3 ANEXO HTML OFFLINE + IMPORTADOR (.JSON & PLANILHA .XLSX) ---
@@ -3068,6 +3153,12 @@ function baixarJson(){
 
     function registrarEstatisticaAtendimento(rec) {
       if (!Array.isArray(sectionData.clientStats)) sectionData.clientStats = [];
+      const notaRaw = rec.avaliacaoCliente === '' || rec.avaliacaoCliente === undefined || rec.avaliacaoCliente === null
+        ? null
+        : Math.min(5, Math.max(1, Number(rec.avaliacaoCliente)));
+      const horasRaw = rec.tempoRespostaHoras === '' || rec.tempoRespostaHoras === undefined || rec.tempoRespostaHoras === null
+        ? null
+        : Math.max(0, Number(rec.tempoRespostaHoras));
       sectionData.clientStats.unshift({
         id: 'att_' + Date.now() + '_' + Math.floor(Math.random() * 999),
         date: rec.date || formatDateISO(new Date()),
@@ -3079,11 +3170,33 @@ function baixarJson(){
         types: rec.types || {},
         zipName: rec.zipName || '',
         mode: rec.mode || 'ZIP',
-        notes: rec.notes || ''
+        notes: rec.notes || '',
+        prazoStatus: rec.prazoStatus || 'NO_PRAZO',
+        tempoRespostaHoras: Number.isFinite(horasRaw) ? horasRaw : null,
+        avaliacaoCliente: Number.isFinite(notaRaw) ? notaRaw : null,
+        avaliacaoObs: String(rec.avaliacaoObs || '').trim()
       });
       salvarDadosSecaoNuvem();
       atualizarBadgeStatsAtendimento();
       if (secCliInnerTab === 'stats') renderizarEstatisticasAtendimento();
+    }
+
+    async function atualizarAvaliacaoAtendimentoV46(attId, field, value) {
+      const list = Array.isArray(sectionData.clientStats) ? sectionData.clientStats : [];
+      const it = list.find(x => x.id === attId);
+      if (!it) return;
+      if (field === 'prazoStatus') it.prazoStatus = value || 'NO_PRAZO';
+      else if (field === 'tempoRespostaHoras') {
+        const n = Number(value);
+        it.tempoRespostaHoras = value === '' || !Number.isFinite(n) ? null : Math.max(0, n);
+      } else if (field === 'avaliacaoCliente') {
+        const n = Number(value);
+        it.avaliacaoCliente = value === '' || !Number.isFinite(n) ? null : Math.min(5, Math.max(1, n));
+      } else if (field === 'avaliacaoObs') {
+        it.avaliacaoObs = String(value || '').trim();
+      }
+      await salvarDadosSecaoNuvem();
+      renderizarEstatisticasAtendimento();
     }
 
     function adicionarAtendimentoManual() {
@@ -3093,6 +3206,10 @@ function baixarJson(){
       const prod = document.getElementById('attManProd')?.value || 'avisos';
       const qtd = Math.max(1, Number(document.getElementById('attManQtd')?.value || 1));
       const notes = (document.getElementById('attManNotes')?.value || '').trim();
+      const prazoStatus = document.getElementById('attManPrazo')?.value || 'NO_PRAZO';
+      const tempoRespostaHoras = document.getElementById('attManHoras')?.value || '';
+      const avaliacaoCliente = document.getElementById('attManAval')?.value || '';
+      const avaliacaoObs = (document.getElementById('attManAvalObs')?.value || '').trim();
       registrarEstatisticaAtendimento({
         date: dt,
         requester: req,
@@ -3100,9 +3217,13 @@ function baixarJson(){
         sizeKb: 0,
         types: { [prod]: qtd },
         mode: 'MANUAL',
-        notes
+        notes,
+        prazoStatus,
+        tempoRespostaHoras,
+        avaliacaoCliente,
+        avaliacaoObs
       });
-      mostrarToast('✅ Atendimento registrado nas Estatísticas da Central!');
+      mostrarToast('✅ Atendimento registrado com Prazo & Avaliação!');
     }
 
     function excluirEstatisticaAtendimento(attId) {
@@ -3130,6 +3251,13 @@ function baixarJson(){
       const totAtt = list.length;
       const totFiles = list.reduce((s, x) => s + (Number(x.filesCount) || 0), 0);
       const uniqueReq = new Set(list.map(x => normTxtSemAcento(x.requester).toUpperCase()).filter(Boolean)).size;
+      const prazoEvaluated = list.filter(x => x.prazoStatus === 'NO_PRAZO' || x.prazoStatus === 'ATRASADO');
+      const noPrazoCnt = prazoEvaluated.filter(x => x.prazoStatus === 'NO_PRAZO').length;
+      const pctNoPrazo = prazoEvaluated.length ? ((noPrazoCnt / prazoEvaluated.length) * 100).toFixed(1) : '—';
+      const horasArr = list.map(x => Number(x.tempoRespostaHoras)).filter(n => Number.isFinite(n) && n >= 0);
+      const mediaHoras = horasArr.length ? (horasArr.reduce((a, b) => a + b, 0) / horasArr.length).toFixed(1) + 'h' : '—';
+      const avalArr = list.map(x => Number(x.avaliacaoCliente)).filter(n => Number.isFinite(n) && n >= 1 && n <= 5);
+      const mediaAval = avalArr.length ? (avalArr.reduce((a, b) => a + b, 0) / avalArr.length).toFixed(1) + ' ★' : '—';
       const typeNames = { avisos: 'Avisos Mau Tempo', meteoromarinha: 'Meteoromarinha', carta_sinotica: 'Cartas Sinóticas', cnpa: 'Alertas CNPA', ship: 'Mensagens SHIP', detalhe: 'Detalhes Svc', outro: 'Outros' };
       const prodCounts = {};
       list.forEach(x => {
@@ -3165,9 +3293,23 @@ function baixarJson(){
           <td><span class="badge ${x.mode === 'ZIP' ? 'badge-success' : 'badge-info'}">${escapeHtml(x.mode)}</span></td>
           <td style="font-size:0.73rem;">${escapeHtml(prodTxt)}</td>
           <td class="mono" style="font-weight:800;">${x.filesCount}</td>
+          <td>
+            <select class="inline-input" style="width:105px;font-size:0.72rem;" onchange="atualizarAvaliacaoAtendimentoV46('${x.id}','prazoStatus',this.value)">
+              <option value="NO_PRAZO" ${(x.prazoStatus || 'NO_PRAZO') === 'NO_PRAZO' ? 'selected' : ''}>✅ No Prazo</option>
+              <option value="ATRASADO" ${x.prazoStatus === 'ATRASADO' ? 'selected' : ''}>⏳ Atrasado</option>
+            </select>
+            <input class="inline-input mono" style="width:60px;font-size:0.71rem;margin-top:3px;" type="number" min="0" step="0.5" value="${x.tempoRespostaHoras ?? ''}" placeholder="h" title="Tempo de resposta em horas" onchange="atualizarAvaliacaoAtendimentoV46('${x.id}','tempoRespostaHoras',this.value)" />
+          </td>
+          <td>
+            <select class="inline-input" style="width:82px;font-size:0.72rem;" onchange="atualizarAvaliacaoAtendimentoV46('${x.id}','avaliacaoCliente',this.value)">
+              <option value="">S/ Nota</option>
+              ${[5, 4, 3, 2, 1].map(n => `<option value="${n}" ${Number(x.avaliacaoCliente) === n ? 'selected' : ''}>${n} ★</option>`).join('')}
+            </select>
+            <input class="inline-input" style="width:130px;font-size:0.71rem;margin-top:3px;" type="text" value="${escapeHtml(x.avaliacaoObs || '')}" placeholder="Obs. cliente..." onchange="atualizarAvaliacaoAtendimentoV46('${x.id}','avaliacaoObs',this.value)" />
+          </td>
           <td><button type="button" class="btn btn-xs btn-danger" onclick="excluirEstatisticaAtendimento('${x.id}')">🗑️</button></td>
         </tr>`;
-      }).join('') : `<tr><td colspan="6"><div class="empty-state" style="padding:20px;">Nenhum atendimento contabilizado ainda. Todo pacote <b>.ZIP</b> gerado na aba de Busca é registrado automaticamente aqui (ou lance atendimentos manuais acima).</div></td></tr>`;
+      }).join('') : `<tr><td colspan="8"><div class="empty-state" style="padding:20px;">Nenhum atendimento contabilizado ainda. Todo pacote <b>.ZIP</b> gerado na aba de Busca é registrado automaticamente aqui (ou lance atendimentos manuais acima).</div></td></tr>`;
 
       box.innerHTML = `
         <div class="adest-toolbar">
@@ -3186,16 +3328,21 @@ function baixarJson(){
         <div class="adest-kpi-strip">
           <div class="adest-kpi" style="border-top-color:#0284c7;"><span class="adest-kpi-lbl">📦 Atendimentos</span><span class="adest-kpi-val" style="color:#38bdf8;">${totAtt}</span><span class="adest-kpi-sub">Solicitações atendidas</span></div>
           <div class="adest-kpi" style="border-top-color:#10b981;"><span class="adest-kpi-lbl">📄 Arquivos Entregues</span><span class="adest-kpi-val" style="color:#10b981;">${totFiles}</span><span class="adest-kpi-sub">Produtos meteorológicos</span></div>
-          <div class="adest-kpi" style="border-top-color:#a855f7;"><span class="adest-kpi-lbl">🏛️ Solicitantes Únicos</span><span class="adest-kpi-val" style="color:#c084fc;">${uniqueReq}</span><span class="adest-kpi-sub">OMs / Clientes distintos</span></div>
+          <div class="adest-kpi" style="border-top-color:#a855f7;"><span class="adest-kpi-lbl">🏛️ Solicitantes</span><span class="adest-kpi-val" style="color:#c084fc;">${uniqueReq}</span><span class="adest-kpi-sub">OMs / Clientes distintos</span></div>
+          <div class="adest-kpi" style="border-top-color:#22c55e;"><span class="adest-kpi-lbl">⏱️ No Prazo</span><span class="adest-kpi-val" style="color:#4ade80;">${pctNoPrazo === '—' ? '—' : pctNoPrazo + '%'}</span><span class="adest-kpi-sub">Média: ${escapeHtml(mediaHoras)}</span></div>
+          <div class="adest-kpi" style="border-top-color:#f59e0b;"><span class="adest-kpi-lbl">⭐ Avaliação Média</span><span class="adest-kpi-val" style="color:#fbbf24;">${escapeHtml(mediaAval)}</span><span class="adest-kpi-sub">${avalArr.length} avaliação(ões)</span></div>
         </div>
         <div style="background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:9px 11px;">
-          <strong style="font-size:0.76rem;display:block;margin-bottom:6px;">➕ Registrar Atendimento Manual (e-mail, telefone, balcão ou pedido externo)</strong>
-          <div style="display:grid;grid-template-columns:130px 1.4fr 1.1fr 80px 1.3fr auto;gap:6px;align-items:end;">
+          <strong style="font-size:0.76rem;display:block;margin-bottom:6px;">➕ Registrar Atendimento Manual (com Prazo de Resposta &amp; Avaliação do Cliente)</strong>
+          <div style="display:grid;grid-template-columns:125px 1.2fr 1fr 70px 108px 75px 86px 1fr auto;gap:6px;align-items:end;">
             <div class="field"><label>Data</label><input id="attManDate" type="date" value="${formatDateISO(new Date())}" /></div>
-            <div class="field"><label>Solicitante / OM *</label><input id="attManReq" type="text" placeholder="Ex.: Capitania dos Portos, Com1ºDN..." /></div>
+            <div class="field"><label>Solicitante / OM *</label><input id="attManReq" type="text" placeholder="Ex.: Capitania dos Portos..." /></div>
             <div class="field"><label>Produto Principal</label><select id="attManProd">${Object.entries(typeNames).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
-            <div class="field"><label>Qtd Arq.</label><input id="attManQtd" class="mono" type="number" min="1" value="1" /></div>
-            <div class="field"><label>Observação</label><input id="attManNotes" type="text" placeholder="Ex.: Pedido por e-mail / protocolo..." /></div>
+            <div class="field"><label>Qtd</label><input id="attManQtd" class="mono" type="number" min="1" value="1" /></div>
+            <div class="field"><label>Prazo</label><select id="attManPrazo"><option value="NO_PRAZO">No Prazo</option><option value="ATRASADO">Atrasado</option></select></div>
+            <div class="field"><label>Horas</label><input id="attManHoras" class="mono" type="number" min="0" step="0.5" placeholder="2" /></div>
+            <div class="field"><label>Nota (1-5)</label><select id="attManAval"><option value="">—</option><option value="5">5 ★</option><option value="4">4 ★</option><option value="3">3 ★</option><option value="2">2 ★</option><option value="1">1 ★</option></select></div>
+            <div class="field"><label>Obs. / Feedback</label><input id="attManAvalObs" type="text" placeholder="Retorno do cliente..." /></div>
             <button type="button" class="btn btn-xs btn-success" style="font-weight:800;height:32px;" onclick="adicionarAtendimentoManual()">➕ Salvar</button>
           </div>
         </div>
@@ -3203,7 +3350,7 @@ function baixarJson(){
         ${chProd}
         <div style="border:1px solid var(--border);border-radius:8px;overflow:auto;">
           <table class="data-table">
-            <thead><tr><th>Data</th><th>Solicitante / OM</th><th>Canal</th><th>Produtos Fornecidos</th><th>Qtd</th><th></th></tr></thead>
+            <thead><tr><th>Data</th><th>Solicitante / OM</th><th>Canal</th><th>Produtos Fornecidos</th><th>Qtd</th><th>Prazo / Horas</th><th>Avaliação do Cliente</th><th></th></tr></thead>
             <tbody>${rows}</tbody>
           </table>
         </div>`;
@@ -4893,10 +5040,9 @@ function baixarJson(){
             </div>
           </div>
           <div style="display:flex;flex-direction:column;gap:3px;font-size:0.73rem;">
-            <div>📞 <b>Tel:</b> ${escapeHtml(pr.phone || '—')} &nbsp;•&nbsp; ✉️ <b>Zimbra:</b> ${escapeHtml(pr.emailZimbra || '—')}</div>
+            <div>📞 <b>Tel:</b> ${escapeHtml(pr.phone || '—')} &nbsp;•&nbsp; ✉️ <b>Zimbra:</b> ${escapeHtml(pr.emailZimbra || '—')}${pr.emailPessoal ? ` &nbsp;•&nbsp; 📧 <b>Pessoal:</b> ${escapeHtml(pr.emailPessoal)}` : ''}</div>
             <div>🎂 <b>Aniv.:</b> ${bday ? `${bday.ddmm} (em ${bday.daysUntil}d)` : '—'} &nbsp;•&nbsp; ⚓ <b>Embarque:</b> ${pr.embarkDate ? formatarDataBRCurta(pr.embarkDate) : '—'}</div>
             <div>🩺 <b>IS:</b> <span class="badge ${isSt.badgeCls}">${escapeHtml(isSt.shortLabel)}</span> &nbsp;•&nbsp; 📈 <b>Promo:</b> ${escapeHtml(prSt.shortLabel)}</div>
-            ${pr.cnhCategory ? `<div>🪪 <b>CNH:</b> Cat. ${escapeHtml(pr.cnhCategory)}${pr.cnhExpiry ? ` (val. ${formatarDataBRCurta(pr.cnhExpiry)})` : ''}</div>` : ''}
             ${endTxt ? `<div>🏠 <b>End.:</b> ${escapeHtml(endTxt.slice(0, 75))}${endTxt.length > 75 ? '…' : ''}</div>` : ''}
             <div>🎓 <b>Cursos:</b> ${(pr.courses || []).length ? escapeHtml(pr.courses.slice(0, 4).map(c => c.name).join(', ')) : 'Nenhum'} &nbsp;•&nbsp; 📎 ${(pr.attachments || []).length} anexo(s)</div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;align-items:center;">
@@ -6762,7 +6908,8 @@ function baixarJson(){
       { code: 'LTS', label: 'LTS (Saúde)', icon: '🏥', cat: 'lts', isAway: true, askReturn: true },
       { code: 'curso', label: 'Curso', icon: '🎓', cat: 'curso', isAway: true, askDetail: true, askReturn: true },
       { code: 'comissão', label: 'Comissão / Embarque', icon: '⚓', cat: 'curso', isAway: true, askDetail: true, askReturn: true },
-      { code: 'folga', label: 'Folga / Fim de Semana', icon: '📅', cat: 'folga', isAway: false }
+      { code: 'folga', label: 'Folga / Fim de Semana', icon: '📅', cat: 'folga', isAway: false },
+      { code: 'outros', label: 'Outros', icon: '📌', cat: 'outros', isAway: false, askDetail: true }
     ];
 
     let sitrepUiSubMode = 'diario'; // 'diario' | 'planilha' | 'anual'
@@ -7175,32 +7322,83 @@ function baixarJson(){
       mostrarToast('📲 SITREP aberto no WhatsApp e registrado no histórico anual!');
     }
 
-    async function aplicarRecessoTodosSitrepDia() {
+    function aplicarRecessoTodosSitrepDia() {
       garantirSitrepCfg();
       const dk = sitrepSelectedDate || formatDateISO(new Date());
-      abrirInputInline('🎄 Aplicar Recesso para a Seção CH-12.2', 'Informe a data prevista de retorno (YYYY-MM-DD, opcional — deixe em branco para aplicar só hoje):', '', async retVal => {
-        const retClean = /^\d{4}-\d{2}-\d{2}$/.test(String(retVal || '').trim()) ? String(retVal).trim() : '';
-        if (!adestData.sitrepDays[dk]) adestData.sitrepDays[dk] = { entries: {}, sentAt: '' };
-        const secPeople = obterPessoasOrdenadasAdest().filter(p => p.isSectionMember);
-        const nowIso = new Date().toISOString();
-        secPeople.forEach(p => {
+      const stInp = document.getElementById('sitrepRecessoStart');
+      const endInp = document.getElementById('sitrepRecessoEnd');
+      const noteInp = document.getElementById('sitrepRecessoNote');
+      if (stInp) stInp.value = dk;
+      if (endInp) endInp.value = dk;
+      if (noteInp) noteInp.value = 'Recesso coletivo CH-12.2';
+      const modal = document.getElementById('sitrepRecessoModal');
+      if (modal) {
+        modal.classList.add('open');
+        return;
+      }
+      abrirInputInline('🎄 Aplicar Recesso para a Seção CH-12.2', 'Informe a data final do recesso (YYYY-MM-DD):', dk, async retVal => {
+        const endIso = /^\d{4}-\d{2}-\d{2}$/.test(String(retVal || '').trim()) ? String(retVal).trim() : dk;
+        await executarAplicacaoRecessoIntervaloV46(dk, endIso, 'Recesso coletivo CH-12.2');
+      });
+    }
+
+    async function confirmarAplicarRecessoIntervaloV46() {
+      const startIso = (document.getElementById('sitrepRecessoStart')?.value || '').trim();
+      const endIso = (document.getElementById('sitrepRecessoEnd')?.value || startIso).trim();
+      const note = (document.getElementById('sitrepRecessoNote')?.value || 'Recesso coletivo CH-12.2').trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(startIso) || !/^\d{4}-\d{2}-\d{2}$/.test(endIso) || endIso < startIso) {
+        mostrarToast('⚠️ Informe datas válidas de início e término (término >= início).');
+        return;
+      }
+      await executarAplicacaoRecessoIntervaloV46(startIso, endIso, note);
+      fecharModal('sitrepRecessoModal');
+    }
+
+    async function executarAplicacaoRecessoIntervaloV46(startIso, endIso, note = '') {
+      garantirSitrepCfg();
+      const secPeople = obterPessoasOrdenadasAdest().filter(p => p.isSectionMember);
+      if (!secPeople.length) {
+        mostrarToast('⚠️ Nenhum militar cadastrado no Efetivo da Seção CH-12.2.');
+        return;
+      }
+      const nextWorkday = typeof somarDiasIso === 'function' ? somarDiasIso(endIso, 1) : endIso;
+      const nowIso = new Date().toISOString();
+      const daysList = [];
+      let curIso = startIso;
+      let guard = 0;
+      while (curIso <= endIso && guard < 120) {
+        daysList.push(curIso);
+        curIso = typeof somarDiasIso === 'function' ? somarDiasIso(curIso, 1) : endIso + '9';
+        guard++;
+      }
+
+      secPeople.forEach(p => {
+        if (!p.secProfile || typeof p.secProfile !== 'object') p.secProfile = {};
+        if (!Array.isArray(p.secProfile.absences)) p.secProfile.absences = [];
+        const dup = p.secProfile.absences.some(a => a.type === 'Recesso' && a.startDate === startIso && a.endDate === endIso);
+        if (!dup) {
+          p.secProfile.absences.unshift({ id: 'abs_rec_' + Date.now() + '_' + Math.floor(Math.random() * 999), type: 'Recesso', startDate: startIso, endDate: endIso, notes: note });
+        }
+        daysList.forEach(dk => {
+          if (!adestData.sitrepDays[dk]) adestData.sitrepDays[dk] = { entries: {}, sentAt: '' };
           const cur = adestData.sitrepDays[dk].entries[p.id];
-          // Preserva quem já está em serviço SMM ou férias explícita
           if (cur && (cur.status === 'svc diurno' || cur.status === 'svc noturno' || cur.status === 'férias')) return;
           adestData.sitrepDays[dk].entries[p.id] = {
             status: 'recesso',
-            detail: '',
-            returnDate: retClean,
+            detail: note,
+            returnDate: nextWorkday,
             source: 'supervisor',
             updatedAt: nowIso
           };
         });
-        await salvarAdestNuvem();
-        await publicarDiaSitrepNuvem(dk);
-        renderizarPainelSitrepSecao();
-        renderizarKpisSecaoCH122();
-        mostrarToast(`🎄 Recesso aplicado para o efetivo da Seção em ${formatarDataBRCurta(dk)}${retClean ? ` (retorno ${formatarDataBRCurta(retClean)})` : ''}!`);
       });
+
+      await salvarAdestNuvem();
+      await Promise.all(daysList.slice(0, 14).map(d => publicarDiaSitrepNuvem(d).catch(() => {})));
+      renderizarPainelSitrepSecao();
+      renderizarKpisSecaoCH122();
+      if (typeof renderizarPainelSecaoCH122 === 'function') renderizarPainelSecaoCH122();
+      mostrarToast(`🎄 Recesso aplicado para ${secPeople.length} militar(es) de ${formatarDataBRCurta(startIso)} a ${formatarDataBRCurta(endIso)}!`);
     }
 
     function coletarRegistrosOnlineSitrep() {
@@ -7325,6 +7523,7 @@ function baixarJson(){
             <button type="button" class="btn btn-sm ${sitrepUiSubMode === 'diario' ? 'btn-primary' : ''}" onclick="sitrepUiSubMode='diario';renderizarPainelSitrepSecao()">📋 SITREP Diário (09:30)</button>
             <button type="button" class="btn btn-sm ${sitrepUiSubMode === 'planilha' ? 'btn-primary' : ''}" onclick="sitrepUiSubMode='planilha';sincronizarSitrepNuvem().then(()=>renderizarPainelSitrepSecao())">📑 Planilha Online (Tempo Real)</button>
             <button type="button" class="btn btn-sm ${sitrepUiSubMode === 'anual' ? 'btn-primary' : ''}" onclick="sitrepUiSubMode='anual';renderizarPainelSitrepSecao()">📊 Planilha Anual (Presença &amp; Ausências)</button>
+            <button type="button" class="btn btn-sm ${sitrepUiSubMode === 'stats' ? 'btn-primary' : ''}" onclick="sitrepUiSubMode='stats';renderizarPainelSitrepSecao()">📈 Relatório Estatístico</button>
           </div>
           <div style="display:flex;gap:5px;flex-wrap:wrap;">
             <button type="button" class="btn btn-xs btn-info" onclick="sincronizarSitrepNuvem('',true).then(n=>{renderizarPainelSitrepSecao();mostrarToast(n?'🔄 '+n+' resposta(s) recebida(s) do celular!':'☁️ SITREP atualizado.');})">🔄 Sincronizar Celulares</button>
@@ -7339,6 +7538,10 @@ function baixarJson(){
       }
       if (sitrepUiSubMode === 'anual') {
         box.innerHTML = topSwitch + montarHtmlPlanilhaAnualSitrep();
+        return;
+      }
+      if (sitrepUiSubMode === 'stats') {
+        box.innerHTML = topSwitch + montarHtmlRelatorioEstatisticoSitrepV46();
         return;
       }
 
@@ -7435,7 +7638,7 @@ function baixarJson(){
                   <input type="checkbox" ${sitrepShowReturnInMsg ? 'checked' : ''} onchange="sitrepShowReturnInMsg=this.checked;renderizarPainelSitrepSecao()" /> Mostrar data de retorno
                 </label>
               </div>
-              <textarea id="sitrepMsgPreview" class="notes-area mono" style="min-height:220px;font-size:0.80rem;line-height:1.5;">${escapeHtml(msgPronta)}</textarea>
+              <textarea id="sitrepMsgPreview" class="notes-area mono" style="min-height:220px;font-size:0.82rem;line-height:1.5;background:#0f172a;color:#f8fafc;border:1.5px solid #38bdf8;">${escapeHtml(msgPronta)}</textarea>
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
                 ${waOnline ? `<button type="button" class="btn btn-sm btn-success" style="flex:1;font-weight:800;" onclick="enviarViaWhatsappFixoFila('sitrep',document.getElementById('sitrepMsgPreview').value,'${escapeHtml(dk)}')">🤖 Disparar pelo WhatsApp Fixo</button>` : ''}
                 <button type="button" class="btn btn-sm ${waOnline ? 'btn-primary' : 'btn-success'}" style="flex:1;font-weight:800;" onclick="enviarSitrepDiaWhatsapp('${escapeHtml(dk)}')">📲 Enviar no WhatsApp (1 Clique)</button>
@@ -7579,6 +7782,86 @@ function baixarJson(){
           </table>
         </div>
       </div>`;
+    }
+
+    function montarHtmlRelatorioEstatisticoSitrepV46() {
+      const res = calcularPlanilhaAnualSitrep(sitrepAnnualYear, sitrepAnnualMonth, sitrepAnnualIncludeFuture);
+      const curY = new Date().getFullYear();
+      const years = [curY - 1, curY, curY + 1];
+      const meses = [['ALL', 'Ano Completo'], ['01', 'Janeiro'], ['02', 'Fevereiro'], ['03', 'Março'], ['04', 'Abril'], ['05', 'Maio'], ['06', 'Junho'], ['07', 'Julho'], ['08', 'Agosto'], ['09', 'Setembro'], ['10', 'Outubro'], ['11', 'Novembro'], ['12', 'Dezembro']];
+      const sm = res.summary || [];
+      const sumField = k => sm.reduce((acc, r) => acc + (Number(r[k]) || 0), 0);
+      const totABordo = sumField('aBordo');
+      const totSvc = sumField('svcSmm');
+      const totFerias = sumField('ferias');
+      const totRecesso = sumField('recesso');
+      const totOutrasAfast = sumField('licSmm') + sumField('dispensa') + sumField('dst') + sumField('licOutras') + sumField('lts') + sumField('cursoCom');
+      const totAusencias = sumField('totalAusencias');
+      const avgPres = sm.length ? (sm.reduce((a, r) => a + (Number(r.pctPresenca) || 0), 0) / sm.length).toFixed(1) : '0.0';
+
+      const chCat = typeof renderSvgGroupedBarChart === 'function' ? renderSvgGroupedBarChart({
+        title: `DISTRIBUIÇÃO GERAL DO CONTROLE DE PESSOAL — CH12.2 (${res.year})`,
+        categories: ['A Bordo', 'Svc SMM', 'Férias', 'Recesso', 'Disp./Lic./DST/LTS'],
+        series: [{ name: 'Homem-Dia', color: '#0284c7', values: [totABordo, totSvc, totFerias, totRecesso, totOutrasAfast] }],
+        height: 230, full: true
+      }) : '';
+
+      const chMil = sm.length && typeof renderSvgGroupedBarChart === 'function' ? renderSvgGroupedBarChart({
+        title: `PRESENÇA VS AUSÊNCIAS POR MILITAR (${res.year})`,
+        categories: sm.map(r => r.militar.split(' ').slice(-1)[0] || r.militar),
+        series: [
+          { name: 'A Bordo + Svc', color: '#10b981', values: sm.map(r => (r.aBordo || 0) + (r.svcSmm || 0)) },
+          { name: 'Ausências', color: '#f59e0b', values: sm.map(r => r.totalAusencias || 0) }
+        ],
+        height: 240, full: true
+      }) : '';
+
+      const rows = sm.length ? sm.map(r => `<tr>
+        <td><strong>${escapeHtml(r.militar)}</strong></td>
+        <td class="mono" style="text-align:center;color:#10b981;font-weight:800;">${(r.aBordo || 0) + (r.svcSmm || 0)}</td>
+        <td class="mono" style="text-align:center;color:#fbbf24;">${r.ferias || 0}</td>
+        <td class="mono" style="text-align:center;color:#34d399;">${r.recesso || 0}</td>
+        <td class="mono" style="text-align:center;color:#fb923c;font-weight:800;">${r.totalAusencias || 0}</td>
+        <td class="mono" style="text-align:center;font-weight:800;">${r.pctPresenca}%</td>
+      </tr>`).join('') : `<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:20px;">Nenhum militar cadastrado na Seção CH-12.2.</td></tr>`;
+
+      return `<div class="gov-card" style="display:flex;flex-direction:column;gap:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;">
+            <strong style="color:var(--accent);font-size:0.86rem;">📈 Relatório Estatístico de Pessoal (SITREP) — CH12.2</strong>
+            <select class="inline-input" style="width:92px;" onchange="sitrepAnnualYear=Number(this.value);renderizarPainelSitrepSecao()">
+              ${years.map(y => `<option value="${y}" ${y === res.year ? 'selected' : ''}>${y}</option>`).join('')}
+            </select>
+            <select class="inline-input" style="width:140px;" onchange="sitrepAnnualMonth=this.value;renderizarPainelSitrepSecao()">
+              ${meses.map(([k, lbl]) => `<option value="${k}" ${k === res.monthFilter ? 'selected' : ''}>${lbl}</option>`).join('')}
+            </select>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-xs btn-primary" onclick="exportarRelatorioEstatisticoSitrepHtmlV46()">🌐 Exportar Relatório HTML / A4</button>
+          </div>
+        </div>
+        <div class="adest-kpi-strip">
+          <div class="adest-kpi" style="border-top-color:#10b981;"><span class="adest-kpi-lbl">📊 Taxa Média Presença</span><span class="adest-kpi-val" style="color:#34d399;">${avgPres}%</span><span class="adest-kpi-sub">${escapeHtml(res.periodLabel)}</span></div>
+          <div class="adest-kpi" style="border-top-color:#0284c7;"><span class="adest-kpi-lbl">⚓ A Bordo / Svc SMM</span><span class="adest-kpi-val" style="color:#38bdf8;">${totABordo} / ${totSvc}</span><span class="adest-kpi-sub">Homens-dia produtivos</span></div>
+          <div class="adest-kpi" style="border-top-color:#f59e0b;"><span class="adest-kpi-lbl">🏖️ Férias / Recesso</span><span class="adest-kpi-val" style="color:#fbbf24;">${totFerias} / ${totRecesso}</span><span class="adest-kpi-sub">Programação &amp; recesso</span></div>
+          <div class="adest-kpi" style="border-top-color:#fb923c;"><span class="adest-kpi-lbl">📋 Total Ausências</span><span class="adest-kpi-val" style="color:#fb923c;">${totAusencias}</span><span class="adest-kpi-sub">Licenças, LTS, DST, Férias</span></div>
+        </div>
+        ${chCat}
+        ${chMil}
+        <div style="border:1px solid var(--border);border-radius:8px;overflow:auto;">
+          <table class="data-table">
+            <thead><tr><th>Militar</th><th>A Bordo + Svc</th><th>Férias</th><th>Recesso</th><th>Total Ausências</th><th>% Presença</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      </div>`;
+    }
+
+    function exportarRelatorioEstatisticoSitrepHtmlV46() {
+      const res = calcularPlanilhaAnualSitrep(sitrepAnnualYear, sitrepAnnualMonth, sitrepAnnualIncludeFuture);
+      const html = montarHtmlRelatorioAnualSitrepCompleto(res);
+      baixarArquivo(`Relatorio_Estatistico_SITREP_CH122_${res.year}.html`, html, 'text/html;charset=utf-8');
+      mostrarToast(`🌐 Relatório Estatístico SITREP (${res.year}) baixado!`);
     }
 
     function montarHtmlRelatorioAnualSitrepCompleto(res) {
@@ -7884,7 +8167,7 @@ function baixarJson(){
             'svc noturno': 'Svc Noturno', 'lic SMM': 'Lic SMM', 'férias': 'Férias',
             'DST': 'DST', 'lic autorizada': 'Lic Autoriz.', 'dispensa': 'Dispensa',
             'lic maternidade': 'Lic Matern.', 'lic paternidade': 'Lic Patern.',
-            'LTS': 'LTS Saúde', 'curso': 'Curso', 'comissão': 'Comissão', 'folga': 'Folga/FDS'
+            'LTS': 'LTS Saúde', 'curso': 'Curso', 'comissão': 'Comissão', 'folga': 'Folga/FDS', 'outros': 'Outros'
           };
           const curOpt = SITREP_STATUS_OPTS.find(o => o.code === (cur.status || 'a bordo')) || SITREP_STATUS_OPTS[0];
           const showDetail = Boolean(curOpt.askDetail || cur.detail);
@@ -7912,8 +8195,8 @@ function baixarJson(){
               <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;">${btns}</div>
               <div id="sitrepPubExtraBox" style="display:${(showDetail || showReturn) ? 'grid' : 'none'};grid-template-columns:${(showDetail && showReturn) ? '1fr 1fr' : '1fr'};gap:7px;padding-top:2px;">
                 <div id="sitrepPubDetailWrap" style="display:${showDetail ? 'block' : 'none'};">
-                  <label style="font-size:0.70rem;color:#94a3b8;display:block;font-weight:700;margin-bottom:2px;">📍 Local / Detalhe (opc.)</label>
-                  <input id="sitrepPubDetail" class="adest-pub-input" style="min-height:38px;padding:6px 8px;font-size:15px;" type="text" value="${escapeHtml(cur.detail || '')}" placeholder="Ex.: CIASA" />
+                  <label style="font-size:0.70rem;color:#94a3b8;display:block;font-weight:700;margin-bottom:2px;">${curOpt.code === 'outros' ? '📝 Justificativa (opc.)' : '📍 Local / Detalhe (opc.)'}</label>
+                  <input id="sitrepPubDetail" class="adest-pub-input" style="min-height:38px;padding:6px 8px;font-size:15px;" type="text" value="${escapeHtml(cur.detail || '')}" placeholder="${curOpt.code === 'outros' ? 'Informe o motivo/observação...' : 'Ex.: CIASA'}" />
                 </div>
                 <div id="sitrepPubReturnWrap" style="display:${showReturn ? 'block' : 'none'};">
                   <label style="font-size:0.70rem;color:#94a3b8;display:block;font-weight:700;margin-bottom:2px;">📅 Retorno previsto (opc.)</label>
@@ -7972,6 +8255,10 @@ function baixarJson(){
       const retWrap = document.getElementById('sitrepPubReturnWrap');
       const showD = Boolean(opt?.askDetail);
       const showR = Boolean(opt?.askReturn);
+      const detLbl = detWrap ? detWrap.querySelector('label') : null;
+      const detInp = document.getElementById('sitrepPubDetail');
+      if (detLbl) detLbl.textContent = code === 'outros' ? '📝 Justificativa (opc.)' : '📍 Local / Detalhe (opc.)';
+      if (detInp) detInp.placeholder = code === 'outros' ? 'Informe o motivo/observação...' : 'Ex.: CIASA';
       if (detWrap) detWrap.style.display = showD ? 'block' : 'none';
       if (retWrap) retWrap.style.display = showR ? 'block' : 'none';
       if (extraBox) {

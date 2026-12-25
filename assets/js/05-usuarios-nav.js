@@ -669,22 +669,24 @@
         if (validTop) {
           btnSec.disabled = false;
           btnSec.style.opacity = '1';
-          btnSec.textContent = `⬅️ Voltar (${validTop.label.slice(0, 22)})`;
-          btnSec.title = `Voltar para: ${validTop.label} (Alt + ←)`;
+          btnSec.textContent = 'Retornar';
+          btnSec.title = `Retornar (${validTop.label}) — Alt + ←`;
         } else {
           btnSec.disabled = true;
           btnSec.style.opacity = '0.45';
-          btnSec.textContent = '⬅️ Voltar';
-          btnSec.title = 'Sem página anterior no histórico';
+          btnSec.textContent = 'Retornar';
+          btnSec.title = 'Sem tela anterior no histórico';
         }
+        delete btnSec.dataset.v45SvgApplied;
       }
 
       const btnMain = document.getElementById('btnMainNavBack');
       if (btnMain) {
         if (validTop) {
           btnMain.style.display = 'inline-flex';
-          btnMain.textContent = `⬅️ ${validTop.label.slice(0, 16)}`;
-          btnMain.title = `Voltar para: ${validTop.label} (Alt + ←)`;
+          btnMain.textContent = 'Retornar';
+          btnMain.title = `Retornar (${validTop.label}) — Alt + ←`;
+          delete btnMain.dataset.v45SvgApplied;
         } else {
           btnMain.style.display = 'none';
         }
