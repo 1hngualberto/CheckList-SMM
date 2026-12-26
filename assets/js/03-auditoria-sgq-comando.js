@@ -3230,19 +3230,27 @@
 
       const out = [];
       // 1) Arquivos reais armazenados internamente no Supabase (sectionData.files)
+      const seenDedupAtend = new Set();
       (sectionData.files || []).forEach(f => {
+        if (typeof ehArquivoModeloOuTesteV49 === 'function' && ehArquivoModeloOuTesteV49(f)) return;
         const cat = f.category;
         if (cat === 'avisos' && !wantAv) return;
         if (cat === 'meteoromarinha' && !wantMm) return;
         if (cat === 'ship' && !wantSh) return;
         if (cat === 'detalhe' && !wantDt) return;
         if (cat === 'carta_sinotica' && !wantCs) return;
-        if (!inRange(f.refDate)) return;
+        const realDate = String(f.refDate || '').slice(0, 10);
+        if (!inRange(realDate)) return;
         if (areaF !== 'ALL' && cat !== 'carta_sinotica' && cat !== 'detalhe') {
           const areaHay = normTxtSemAcento(`${(f.areasDetectadas || []).join(' ')} ${f.detectedMeta || ''} ${String(f.text || '').slice(0, 4000)}`);
           if (!areaHay.includes(normTxtSemAcento(areaF))) return;
         }
-        if (q && !normTxtSemAcento(`${f.fileName} ${f.originalName || ''} ${f.detectedMeta || ''} ${f.numAviso || ''} ${f.refDate || ''} ${String(f.text || '').slice(0, 1500)}`).includes(q)) return;
+        if (q && !normTxtSemAcento(`${f.fileName} ${f.originalName || ''} ${f.detectedMeta || ''} ${f.numAviso || ''} ${realDate} ${String(f.text || '').slice(0, 1500)}`).includes(q)) return;
+        if (typeof chaveDedupArquivoV49 === 'function') {
+          const dk = chaveDedupArquivoV49(f);
+          if (seenDedupAtend.has(dk)) return;
+          seenDedupAtend.add(dk);
+        }
         const zipFolder = cat === 'avisos' ? 'AVISOS_DE_MAU_TEMPO'
           : cat === 'meteoromarinha' ? 'METEOROMARINHA'
           : cat === 'ship' ? 'NAVIOS_SHIP'
@@ -3253,7 +3261,7 @@
           kind: 'SUPABASE_FILE',
           tipo: cat,
           tipoLbl: formatarCategoriaAnexo(cat),
-          date: f.refDate || '',
+          date: realDate,
           name: f.fileName,
           sub: `${f.detectedMeta || f.targetFolder || ''}${(f.areasDetectadas || []).length ? ` • ${f.areasDetectadas.join(', ')}` : ''}`,
           source: f.cloudSaved ? '🗄️ Banco Interno (Original)' : '📄 Texto extraído',
@@ -3359,6 +3367,7 @@
       // Mantém selecionados somente os itens ainda visíveis
       const visibleIds = new Set(out.map(x => x.id));
       Array.from(cliSelectedIds).forEach(id => { if (!visibleIds.has(id)) cliSelectedIds.delete(id); });
+      if (typeof renderizarArvoreAtendimentoV49 === 'function') renderizarArvoreAtendimentoV49();
       renderizarResultadosAtendimento();
     }
 
@@ -7268,7 +7277,7 @@
       const rankComb = typeof lerPostoProfCombinadoV46 === 'function'
         ? lerPostoProfCombinadoV46('adestPersonPosto', 'adestPersonProf', 'adestPersonRank')
         : '';
-      const rank = (rankComb || document.getElementById('adestPersonRank')?.value || '').trim();
+      const rank = (rankComb || document.getElementById('adestPersonRank')?.value || '').trim().toUpperCase();
       const nomeGuerra = (document.getElementById('adestPersonNomeGuerra').value || '').trim().toUpperCase();
       const nipFmt = formatarMascaraNip(document.getElementById('adestPersonNip').value || '');
       const allowPendingNip = Boolean(opts?.allowPendingNip);
@@ -7292,14 +7301,14 @@
         nip: /^\d{2}\.\d{4}\.\d{2}$/.test(nipFmt) ? nipFmt : '',
         isSectionMember,
         servesSmm: document.getElementById('adestPersonServesSmm').checked,
-        sectionRole: isSectionMember ? (document.getElementById('adestPersonSecRole').value || '').trim() : '',
+        sectionRole: isSectionMember ? (document.getElementById('adestPersonSecRole').value || '').trim().toUpperCase() : '',
         originSector: typeof normalizarDivisaoOficialV45 === 'function'
           ? normalizarDivisaoOficialV45(document.getElementById('adestPersonOrigin').value || (isSectionMember ? 'CH12.2' : 'OUTROS'))
-          : ((document.getElementById('adestPersonOrigin').value || '').trim() || (isSectionMember ? 'CH12.2' : '')),
+          : ((document.getElementById('adestPersonOrigin').value || '').trim().toUpperCase() || (isSectionMember ? 'CH12.2' : '')),
         status: document.getElementById('adestPersonStatus').value || 'ADESTRAMENTO',
         qualifiedRoles,
         photoDataUrl: adestModalPhotoDataUrl || '',
-        obs: (document.getElementById('adestPersonObs').value || '').trim(),
+        obs: (document.getElementById('adestPersonObs').value || '').trim().toUpperCase(),
         updatedAt: new Date().toISOString()
       };
       const idx = (adestData.people || []).findIndex(x => x.id === id);

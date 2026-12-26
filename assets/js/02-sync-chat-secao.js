@@ -2516,7 +2516,14 @@
         JULHO: '07', AGOSTO: '08', SETEMBRO: '09', OUTUBRO: '10', NOVEMBRO: '11', DEZEMBRO: '12'
       };
 
-      if (mCartaC && validYmd(mCartaC[1], mCartaC[2], mCartaC[3])) {
+      if (cat === 'ship' && mTxtMes && MESES_NAVAL_MAP[mTxtMes[2]] !== undefined) {
+        let yyShip = parseInt(mTxtMes[3], 10);
+        if (yyShip < 100) yyShip += yyShip > 50 ? 1900 : 2000;
+        const mmShip = String(MESES_NAVAL_MAP[mTxtMes[2]] + 1).padStart(2, '0');
+        if (validYmd(yyShip, mmShip, mTxtMes[1])) {
+          refDate = `${yyShip}-${mmShip}-${mTxtMes[1]}`; dateDetected = true;
+        }
+      } else if (mCartaC && validYmd(mCartaC[1], mCartaC[2], mCartaC[3])) {
         refDate = `${mCartaC[1]}-${mCartaC[2]}-${mCartaC[3]}`; dateDetected = true;
       } else if (mDetMesAno && MES_DET_EXT_MAP[mDetMesAno[1]]) {
         const yClean = mDetMesAno[2].replace(/\s+/g, '');
@@ -2607,11 +2614,17 @@
       let areasDet = [];
 
       if (cat === 'meteoromarinha') {
-        fileName = `M${yy2}${mesNum}${dd}12.${ext}`;
+        const mHoraTxt = txtNorm.match(/METEOROMARINHA[\s\S]{0,60}?[-–—]\s*(00|12)\s*00\s*Z?/)
+          || txtNorm.match(/(?:[-–—]\s*|\b)(00|12)\s*00\s*Z\b|\b(00|12)\s*Z\b|\b(00|12)\s*HMG\b/);
+        const mHoraName = origName.match(/^M\d{6}(00|12)\b/i) || nameNorm.match(/(?:^|[\s_\-])(00|12)\s*Z\b/);
+        const horaMm = (mHoraTxt && (mHoraTxt[1] || mHoraTxt[2] || mHoraTxt[3]))
+          || (mHoraName && mHoraName[1])
+          || '12';
+        fileName = `M${yy2}${mesNum}${dd}${horaMm}.${ext}`;
         targetFolder = `validacao_chm/METEOROMARINHA/${ano}/${pastaMes}/`;
         const tem24 = /24\s*H/.test(txtNorm);
         const tem48 = /48\s*H/.test(txtNorm);
-        detectedMeta = `Boletim ${dd}/${mesNum}/${ano}${tem24 && tem48 ? ' • 24H/48H' : tem24 ? ' • 24H' : ''}`;
+        detectedMeta = `Boletim ${dd}/${mesNum}/${ano} • ${horaMm}00Z${tem24 && tem48 ? ' • 24H/48H' : tem24 ? ' • 24H' : ''}`;
       } else if (cat === 'avisos') {
         const avInfo = extrairMetadadosAvisoCompletos(textoExtraido, origName, refDate);
         const areaSlug = (avInfo.areasDetectadas || [])
@@ -3605,7 +3618,8 @@
           ? `${sliceItems.length} de ${g.items.length} documento(s)`
           : `${g.items.length} documento(s)`;
         const headerRow = `<tr class="files-tri-group-row"><td colspan="${colSpanTbl}">📁 ${escapeHtml(g.anoCal)} / ${escapeHtml(pastaMesLbl)} &nbsp;•&nbsp; ${escapeHtml(g.tri)} — ${countLbl}</td></tr>`;
-        const rowsHtml = sliceItems.map(u => {
+
+        const renderFileRowHtml = u => {
           if (u.kind === 'HIST_RUN' || u.kind === 'DRIVE_RUN') {
             return `<tr style="background:rgba(16,185,129,0.06);">
               <td style="text-align:center;">—</td>
@@ -3645,8 +3659,42 @@
               <button class="btn btn-xs btn-danger" onclick="excluirAnexoSecao('${u.id}')" title="Excluir anexo">🗑️</button>
             </td>
           </tr>`;
-        }).join('');
-        chunksHtml.push(headerRow + rowsHtml);
+        };
+
+        let bodyRowsHtml = '';
+        if (fCat === 'ALL') {
+          const catOrder = ['avisos', 'meteoromarinha', 'ship', 'detalhe', 'carta_sinotica', 'drive_lote'];
+          const catLabels = {
+            avisos: '⚠️ Avisos de Mau Tempo',
+            meteoromarinha: '🌊 Meteoromarinha (00Z / 12Z)',
+            ship: '🚢 Mensagens SHIP / Navios',
+            detalhe: '📋 Detalhes de Serviço',
+            carta_sinotica: '🗺️ Cartas Sinóticas',
+            drive_lote: '📊 Rodadas Consolidadas'
+          };
+          const ymKey = `${g.anoCal}-${g.mesNum}`;
+          const byCat = {};
+          sliceItems.forEach(u => {
+            const ck = u.category || 'outros';
+            if (!byCat[ck]) byCat[ck] = [];
+            byCat[ck].push(u);
+          });
+          const catKeys = [...catOrder.filter(c => byCat[c]), ...Object.keys(byCat).filter(c => !catOrder.includes(c))];
+          bodyRowsHtml = catKeys.map(ck => {
+            const arr = byCat[ck];
+            arr.sort((a, b) => {
+              if (ck === 'avisos') return compararAvisosNumerico(a, b, secAvisosSortDir);
+              const da = String(a.refDate || ''), db = String(b.refDate || '');
+              if (da !== db) return da.localeCompare(db) * mult;
+              return String(a.fileName || '').localeCompare(String(b.fileName || ''), 'pt-BR', { numeric: true }) * mult;
+            });
+            const subHdr = `<tr class="files-cat-subgroup-row-v49"><td colspan="${colSpanTbl}"><div class="smm-cat-sub-bar-v49"><span>${escapeHtml(catLabels[ck] || ck)} <span class="badge badge-muted" style="margin-left:4px;">${arr.length}</span></span><button type="button" class="btn btn-xs btn-ghost" onclick="selecionarItemArvoreArquivosV49('${escapeHtml(ck)}','${escapeHtml(ymKey)}','mes')">Abrir pasta →</button></div></td></tr>`;
+            return subHdr + arr.map(renderFileRowHtml).join('');
+          }).join('');
+        } else {
+          bodyRowsHtml = sliceItems.map(renderFileRowHtml).join('');
+        }
+        chunksHtml.push(headerRow + bodyRowsHtml);
       }
       if (filtered.length > renderedCount) {
         chunksHtml.push(`<tr><td colspan="${colSpanTbl}" style="text-align:center;padding:14px;background:rgba(2,132,199,0.06);">

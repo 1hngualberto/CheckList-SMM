@@ -791,7 +791,7 @@
       const type = document.getElementById('sfNewAbsType')?.value || 'Férias';
       const startDate = document.getElementById('sfNewAbsStart')?.value || '';
       const endDate = document.getElementById('sfNewAbsEnd')?.value || startDate;
-      const notes = (document.getElementById('sfNewAbsNotes')?.value || '').trim();
+      const notes = (document.getElementById('sfNewAbsNotes')?.value || '').trim().toUpperCase();
       if (!startDate) { mostrarToast('⚠️ Informe a data de início.'); return; }
       p.secProfile.absences.unshift({ id: 'abs_' + Date.now(), type, startDate, endDate: endDate || startDate, notes });
       renderizarModalFichaSecaoCH122();
@@ -807,10 +807,10 @@
     function adicionarCursoFichaSecao() {
       const p = lerCamposAtuaisFichaParaObjeto();
       if (!p) return;
-      const name = (document.getElementById('sfNewCourseName')?.value || '').trim();
+      const name = (document.getElementById('sfNewCourseName')?.value || '').trim().toUpperCase();
       if (!name) { mostrarToast('⚠️ Informe o nome do curso.'); return; }
       const category = document.getElementById('sfNewCourseCat')?.value || 'Carreira / MB';
-      const institution = (document.getElementById('sfNewCourseInst')?.value || '').trim();
+      const institution = (document.getElementById('sfNewCourseInst')?.value || '').trim().toUpperCase();
       const year = (document.getElementById('sfNewCourseYear')?.value || '').trim();
       const hours = (document.getElementById('sfNewCourseHours')?.value || '').trim();
       p.secProfile.courses.unshift({ id: 'crs_' + Date.now(), name, category, institution, year, hours, hasCert: true });
@@ -834,7 +834,7 @@
     function editarLinhaHistCarreira(idx, field, val) {
       const p = (adestData.people || []).find(x => x.id === secFichaModalPersonId);
       if (!p || !p.secProfile?.careerHistory?.[idx]) return;
-      p.secProfile.careerHistory[idx][field] = field === 'years' ? (Number(val) || 0) : String(val || '').trim();
+      p.secProfile.careerHistory[idx][field] = field === 'years' ? (Number(val) || 0) : (field === 'promoDate' ? String(val || '').trim() : String(val || '').trim().toUpperCase());
       renderizarModalFichaSecaoCH122();
     }
 
@@ -5463,14 +5463,19 @@ function baixarJson(){
         ['sfLastTaf', 'lastTafDate'], ['sfTafNext', 'tafNextDate'], ['sfSeaDays', 'seaDays'],
         ['sfSecSituation', 'secSituation'], ['sfVacNotes', 'vacationNotes']
       ];
+      const LOWERCASE_KEYS_V49 = new Set(['emailPessoal', 'emailZimbra']);
+      const KEEP_CASE_KEYS_V49 = new Set(['birthDate', 'embarkDate', 'lastPromoDate', 'lastIsDate', 'isExpiryOverride', 'lastTafDate', 'tafNextDate', 'cnhExpiry', 'secSituation', 'maritalStatus', 'cnhHas', 'bloodType', 'favoriteTeam', 'phone', 'emergencyPhone', 'addrCep']);
       mapStr.forEach(([id, key]) => {
         const v = getV(id);
-        if (v !== null) prof[key] = v;
+        if (v === null) return;
+        if (LOWERCASE_KEYS_V49.has(key)) prof[key] = v.toLowerCase();
+        else if (KEEP_CASE_KEYS_V49.has(key)) prof[key] = v;
+        else prof[key] = v.toUpperCase();
       });
       const zUser = getV('sfEmailZimbra');
-      if (zUser !== null) prof.emailZimbra = normalizarEmailZimbra(zUser);
+      if (zUser !== null) prof.emailZimbra = normalizarEmailZimbra(zUser.toLowerCase());
       const teamCustom = getV('sfTeamCustom');
-      if (prof.favoriteTeam === '__OUTRO__' && teamCustom !== null) prof.favoriteTeam = teamCustom;
+      if (prof.favoriteTeam === '__OUTRO__' && teamCustom !== null) prof.favoriteTeam = teamCustom.toUpperCase();
       prof.address = montarEnderecoCompletoObj(prof);
       const nipV = getV('sfNip');
       if (nipV !== null && nipV) p.nip = formatarMascaraNip(nipV);
@@ -5479,7 +5484,7 @@ function baixarJson(){
       const isY = getV('sfIsValYears');
       if (isY !== null && isY !== '') prof.isValidityYears = Number(isY) || 3;
       const secRole = getV('sfSectionRole');
-      if (secRole !== null) p.sectionRole = secRole;
+      if (secRole !== null) p.sectionRole = secRole.toUpperCase();
       const ng = getV('sfNomeGuerra');
       if (ng) p.nomeGuerra = ng.toUpperCase();
       const nf = getV('sfFullNameV48');
@@ -5490,21 +5495,24 @@ function baixarJson(){
       if (document.getElementById('sfPostoV48') && typeof lerPostoProfCombinadoV46 === 'function') {
         const combRank = lerPostoProfCombinadoV46('sfPostoV48', 'sfProfV48', 'sfGradLabel');
         if (combRank) {
-          p.rank = combRank;
-          prof.currentGradLabel = combRank;
+          p.rank = combRank.toUpperCase();
+          prof.currentGradLabel = combRank.toUpperCase();
         }
       } else if (prof.currentGradLabel) {
-        p.rank = prof.currentGradLabel;
+        p.rank = prof.currentGradLabel.toUpperCase();
       }
       const circV = getV('sfCircle');
       if (circV === 'Oficial' || circV === 'Praça') {
         p.circle = circV;
         prof.circle = circV;
       }
-      // Campos personalizados
+      // Campos personalizados (caixa alta exceto e-mail)
       obterCamposPersonalizadosFicha().forEach(cf => {
         const v = getV('sfCustom_' + cf.id);
-        if (v !== null) prof.customValues[cf.id] = v;
+        if (v === null) return;
+        const isEm = cf.type === 'email' || /email|e-mail|zimbra/i.test(`${cf.id || ''} ${cf.label || ''}`);
+        const isRaw = cf.type === 'date' || cf.type === 'number';
+        prof.customValues[cf.id] = isEm ? v.toLowerCase() : (isRaw ? v : v.toUpperCase());
       });
       return p;
     }
@@ -5690,12 +5698,12 @@ function baixarJson(){
 
         <!-- PANE 1: CONTROLE DE BUSCA & PESSOAL -->
         <div class="sec122-ficha-pane ${secFichaActiveTab === 'busca' ? 'active' : ''}">
-          <div style="display:grid;grid-template-columns:125px 110px 100px 1fr 1.4fr;gap:8px;">
-            <div class="field"><label for="sfPostoV48">🎖️ Posto / Grad.</label><select id="sfPostoV48" onchange="if(document.getElementById('sfGradLabel'))document.getElementById('sfGradLabel').value=typeof lerPostoProfCombinadoV46==='function'?lerPostoProfCombinadoV46('sfPostoV48','sfProfV48','sfGradLabel'):this.value;"></select></div>
-            <div class="field"><label for="sfProfV48">⚓ Profissão</label><select id="sfProfV48" onchange="if(document.getElementById('sfGradLabel'))document.getElementById('sfGradLabel').value=typeof lerPostoProfCombinadoV46==='function'?lerPostoProfCombinadoV46('sfPostoV48','sfProfV48','sfGradLabel'):this.value;"></select></div>
+          <div style="display:grid;grid-template-columns:150px 132px 104px 1fr 1.35fr;gap:8px;">
+            <div class="field"><label for="sfPostoV48">🎖️ Posto / Grad.</label><div style="display:flex;gap:4px;align-items:center;"><select id="sfPostoV48" style="flex:1;min-width:0;" onchange="if(document.getElementById('sfGradLabel'))document.getElementById('sfGradLabel').value=typeof lerPostoProfCombinadoV46==='function'?lerPostoProfCombinadoV46('sfPostoV48','sfProfV48','sfGradLabel'):this.value;if(typeof sugerirCirculoPorPostoV49==='function'&&document.getElementById('sfCircle'))document.getElementById('sfCircle').value=sugerirCirculoPorPostoV49(this.value);"></select><button type="button" class="btn btn-xs" title="Adicionar Posto/Grad personalizado" onclick="if(typeof adicionarPostoOuProfPersonalizadoV46==='function')adicionarPostoOuProfPersonalizadoV46('sfPostoV48','Posto/Grad')">+</button></div></div>
+            <div class="field"><label for="sfProfV48">⚓ Profissão</label><div style="display:flex;gap:4px;align-items:center;"><select id="sfProfV48" style="flex:1;min-width:0;" onchange="if(document.getElementById('sfGradLabel'))document.getElementById('sfGradLabel').value=typeof lerPostoProfCombinadoV46==='function'?lerPostoProfCombinadoV46('sfPostoV48','sfProfV48','sfGradLabel'):this.value;"></select><button type="button" class="btn btn-xs" title="Adicionar Profissão personalizada" onclick="if(typeof adicionarPostoOuProfPersonalizadoV46==='function')adicionarPostoOuProfPersonalizadoV46('sfProfV48','Profissão')">+</button></div></div>
             <div class="field"><label for="sfCircle">${escapeHtml(obterLabelCampoFichaV47('circle', '⭐ Círculo'))}</label><select id="sfCircle"><option value="Praça" ${(p.circle || 'Praça') !== 'Oficial' ? 'selected' : ''}>Praça</option><option value="Oficial" ${p.circle === 'Oficial' ? 'selected' : ''}>Oficial</option></select></div>
-            <div class="field"><label for="sfNomeGuerra">${escapeHtml(obterLabelCampoFichaV47('nomeGuerra', 'Nome de Guerra'))}</label><input id="sfNomeGuerra" type="text" style="text-transform:uppercase;" value="${escapeHtml(p.nomeGuerra || '')}" /></div>
-            <div class="field"><label for="sfFullNameV48">🪪 Nome Completo (documentos / férias)</label><input id="sfFullNameV48" type="text" style="text-transform:uppercase;" value="${escapeHtml(p.nomeCompleto || prof.nomeCompleto || '')}" placeholder="NOME COMPLETO DO MILITAR" /></div>
+            <div class="field"><label for="sfNomeGuerra">${escapeHtml(obterLabelCampoFichaV47('nomeGuerra', 'Nome de Guerra'))}</label><input id="sfNomeGuerra" type="text" data-uppercase="1" style="text-transform:uppercase;" value="${escapeHtml(p.nomeGuerra || '')}" /></div>
+            <div class="field"><label for="sfFullNameV48">🪪 Nome Completo (documentos / férias)</label><input id="sfFullNameV48" type="text" data-uppercase="1" style="text-transform:uppercase;" value="${escapeHtml(p.nomeCompleto || prof.nomeCompleto || '')}" placeholder="NOME COMPLETO DO MILITAR" /></div>
           </div>
           <div style="display:grid;grid-template-columns:125px 1.1fr 1.1fr 1fr 1fr;gap:8px;">
             <div class="field"><label for="sfNip">${escapeHtml(obterLabelCampoFichaV47('nip', 'NIP *'))}</label><input id="sfNip" class="mono" type="text" maxlength="10" value="${escapeHtml(formatarMascaraNip(p.nip || ''))}" placeholder="04.0115.11" oninput="aplicarMascaraNipInput(this)" /></div>
@@ -5708,9 +5716,9 @@ function baixarJson(){
             ${campoBaseFichaVisivelV47('phone') ? `<div class="field"><label for="sfPhone">${escapeHtml(obterLabelCampoFichaV47('phone', '📞 Telefone / WhatsApp'))}</label><input id="sfPhone" type="text" value="${escapeHtml(prof.phone || '')}" placeholder="(21) 99999-9999" /></div>` : ''}
             ${campoBaseFichaVisivelV47('emailZimbra') ? `<div class="field">
               <label for="sfEmailZimbra">${escapeHtml(obterLabelCampoFichaV47('emailZimbra', '✉️ E-mail Zimbra (só o usuário)'))}</label>
-              <div class="zimbra-combo"><input id="sfEmailZimbra" type="text" value="${escapeHtml(extrairUserZimbra(prof.emailZimbra || ''))}" placeholder="nome.sobrenome" /><span>@marinha.mil.br</span></div>
+              <div class="zimbra-combo"><input id="sfEmailZimbra" type="text" data-lowercase="1" style="text-transform:lowercase;" value="${escapeHtml(extrairUserZimbra(prof.emailZimbra || '').toLowerCase())}" placeholder="nome.sobrenome" /><span>@marinha.mil.br</span></div>
             </div>` : ''}
-            ${campoBaseFichaVisivelV47('emailPessoal') ? `<div class="field"><label for="sfEmailPessoal">${escapeHtml(obterLabelCampoFichaV47('emailPessoal', '📧 E-mail Pessoal'))}</label><input id="sfEmailPessoal" type="email" value="${escapeHtml(prof.emailPessoal || '')}" placeholder="nome@gmail.com" /></div>` : ''}
+            ${campoBaseFichaVisivelV47('emailPessoal') ? `<div class="field"><label for="sfEmailPessoal">${escapeHtml(obterLabelCampoFichaV47('emailPessoal', '📧 E-mail Pessoal'))}</label><input id="sfEmailPessoal" type="email" data-lowercase="1" style="text-transform:lowercase;" value="${escapeHtml(String(prof.emailPessoal || '').toLowerCase())}" placeholder="nome@gmail.com" /></div>` : ''}
           </div>
           <!-- ENDEREÇO SEPARADO + CEP -->
           <div style="background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:7px;">
@@ -6814,8 +6822,8 @@ function baixarJson(){
             <div><label style="font-size:0.72rem;color:#94a3b8;display:block;font-weight:700;">📞 Telefone / WhatsApp *</label><input id="pfPhone" class="adest-pub-input" type="tel" placeholder="(21) 99999-9999" /></div>
           </div>
           <div class="adest-pub-item-fields">
-            <div><label style="font-size:0.72rem;color:#94a3b8;display:block;font-weight:700;">✉️ Zimbra (só o usuário)</label><div class="zimbra-combo"><input id="pfZimbra" type="text" placeholder="nome.sobrenome" style="color:#fff;" /><span>@marinha.mil.br</span></div></div>
-            <div><label style="font-size:0.72rem;color:#94a3b8;display:block;font-weight:700;">📧 E-mail Pessoal</label><input id="pfEmail" class="adest-pub-input" type="email" /></div>
+            <div><label style="font-size:0.72rem;color:#94a3b8;display:block;font-weight:700;">✉️ Zimbra (só o usuário)</label><div class="zimbra-combo"><input id="pfZimbra" data-lowercase="1" type="text" placeholder="nome.sobrenome" style="color:#fff;text-transform:lowercase;" /><span>@marinha.mil.br</span></div></div>
+            <div><label style="font-size:0.72rem;color:#94a3b8;display:block;font-weight:700;">📧 E-mail Pessoal</label><input id="pfEmail" data-lowercase="1" class="adest-pub-input" type="email" style="text-transform:lowercase;" /></div>
           </div>
         </div>
 
@@ -6942,24 +6950,30 @@ function baixarJson(){
 
     async function enviarFichaCompletaPortal() {
       const g = id => (document.getElementById(id)?.value || '').trim();
-      const rank = g('pfRank'), guerra = g('pfGuerra').toUpperCase(), nome = g('pfNome').toUpperCase(), nip = formatarMascaraNip(g('pfNip')), phone = g('pfPhone');
+      const up = v => String(v || '').trim().toUpperCase();
+      const lo = v => String(v || '').trim().toLowerCase();
+      const rank = up(g('pfRank')), guerra = up(g('pfGuerra')), nome = up(g('pfNome')), nip = formatarMascaraNip(g('pfNip')), phone = g('pfPhone');
       if (!rank || !guerra || !nome) { mostrarToast('⚠️ Preencha Posto/Graduação, Nome de Guerra e Nome Completo.'); return; }
       if (!/^\d{2}\.\d{4}\.\d{2}$/.test(nip)) { mostrarToast('⚠️ Informe o NIP completo no formato 00.0000.00.'); return; }
       const customValues = {};
-      (portalPubConfig?.customFields || []).forEach(cf => { customValues[cf.id] = g('pfCust_' + cf.id); });
+      (portalPubConfig?.customFields || []).forEach(cf => {
+        const rawV = g('pfCust_' + cf.id);
+        const isEm = cf.type === 'email' || /email|e-mail|zimbra/i.test(`${cf.id || ''} ${cf.label || ''}`);
+        customValues[cf.id] = isEm ? lo(rawV) : ((cf.type === 'date' || cf.type === 'number') ? rawV : up(rawV));
+      });
       const profile = {
         ...criarPerfilSecaoPadrao({ rank, circle: g('pfCircle') }),
         birthDate: g('pfBirth'), embarkDate: g('pfEmbark'), phone,
-        emailZimbra: normalizarEmailZimbra(g('pfZimbra')), emailPessoal: g('pfEmail'),
-        addrCep: g('pfAddrCep'), addrStreet: g('pfAddrStreet'), addrNumber: g('pfAddrNumber'), addrComp: g('pfAddrComp'),
-        addrNeighborhood: g('pfAddrNeighborhood'), addrCity: g('pfAddrCity'), addrUf: g('pfAddrUf') || 'RJ', addressRef: g('pfAddrRef'),
-        emergencyName: g('pfEmergN'), emergencyRelation: g('pfEmergR'), emergencyPhone: g('pfEmergP'),
+        emailZimbra: normalizarEmailZimbra(lo(g('pfZimbra'))), emailPessoal: lo(g('pfEmail')),
+        addrCep: g('pfAddrCep'), addrStreet: up(g('pfAddrStreet')), addrNumber: up(g('pfAddrNumber')), addrComp: up(g('pfAddrComp')),
+        addrNeighborhood: up(g('pfAddrNeighborhood')), addrCity: up(g('pfAddrCity')), addrUf: g('pfAddrUf') || 'RJ', addressRef: up(g('pfAddrRef')),
+        emergencyName: up(g('pfEmergN')), emergencyRelation: up(g('pfEmergR')), emergencyPhone: g('pfEmergP'),
         cnhHas: g('pfCnhHas'), cnhCategory: g('pfCnhCat'), cnhExpiry: g('pfCnhExp'),
-        bloodType: g('pfBlood'), maritalStatus: g('pfMarital'), religion: g('pfRelig'),
-        favoriteTeam: g('pfTeam'), instagram: g('pfInsta'), allergies: g('pfAllerg'),
+        bloodType: g('pfBlood'), maritalStatus: g('pfMarital'), religion: up(g('pfRelig')),
+        favoriteTeam: g('pfTeam'), instagram: up(g('pfInsta')), allergies: up(g('pfAllerg')),
         currentGradLabel: rank, lastPromoDate: g('pfPromo'), gradeYears: Number(g('pfYears')) || 5,
         lastIsDate: g('pfIs'), isValidityYears: 3, isExpiryOverride: g('pfIsNext'),
-        lastTafDate: g('pfTaf'), seaDays: g('pfSea'), requiredCourses: g('pfReqCrs'),
+        lastTafDate: g('pfTaf'), seaDays: up(g('pfSea')), requiredCourses: up(g('pfReqCrs')),
         vacationPlans: portalPubState.vacPlans, courses: portalPubState.courses, customValues
       };
       profile.address = montarEnderecoCompletoObj(profile);
@@ -6967,7 +6981,7 @@ function baixarJson(){
         mostrarToast('🔒 Criptografando e enviando ficha...');
         await publicarNoInboxPortalPublico('FICHA_122', {
           circle: g('pfCircle') || 'Praça', rank, nomeGuerra: guerra, nomeCompleto: nome, nip,
-          sectionRole: g('pfRole'), photoDataUrl: portalPubState.photoDataUrl, profile, pendingDocs: portalPubState.pendingDocs
+          sectionRole: up(g('pfRole')), photoDataUrl: portalPubState.photoDataUrl, profile, pendingDocs: portalPubState.pendingDocs
         });
         document.getElementById('adestPublicHost').innerHTML = `<div class="adest-pub-shell"><div class="adest-pub-card" style="text-align:center;padding:30px 18px;border-color:#10b981;">
           <div style="font-size:2.4rem;">✅</div>
@@ -6982,7 +6996,7 @@ function baixarJson(){
     async function enviarCadastroCapacitacaoPortal() {
       const g = id => (document.getElementById(id)?.value || '').trim();
       const circle = g('pCapCircle') || 'Praça';
-      const rank = g('pCapRank'), guerra = g('pCapGuerra').toUpperCase(), nome = g('pCapNome').toUpperCase(), nip = formatarMascaraNip(g('pCapNip')), phone = g('pCapPhone');
+      const rank = g('pCapRank').toUpperCase(), guerra = g('pCapGuerra').toUpperCase(), nome = g('pCapNome').toUpperCase(), nip = formatarMascaraNip(g('pCapNip')), phone = g('pCapPhone');
       if (!rank || !guerra || !nome) { mostrarToast('⚠️ Preencha Posto/Graduação, Nome de Guerra e Nome Completo.'); return; }
       if (!/^\d{2}\.\d{4}\.\d{2}$/.test(nip)) { mostrarToast('⚠️ Informe o NIP completo no formato 00.0000.00.'); return; }
       const tplId = g('pCapTpl') || (circle === 'Oficial' ? 'tpl_previsor' : 'tpl_supervisor');

@@ -7299,3 +7299,177 @@ tr.smm-drag-over-bottom td {
 .sec-table.is-hide-cat-col td.col-cat-v49 {
   display: none;
 }
+
+/* ============================================================================
+   v49.1: CAIXA ALTA GLOBAL EM TODAS AS FICHAS (EXCETO E-MAILS EM CAIXA BAIXA)
+   ============================================================================ */
+#secFichaBackdrop input[type="text"],
+#secFichaBackdrop input:not([type]),
+#secFichaBackdrop textarea,
+#adestPersonBackdrop input[type="text"],
+#adestPersonBackdrop input:not([type]),
+#adestPersonBackdrop textarea,
+#adestPublicHost input[type="text"],
+#adestPublicHost input:not([type]),
+#adestPublicHost textarea,
+#adestReviewBackdrop input[type="text"],
+#adestReviewBackdrop input:not([type]),
+#adestReviewBackdrop textarea,
+#reqFeriasModalV48 input[type="text"],
+#reqFeriasModalV48 input:not([type]),
+#reqFeriasModalV48 textarea {
+  text-transform: uppercase;
+}
+
+#secFichaBackdrop input[type="email"],
+#secFichaBackdrop input[data-lowercase="1"],
+#secFichaBackdrop #sfEmailZimbra,
+#secFichaBackdrop #sfEmailPessoal,
+#adestPersonBackdrop input[type="email"],
+#adestPersonBackdrop input[data-lowercase="1"],
+#adestPublicHost input[type="email"],
+#adestPublicHost input[data-lowercase="1"],
+#adestPublicHost #pfZimbra,
+#adestPublicHost #pfEmail,
+#adestPublicHost #pubEmailZimbra,
+#adestPublicHost #pubEmailPessoal,
+#adestReviewBackdrop input[type="email"],
+#adestReviewBackdrop input[data-lowercase="1"],
+#reqFeriasModalV48 input[type="email"],
+#reqFeriasModalV48 input[data-lowercase="1"] {
+  text-transform: lowercase !important;
+}
+
+/* Sub-cabeçalhos de categoria dentro do mês na aba Arquivos (v49.1) */
+tr.files-cat-subgroup-row-v49 td {
+  background: rgba(15, 23, 42, 0.72) !important;
+  border-top: 1px solid rgba(56, 189, 248, 0.22);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  color: #cbd5e1;
+  font-size: 0.73rem;
+  font-weight: 800;
+  padding: 5px 10px !important;
+  letter-spacing: 0.015em;
+}
+
+.smm-cat-sub-bar-v49 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Barra compacta e modal de seleção livre em Comp. Avisos / Meteoromarinha (v49.1) */
+.smm-comp-compact-bar-v49 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: #111827;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 10px;
+  padding: 9px 12px;
+}
+
+.smm-comp-diag-panel-v49 {
+  background: #111827;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 9px;
+  padding: 7px 10px;
+  font-size: 0.75rem;
+}
+
+.smm-comp-diag-grid-v49 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.smm-comp-diag-col-v49 {
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 7px;
+  padding: 6px 8px;
+}
+
+.smm-comp-modal-tree-v49 {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 58vh;
+  overflow: auto;
+  padding-right: 4px;
+}
+
+.smm-comp-year-group-v49 {
+  background: #0f172a;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 8px;
+  padding: 7px 9px;
+}
+
+.smm-comp-month-card-v49 {
+  margin-top: 5px;
+  background: rgba(17, 24, 39, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 7px;
+  padding: 6px 8px;
+}
+
+.smm-comp-files-grid-v49 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(148, 163, 184, 0.12);
+}
+
+.smm-atend-drawer-v49 {
+  background: #111827;
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: 9px;
+  padding: 9px 11px;
+  margin-bottom: 6px;
+}
+
+.smm-tree-sub-cat-list-v49 {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 0 4px 12px;
+  border-left: 1px solid rgba(56, 189, 248, 0.22);
+  margin-left: 8px;
+}
+
+.smm-details-compact-v49 {
+  background: rgba(17, 24, 39, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 8px;
+  padding: 5px 9px;
+  font-size: 0.74rem;
+}
+
+.smm-details-compact-v49 > summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: #94a3b8;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.smm-details-compact-v49[open] > summary {
+  margin-bottom: 6px;
+  color: #e2e8f0;
+}
+
+@media (max-width: 960px) {
+  .smm-comp-diag-grid-v49,
+  .smm-comp-files-grid-v49 {
+    grid-template-columns: 1fr;
+  }
+}

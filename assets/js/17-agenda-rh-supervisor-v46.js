@@ -11,8 +11,9 @@
   const SMM_SUP_PASS_HASH_KEY = 'smm_sup_pin_hash_v46';
   const SMM_SUP_DEFAULT_HASH_V46 = '05a0c54fa4265fba29fec2135056f36945499ce1e88096a9c608860ab9e315d3'; // sha256('sup122')
 
-  const SMM_POSTOS_GRAD_V46 = ['MN', 'CB', '3ºSG', '2ºSG', '1ºSG', 'SO', 'GM', '2ºTen', '1ºTen', 'CT', 'CC', 'CF'];
+  const SMM_POSTOS_GRAD_V46 = ['MN', 'CB', '3ºSG', '2ºSG', '1ºSG', 'SO', 'GM', '2ºTEN', '1ºTEN', 'CT', 'CC', 'CF', 'CMG', 'CA', 'VA', 'AE'];
   const SMM_PROFISSOES_V46 = ['', 'HN', 'ME', 'FR', 'CN', 'ET', 'EF', 'ES', 'OS', 'IM', 'CA', 'FN', 'RM2'];
+  const SMM_POSTOS_OFICIAIS_V49 = new Set(['GM', '2ºTEN', '1ºTEN', 'CT', 'CC', 'CF', 'CMG', 'CA', 'VA', 'AE']);
 
   let supAdminUnlockedV46 = false;
   let agendaMonitorTimerV46 = null;
@@ -46,13 +47,25 @@
   /* --------------------------------------------------------------------------
      1. POSTO / GRADUAÇÃO + PROFISSÃO (2 LISTAS SUSPENSAS EDITÁVEIS)
      -------------------------------------------------------------------------- */
+  function normalizarSiglaPostoV49(postoRaw) {
+    const u = String(postoRaw || '').trim().toUpperCase().replace(/°/g, 'º').replace(/\s+/g, '');
+    if (!u) return '';
+    if (/^1[ºO]?SG$/.test(u) || u === '1SGT' || u === '1ºSGT') return '1ºSG';
+    if (/^2[ºO]?SG$/.test(u) || u === '2SGT' || u === '2ºSGT') return '2ºSG';
+    if (/^3[ºO]?SG$/.test(u) || u === '3SGT' || u === '3ºSGT') return '3ºSG';
+    if (/^1[ºO]?T(EN)?$/.test(u)) return '1ºTEN';
+    if (/^2[ºO]?T(EN)?$/.test(u)) return '2ºTEN';
+    const found = SMM_POSTOS_GRAD_V46.find(p => p.toUpperCase() === u);
+    return found || u;
+  }
+
   function separarPostoEProfissaoV46(rankStr) {
     const raw = String(rankStr || '').trim();
     if (!raw) return { posto: '2ºSG', profissao: '' };
     const clean = raw.replace(/\s+/g, ' ');
     let posto = '';
     let profissao = '';
-    const mDash = clean.match(/^([^\-\s]+)\s*[\-\/]\s*([A-Za-z0-9º°]+)$/);
+    const mDash = clean.match(/^([^\-\s\/]+)\s*[\-\/]\s*([A-Za-z0-9º°]+)$/);
     if (mDash) {
       posto = mDash[1].trim();
       profissao = mDash[2].trim().toUpperCase();
@@ -61,16 +74,15 @@
       posto = parts[0] || '';
       profissao = (parts[1] || '').toUpperCase();
     }
-    const foundP = SMM_POSTOS_GRAD_V46.find(p => p.toLowerCase() === posto.toLowerCase());
-    if (foundP) posto = foundP;
+    posto = normalizarSiglaPostoV49(posto);
     return { posto, profissao };
   }
 
   function combinarPostoEProfissaoV46(posto, profissao) {
-    const p = String(posto || '').trim();
+    const p = normalizarSiglaPostoV49(posto);
     const pr = String(profissao || '').trim().toUpperCase();
     if (!p) return pr;
-    if (!pr || pr === 'NENHUMA' || pr === '-') return p;
+    if (!pr || pr === 'NENHUMA' || pr === '-' || pr === '(SEM ESP.)') return p;
     return `${p}-${pr}`;
   }
 
@@ -79,19 +91,42 @@
     const elP = typeof document !== 'undefined' ? document.getElementById(postoId) : null;
     const elPr = typeof document !== 'undefined' ? document.getElementById(profId) : null;
     if (elP) {
-      const hasOpt = Array.from(elP.options || []).some(o => o.value === posto);
-      if (posto && !hasOpt) {
-        const opt = document.createElement('option');
-        opt.value = posto;
-        opt.textContent = posto;
-        elP.appendChild(opt);
+      elP.disabled = false;
+      elP.readOnly = false;
+      if (elP.tagName === 'SELECT') {
+        const existingVals = Array.from(elP.options || []).map(o => String(o.value || ''));
+        if (existingVals.length < SMM_POSTOS_GRAD_V46.length) {
+          const extras = existingVals.filter(v => v && !SMM_POSTOS_GRAD_V46.includes(normalizarSiglaPostoV49(v)));
+          const fullList = [...SMM_POSTOS_GRAD_V46];
+          extras.forEach(ev => {
+            const nu = normalizarSiglaPostoV49(ev);
+            if (nu && !fullList.includes(nu)) fullList.push(nu);
+          });
+          if (posto && !fullList.includes(posto)) fullList.push(posto);
+          elP.innerHTML = fullList.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+        } else if (posto && !Array.from(elP.options || []).some(o => o.value === posto)) {
+          const opt = document.createElement('option');
+          opt.value = posto;
+          opt.textContent = posto;
+          elP.appendChild(opt);
+        }
+        elP.value = posto || '2ºSG';
+      } else {
+        elP.value = posto || '2ºSG';
       }
-      elP.value = posto || '2ºSG';
     }
     if (elPr) {
-      const isCustomPr = profissao && !SMM_PROFISSOES_V46.includes(profissao);
+      elPr.disabled = false;
+      elPr.readOnly = false;
       if (elPr.tagName === 'SELECT') {
-        if (isCustomPr && !Array.from(elPr.options || []).some(o => o.value === profissao)) {
+        const existingVals = Array.from(elPr.options || []).map(o => String(o.value || ''));
+        if (existingVals.length < SMM_PROFISSOES_V46.length) {
+          const extras = existingVals.map(v => v.toUpperCase()).filter(v => v && !SMM_PROFISSOES_V46.includes(v));
+          const fullPr = [...SMM_PROFISSOES_V46];
+          extras.forEach(ev => { if (!fullPr.includes(ev)) fullPr.push(ev); });
+          if (profissao && !fullPr.includes(profissao)) fullPr.push(profissao);
+          elPr.innerHTML = fullPr.map(pr => `<option value="${esc(pr)}">${pr ? esc(pr) : '(Sem esp.)'}</option>`).join('');
+        } else if (profissao && !Array.from(elPr.options || []).some(o => o.value === profissao)) {
           const opt = document.createElement('option');
           opt.value = profissao;
           opt.textContent = profissao;
@@ -104,13 +139,18 @@
     }
   }
 
+  function sugerirCirculoPorPostoV49(posto) {
+    const p = normalizarSiglaPostoV49(posto);
+    return SMM_POSTOS_OFICIAIS_V49.has(p) ? 'Oficial' : 'Praça';
+  }
+
   function adicionarPostoOuProfPersonalizadoV46(selectId, label) {
     const val = typeof prompt === 'function' ? prompt(`Digite a sigla personalizada para ${label} (ex.: CMG ou TS):`) : '';
     const clean = String(val || '').trim();
     if (!clean) return;
     const el = document.getElementById(selectId);
     if (!el) return;
-    const norm = label.toLowerCase().includes('prof') ? clean.toUpperCase() : clean;
+    const norm = label.toLowerCase().includes('prof') ? clean.toUpperCase() : normalizarSiglaPostoV49(clean);
     if (!Array.from(el.options).some(o => o.value === norm)) {
       const o = document.createElement('option');
       o.value = norm;
@@ -118,6 +158,9 @@
       el.appendChild(o);
     }
     el.value = norm;
+    if (typeof el.onchange === 'function') {
+      try { el.onchange(); } catch (_) {}
+    }
   }
 
   function lerPostoProfCombinadoV46(postoId, profId, fallbackRankInputId = '') {
@@ -949,6 +992,8 @@
      -------------------------------------------------------------------------- */
   global.SMM_POSTOS_GRAD_V46 = SMM_POSTOS_GRAD_V46;
   global.SMM_PROFISSOES_V46 = SMM_PROFISSOES_V46;
+  global.normalizarSiglaPostoV49 = normalizarSiglaPostoV49;
+  global.sugerirCirculoPorPostoV49 = sugerirCirculoPorPostoV49;
   global.separarPostoEProfissaoV46 = separarPostoEProfissaoV46;
   global.combinarPostoEProfissaoV46 = combinarPostoEProfissaoV46;
   global.preencherSelectPostoProfV46 = preencherSelectPostoProfV46;

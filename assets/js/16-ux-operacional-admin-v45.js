@@ -393,7 +393,7 @@
   let currentLightboxFileMeta = null;
 
   function montarUrlCartaChmV45(dateInput, horaUtc = '00') {
-    const d = dateInput instanceof Date ? dateInput : new Date();
+    const d = (dateInput && typeof dateInput.getUTCFullYear === 'function' && !Number.isNaN(dateInput.getTime())) ? dateInput : new Date();
     const yyyy = String(d.getUTCFullYear());
     const yy = yyyy.slice(-2);
     const mm = String(d.getUTCMonth() + 1).padStart(2, '0');

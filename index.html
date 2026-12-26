@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="assets/css/smm-styles.css?v=49.0" />
+  <link rel="stylesheet" href="assets/css/smm-styles.css?v=49.1" />
 </head>
 <body>
 
@@ -2259,39 +2259,44 @@
           <div id="smmUploadFolderProgressPanel" class="smm-up-progress-panel" style="display:none;"></div>
         </div>
 
-        <!-- SUB-ABA 2: COMPARAÇÃO DE AVISOS (IAAMT) -->
+        <!-- SUB-ABA 2: COMPARAÇÃO DE AVISOS (IAAMT) — SELEÇÃO LIVRE + MODO COLAB (v49.1) -->
         <div id="secSubAvisos" class="section-subview">
           <div id="secAvisosCompWorkspaceV48"></div>
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:8px 10px;">
-            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-              <label style="font-size:0.76rem;font-weight:700;">Mês da Comparação:</label>
-              <input id="secAvisosPeriod" class="inline-input" type="month" style="width:148px;" onchange="selecionarMesComparacaoSMM('AVISOS', this.value)" />
-              <label style="display:none;"><input id="secAvisosAllFiles" type="checkbox" /></label>
-              <label style="display:none;"><input id="secAvisosOnlyNew" type="checkbox" /></label>
-              <span id="secAvisosInputSummary" class="badge badge-info">0 aviso(s) • 0 SHIP</span>
-            </div>
-            <div style="display:flex;gap:5px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-xs btn-info" data-admin-only="1" onclick="abrirModalLimpezaPrevisoresSMM()" title="Padronizar nomes de Previsores (CT NERIS, CT ROMÃO, 1T DUMAS...) e limpar erros antigos como CTERES">🧹 Padronizar Previsores</button>
-              <button type="button" class="btn btn-xs btn-info" data-admin-only="1" onclick="reindexarArquivosDaNuvemSecao()" title="Verificar Storage e legado na nuvem">🚑 Verificar Nuvem</button>
-              <button type="button" class="btn btn-xs btn-warn" data-admin-only="1" style="font-weight:800;" onclick="lerECorrigirAbaAtivaSecao('avisos')" title="Lê o texto interno dos Avisos salvos, corrige numeração, tipo e área e remove modelos em branco">🔎 Ler e Corrigir</button>
-              <button id="btnSecAvisosSortDir" type="button" class="btn btn-xs" onclick="alternarOrdemNumericaAvisos()" title="Inverter ordem numérica dos Avisos">↕️ Ordem: Desc</button>
-              <button id="btnSecAvisosExtraV47" data-drop-cat="avisos" data-drop-sec="1" class="btn btn-xs" onclick="document.getElementById('secAvisosExtraInput').click()" title="Clique ou arraste Avisos aqui">📎 + Extra Local</button>
-              <input id="secAvisosExtraInput" type="file" accept=".odt,.docx,.doc,.pdf,.txt,.html,.htm" multiple style="display:none" onchange="enviarAnexosServico('avisos', this, true)" />
-              <input id="secQuickShipInput" type="file" accept=".txt,.csv,.log,.odt,.docx" multiple style="display:none" onchange="enviarAnexosServico('ship', this, true)" />
-              <input id="secQuickDetalheInput" type="file" accept=".pdf,.odt,.docx,.doc,.csv,.txt,.xls,.xlsx,.ods" multiple style="display:none" onchange="enviarAnexosServico('detalhe', this, true)" />
-              <button id="btnRunAvisosComp" class="btn btn-sm btn-primary" onclick="executarComparacaoAvisosWeb()">▶️ Rodar Comparação de Avisos</button>
-              <button id="btnVerifyIncAvisos" class="btn btn-sm btn-warn" onclick="abrirVerificarIncorretos('AVISOS')">🔎 Verificar Incorretos <span id="badgeIncAvisos" class="badge badge-danger">0</span></button>
-              <button class="btn btn-xs btn-success" onclick="exportarComparacaoAvisosXLS()">📊 Excel (.XLS)</button>
-              <button class="btn btn-xs btn-info" onclick="exportarComparacaoAvisosHTML()">🌐 .HTML</button>
-            </div>
-          </div>
-          <div id="secAvisosMonthPills" class="smm-month-pills"></div>
-          <div style="font-size:0.72rem;color:#7dd3fc;background:rgba(14,165,233,0.08);border:1px solid rgba(56,189,248,0.28);border-radius:6px;padding:4px 9px;">📅 As comparações são executadas mês a mês e consolidadas automaticamente nos gráficos trimestrais do SGQ (1º ao 4º Trimestre).</div>
-          <div id="secAvisosPreflight" class="smm-preflight-wrap"></div>
-          <div id="secAvisosLegacyBanner" class="smm-legacy-banner" style="display:none;"></div>
-          <div id="secAvisosAutoStatus" style="background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:6px 10px;"></div>
           <div id="secAvisosProgress" class="sec-progress"></div>
-          <div id="secAvisosReceipt" class="smm-receipt-wrap" style="display:none;"></div>
+          <details class="smm-details-compact-v49">
+            <summary>▸ Pré-voo, Recibo, Controles Avançados &amp; Manutenção (Avisos)</summary>
+            <div style="display:flex;flex-direction:column;gap:8px;padding:8px 10px 10px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:8px 10px;">
+                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                  <label style="font-size:0.76rem;font-weight:700;">Mês ativo:</label>
+                  <input id="secAvisosPeriod" class="inline-input" type="month" style="width:148px;" onchange="selecionarMesComparacaoSMM('AVISOS', this.value)" />
+                  <label style="display:none;"><input id="secAvisosAllFiles" type="checkbox" /></label>
+                  <label style="display:none;"><input id="secAvisosOnlyNew" type="checkbox" /></label>
+                  <span id="secAvisosInputSummary" class="badge badge-info">0 aviso(s) • 0 SHIP</span>
+                </div>
+                <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-xs btn-info" data-admin-only="1" onclick="abrirModalLimpezaPrevisoresSMM()" title="Padronizar nomes de Previsores (CT NERIS, CT ROMÃO, 1T DUMAS...) e limpar erros antigos como CTERES">🧹 Padronizar Previsores</button>
+                  <button type="button" class="btn btn-xs btn-info" data-admin-only="1" onclick="reindexarArquivosDaNuvemSecao()" title="Verificar Storage e legado na nuvem">🚑 Verificar Nuvem</button>
+                  <button type="button" class="btn btn-xs btn-warn" data-admin-only="1" style="font-weight:800;" onclick="lerECorrigirAbaAtivaSecao('avisos')" title="Lê o texto interno dos Avisos salvos, corrige numeração, tipo e área e remove modelos em branco">🔎 Ler e Corrigir</button>
+                  <button id="btnSecAvisosSortDir" type="button" class="btn btn-xs" onclick="alternarOrdemNumericaAvisos()" title="Inverter ordem numérica dos Avisos">↕️ Ordem: Desc</button>
+                  <button id="btnSecAvisosExtraV47" data-drop-cat="avisos" data-drop-sec="1" class="btn btn-xs" onclick="document.getElementById('secAvisosExtraInput').click()" title="Clique ou arraste Avisos aqui">📎 + Extra Local</button>
+                  <input id="secAvisosExtraInput" type="file" accept=".odt,.docx,.doc,.pdf,.txt,.html,.htm" multiple style="display:none" onchange="enviarAnexosServico('avisos', this, true)" />
+                  <input id="secQuickShipInput" type="file" accept=".txt,.csv,.log,.odt,.docx" multiple style="display:none" onchange="enviarAnexosServico('ship', this, true)" />
+                  <input id="secQuickDetalheInput" type="file" accept=".pdf,.odt,.docx,.doc,.csv,.txt,.xls,.xlsx,.ods" multiple style="display:none" onchange="enviarAnexosServico('detalhe', this, true)" />
+                  <button id="btnRunAvisosComp" class="btn btn-sm btn-primary" onclick="executarComparacaoAvisosWeb()">▶️ Rodar Mês Ativo</button>
+                  <button id="btnVerifyIncAvisos" class="btn btn-sm btn-warn" onclick="abrirVerificarIncorretos('AVISOS')">🔎 Verificar Incorretos <span id="badgeIncAvisos" class="badge badge-danger">0</span></button>
+                  <button class="btn btn-xs btn-success" onclick="exportarComparacaoAvisosXLS()">📊 Excel (.XLS)</button>
+                  <button class="btn btn-xs btn-info" onclick="exportarComparacaoAvisosHTML()">🌐 .HTML</button>
+                </div>
+              </div>
+              <div id="secAvisosMonthPills" class="smm-month-pills" style="display:none;"></div>
+              <div style="font-size:0.72rem;color:#7dd3fc;background:rgba(14,165,233,0.08);border:1px solid rgba(56,189,248,0.28);border-radius:6px;padding:4px 9px;">📅 As comparações são executadas mês a mês (ou em lote multi-meses) e consolidadas automaticamente nos gráficos trimestrais do SGQ (1º ao 4º Trimestre).</div>
+              <div id="secAvisosPreflight" class="smm-preflight-wrap"></div>
+              <div id="secAvisosLegacyBanner" class="smm-legacy-banner" style="display:none;"></div>
+              <div id="secAvisosAutoStatus" style="background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:6px 10px;"></div>
+              <div id="secAvisosReceipt" class="smm-receipt-wrap" style="display:none;"></div>
+            </div>
+          </details>
           <div id="secAvisosKpis" class="sec-kpi-grid"></div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
@@ -2319,36 +2324,41 @@
           </div>
         </div>
 
-        <!-- SUB-ABA 3: COMPARAÇÃO METEOROMARINHA (24H/48H) -->
+        <!-- SUB-ABA 3: COMPARAÇÃO METEOROMARINHA (24H/48H) — SELEÇÃO LIVRE + MODO COLAB (v49.1) -->
         <div id="secSubMeteoro" class="section-subview">
           <div id="secMeteoroCompWorkspaceV48"></div>
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:8px 10px;">
-            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-              <label style="font-size:0.76rem;font-weight:700;">Mês da Comparação:</label>
-              <input id="secMeteoroPeriod" class="inline-input" type="month" style="width:148px;" onchange="selecionarMesComparacaoSMM('METEOROMARINHA', this.value)" />
-              <label style="display:none;"><input id="secMeteoroAllFiles" type="checkbox" /></label>
-              <label style="display:none;"><input id="secMeteoroOnlyNew" type="checkbox" /></label>
-              <span id="secMeteoroInputSummary" class="badge badge-info">0 boletim(ns) • 0 SHIP</span>
-            </div>
-            <div style="display:flex;gap:5px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-xs btn-info" data-admin-only="1" onclick="abrirModalLimpezaPrevisoresSMM()" title="Padronizar nomes de Previsores e limpar rodadas antigas">🧹 Padronizar Previsores</button>
-              <button type="button" class="btn btn-xs btn-info" data-admin-only="1" onclick="reindexarArquivosDaNuvemSecao()" title="Verificar Storage e legado na nuvem">🚑 Verificar Nuvem</button>
-              <button type="button" class="btn btn-xs btn-warn" data-admin-only="1" style="font-weight:800;" onclick="lerECorrigirAbaAtivaSecao('meteoromarinha')" title="Lê o texto interno dos boletins Meteoromarinha salvos, identifica data/rodada (12Z/00Z) e padroniza nomes/pastas">🔎 Ler e Corrigir</button>
-              <button id="btnSecMeteoroExtraV47" data-drop-cat="meteoromarinha" data-drop-sec="1" class="btn btn-xs" onclick="document.getElementById('secMeteoroExtraInput').click()" title="Clique ou arraste Meteoromarinha aqui">📎 + Extra Local</button>
-              <input id="secMeteoroExtraInput" type="file" accept=".odt,.docx,.pdf,.txt" multiple style="display:none" onchange="enviarAnexosServico('meteoromarinha', this, true)" />
-              <button id="btnRunMeteoroComp" class="btn btn-sm btn-primary" onclick="executarComparacaoMeteoroWeb()">▶️ Rodar Comparação Meteoromarinha</button>
-              <button id="btnVerifyIncMeteoro" class="btn btn-sm btn-warn" onclick="abrirVerificarIncorretos('METEOROMARINHA')">🔎 Verificar Incorretos <span id="badgeIncMeteoro" class="badge badge-danger">0</span></button>
-              <button class="btn btn-xs btn-success" onclick="exportarComparacaoMeteoroXLS()">📊 Excel (.XLS)</button>
-              <button class="btn btn-xs btn-info" onclick="exportarComparacaoMeteoroHTML()">🌐 .HTML</button>
-            </div>
-          </div>
-          <div id="secMeteoroMonthPills" class="smm-month-pills"></div>
-          <div style="font-size:0.72rem;color:#7dd3fc;background:rgba(14,165,233,0.08);border:1px solid rgba(56,189,248,0.28);border-radius:6px;padding:4px 9px;">📅 As comparações são executadas mês a mês e consolidadas automaticamente nos gráficos trimestrais do SGQ (1º ao 4º Trimestre).</div>
-          <div id="secMeteoroPreflight" class="smm-preflight-wrap"></div>
-          <div id="secMeteoroLegacyBanner" class="smm-legacy-banner" style="display:none;"></div>
-          <div id="secMeteoroAutoStatus" style="background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:6px 10px;"></div>
           <div id="secMeteoroProgress" class="sec-progress"></div>
-          <div id="secMeteoroReceipt" class="smm-receipt-wrap" style="display:none;"></div>
+          <details class="smm-details-compact-v49">
+            <summary>▸ Pré-voo, Recibo, Controles Avançados &amp; Manutenção (Meteoromarinha)</summary>
+            <div style="display:flex;flex-direction:column;gap:8px;padding:8px 10px 10px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:8px 10px;">
+                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                  <label style="font-size:0.76rem;font-weight:700;">Mês ativo:</label>
+                  <input id="secMeteoroPeriod" class="inline-input" type="month" style="width:148px;" onchange="selecionarMesComparacaoSMM('METEOROMARINHA', this.value)" />
+                  <label style="display:none;"><input id="secMeteoroAllFiles" type="checkbox" /></label>
+                  <label style="display:none;"><input id="secMeteoroOnlyNew" type="checkbox" /></label>
+                  <span id="secMeteoroInputSummary" class="badge badge-info">0 boletim(ns) • 0 SHIP</span>
+                </div>
+                <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-xs btn-info" data-admin-only="1" onclick="abrirModalLimpezaPrevisoresSMM()" title="Padronizar nomes de Previsores e limpar rodadas antigas">🧹 Padronizar Previsores</button>
+                  <button type="button" class="btn btn-xs btn-info" data-admin-only="1" onclick="reindexarArquivosDaNuvemSecao()" title="Verificar Storage e legado na nuvem">🚑 Verificar Nuvem</button>
+                  <button type="button" class="btn btn-xs btn-warn" data-admin-only="1" style="font-weight:800;" onclick="lerECorrigirAbaAtivaSecao('meteoromarinha')" title="Lê o texto interno dos boletins Meteoromarinha salvos, identifica data/rodada (12Z/00Z) e padroniza nomes/pastas">🔎 Ler e Corrigir</button>
+                  <button id="btnSecMeteoroExtraV47" data-drop-cat="meteoromarinha" data-drop-sec="1" class="btn btn-xs" onclick="document.getElementById('secMeteoroExtraInput').click()" title="Clique ou arraste Meteoromarinha aqui">📎 + Extra Local</button>
+                  <input id="secMeteoroExtraInput" type="file" accept=".odt,.docx,.pdf,.txt" multiple style="display:none" onchange="enviarAnexosServico('meteoromarinha', this, true)" />
+                  <button id="btnRunMeteoroComp" class="btn btn-sm btn-primary" onclick="executarComparacaoMeteoroWeb()">▶️ Rodar Mês Ativo</button>
+                  <button id="btnVerifyIncMeteoro" class="btn btn-sm btn-warn" onclick="abrirVerificarIncorretos('METEOROMARINHA')">🔎 Verificar Incorretos <span id="badgeIncMeteoro" class="badge badge-danger">0</span></button>
+                  <button class="btn btn-xs btn-success" onclick="exportarComparacaoMeteoroXLS()">📊 Excel (.XLS)</button>
+                  <button class="btn btn-xs btn-info" onclick="exportarComparacaoMeteoroHTML()">🌐 .HTML</button>
+                </div>
+              </div>
+              <div id="secMeteoroMonthPills" class="smm-month-pills" style="display:none;"></div>
+              <div style="font-size:0.72rem;color:#7dd3fc;background:rgba(14,165,233,0.08);border:1px solid rgba(56,189,248,0.28);border-radius:6px;padding:4px 9px;">📅 As comparações são executadas mês a mês (ou em lote multi-meses) e consolidadas automaticamente nos gráficos trimestrais do SGQ (1º ao 4º Trimestre).</div>
+              <div id="secMeteoroPreflight" class="smm-preflight-wrap"></div>
+              <div id="secMeteoroLegacyBanner" class="smm-legacy-banner" style="display:none;"></div>
+              <div id="secMeteoroAutoStatus" style="background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:6px 10px;"></div>
+              <div id="secMeteoroReceipt" class="smm-receipt-wrap" style="display:none;"></div>
+            </div>
+          </details>
           <div id="secMeteoroKpis" class="sec-kpi-grid"></div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
@@ -2574,113 +2584,133 @@
             <button type="button" class="sec-inner-tab" data-cpanel="stats" onclick="trocarSubPainelAtendimento('stats')">📊 Relatórios &amp; Estatísticas da Central <span id="secCliStatsBadge" class="badge badge-info" style="display:none;">0</span></button>
           </div>
           <div id="secCliPanelBusca" class="sec-inner-panel active" style="display:flex;flex-direction:column;gap:8px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:rgba(16,185,129,0.09);border:1.5px dashed rgba(16,185,129,0.55);border-radius:10px;padding:9px 12px;">
-            <div style="display:flex;flex-direction:column;gap:2px;">
-              <strong style="font-size:0.83rem;color:var(--accent);">⚡ Anexar Acervo Anterior em Lote (Avisos, Meteoromarinha e Cartas Sinóticas)</strong>
-              <span style="font-size:0.72rem;color:var(--text-muted);">Selecione vários arquivos antigos de uma vez — o sistema detecta automaticamente o <b>Tipo</b>, <b>Ano</b>, <b>Mês</b>, <b>Dia</b> (e hora Zulu das Cartas), pede confirmação da pasta e arquiva para busca rápida e pacote <code>.ZIP</code> (sem reprocessar comparações).</span>
-            </div>
-            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-              <button type="button" class="btn btn-sm btn-success" style="font-weight:800;" onclick="document.getElementById('secCliFolderInput').click()" title="Importar uma pasta inteira do computador (ex.: Cartas Sinóticas, Navios/SHIP, Avisos, Meteoromarinha, Detalhes)">📁 Importar Pasta do PC</button>
-              <input id="secCliFolderInput" type="file" webkitdirectory multiple style="display:none" onchange="enviarAnexosServico('auto', this, true, { modoAcervo: true })" />
-              <button type="button" class="btn btn-sm btn-primary" style="font-weight:800;" onclick="document.getElementById('secCliBatchInput').click()">📂 Selecionar Lote Histórico</button>
-              <input id="secCliBatchInput" type="file" accept=".txt,.odt,.doc,.docx,.pdf,.png,.jpg,.jpeg,.tif,.tiff,.gif,.webp,.csv" multiple style="display:none" onchange="enviarAnexosServico('auto', this, true, { modoAcervo: true })" />
-            </div>
-          </div>
-          <div class="cli-panel">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-              <div>
-                <strong style="font-size:0.88rem;color:var(--accent);">📦 Atendimento ao Cliente — Seção CH12.2 (Consulta Rápida &amp; Pacote .ZIP)</strong>
-                <div style="font-size:0.73rem;color:var(--text-muted);">100% interno (sem dependência do Google Drive): busque Avisos, Meteoromarinha, Mensagens SHIP, Detalhes de Serviço, Alertas CNPA e Cartas Sinóticas salvos no sistema e baixe tudo em um único <code>.ZIP</code>.</div>
+            <input id="secCliFolderInput" type="file" webkitdirectory multiple style="display:none" onchange="enviarAnexosServico('auto', this, true, { modoAcervo: true })" />
+            <input id="secCliBatchInput" type="file" accept=".txt,.odt,.doc,.docx,.pdf,.png,.jpg,.jpeg,.tif,.tiff,.gif,.webp,.csv" multiple style="display:none" onchange="enviarAnexosServico('auto', this, true, { modoAcervo: true })" />
+            <input id="secCliCartaInput" type="file" accept=".png,.jpg,.jpeg,.pdf,.tif,.tiff,.gif,.webp" multiple style="display:none" onchange="enviarAnexosServico('carta_sinotica', this, true)" />
+            <input id="secCliChkAvisos" type="checkbox" checked style="display:none;" onchange="buscarArquivosAtendimentoCliente()" />
+            <input id="secCliChkMeteoro" type="checkbox" checked style="display:none;" onchange="buscarArquivosAtendimentoCliente()" />
+            <input id="secCliChkShip" type="checkbox" checked style="display:none;" onchange="buscarArquivosAtendimentoCliente()" />
+            <input id="secCliChkDetalhe" type="checkbox" checked style="display:none;" onchange="buscarArquivosAtendimentoCliente()" />
+            <input id="secCliChkCartas" type="checkbox" checked style="display:none;" onchange="buscarArquivosAtendimentoCliente()" />
+            <input id="secCliChkCnpa" type="checkbox" checked style="display:none;" onchange="buscarArquivosAtendimentoCliente()" />
+
+            <div id="secAtendExplorerShellV49" class="smm-files-explorer-v49">
+              <!-- Coluna Esquerda: Navegador estilo Windows (Ano -> Categorias -> Meses -> Tipos) -->
+              <aside id="secAtendTreeSidebarV49" class="smm-files-sidebar-v49">
+                <div class="smm-tree-head">
+                  <select id="secAtendYearSelectV49" class="inline-input" style="width:100%;" onchange="selecionarAnoArvoreAtendimentoV49(this.value)">
+                    <option value="ALL">Todos os anos</option>
+                  </select>
+                </div>
+                <div id="secAtendTreeCategoriesV49" class="smm-tree-list"></div>
+              </aside>
+
+              <!-- Coluna Direita: Barra enxuta + Gaveta Registrar Atendimento + Filtros + Tabela -->
+              <div id="secAtendMainColV49" class="smm-files-main-v49">
+                <div class="smm-files-topbar-v49">
+                  <div class="smm-files-topbar-left">
+                    <button type="button" class="btn btn-xs btn-ghost" title="Mostrar/ocultar árvore lateral" onclick="alternarSidebarAtendimentoV49()">☰</button>
+                    <div id="secAtendBreadcrumbV49" class="smm-exp-crumb-bar"></div>
+                  </div>
+                  <div class="smm-files-topbar-right">
+                    <input id="secCliSearch" class="inline-input" style="width:190px;" type="text" placeholder="🔍 Nº aviso, área, 00Z..." oninput="buscarArquivosAtendimentoCliente()" />
+                    <div class="smm-dropdown-wrap">
+                      <button type="button" class="btn btn-xs" onclick="alternarDropdownMenuV49('secAtendImportMenuV49', event)">＋ Importar Histórico ▾</button>
+                      <div id="secAtendImportMenuV49" class="smm-dropdown-menu">
+                        <button type="button" class="smm-dropdown-item" onclick="fecharDropdownsV49();document.getElementById('secCliFolderInput').click()">📁 Importar Pasta do PC</button>
+                        <button type="button" class="smm-dropdown-item" onclick="fecharDropdownsV49();document.getElementById('secCliBatchInput').click()">📂 Selecionar Lote Histórico</button>
+                        <button type="button" class="smm-dropdown-item" onclick="fecharDropdownsV49();document.getElementById('secCliCartaInput').click()">🗺️ Anexar Carta Sinótica</button>
+                      </div>
+                    </div>
+                    <button type="button" class="btn btn-xs" onclick="alternarDrawerAtendimentoV49()" title="Abrir dados do solicitante, prazo e avaliação p/ estatísticas">📝 Registrar Atendimento</button>
+                    <button id="btnCliDownloadZip" type="button" class="btn btn-xs btn-primary" style="font-weight:800;" onclick="baixarAtendimentoClienteZip()">📦 Baixar .ZIP</button>
+                  </div>
+                </div>
+
+                <!-- Popover/Gaveta recolhível de Estatísticas (mantém todos os IDs originais intactos) -->
+                <div id="secAtendStatsDrawerV49" class="smm-atend-drawer-v49" style="display:none;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                    <strong style="font-size:0.78rem;color:var(--accent);">📝 Dados do Atendimento (registrados nas estatísticas ao baixar .ZIP)</strong>
+                    <button type="button" class="btn btn-xs btn-ghost" onclick="alternarDrawerAtendimentoV49()">✕</button>
+                  </div>
+                  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                    <input id="secCliRequester" class="inline-input" style="width:190px;" type="text" placeholder="Solicitante / Protocolo" />
+                    <select id="secCliPrazoStatus" class="inline-input" style="width:115px;" title="Prazo de resposta ao cliente"><option value="NO_PRAZO" selected>✅ No Prazo</option><option value="ATRASADO">⏳ Atrasado</option></select>
+                    <input id="secCliTempoHoras" class="inline-input mono" style="width:74px;" type="number" min="0" step="0.5" placeholder="Horas" title="Tempo de resposta (h)" />
+                    <select id="secCliAvaliacao" class="inline-input" style="width:94px;" title="Avaliação do cliente (1 a 5 estrelas)"><option value="">⭐ Nota</option><option value="5">5 ★</option><option value="4">4 ★</option><option value="3">3 ★</option><option value="2">2 ★</option><option value="1">1 ★</option></select>
+                    <input id="secCliAvaliacaoObs" class="inline-input" style="flex:1;min-width:170px;" type="text" placeholder="Feedback do cliente (opcional)" />
+                  </div>
+                </div>
+
+                <!-- Filtros em 2 linhas enxutas -->
+                <div class="cli-panel" style="gap:6px;padding:8px 10px;">
+                  <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;">
+                    <label style="font-size:0.72rem;font-weight:700;color:var(--text-muted);">De:</label>
+                    <input id="secCliDateFrom" class="inline-input" type="date" style="width:130px;" onchange="buscarArquivosAtendimentoCliente()" />
+                    <label style="font-size:0.72rem;font-weight:700;color:var(--text-muted);">Até:</label>
+                    <input id="secCliDateTo" class="inline-input" type="date" style="width:130px;" onchange="buscarArquivosAtendimentoCliente()" />
+                    <div class="cli-preset-row">
+                      <button type="button" class="btn btn-xs" onclick="aplicarPresetDataCliente('hoje')">Hoje</button>
+                      <button type="button" class="btn btn-xs" onclick="aplicarPresetDataCliente('7d')">7d</button>
+                      <button type="button" class="btn btn-xs" onclick="aplicarPresetDataCliente('30d')">30d</button>
+                      <button type="button" class="btn btn-xs" onclick="aplicarPresetDataCliente('mes')">Mês</button>
+                      <button type="button" class="btn btn-xs" onclick="aplicarPresetDataCliente('2026')">2026</button>
+                      <button type="button" class="btn btn-xs" onclick="aplicarPresetDataCliente('tudo')">Tudo</button>
+                    </div>
+                    <select id="secCliArea" class="inline-input" style="width:132px;" onchange="buscarArquivosAtendimentoCliente()">
+                      <option value="ALL">Todas áreas</option>
+                      <option value="ALFA">ALFA</option><option value="BRAVO">BRAVO</option><option value="CHARLIE">CHARLIE</option>
+                      <option value="DELTA">DELTA</option><option value="ECHO">ECHO</option><option value="FOXTROT">FOXTROT</option>
+                      <option value="GOLF">GOLF</option><option value="HOTEL">HOTEL</option>
+                      <option value="SUL OCEÂNICA">SUL OCEÂNICA</option><option value="NORTE OCEÂNICA">NORTE OCEÂNICA</option>
+                    </select>
+                    <button type="button" class="btn btn-xs" onclick="buscarArquivosAtendimentoCliente()">🔎 Filtrar</button>
+                  </div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
+                      <button type="button" class="smm-toggle-pill-btn is-active" onclick="alternarFiltroAtendimentoBtnV46('secCliChkAvisos', this)">⚠️ Avisos</button>
+                      <button type="button" class="smm-toggle-pill-btn is-active" onclick="alternarFiltroAtendimentoBtnV46('secCliChkMeteoro', this)">🌊 Meteoromarinha</button>
+                      <button type="button" class="smm-toggle-pill-btn is-active" onclick="alternarFiltroAtendimentoBtnV46('secCliChkShip', this)">🚢 SHIP</button>
+                      <button type="button" class="smm-toggle-pill-btn is-active" onclick="alternarFiltroAtendimentoBtnV46('secCliChkDetalhe', this)">📋 Detalhes</button>
+                      <button type="button" class="smm-toggle-pill-btn is-active" onclick="alternarFiltroAtendimentoBtnV46('secCliChkCartas', this)">🗺️ Cartas</button>
+                      <button type="button" class="smm-toggle-pill-btn is-active" onclick="alternarFiltroAtendimentoBtnV46('secCliChkCnpa', this)">🚨 CNPA</button>
+                    </div>
+                    <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
+                      <button type="button" class="btn btn-xs" onclick="toggleTodosAtendimento(true)">☑️ Todos</button>
+                      <button type="button" class="btn btn-xs" onclick="toggleTodosAtendimento(false)">☐ Limpar</button>
+                      <span id="secCliSelInfo" class="badge badge-info">0 item(ns) • 0 sel.</span>
+                      <button type="button" class="btn btn-xs" data-smm-icon="globe" onclick="abrirCartaNoSiteChmV45('00')" title="Carta 00Z CHM">00Z CHM</button>
+                      <button type="button" class="btn btn-xs" data-smm-icon="globe" onclick="abrirCartaNoSiteChmV45('12')" title="Carta 12Z CHM">12Z CHM</button>
+                      <button type="button" class="btn btn-xs" data-smm-icon="copy" onclick="copiarResumoAtendimentoEmailV45()" title="Copiar resumo p/ e-mail">Copiar E-mail</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="secCliProgress" class="sec-progress"></div>
+
+                <div class="sec-table-wrap">
+                  <table class="sec-table">
+                    <thead>
+                      <tr>
+                        <th style="width:34px;text-align:center;"><input id="secCliMasterChk" type="checkbox" onchange="toggleTodosAtendimento(this.checked)" title="Selecionar/desmarcar visíveis" /></th>
+                        <th>Data</th>
+                        <th>Tipo</th>
+                        <th>Arquivo / Descrição</th>
+                        <th>Origem</th>
+                        <th>Tam.</th>
+                        <th>Ações</th>
+                      </tr>
+                    </thead>
+                    <tbody id="secCliResultsBody"></tbody>
+                  </table>
+                </div>
+
+                <div class="native-folder-bar" style="justify-content:space-between;">
+                  <span>🗄️ <strong>Acervo 100% Interno (Supabase):</strong> modelos/testes ocultos e cópias unificadas para o pacote <code>.ZIP</code>.</span>
+                  <span id="secCliNativeCountsBadge" class="badge badge-info">0 arquivo(s) no acervo interno</span>
+                </div>
               </div>
-              <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
-                <button class="btn btn-xs btn-info" onclick="document.getElementById('secCliCartaInput').click()">➕ Anexar Carta Sinótica</button>
-                <input id="secCliCartaInput" type="file" accept=".png,.jpg,.jpeg,.pdf,.tif,.tiff,.gif,.webp" multiple style="display:none" onchange="enviarAnexosServico('carta_sinotica', this, true)" />
-              </div>
             </div>
-
-            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-              <label style="font-size:0.74rem;font-weight:700;">De:</label>
-              <input id="secCliDateFrom" class="inline-input" type="date" style="width:136px;" onchange="buscarArquivosAtendimentoCliente()" />
-              <label style="font-size:0.74rem;font-weight:700;">Até:</label>
-              <input id="secCliDateTo" class="inline-input" type="date" style="width:136px;" onchange="buscarArquivosAtendimentoCliente()" />
-              <div class="cli-preset-row">
-                <button type="button" class="btn btn-xs" onclick="aplicarPresetDataCliente('hoje')">Hoje</button>
-                <button type="button" class="btn btn-xs" onclick="aplicarPresetDataCliente('7d')">7 dias</button>
-                <button type="button" class="btn btn-xs" onclick="aplicarPresetDataCliente('30d')">30 dias</button>
-                <button type="button" class="btn btn-xs" onclick="aplicarPresetDataCliente('mes')">Este mês</button>
-                <button type="button" class="btn btn-xs" onclick="aplicarPresetDataCliente('2026')">2026</button>
-                <button type="button" class="btn btn-xs" onclick="aplicarPresetDataCliente('tudo')">Tudo</button>
-              </div>
-            </div>
-
-            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-              <input id="secCliChkAvisos" type="checkbox" checked style="display:none;" onchange="buscarArquivosAtendimentoCliente()" />
-              <input id="secCliChkMeteoro" type="checkbox" checked style="display:none;" onchange="buscarArquivosAtendimentoCliente()" />
-              <input id="secCliChkShip" type="checkbox" checked style="display:none;" onchange="buscarArquivosAtendimentoCliente()" />
-              <input id="secCliChkDetalhe" type="checkbox" checked style="display:none;" onchange="buscarArquivosAtendimentoCliente()" />
-              <input id="secCliChkCartas" type="checkbox" checked style="display:none;" onchange="buscarArquivosAtendimentoCliente()" />
-              <input id="secCliChkCnpa" type="checkbox" checked style="display:none;" onchange="buscarArquivosAtendimentoCliente()" />
-              <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
-                <button type="button" class="smm-toggle-pill-btn is-active" onclick="alternarFiltroAtendimentoBtnV46('secCliChkAvisos', this)">⚠️ Avisos</button>
-                <button type="button" class="smm-toggle-pill-btn is-active" onclick="alternarFiltroAtendimentoBtnV46('secCliChkMeteoro', this)">🌊 Meteoromarinha</button>
-                <button type="button" class="smm-toggle-pill-btn is-active" onclick="alternarFiltroAtendimentoBtnV46('secCliChkShip', this)">🚢 Navios / SHIP</button>
-                <button type="button" class="smm-toggle-pill-btn is-active" onclick="alternarFiltroAtendimentoBtnV46('secCliChkDetalhe', this)">📋 Detalhes</button>
-                <button type="button" class="smm-toggle-pill-btn is-active" onclick="alternarFiltroAtendimentoBtnV46('secCliChkCartas', this)">🗺️ Cartas Sinóticas</button>
-                <button type="button" class="smm-toggle-pill-btn is-active" onclick="alternarFiltroAtendimentoBtnV46('secCliChkCnpa', this)">🚨 Alertas CNPA</button>
-              </div>
-              <select id="secCliArea" class="inline-input" style="width:140px;" onchange="buscarArquivosAtendimentoCliente()">
-                <option value="ALL">Todas áreas</option>
-                <option value="ALFA">ALFA</option><option value="BRAVO">BRAVO</option><option value="CHARLIE">CHARLIE</option>
-                <option value="DELTA">DELTA</option><option value="ECHO">ECHO</option><option value="FOXTROT">FOXTROT</option>
-                <option value="GOLF">GOLF</option><option value="HOTEL">HOTEL</option>
-                <option value="SUL OCEÂNICA">SUL OCEÂNICA</option><option value="NORTE OCEÂNICA">NORTE OCEÂNICA</option>
-              </select>
-              <input id="secCliSearch" class="inline-input" style="width:180px;" type="text" placeholder="🔍 Nº aviso, área, hora 00Z..." oninput="buscarArquivosAtendimentoCliente()" />
-              <input id="secCliRequester" class="inline-input" style="width:160px;" type="text" placeholder="Solicitante / Protocolo" />
-              <select id="secCliPrazoStatus" class="inline-input" style="width:105px;" title="Prazo de resposta ao cliente"><option value="NO_PRAZO" selected>✅ No Prazo</option><option value="ATRASADO">⏳ Atrasado</option></select>
-              <input id="secCliTempoHoras" class="inline-input mono" style="width:68px;" type="number" min="0" step="0.5" placeholder="Horas" title="Tempo de resposta (h)" />
-              <select id="secCliAvaliacao" class="inline-input" style="width:88px;" title="Avaliação do cliente (1 a 5 estrelas)"><option value="">⭐ Nota</option><option value="5">5 ★</option><option value="4">4 ★</option><option value="3">3 ★</option><option value="2">2 ★</option><option value="1">1 ★</option></select>
-              <input id="secCliAvaliacaoObs" class="inline-input" style="width:150px;" type="text" placeholder="Feedback cliente (opc.)" />
-              <button type="button" class="btn btn-xs btn-primary" onclick="buscarArquivosAtendimentoCliente()">🔎 Buscar</button>
-            </div>
-          </div>
-
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-              <button type="button" class="btn btn-xs" onclick="toggleTodosAtendimento(true)">☑️ Selecionar Todos</button>
-              <button type="button" class="btn btn-xs" onclick="toggleTodosAtendimento(false)">☐ Limpar</button>
-              <span id="secCliSelInfo" class="badge badge-info">0 item(ns) encontrado(s) • 0 selecionado(s)</span>
-            </div>
-            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-              <button type="button" class="btn btn-xs btn-info" data-smm-icon="globe" onclick="abrirCartaNoSiteChmV45('00')" title="Abrir Carta Sinótica 00Z de hoje diretamente no portal da Marinha/CHM">Carta 00Z CHM</button>
-              <button type="button" class="btn btn-xs btn-info" data-smm-icon="globe" onclick="abrirCartaNoSiteChmV45('12')" title="Abrir Carta Sinótica 12Z de hoje diretamente no portal da Marinha/CHM">Carta 12Z CHM</button>
-              <button type="button" class="btn btn-xs btn-primary" data-smm-icon="copy" onclick="copiarResumoAtendimentoEmailV45()" title="Copiar texto pronto para envio por e-mail ao solicitante">Copiar Resumo E-mail</button>
-              <button id="btnCliDownloadZip" type="button" class="btn btn-sm btn-success" style="font-weight:800;" onclick="baixarAtendimentoClienteZip()">📦 Baixar Selecionados (.ZIP)</button>
-            </div>
-          </div>
-          <div id="secCliProgress" class="sec-progress"></div>
-
-          <div class="sec-table-wrap">
-            <table class="sec-table">
-              <thead>
-                <tr>
-                  <th style="width:34px;text-align:center;"><input id="secCliMasterChk" type="checkbox" onchange="toggleTodosAtendimento(this.checked)" title="Selecionar/desmarcar visíveis" /></th>
-                  <th>Data</th>
-                  <th>Tipo</th>
-                  <th>Arquivo / Descrição</th>
-                  <th>Origem</th>
-                  <th>Tam.</th>
-                  <th>Ações</th>
-                </tr>
-              </thead>
-              <tbody id="secCliResultsBody"></tbody>
-            </table>
-          </div>
-
-          <div class="native-folder-bar" style="justify-content:space-between;">
-            <span>🗄️ <strong>Armazenamento 100% Interno (Supabase):</strong> Avisos, Meteoromarinha, Mensagens SHIP, Detalhes de Serviço, Alertas CNPA e Cartas Sinóticas ficam centralizados neste sistema — sem uso do Google Drive.</span>
-            <span id="secCliNativeCountsBadge" class="badge badge-info">0 arquivo(s) no acervo interno</span>
-          </div>
           </div>
           <div id="secCliPanelStats" class="sec-inner-panel" style="display:none;flex-direction:column;gap:10px;overflow:auto;padding-bottom:14px;"></div>
         </div>
@@ -2914,7 +2944,7 @@
   </div>
 
   <!-- MODAL: CADASTRAR / EDITAR MILITAR (ADESTRAMENTO & EFETIVO) -->
-  <div id="adestPersonBackdrop" class="modal-backdrop" style="z-index:9620;" role="dialog" aria-modal="true" onclick="if(event.target===this)fecharModal('adestPersonBackdrop')">
+  <div id="adestPersonBackdrop" class="modal-backdrop" style="z-index:9885;" role="dialog" aria-modal="true" onclick="if(event.target===this)fecharModal('adestPersonBackdrop')">
     <div class="std-modal" style="max-width:720px;width:96vw;max-height:92vh;display:flex;flex-direction:column;">
       <div class="std-modal-head">
         <h3 id="adestPersonModalTitle">➕ Cadastrar Militar</h3>
@@ -3027,7 +3057,7 @@
   </div>
 
   <!-- MODAL: CRIAR NOVA PAPELETA / REVISAR PAPELETA -->
-  <div id="adestReviewBackdrop" class="modal-backdrop" style="z-index:9630;" role="dialog" aria-modal="true" onclick="if(event.target===this)fecharModal('adestReviewBackdrop')">
+  <div id="adestReviewBackdrop" class="modal-backdrop" style="z-index:9888;" role="dialog" aria-modal="true" onclick="if(event.target===this)fecharModal('adestReviewBackdrop')">
     <div class="std-modal" style="max-width:980px;width:97vw;max-height:92vh;display:flex;flex-direction:column;">
       <div class="std-modal-head">
         <h3 id="adestReviewTitle">📋 Ficha de Capacitação para Serviço</h3>
@@ -3159,7 +3189,7 @@
   </div>
 
   <!-- MODAL: FICHA COMPLETA DA SEÇÃO CH-12.2 (CONTROLE DE BUSCA, CARREIRA/IS, AFASTAMENTOS & CURSOS — SOMENTE EFETIVO DA SEÇÃO) -->
-  <div id="secFichaBackdrop" class="modal-backdrop" style="z-index:9645;" role="dialog" aria-modal="true" onclick="if(event.target===this)fecharModal('secFichaBackdrop')">
+  <div id="secFichaBackdrop" class="modal-backdrop" style="z-index:9890;" role="dialog" aria-modal="true" onclick="if(event.target===this)fecharModal('secFichaBackdrop')">
     <div class="std-modal" style="max-width:1080px;width:97vw;max-height:94vh;display:flex;flex-direction:column;">
       <div class="std-modal-head">
         <h3 id="secFichaModalTitle">🗂️ Ficha Completa — Seção CH-12.2</h3>
@@ -3863,6 +3893,30 @@
     </div>
   </div>
 
+  <!-- MODAL v49.1: SELETOR LIVRE DE PASTAS / ARQUIVOS (COMP. AVISOS & METEOROMARINHA — ESTILO DRIVE/COLAB) -->
+  <div id="secCompFreeSelectorBackdropV49" class="modal-backdrop" style="z-index:9875;" role="dialog" aria-modal="true" onclick="if(event.target===this)fecharModal('secCompFreeSelectorBackdropV49')">
+    <div class="std-modal" style="width:94vw;max-width:980px;max-height:90vh;display:flex;flex-direction:column;">
+      <div class="std-modal-head">
+        <h3 id="secCompFreeSelectorTitleV49">📁 Escolher Pastas / Arquivos para Comparar</h3>
+        <button type="button" class="btn btn-xs" onclick="fecharModal('secCompFreeSelectorBackdropV49')">✕</button>
+      </div>
+      <div class="std-modal-body" style="overflow:auto;display:flex;flex-direction:column;gap:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:0.78rem;color:#94a3b8;">
+          <span>Marque anos inteiros, múltiplos meses ou expanda um mês para selecionar arquivos individuais (Avisos/Boletins, SHIP e Detalhe).</span>
+          <button type="button" class="btn btn-xs" onclick="document.getElementById('secFilesFolderImport').click()">📁 + Subir Pasta do PC</button>
+        </div>
+        <div id="secCompFreeSelectorBodyV49"></div>
+      </div>
+      <div class="std-modal-foot" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
+        <span id="secCompFreeSelSummaryV49" class="badge badge-info">0 pasta(s) selecionada(s)</span>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="btn" onclick="fecharModal('secCompFreeSelectorBackdropV49')">Cancelar</button>
+          <button type="button" class="btn btn-primary" style="font-weight:800;" onclick="confirmarSelecaoLivreCompV49()">✅ Aplicar Seleção</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL v48.0: CONFIRMAÇÃO SEGURA PARA LIMPAR TODO ACERVO -->
   <div id="secBulkDeleteModalV48" class="modal-backdrop" style="z-index:10080;" role="dialog" aria-modal="true" onclick="if(event.target===this)fecharModal('secBulkDeleteModalV48')">
     <div class="std-modal" style="max-width:480px;width:94vw;">
@@ -3881,24 +3935,24 @@
     </div>
   </div>
 
-  <script src="assets/js/00-assets-b64.js?v=49.0"></script>
-  <script src="assets/js/01-core-operacao.js?v=49.0"></script>
-  <script src="assets/js/02-sync-chat-secao.js?v=49.0"></script>
-  <script src="assets/js/03-auditoria-sgq-comando.js?v=49.0"></script>
-  <script src="assets/js/04-secao122-sitrep.js?v=49.0"></script>
-  <script src="assets/js/05-usuarios-nav.js?v=49.0"></script>
-  <script src="assets/js/06-pwa-storage-audit.js?v=49.0"></script>
-  <script src="assets/js/07-collab-merge.js?v=49.0"></script>
-  <script src="assets/js/08-ai-gemini-preditivo.js?v=49.0"></script>
-  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=49.0"></script>
-  <script src="assets/js/11-submoura-sgq-docs.js?v=49.0"></script>
-  <script src="assets/js/12-perf-odt-v43.js?v=49.0"></script>
-  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=49.0"></script>
-  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=49.0"></script>
-  <script src="assets/js/15-comp-motor-colab-v44.js?v=49.0"></script>
-  <script src="assets/js/16-ux-operacional-admin-v45.js?v=49.0"></script>
-  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=49.0"></script>
-  <script src="assets/js/18-ux-clean-v47.js?v=49.0"></script>
-  <script src="assets/js/19-secao-explorer-ferias-v48.js?v=49.0"></script>
+  <script src="assets/js/00-assets-b64.js?v=49.1"></script>
+  <script src="assets/js/01-core-operacao.js?v=49.1"></script>
+  <script src="assets/js/02-sync-chat-secao.js?v=49.1"></script>
+  <script src="assets/js/03-auditoria-sgq-comando.js?v=49.1"></script>
+  <script src="assets/js/04-secao122-sitrep.js?v=49.1"></script>
+  <script src="assets/js/05-usuarios-nav.js?v=49.1"></script>
+  <script src="assets/js/06-pwa-storage-audit.js?v=49.1"></script>
+  <script src="assets/js/07-collab-merge.js?v=49.1"></script>
+  <script src="assets/js/08-ai-gemini-preditivo.js?v=49.1"></script>
+  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=49.1"></script>
+  <script src="assets/js/11-submoura-sgq-docs.js?v=49.1"></script>
+  <script src="assets/js/12-perf-odt-v43.js?v=49.1"></script>
+  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=49.1"></script>
+  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=49.1"></script>
+  <script src="assets/js/15-comp-motor-colab-v44.js?v=49.1"></script>
+  <script src="assets/js/16-ux-operacional-admin-v45.js?v=49.1"></script>
+  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=49.1"></script>
+  <script src="assets/js/18-ux-clean-v47.js?v=49.1"></script>
+  <script src="assets/js/19-secao-explorer-ferias-v48.js?v=49.1"></script>
 </body>
 </html>
