@@ -5877,6 +5877,14 @@ button, .nav-tab, .pill-btn, .sec-inner-tab, .btn {
     background: #fff !important;
     color: #000 !important;
   }
+  html:has(#printArea.is-multipage-print),
+  body:has(#printArea.is-multipage-print) {
+    background: #ffffff !important;
+    min-height: 0 !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
   body:has(#printArea.is-multipage-print) > *:not(#printArea) {
     display: none !important;
   }

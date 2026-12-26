@@ -6237,16 +6237,79 @@ function baixarJson(){
       return smmBrasaoImgPromise;
     }
 
+    async function garantirBibliotecaQrCodeSMM() {
+      if (typeof window !== 'undefined' && window.qrcode) return window.qrcode;
+      const urls = [
+        'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js',
+        'https://unpkg.com/qrcode-generator@1.4.4/qrcode.js'
+      ];
+      for (const u of urls) {
+        try {
+          if (typeof carregarScriptDinamico === 'function') {
+            await carregarScriptDinamico(u);
+            if (typeof window !== 'undefined' && window.qrcode) return window.qrcode;
+          }
+        } catch (e) {}
+      }
+      return (typeof window !== 'undefined' && window.qrcode) ? window.qrcode : null;
+    }
+
+    function _corModuloQrFinderSMM(r, c, count, accentColor) {
+      const isFinderEye = (r < 7 && c < 7) || (r < 7 && c >= count - 7) || (r >= count - 7 && c < 7);
+      const isFinderCenter = (r >= 2 && r <= 4 && c >= 2 && c <= 4) ||
+        (r >= 2 && r <= 4 && c >= count - 5 && c <= count - 3) ||
+        (r >= count - 5 && r <= count - 3 && c >= 2 && c <= 4);
+      return isFinderCenter ? accentColor : (isFinderEye ? '#0B1F3A' : '#0F172A');
+    }
+
+    async function gerarQrCodeSvgMarkup(text, opts = {}) {
+      const sizePx = Math.max(140, Math.min(640, Number(opts.sizePx) || 220));
+      const withBrasao = opts.withBrasao !== false;
+      const accentColor = opts.accentColor || '#0369A1';
+      try {
+        const qrcodeFn = await garantirBibliotecaQrCodeSMM();
+        if (qrcodeFn) {
+          const qr = qrcodeFn(0, 'H');
+          qr.addData(String(text || ''));
+          qr.make();
+          const count = qr.getModuleCount();
+          const quiet = 3;
+          const total = count + quiet * 2;
+          const mid = (count - 1) / 2;
+          const clearModRadius = withBrasao ? count * 0.125 : 0;
+          const rects = [];
+          for (let r = 0; r < count; r++) {
+            for (let c = 0; c < count; c++) {
+              if (!qr.isDark(r, c)) continue;
+              if (clearModRadius > 0 && Math.hypot(c - mid, r - mid) < clearModRadius) continue;
+              const fill = _corModuloQrFinderSMM(r, c, count, accentColor);
+              rects.push(`<rect x="${c + quiet}" y="${r + quiet}" width="1" height="1" fill="${fill}"/>`);
+            }
+          }
+          const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" width="${sizePx}" height="${sizePx}" shape-rendering="crispEdges" style="display:block;width:${sizePx}px;height:${sizePx}px;background:#FFFFFF;"><rect width="100%" height="100%" fill="#FFFFFF"/>${rects.join('')}</svg>`;
+          const crestSrc = (typeof BRASAO_CH122_DATA_URL === 'string' && BRASAO_CH122_DATA_URL)
+            ? BRASAO_CH122_DATA_URL
+            : 'assets/icons/icon-192.png';
+          const badgeSize = Math.round(sizePx * 0.22);
+          const crestOverlay = withBrasao
+            ? `<img src="${crestSrc}" alt="Brasão CH-12.2" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:${badgeSize}px;height:${badgeSize}px;border-radius:50%;background:#FFFFFF;padding:2px;border:2px solid #D4AF37;object-fit:cover;box-sizing:border-box;" />`
+            : '';
+          return `<div style="position:relative;display:inline-block;width:${sizePx}px;height:${sizePx}px;border:2px solid #cbd5e1;border-radius:10px;padding:6px;background:#FFFFFF;box-sizing:content-box;">${svg}${crestOverlay}</div>`;
+        }
+      } catch (e) {}
+      const fallbackUrl = await gerarQrCodeDataUrl(text, { size: sizePx * 2, withBrasao, accentColor });
+      return `<img src="${escapeHtml(fallbackUrl)}" alt="QR Code" style="width:${sizePx}px;height:${sizePx}px;border:2px solid #cbd5e1;border-radius:10px;padding:6px;background:#FFFFFF;" />`;
+    }
+    if (typeof window !== 'undefined') window.gerarQrCodeSvgMarkup = gerarQrCodeSvgMarkup;
+
     async function gerarQrCodeDataUrl(text, opts = {}) {
       const size = Math.max(220, Math.min(960, Number(opts.size) || 440));
       const withBrasao = opts.withBrasao !== false;
       const accentColor = opts.accentColor || '#0369A1';
       try {
-        if (!window.qrcode) {
-          await carregarScriptDinamico('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js');
-        }
-        if (window.qrcode) {
-          const qr = window.qrcode(0, 'H'); // Nível H (30% tolerância) garante leitura com Brasão no centro
+        const qrcodeFn = await garantirBibliotecaQrCodeSMM();
+        if (qrcodeFn) {
+          const qr = qrcodeFn(0, 'H'); // Nível H (30% tolerância) garante leitura com Brasão no centro
           qr.addData(String(text || ''));
           qr.make();
           if (typeof document === 'undefined') return qr.createDataURL(6, 12);
@@ -6263,16 +6326,6 @@ function baixarJson(){
           const cx = size / 2;
           const cy = size / 2;
           const clearRadius = withBrasao ? size * 0.118 : 0;
-          const isFinderEye = (r, c) => (
-            (r < 7 && c < 7) ||
-            (r < 7 && c >= count - 7) ||
-            (r >= count - 7 && c < 7)
-          );
-          const isFinderCenter = (r, c) => (
-            (r >= 2 && r <= 4 && c >= 2 && c <= 4) ||
-            (r >= 2 && r <= 4 && c >= count - 5 && c <= count - 3) ||
-            (r >= count - 5 && r <= count - 3 && c >= 2 && c <= 4)
-          );
           for (let r = 0; r < count; r++) {
             for (let c = 0; c < count; c++) {
               if (!qr.isDark(r, c)) continue;
@@ -6282,7 +6335,7 @@ function baixarJson(){
                 const dist = Math.hypot((x + cell / 2) - cx, (y + cell / 2) - cy);
                 if (dist < clearRadius) continue;
               }
-              ctx.fillStyle = isFinderCenter(r, c) ? accentColor : (isFinderEye(r, c) ? '#0B1F3A' : '#0F172A');
+              ctx.fillStyle = _corModuloQrFinderSMM(r, c, count, accentColor);
               ctx.fillRect(Math.floor(x), Math.floor(y), Math.ceil(cell), Math.ceil(cell));
             }
           }
@@ -6624,50 +6677,68 @@ function baixarJson(){
     }
 
     async function imprimirCartazQrPersonalizadoA4(modelOverride = '') {
+      const pa = document.getElementById('printArea');
+      if (!pa) return;
       const cfg = modelOverride ? { ...carregarConfigCartazQrSecao(), model: modelOverride } : carregarConfigCartazQrSecao();
       const secCfg = garantirSecurityCfg();
       const targets = await resolverAlvosPersonalizadosCartazQr(cfg);
       const isEco = cfg.theme === 'economico';
       const crest = (typeof BRASAO_CH122_DATA_URL === 'string' && BRASAO_CH122_DATA_URL)
-        ? `<img src="${BRASAO_CH122_DATA_URL}" style="width:76px;height:76px;border-radius:50%;object-fit:cover;border:2px solid #D4AF37;" />` : '';
+        ? `<img src="${BRASAO_CH122_DATA_URL}" style="width:66px;height:66px;border-radius:50%;object-fit:cover;border:2px solid #D4AF37;flex-shrink:0;" />` : '';
 
       const qrsHtml = await Promise.all(targets.map(async (t, idx) => {
-        const qrSrc = await gerarQrCodeDataUrl(t.url, {
-          size: targets.length > 1 ? 360 : 520,
+        const sizePx = targets.length > 1 ? 185 : 270;
+        const qrMarkup = await gerarQrCodeSvgMarkup(t.url, {
+          sizePx,
           withBrasao: cfg.withBrasao !== false,
           accentColor: t.accent
         });
         const showPortalCode = t.id === 'cadastro' && cfg.showCode !== false && secCfg.portalCodeHint;
-        const sizePx = targets.length > 1 ? '175px' : '270px';
+        const urlFont = targets.length > 1 ? '7.3pt' : '9.2pt';
         return `
-          <div style="border:2px solid ${t.accent};border-radius:14px;padding:${targets.length > 1 ? '14px 12px' : '20px 18px'};background:#fff;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:8px;${targets.length === 3 && idx === 0 ? 'grid-column:1 / -1;' : ''}">
-            <span style="display:inline-block;background:${t.accent};color:#fff;font-size:${targets.length > 1 ? '9pt' : '11pt'};font-weight:800;padding:3px 12px;border-radius:999px;letter-spacing:.05em;">${escapeHtml(t.badge)}</span>
-            <div style="font-size:${targets.length > 1 ? '12.5pt' : '16pt'};font-weight:900;color:#0f172a;line-height:1.2;">${escapeHtml(targets.length === 1 && !modelOverride && cfg.title ? cfg.title : t.titulo)}</div>
-            <div style="font-size:${targets.length > 1 ? '9pt' : '10.5pt'};color:#475569;max-width:460px;line-height:1.35;">${escapeHtml(targets.length === 1 && !modelOverride && cfg.subtitle ? cfg.subtitle : t.paraQueServe)}</div>
-            <img src="${escapeHtml(qrSrc)}" style="width:${sizePx};height:${sizePx};border:2px solid #cbd5e1;border-radius:10px;padding:6px;background:#fff;" />
-            ${showPortalCode ? `<div style="padding:5px 16px;border:2px dashed #0f172a;border-radius:8px;font-size:${targets.length > 1 ? '11pt' : '14pt'};font-weight:900;letter-spacing:0.12em;color:#0f172a;">CÓDIGO: ${escapeHtml(secCfg.portalCodeHint)}</div>` : ''}
-            <div style="font-family:Consolas,monospace;font-size:${targets.length > 1 ? '8pt' : '9.5pt'};font-weight:700;color:${t.accent};word-break:break-all;">${escapeHtml(t.url)}</div>
+          <div style="border:2px solid ${t.accent};border-radius:12px;padding:${targets.length > 1 ? '10px 10px' : '18px 16px'};background:#fff;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:6px;page-break-inside:avoid;break-inside:avoid;${targets.length === 3 && idx === 0 ? 'grid-column:1 / -1;' : ''}">
+            <span style="display:inline-block;background:${t.accent};color:#fff;font-size:${targets.length > 1 ? '8.5pt' : '11pt'};font-weight:800;padding:3px 11px;border-radius:999px;letter-spacing:.05em;">${escapeHtml(t.badge)}</span>
+            <div style="font-size:${targets.length > 1 ? '11.5pt' : '15.5pt'};font-weight:900;color:#0f172a;line-height:1.18;">${escapeHtml(targets.length === 1 && !modelOverride && cfg.title ? cfg.title : t.titulo)}</div>
+            <div style="font-size:${targets.length > 1 ? '8.4pt' : '10.2pt'};color:#475569;max-width:460px;line-height:1.3;">${escapeHtml(targets.length === 1 && !modelOverride && cfg.subtitle ? cfg.subtitle : t.paraQueServe)}</div>
+            ${qrMarkup}
+            ${showPortalCode ? `<div style="padding:4px 14px;border:2px dashed #0f172a;border-radius:8px;font-size:${targets.length > 1 ? '10pt' : '13.5pt'};font-weight:900;letter-spacing:0.12em;color:#0f172a;">CÓDIGO: ${escapeHtml(secCfg.portalCodeHint)}</div>` : ''}
+            <div style="font-family:Consolas,monospace;font-size:${urlFont};font-weight:700;color:${t.accent};overflow-wrap:anywhere;word-break:normal;line-height:1.25;">${escapeHtml(t.url)}</div>
           </div>`;
       }));
 
       const hdrBg = isEco ? 'background:#f8fafc;color:#0f172a;border-bottom:3px solid #0f172a;' : 'background:#0B1F3A;color:#fff;border-bottom:4px solid #D4AF37;';
-      document.getElementById('printArea').innerHTML = `
-        <div style="font-family:Arial,sans-serif;color:#0f172a;border:2px solid #0f172a;border-radius:14px;overflow:hidden;background:#fff;">
-          <div style="${hdrBg}padding:16px 20px;display:flex;align-items:center;gap:14px;justify-content:center;text-align:left;">
+      pa.classList.add('is-multipage-print');
+      pa.innerHTML = `
+        <div style="font-family:Arial,sans-serif;color:#0f172a;border:2px solid #0f172a;border-radius:12px;overflow:hidden;background:#fff;page-break-inside:avoid;break-inside:avoid;">
+          <div style="${hdrBg}padding:12px 16px;display:flex;align-items:center;gap:12px;justify-content:center;text-align:left;">
             ${crest}
             <div>
-              <div style="font-size:10pt;font-weight:700;opacity:0.85;">MARINHA DO BRASIL • CENTRO DE HIDROGRAFIA DA MARINHA</div>
-              <div style="font-size:16pt;font-weight:900;line-height:1.15;">${escapeHtml(cfg.title || 'SEÇÃO DE PREVISÃO CH-12.2 (SMM)')}</div>
-              <div style="font-size:10pt;opacity:0.9;margin-top:2px;">${escapeHtml(cfg.subtitle || 'Aponte a câmera do celular para acessar diretamente.')}</div>
+              <div style="font-size:9.2pt;font-weight:700;opacity:0.85;">MARINHA DO BRASIL • CENTRO DE HIDROGRAFIA DA MARINHA</div>
+              <div style="font-size:14.5pt;font-weight:900;line-height:1.15;">${escapeHtml(cfg.title || 'SEÇÃO DE PREVISÃO CH-12.2 (SMM)')}</div>
+              <div style="font-size:9.2pt;opacity:0.9;margin-top:2px;">${escapeHtml(cfg.subtitle || 'Aponte a câmera do celular para acessar diretamente.')}</div>
             </div>
           </div>
-          <div style="padding:16px;display:grid;grid-template-columns:${targets.length > 1 ? '1fr 1fr' : '1fr'};gap:14px;">
+          <div style="padding:12px;display:grid;grid-template-columns:${targets.length > 1 ? '1fr 1fr' : '1fr'};gap:10px;">
             ${qrsHtml.join('')}
           </div>
-          <div style="padding:10px 16px;background:#f8fafc;border-top:1px solid #cbd5e1;text-align:center;font-size:9pt;color:#475569;font-weight:600;">
+          <div style="padding:8px 14px;background:#f8fafc;border-top:1px solid #cbd5e1;text-align:center;font-size:8.4pt;color:#475569;font-weight:600;">
             ${escapeHtml(cfg.footer || 'CHM • Serviço Meteorológico Marinho — Seção CH-12.2')}
           </div>
         </div>`;
+
+      const imgs = Array.from(pa.querySelectorAll('img'));
+      await Promise.all(imgs.map(im => {
+        if (typeof im.decode === 'function') return im.decode().catch(() => {});
+        if (im.complete) return Promise.resolve();
+        return new Promise(res => { im.onload = res; im.onerror = res; setTimeout(res, 1200); });
+      }));
+      if (typeof requestAnimationFrame === 'function') {
+        await new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res)));
+      }
+      await new Promise(res => setTimeout(res, 80));
+      window.addEventListener('afterprint', () => {
+        pa.classList.remove('is-multipage-print');
+      }, { once: true });
       window.print();
     }
 
