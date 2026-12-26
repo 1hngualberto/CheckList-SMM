@@ -794,7 +794,7 @@
           if (ehTextoCorrompidoOuSemExtracao(textoAtual) && (f.storagePath || f.docKey) && cloudSyncCfg?.url && cloudSyncCfg?.anonKey) {
             try {
               const dl = typeof baixarArquivoStorageOuLegadoSMM === 'function'
-                ? await baixarArquivoStorageOuLegadoSMM(f.docKey, f.storagePath || '')
+                ? await baixarArquivoStorageOuLegadoSMM(f.docKey, f.storagePath || '', f.storageProvider || '')
                 : null;
               if (dl && dl.bytes && dl.bytes.length) {
                 const fakeName = f.originalName || f.fileName || 'aviso.pdf';
@@ -1102,7 +1102,7 @@
           let txt = String(f.text || '');
           if (ehTextoCorrompidoOuSemExtracao(txt) && (f.storagePath || f.docKey) && typeof baixarArquivoStorageOuLegadoSMM === 'function') {
             try {
-              const dl = await baixarArquivoStorageOuLegadoSMM(f.docKey, f.storagePath || '');
+              const dl = await baixarArquivoStorageOuLegadoSMM(f.docKey, f.storagePath || '', f.storageProvider || '');
               if (dl?.bytes?.length) {
                 const fakeFile = new File([dl.bytes], f.originalName || f.fileName || 'boletim.odt', { type: f.mimeType || dl.mimeType || 'application/octet-stream' });
                 const novoTxt = await extrairTextoDeArquivoAnexado(fakeFile);

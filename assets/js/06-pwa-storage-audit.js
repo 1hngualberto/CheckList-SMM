@@ -13,9 +13,14 @@ let smmAuditState = {
   loading: false,
   auditTableReady: null,
   storageReady: null,
+  r2Ready: false,
+  r2Count: 0,
+  r2Bytes: 0,
+  r2PendingCount: 0,
   legacyDocsCount: null,
   storageFilesCount: 0,
   migrating: false,
+  migrateAbort: false,
   migrateLog: '',
   rows: [],
   filterModule: 'ALL',
@@ -328,23 +333,39 @@ async function baixarArquivoStorageOuLegadoSMM(docKey, storagePath = '', storage
   if (!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey) return null;
   await renovarTokenSupabaseAuthSePreciso();
 
-  // 0) Se o arquivo estiver no Cloudflare R2 Gateway (ou storageProvider === 'r2'), baixa em streaming do R2
+  // Resolve storageProvider automaticamente pelo índice em memória se não tiver sido informado no chamador
+  let effectiveProvider = String(storageProvider || '').trim();
+  if (!effectiveProvider && typeof sectionData !== 'undefined' && Array.isArray(sectionData?.files)) {
+    const found = sectionData.files.find(x => x && ((docKey && x.docKey === docKey) || (storagePath && x.storagePath === storagePath)));
+    if (found?.storageProvider) effectiveProvider = String(found.storageProvider).trim();
+  }
+
+  // 0) Tenta streaming do Cloudflare R2 Gateway (quando storageProvider === 'r2' ou caminho aponta para objeto sem ser bucket/legado explícito)
   const r2UrlBase = typeof SMM_R2_GATEWAY_URL_V50 === 'string' ? SMM_R2_GATEWAY_URL_V50 : '';
-  const wantR2 = Boolean(r2UrlBase && storagePath && (storageProvider === 'r2' || String(storagePath).startsWith('r2:')));
+  const wantR2 = Boolean(
+    r2UrlBase &&
+    storagePath &&
+    (effectiveProvider === 'r2' || String(storagePath).startsWith('r2:') || (!effectiveProvider && typeof verificarR2GatewayV50 === 'function'))
+  );
   const cleanR2Path = String(storagePath || '').replace(/^r2:/, '');
-  if (wantR2 && smmAuthSession?.access_token) {
+  if (wantR2 && effectiveProvider !== 'storage' && effectiveProvider !== 'legacy_db' && smmAuthSession?.access_token) {
     try {
-      const dlR2 = await fetch(`${r2UrlBase}/objects/${encodeStorageObjectPath(cleanR2Path)}`, {
-        headers: { 'Authorization': `Bearer ${smmAuthSession.access_token}` }
-      });
-      if (dlR2.ok) {
-        const ab = await dlR2.arrayBuffer();
-        return {
-          bytes: new Uint8Array(ab),
-          mimeType: dlR2.headers.get('content-type') || 'application/octet-stream',
-          fileName: cleanR2Path.split('/').pop() || docKey,
-          source: 'r2'
-        };
+      const canTryR2 = (effectiveProvider === 'r2' || String(storagePath).startsWith('r2:'))
+        ? true
+        : await verificarR2GatewayV50();
+      if (canTryR2) {
+        const dlR2 = await fetch(`${r2UrlBase}/objects/${encodeStorageObjectPath(cleanR2Path)}`, {
+          headers: { 'Authorization': `Bearer ${smmAuthSession.access_token}` }
+        });
+        if (dlR2.ok) {
+          const ab = await dlR2.arrayBuffer();
+          return {
+            bytes: new Uint8Array(ab),
+            mimeType: dlR2.headers.get('content-type') || 'application/octet-stream',
+            fileName: cleanR2Path.split('/').pop() || docKey,
+            source: 'r2'
+          };
+        }
       }
     } catch (_) {}
   }
@@ -578,14 +599,51 @@ async function carregarDiagnosticoAuditStorage(showToastFeedback = false) {
     smmAuditState.auditTableReady = false;
   }
 
-  // 2) Testar bucket privado smm-arquivos com listagem paginada (secao, comum, adest)
+  // 2) Testar Cloudflare R2 Gateway + bucket privado Supabase Storage
+  let r2Online = false;
+  if (typeof verificarR2GatewayV50 === 'function') {
+    try {
+      r2Online = await verificarR2GatewayV50(true);
+    } catch (_) { r2Online = false; }
+  }
+  smmAuditState.r2Ready = Boolean(r2Online);
+  smmAuditState.r2Count = 0;
+  smmAuditState.r2Bytes = 0;
+  smmAuditState.r2PendingCount = 0;
+
+  if (r2Online && smmAuthSession?.access_token && typeof SMM_R2_GATEWAY_URL_V50 === 'string') {
+    try {
+      const rStats = await fetch(`${SMM_R2_GATEWAY_URL_V50}/stats`, {
+        headers: { Authorization: `Bearer ${smmAuthSession.access_token}` }
+      });
+      if (rStats.ok) {
+        const sj = await rStats.json().catch(() => ({}));
+        smmAuditState.r2Count = Number(sj?.totalCount ?? sj?.sampleCount ?? 0) || 0;
+        smmAuditState.r2Bytes = Number(sj?.totalBytes ?? sj?.sampleBytes ?? 0) || 0;
+      }
+    } catch (_) {}
+  }
+
+  try {
+    const rPend = await fetch(`${baseUrl}/rest/v1/smm_files_index?storage_provider=neq.r2&select=doc_key&limit=1`, {
+      headers: montarHeadersSupabase(cloudSyncCfg.anonKey, {
+        'Accept': 'application/json',
+        'Prefer': 'count=exact'
+      })
+    });
+    if (rPend.ok) {
+      const exactPend = extrairTotalContentRangeSMM(rPend.headers?.get?.('content-range'));
+      if (exactPend !== null) smmAuditState.r2PendingCount = exactPend;
+    }
+  } catch (_) {}
+
   try {
     const stInfo = await contarObjetosBucketPaginadoSMM(baseUrl);
-    smmAuditState.storageReady = stInfo.ready;
+    smmAuditState.storageReady = Boolean(r2Online || stInfo.ready);
     smmStorageBucketReady = stInfo.ready;
     smmAuditState.storageFilesCount = stInfo.count;
   } catch (e) {
-    smmAuditState.storageReady = false;
+    smmAuditState.storageReady = Boolean(r2Online);
   }
 
   // 3) Contar arquivos reais no legado smm_shared_docs via Content-Range (sem teto de 1000)
@@ -614,7 +672,10 @@ async function carregarDiagnosticoAuditStorage(showToastFeedback = false) {
   smmAuditState.loading = false;
   smmAuditState.loaded = true;
   if (showToastFeedback) {
-    if (smmAuditState.storageReady && smmAuditState.auditTableReady) {
+    if (smmAuditState.r2Ready) {
+      const mbR2 = (smmAuditState.r2Bytes / 1048576).toFixed(1);
+      mostrarToast(`☁️ Cloudflare R2 ativo (${smmAuditState.r2Count} arq. / ${mbR2} MB de 10 GB) • Pendentes: ${smmAuditState.r2PendingCount}`);
+    } else if (smmAuditState.storageReady && smmAuditState.auditTableReady) {
       mostrarToast(`✅ Storage ativo (${smmAuditState.storageFilesCount} arq.) e Audit Log ativo (${smmAuditState.rows.length} registros)!`);
     } else {
       mostrarToast('⚠️ Rode o SQL da Fase 1 no Supabase para ativar o Storage privado e o Audit Log.');
@@ -627,8 +688,25 @@ function copiarSqlFase1Supabase() {
   copiarTexto(SMM_FASE1_SQL_SNIPPET, '📋 SQL da Fase 1 (Storage + Audit Log) copiado! Cole no SQL Editor do Supabase e clique em RUN.');
 }
 
+function pausarMigracaoR2SMM() {
+  if (!smmAuditState.migrating) return;
+  smmAuditState.migrateAbort = true;
+  smmAuditState.migrateLog = '⏸️ Solicitada pausa segura... aguardando lote atual concluir.';
+  renderizarPainelAuditStorage();
+}
+
 async function migrarAnexosLegadosParaStorageSMM() {
   if (smmAuditState.migrating) return;
+  if (smmAuditState.r2Ready) {
+    abrirConfirmacao(
+      '🚀 Migrar Acervo para Cloudflare R2 (10 GB grátis)',
+      `Serão movidos ${smmAuditState.r2PendingCount ?? 0} arquivo(s) da Seção (smm_files_index) de smm_shared_docs para o bucket privado smm-arquivos no Cloudflare R2.\n\nCada arquivo só é removido do Postgres após confirmação dupla (PUT 200 no R2 + PATCH 200 no índice).\nOutros anexos não indexados (CNPA, OS, Escala, Chat e Ficha) permanecem intactos no Postgres.\n\nVocê pode acompanhar e pausar com segurança a qualquer momento. Iniciar agora?`,
+      executarMigracaoStorageSMM,
+      '🚀 Iniciar Migração para R2',
+      false
+    );
+    return;
+  }
   if (!smmAuditState.storageReady) {
     mostrarToast('⚠️ Ative primeiro o bucket smm-arquivos rodando o SQL da Fase 1 no Supabase.');
     return;
@@ -672,12 +750,13 @@ function resolverPastaStorageParaDocSMM(roomId) {
   return 'secao';
 }
 
-function vincularStoragePathEmEstadoLocalSMM(docKey, storagePath) {
+function vincularStoragePathEmEstadoLocalSMM(docKey, storagePath, storageProvider = '') {
   let secMod = false;
   let adestMod = false;
   (sectionData?.files || []).forEach(f => {
-    if (f && f.docKey === docKey && f.storagePath !== storagePath) {
+    if (f && f.docKey === docKey && (f.storagePath !== storagePath || (storageProvider && f.storageProvider !== storageProvider))) {
       f.storagePath = storagePath;
+      if (storageProvider) f.storageProvider = storageProvider;
       secMod = true;
     }
   });
@@ -715,7 +794,144 @@ function vincularStoragePathEmEstadoLocalSMM(docKey, storagePath) {
   return { secMod, adestMod };
 }
 
+async function executarMigracaoR2NoBrowserSMM() {
+  if (smmAuditState.migrating) return;
+  smmAuditState.migrating = true;
+  smmAuditState.migrateAbort = false;
+  smmAuditState.migrateLog = '🔎 Listando arquivos pendentes em smm_files_index...';
+  renderizarPainelAuditStorage();
+
+  const baseUrl = cloudSyncCfg.url.replace(/\/+$/, '');
+  const r2Base = typeof SMM_R2_GATEWAY_URL_V50 === 'string' ? SMM_R2_GATEWAY_URL_V50 : '';
+  let ok = 0, miss = 0, err = 0, bytesLiberados = 0, done = 0;
+
+  try {
+    await renovarTokenSupabaseAuthSePreciso();
+    const pending = [];
+    for (let page = 0; page < 20; page++) {
+      const from = page * 1000;
+      const to = from + 999;
+      const rList = await fetch(`${baseUrl}/rest/v1/smm_files_index?storage_provider=neq.r2&select=doc_key,file_name,mime_type&order=uploaded_at.asc`, {
+        headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { Accept: 'application/json', Range: `${from}-${to}` })
+      });
+      if (!rList.ok) throw new Error(`HTTP ${rList.status} ao listar smm_files_index`);
+      const rows = await rList.json();
+      if (!Array.isArray(rows) || !rows.length) break;
+      pending.push(...rows);
+      if (rows.length < 1000) break;
+    }
+
+    if (!pending.length) {
+      smmAuditState.migrateLog = '✅ Todos os arquivos de smm_files_index já estão no Cloudflare R2!';
+      mostrarToast('✅ Acervo da Seção já está 100% no Cloudflare R2!');
+      return;
+    }
+
+    let cursorIdx = 0;
+    const total = pending.length;
+    const concurrency = 4;
+
+    async function r2WorkerLoop() {
+      while (!smmAuditState.migrateAbort) {
+        const myIdx = cursorIdx++;
+        if (myIdx >= total) break;
+        const it = pending[myIdx];
+        const dk = it.doc_key;
+        try {
+          if (myIdx > 0 && myIdx % 200 === 0) {
+            await renovarTokenSupabaseAuthSePreciso();
+          }
+          const hdrs = montarHeadersSupabase(cloudSyncCfg.anonKey, { Accept: 'application/json' });
+          const dr = await fetch(`${baseUrl}/rest/v1/smm_shared_docs?doc_key=eq.${encodeURIComponent(dk)}&select=data_base64,mime_type,file_name`, { headers: hdrs });
+          if (!dr.ok) { err++; continue; }
+          const drows = await dr.json();
+          const b64 = drows?.[0]?.data_base64;
+          if (!b64) { miss++; continue; }
+
+          const bin = atob(b64);
+          const bytes = new Uint8Array(bin.length);
+          for (let k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
+
+          const mime = drows[0].mime_type || it.mime_type || 'application/octet-stream';
+          const storagePath = sanitizarPathStorageSMM('secao', dk);
+          const putRes = await fetch(`${r2Base}/objects/${encodeStorageObjectPath(storagePath)}`, {
+            method: 'PUT',
+            headers: {
+              Authorization: `Bearer ${smmAuthSession.access_token}`,
+              'Content-Type': mime,
+              'X-File-Name': encodeURIComponent(String(it.file_name || dk).slice(0, 180)),
+              'X-Uploaded-By': encodeURIComponent(String(smmAuthSession?.email || 'SMM').slice(0, 120))
+            },
+            body: bytes
+          });
+          if (!putRes.ok) { err++; continue; }
+
+          const patchRes = await fetch(`${baseUrl}/rest/v1/smm_files_index?doc_key=eq.${encodeURIComponent(dk)}`, {
+            method: 'PATCH',
+            headers: montarHeadersSupabase(cloudSyncCfg.anonKey, {
+              'Content-Type': 'application/json',
+              Prefer: 'return=minimal'
+            }),
+            body: JSON.stringify({
+              storage_provider: 'r2',
+              storage_path: storagePath,
+              updated_at: new Date().toISOString()
+            })
+          });
+          if (!patchRes.ok) { err++; continue; }
+
+          vincularStoragePathEmEstadoLocalSMM(dk, storagePath, 'r2');
+
+          const delRes = await fetch(`${baseUrl}/rest/v1/smm_shared_docs?doc_key=eq.${encodeURIComponent(dk)}`, {
+            method: 'DELETE',
+            headers: montarHeadersSupabase(cloudSyncCfg.anonKey)
+          });
+          if (delRes.ok) {
+            ok++;
+            bytesLiberados += b64.length;
+          } else {
+            err++;
+          }
+        } catch (_) {
+          err++;
+        } finally {
+          done++;
+          if (done % 5 === 0 || done === total || smmAuditState.migrateAbort) {
+            const pct = Math.round((done / total) * 100);
+            smmAuditState.migrateLog = `🚀 Cloudflare R2: ${done}/${total} (${pct}%) • ✅ ${ok} migrados (${(bytesLiberados / 1048576).toFixed(1)} MB liberados)${miss ? ` • ⚪ ${miss} sem blob` : ''}${err ? ` • ⚠️ ${err} falha(s)` : ''}`;
+            renderizarPainelAuditStorage();
+            if (typeof smmYieldMainThread === 'function') await smmYieldMainThread();
+          }
+        }
+      }
+    }
+
+    await Promise.all(Array.from({ length: concurrency }, () => r2WorkerLoop()));
+    if (typeof salvarDadosSecaoLocal === 'function') salvarDadosSecaoLocal();
+
+    const pausado = smmAuditState.migrateAbort;
+    registrarAuditLogSMM(
+      'STORAGE',
+      pausado ? 'MIGRACAO_R2_PAUSADA' : 'MIGRACAO_R2',
+      'smm-arquivos',
+      `${pausado ? 'Pausado em ' : 'Concluído: '}${ok} arquivo(s) movidos p/ R2 (${(bytesLiberados / 1048576).toFixed(1)} MB liberados)${miss ? `, ${miss} sem blob` : ''}${err ? `, ${err} falha(s)` : ''}`
+    );
+    smmAuditState.migrateLog = `${pausado ? '⏸️ Migração pausada' : '✅ Migração para Cloudflare R2 concluída'}: ${ok} arquivo(s) no R2 (${(bytesLiberados / 1048576).toFixed(1)} MB liberados do Postgres)${miss ? ` • ${miss} sem blob` : ''}${err ? ` • ${err} falha(s)` : ''}.`;
+    mostrarToast(smmAuditState.migrateLog);
+  } catch (e) {
+    smmAuditState.migrateLog = `⚠️ Erro na migração R2: ${e?.message || e}`;
+    mostrarToast(smmAuditState.migrateLog);
+  } finally {
+    smmAuditState.migrating = false;
+    smmAuditState.migrateAbort = false;
+    await carregarDiagnosticoAuditStorage(false);
+  }
+}
+
 async function executarMigracaoStorageSMM() {
+  if (smmAuditState.r2Ready) {
+    return executarMigracaoR2NoBrowserSMM();
+  }
   smmAuditState.migrating = true;
   smmAuditState.migrateLog = '🔎 Listando anexos legados em smm_shared_docs...';
   renderizarPainelAuditStorage();
@@ -898,7 +1114,7 @@ function renderizarPainelAuditStorage() {
 
   const refMatch = String(cloudSyncCfg?.url || '').match(/https?:\/\/([a-z0-9-]+)\.supabase\.co/i);
   const sqlUrl = `https://supabase.com/dashboard/project/${refMatch ? refMatch[1] : 'koqwzipurkcxznxximfr'}/sql/new`;
-  const needsSql = smmAuditState.loaded && (!smmAuditState.storageReady || !smmAuditState.auditTableReady);
+  const needsSql = smmAuditState.loaded && ((!smmAuditState.storageReady && !smmAuditState.r2Ready) || !smmAuditState.auditTableReady);
   const showSql = smmAuditState.showSqlGuide || needsSql;
 
   const mods = Array.from(new Set((smmAuditState.rows || []).map(r => r.module).filter(Boolean))).sort();
@@ -945,11 +1161,14 @@ function renderizarPainelAuditStorage() {
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:10px;margin-bottom:10px;">
       <div class="gov-card" style="display:flex;flex-direction:column;gap:8px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-          <strong style="color:var(--accent);font-size:0.86rem;">📦 Saúde do Banco &amp; Supabase Storage</strong>
-          <span class="badge ${smmAuditState.storageReady ? 'badge-success' : 'badge-warn'}">${smmAuditState.storageReady ? '✅ Bucket Ativo' : '⏳ Pendente SQL'}</span>
+          <strong style="color:var(--accent);font-size:0.86rem;">${smmAuditState.r2Ready ? '☁️ Saúde do Banco &amp; Cloudflare R2 (10 GB grátis)' : '📦 Saúde do Banco &amp; Supabase Storage'}</strong>
+          <span class="badge ${(smmAuditState.r2Ready || smmAuditState.storageReady) ? 'badge-success' : 'badge-warn'}">${smmAuditState.r2Ready ? '✅ Cloudflare R2 Ativo' : (smmAuditState.storageReady ? '✅ Bucket Ativo' : '⏳ Pendente SQL')}</span>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:0.76rem;">
-          <span class="badge badge-info">☁️ No Storage: <b>${smmAuditState.storageFilesCount}</b></span>
+          ${smmAuditState.r2Ready
+            ? `<span class="badge badge-success">☁️ No R2: <b>${smmAuditState.r2Count} arq. (${(smmAuditState.r2Bytes / 1048576).toFixed(1)} MB / 10 GB)</b></span>
+               <span class="badge ${(smmAuditState.r2PendingCount || 0) > 0 ? 'badge-warn' : 'badge-success'}">⏳ Pendentes p/ R2: <b>${smmAuditState.r2PendingCount ?? '—'}</b></span>`
+            : `<span class="badge badge-info">☁️ No Storage: <b>${smmAuditState.storageFilesCount}</b></span>`}
           <span class="badge ${(smmAuditState.legacyDocsCount || 0) > 0 ? 'badge-warn' : 'badge-success'}">🗄️ Legado Base64 (DB): <b>${smmAuditState.legacyDocsCount ?? '—'}</b></span>
           ${(() => {
             const idxInfo = smmAuditState.indexInfo || (typeof estimarTamanhoIndiceSecaoMB === 'function' ? estimarTamanhoIndiceSecaoMB() : null);
@@ -959,10 +1178,13 @@ function renderizarPainelAuditStorage() {
           })()}
         </div>
         <div style="font-size:0.73rem;color:var(--text-muted);line-height:1.4;">
-          Novos anexos já vão automaticamente para o bucket privado <code>smm-arquivos</code> quando o SQL da Fase 1 está ativo. A migração salva os ponteiros na nuvem antes de apagar qualquer Base64 legado.
+          ${smmAuditState.r2Ready
+            ? 'Novos uploads já vão direto para o bucket privado <code>smm-arquivos</code> no Cloudflare R2 (10 GB grátis, egress zero). A migração envia o histórico da Seção e só apaga o Base64 do Postgres após confirmação dupla.'
+            : 'Novos anexos já vão automaticamente para o bucket privado <code>smm-arquivos</code> quando o SQL da Fase 1 está ativo. A migração salva os ponteiros na nuvem antes de apagar qualquer Base64 legado.'}
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-xs btn-success" style="font-weight:800;" ${smmAuditState.migrating || !smmAuditState.storageReady ? 'disabled' : ''} onclick="migrarAnexosLegadosParaStorageSMM()">${smmAuditState.migrating ? '⏳ Migrando...' : '📦 Migrar Anexos Antigos p/ Storage'}</button>
+          <button type="button" class="btn btn-xs btn-success" style="font-weight:800;" ${smmAuditState.migrating || (!smmAuditState.storageReady && !smmAuditState.r2Ready) ? 'disabled' : ''} onclick="migrarAnexosLegadosParaStorageSMM()">${smmAuditState.migrating ? '⏳ Migrando para R2...' : (smmAuditState.r2Ready ? '🚀 Migrar Acervo para Cloudflare R2' : '📦 Migrar Anexos Antigos p/ Storage')}</button>
+          ${smmAuditState.migrating && smmAuditState.r2Ready ? `<button type="button" class="btn btn-xs btn-danger" style="font-weight:800;" onclick="pausarMigracaoR2SMM()">⏹️ Pausar</button>` : ''}
           <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" ${smmAuditState.migrating ? 'disabled' : ''} onclick="otimizarIndiceMultiAnoSMM()">🗜️ Otimizar Índice Multi-Ano</button>
           <button type="button" class="btn btn-xs btn-info" onclick="carregarDiagnosticoAuditStorage(true)">🔄 Atualizar</button>
           <button type="button" class="btn btn-xs" onclick="smmAuditState.showSqlGuide=!smmAuditState.showSqlGuide;renderizarPainelAuditStorage()">📄 Ver SQL</button>

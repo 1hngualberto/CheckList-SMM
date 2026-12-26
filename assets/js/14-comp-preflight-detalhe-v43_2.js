@@ -646,7 +646,7 @@ async function extrairDetalheServicoArquivoSMM(fileObj, opts = {}) {
   if (isPdf && typeof baixarArquivoStorageOuLegadoSMM === 'function' && typeof garantirPdfJs === 'function' && (fileObj.docKey || fileObj.storagePath)) {
     try {
       onProg('⏳ Baixando PDF do Detalhe de Serviço da nuvem...');
-      const dl = await baixarArquivoStorageOuLegadoSMM(fileObj.docKey || '', fileObj.storagePath || '');
+      const dl = await baixarArquivoStorageOuLegadoSMM(fileObj.docKey || '', fileObj.storagePath || '', fileObj.storageProvider || '');
       if (dl && dl.bytes && dl.bytes.length) {
         const lib = await garantirPdfJs();
         const task = lib.getDocument({ data: new Uint8Array(dl.bytes.slice(0)), disableWorker: !lib.__smmWorkerOk });

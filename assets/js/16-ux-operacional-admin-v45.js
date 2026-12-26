@@ -537,7 +537,7 @@
       } else if (f.dataBase64 && typeof global.base64ParaUint8Array === 'function') {
         bytes = global.base64ParaUint8Array(f.dataBase64);
       } else if (typeof global.baixarArquivoStorageOuLegadoSMM === 'function' && (f.docKey || f.storagePath)) {
-        const res = await global.baixarArquivoStorageOuLegadoSMM(f.docKey, f.storagePath || '');
+        const res = await global.baixarArquivoStorageOuLegadoSMM(f.docKey, f.storagePath || '', f.storageProvider || '');
         if (res && res.bytes) bytes = res.bytes;
         if (res && res.mimeType) resMime = String(res.mimeType);
       }

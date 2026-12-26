@@ -4032,7 +4032,7 @@
           if (cloudSyncCfg?.url && cloudSyncCfg?.anonKey && (f.storagePath || f.docKey)) {
             try {
               const dl = typeof baixarArquivoStorageOuLegadoSMM === 'function'
-                ? await baixarArquivoStorageOuLegadoSMM(f.docKey, f.storagePath || '')
+                ? await baixarArquivoStorageOuLegadoSMM(f.docKey, f.storagePath || '', f.storageProvider || '')
                 : null;
               if (dl && dl.bytes && dl.bytes.length) {
                 entries.push({ path: it.zipPath, bytes: dl.bytes, date: f.refDate ? new Date(f.refDate + 'T12:00:00') : new Date() });
@@ -6667,6 +6667,7 @@
 
       let cloudSaved = false;
       let storagePath = '';
+      let storageProvider = '';
       let errMsg = '';
       if (cloudSyncCfg?.url && cloudSyncCfg?.anonKey) {
         try {
@@ -6676,9 +6677,10 @@
               const up = await uploadArquivoStorageOuLegadoSMM('secao', docKey, abUpload, info.fileName, file.type || 'application/octet-stream', SECTION_ROOM_ID, autor);
               cloudSaved = up.ok;
               storagePath = up.storagePath || '';
+              storageProvider = up.storageMode || '';
               if (!up.ok) errMsg = up.error || `Falha ao enviar ${info.fileName}`;
               if (cloudSaved && oldDocKey && oldDocKey !== docKey && typeof excluirArquivoStorageOuLegadoSMM === 'function') {
-                excluirArquivoStorageOuLegadoSMM(oldDocKey, oldStoragePath).catch(() => {});
+                excluirArquivoStorageOuLegadoSMM(oldDocKey, oldStoragePath, sectionData.files[dupIdx]?.storageProvider || '').catch(() => {});
               }
             } else {
               const b64 = arrayBufferParaBase64(abUpload);
@@ -6699,6 +6701,7 @@
                 })
               });
               cloudSaved = rDoc.ok;
+              if (cloudSaved) storageProvider = 'legacy_db';
               if (!rDoc.ok) errMsg = `HTTP ${rDoc.status} ao enviar ${info.fileName}`;
             }
           }
@@ -6708,7 +6711,7 @@
       }
 
       const novoObj = {
-        id: 'sf_' + ts, docKey, storagePath, contentHash,
+        id: 'sf_' + ts, docKey, storagePath, ...(storageProvider ? { storageProvider } : {}), contentHash,
         refDate: info.refDate, category: info.category, fileName: info.fileName,
         originalName: info.originalName, targetFolder: info.targetFolder,
         sourceSubfolder: info.sourceSubfolder || '',
