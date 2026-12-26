@@ -1192,14 +1192,16 @@
   }
 
   function abrirChecklistTelaCheiaV45() {
+    if (typeof document !== 'undefined') document.title = 'Checklist Operacional Diário — SMM (CHM)';
     const host = document.getElementById('smmChecklistFullscreenHost');
     if (host) {
       host.classList.add('active');
       renderizarFullscreenChecklistV45();
     } else {
-      const url = new URL(window.location.href);
-      url.searchParams.set('modo', 'checklist');
-      window.open(url.toString(), '_blank');
+      const dest = typeof global.obterUrlChecklistTelaCheia === 'function'
+        ? global.obterUrlChecklistTelaCheia()
+        : (() => { const u = new URL(window.location.href); u.searchParams.set('modo', 'checklist'); return u.toString(); })();
+      window.open(dest, '_blank');
     }
   }
 
@@ -1490,7 +1492,9 @@
       notaImprensa: getSmmEventStepsV46('nota_imprensa').map(s => ({ id: 'ni_' + s.id, label: s.label, done: !!optDone['ni_' + s.id] })),
       alertaCnpa: getSmmEventStepsV46('alerta_cnpa').map(s => ({ id: 'cnpa_' + s.id, label: s.label, done: !!optDone['cnpa_' + s.id] }))
     };
-    const portalOrigin = typeof window !== 'undefined' ? window.location.href.split('?')[0] : '';
+    const portalOrigin = typeof global.obterUrlChecklistTelaCheia === 'function'
+      ? global.obterUrlChecklistTelaCheia()
+      : (typeof window !== 'undefined' ? `${window.location.href.split('?')[0]}?modo=checklist` : '');
     const jsonPayload = JSON.stringify({ shift: fsTurnoAtivoV47, scheduled, mmRounds, bpmes, cards, optDefs }).replace(/<\/script>/gi, '<\\/script>');
     const jsCode = montarScriptChecklistStandaloneV46(jsonPayload);
     const html = [
@@ -1538,7 +1542,7 @@
       '<button class="pill" id="tAvisos" onclick="toggleCard(\'avisos\')">+ Avisos</button>',
       '<button class="pill" id="tNota" onclick="toggleCard(\'notaImprensa\')">+ Nota Imprensa</button>',
       '<button class="pill" id="tCnpa" onclick="toggleCard(\'alertaCnpa\')">+ Alerta CNPA</button>',
-      (portalOrigin ? '<a class="pill" href="' + portalOrigin + '?modo=checklist" style="text-decoration:none;">Abrir Link Online</a>' : ''),
+      (portalOrigin ? '<a class="pill" href="' + portalOrigin + '" style="text-decoration:none;">Abrir Link Online</a>' : ''),
       '</div></div>',
       '<div class="cols"><div class="col"><h2>⏰ Parte Fixa do Serviço</h2><div id="colFixa" style="display:flex;flex-direction:column;gap:6px;"></div></div>',
       '<div class="col"><h2>🌊 Meteoromarinha &amp; BPMEs</h2><div id="colMm" style="display:flex;flex-direction:column;gap:8px;"></div></div>',

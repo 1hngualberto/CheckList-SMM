@@ -7609,10 +7609,12 @@
 
     function obterUrlPublicaPapeleta(token) {
       const enc = encodeURIComponent(String(token || ''));
-      if (window.location.protocol.startsWith('http')) {
-        return `${window.location.origin}${window.location.pathname}?adestramento=${enc}`;
-      }
-      return `https://1hngualberto.github.io/CheckList-SMM/?adestramento=${enc}`;
+      const base = typeof obterBaseUrlSistemaSMM === 'function'
+        ? obterBaseUrlSistemaSMM()
+        : (window.location.protocol.startsWith('http')
+          ? `${window.location.origin}${window.location.pathname.replace(/\/index\.html$/i, '/').replace(/\/(?:sitrep|cadastro|ficha|capacitacao|checklist)\/?$/i, '/')}`
+          : 'https://1hngualberto.github.io/CheckList-SMM/');
+      return `${base}capacitacao/?adestramento=${enc}`;
     }
 
     function iniciaisMilitar(nome) {
@@ -8713,7 +8715,7 @@
               </td>
               <td><span class="badge ${st.cls}">${st.label}</span></td>
               <td style="max-width:210px;">
-                <code style="font-size:0.68rem;word-break:break-all;">?adestramento=${escapeHtml(sh.token)}</code>
+                <code style="font-size:0.68rem;word-break:break-all;">/capacitacao/?adestramento=${escapeHtml(sh.token)}</code>
                 <div style="display:flex;gap:4px;margin-top:3px;">
                   <button class="btn btn-xs btn-info" onclick="copiarLinkPapeleta('${sh.id}')" title="Copiar URL completa">🔗 Link</button>
                   <button class="btn btn-xs btn-success" onclick="abrirWhatsappPapeleta('${sh.id}')" title="Abrir WhatsApp com o link pronto">📲 WhatsApp</button>

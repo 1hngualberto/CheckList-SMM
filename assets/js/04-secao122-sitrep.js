@@ -882,14 +882,38 @@
       mostrarToast(`✅ Ficha completa de ${p.rank} ${p.nomeGuerra} salva e propagada no sistema!`);
     }
 
-    // --- 24.2 LINK INDIVIDUAL MOBILE-FIRST DA FICHA DA SEÇÃO (?ficha=TOKEN) ---
+    // --- 24.2 LINK INDIVIDUAL MOBILE-FIRST DA FICHA DA SEÇÃO (/ficha/?ficha=TOKEN) ---
+    function obterBaseUrlSistemaSMM() {
+      try {
+        if (typeof window !== 'undefined' && window.location && String(window.location.protocol || '').startsWith('http')) {
+          let p = String(window.location.pathname || '/');
+          p = p.replace(/\/index\.html$/i, '/');
+          p = p.replace(/\/(?:sitrep|cadastro|ficha|capacitacao|checklist)(?:\/index\.html)?\/?$/i, '/');
+          if (!p.endsWith('/')) {
+            p = p.replace(/\/[^/]*$/, '/') || '/';
+          }
+          return `${window.location.origin}${p}`;
+        }
+      } catch (e) {}
+      return 'https://1hngualberto.github.io/CheckList-SMM/';
+    }
+    window.obterBaseUrlSistemaSMM = obterBaseUrlSistemaSMM;
+
+    function obterUrlSistemaPrincipal() {
+      return obterBaseUrlSistemaSMM();
+    }
+    window.obterUrlSistemaPrincipal = obterUrlSistemaPrincipal;
+
+    function obterUrlChecklistTelaCheia() {
+      return `${obterBaseUrlSistemaSMM()}checklist/`;
+    }
+    window.obterUrlChecklistTelaCheia = obterUrlChecklistTelaCheia;
+
     function obterUrlPublicaFichaSecao(token) {
       const enc = encodeURIComponent(String(token || ''));
-      if (window.location.protocol.startsWith('http')) {
-        return `${window.location.origin}${window.location.pathname}?ficha=${enc}`;
-      }
-      return `https://1hngualberto.github.io/CheckList-SMM/?ficha=${enc}`;
+      return `${obterBaseUrlSistemaSMM()}ficha/?ficha=${enc}`;
     }
+    window.obterUrlPublicaFichaSecao = obterUrlPublicaFichaSecao;
 
     function montarEspelhoSeguroFichaSecao(p) {
       const prof = garantirPerfilSecaoMilitar(p);
@@ -1095,6 +1119,7 @@
         data.profile.absences = Array.isArray(data.profile.absences) ? data.profile.absences : [];
         data.profile.careerHistory = Array.isArray(data.profile.careerHistory) ? data.profile.careerHistory : [];
         secFichaPublicState = data;
+        document.title = `Ficha Individual — ${[data.rank, data.nomeGuerra].filter(Boolean).join(' ') || 'Militar'} | CH-12.2`;
         renderizarFichaPublicaMobile();
       } catch (e) {
         host.innerHTML = `<div class="adest-pub-shell"><div class="adest-pub-card" style="text-align:center;padding:30px 18px;">
@@ -6140,18 +6165,14 @@ function baixarJson(){
     let portalPubState = { unlocked: false, mode: '', photoDataUrl: '', courses: [], absences: [], vacPlans: [], pendingDocs: [], customValues: {} };
 
     function obterUrlPortalGeralSecao() {
-      if (window.location.protocol.startsWith('http')) {
-        return `${window.location.origin}${window.location.pathname}?cadastro=1`;
-      }
-      return 'https://1hngualberto.github.io/CheckList-SMM/?cadastro=1';
+      return `${obterBaseUrlSistemaSMM()}cadastro/`;
     }
+    window.obterUrlPortalGeralSecao = obterUrlPortalGeralSecao;
 
     function obterUrlSitrepFixoSecao() {
-      if (window.location.protocol.startsWith('http')) {
-        return `${window.location.origin}${window.location.pathname}?sitrep=1`;
-      }
-      return 'https://1hngualberto.github.io/CheckList-SMM/?sitrep=1';
+      return `${obterBaseUrlSistemaSMM()}sitrep/`;
     }
+    window.obterUrlSitrepFixoSecao = obterUrlSitrepFixoSecao;
 
     async function publicarConfigPortalPublicoNuvem() {
       if (!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey) return false;
@@ -6198,29 +6219,585 @@ function baixarJson(){
       } catch (e) { return false; }
     }
 
-    async function gerarQrCodeDataUrl(text) {
+    let smmBrasaoImgPromise = null;
+    function smmCarregarImagemBrasaoCached() {
+      if (typeof Image === 'undefined') return Promise.resolve(null);
+      if (smmBrasaoImgPromise) return smmBrasaoImgPromise;
+      const src = (typeof BRASAO_CH122_DATA_URL === 'string' && BRASAO_CH122_DATA_URL)
+        ? BRASAO_CH122_DATA_URL
+        : 'assets/icons/icon-192.png';
+      smmBrasaoImgPromise = new Promise(resolve => {
+        try {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = () => resolve(null);
+          img.src = src;
+        } catch (e) { resolve(null); }
+      });
+      return smmBrasaoImgPromise;
+    }
+
+    async function gerarQrCodeDataUrl(text, opts = {}) {
+      const size = Math.max(220, Math.min(960, Number(opts.size) || 440));
+      const withBrasao = opts.withBrasao !== false;
+      const accentColor = opts.accentColor || '#0369A1';
       try {
         if (!window.qrcode) {
           await carregarScriptDinamico('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js');
         }
         if (window.qrcode) {
-          const qr = window.qrcode(0, 'M');
+          const qr = window.qrcode(0, 'H'); // Nível H (30% tolerância) garante leitura com Brasão no centro
           qr.addData(String(text || ''));
           qr.make();
-          return qr.createDataURL(6, 12);
+          if (typeof document === 'undefined') return qr.createDataURL(6, 12);
+          const canvas = document.createElement('canvas');
+          const ctx = canvas.getContext && canvas.getContext('2d');
+          if (!ctx) return qr.createDataURL(6, 12);
+          canvas.width = size;
+          canvas.height = size;
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, size, size);
+          const count = qr.getModuleCount();
+          const quiet = 3;
+          const cell = size / (count + quiet * 2);
+          const cx = size / 2;
+          const cy = size / 2;
+          const clearRadius = withBrasao ? size * 0.118 : 0;
+          const isFinderEye = (r, c) => (
+            (r < 7 && c < 7) ||
+            (r < 7 && c >= count - 7) ||
+            (r >= count - 7 && c < 7)
+          );
+          const isFinderCenter = (r, c) => (
+            (r >= 2 && r <= 4 && c >= 2 && c <= 4) ||
+            (r >= 2 && r <= 4 && c >= count - 5 && c <= count - 3) ||
+            (r >= count - 5 && r <= count - 3 && c >= 2 && c <= 4)
+          );
+          for (let r = 0; r < count; r++) {
+            for (let c = 0; c < count; c++) {
+              if (!qr.isDark(r, c)) continue;
+              const x = (c + quiet) * cell;
+              const y = (r + quiet) * cell;
+              if (clearRadius > 0) {
+                const dist = Math.hypot((x + cell / 2) - cx, (y + cell / 2) - cy);
+                if (dist < clearRadius) continue;
+              }
+              ctx.fillStyle = isFinderCenter(r, c) ? accentColor : (isFinderEye(r, c) ? '#0B1F3A' : '#0F172A');
+              ctx.fillRect(Math.floor(x), Math.floor(y), Math.ceil(cell), Math.ceil(cell));
+            }
+          }
+          if (withBrasao) {
+            const crestImg = await smmCarregarImagemBrasaoCached();
+            const badgeR = size * 0.112;
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(cx, cy, badgeR, 0, Math.PI * 2);
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fill();
+            ctx.lineWidth = Math.max(2, size * 0.008);
+            ctx.strokeStyle = '#D4AF37';
+            ctx.stroke();
+            if (crestImg) {
+              const imgR = badgeR * 0.88;
+              ctx.beginPath();
+              ctx.arc(cx, cy, imgR, 0, Math.PI * 2);
+              ctx.clip();
+              ctx.drawImage(crestImg, cx - imgR, cy - imgR, imgR * 2, imgR * 2);
+            }
+            ctx.restore();
+          }
+          return canvas.toDataURL('image/png');
         }
       } catch (e) {}
-      return `https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=10&data=${encodeURIComponent(String(text || ''))}`;
+      return `https://api.qrserver.com/v1/create-qr-code/?size=320x320&margin=12&ecc=H&data=${encodeURIComponent(String(text || ''))}`;
+    }
+
+    const SMM_QR_POSTER_STORAGE_KEY = 'smm_qr_poster_cfg_v1';
+    function obterCatalogoLinksOficiaisSMM() {
+      const base = obterBaseUrlSistemaSMM();
+      return [
+        {
+          id: 'sistema',
+          nomeCurto: 'Sistema Principal',
+          titulo: 'Sistema de Gestão Operacional — SMM',
+          badge: 'SISTEMA COMPLETO',
+          accent: '#0284C7',
+          ogImg: `${base}assets/og/og-sistema.png`,
+          url: obterUrlSistemaPrincipal(),
+          shortPath: '/',
+          paraQueServe: 'Acesso completo à Área Comum (Checklist, Passagem, Meteo, Avisos, Bandeiras) e Área Exclusiva da Seção CH-12.2.'
+        },
+        {
+          id: 'sitrep',
+          nomeCurto: 'SITREP Diário (09:30)',
+          titulo: 'SITREP Diário da Seção CH-12.2',
+          badge: 'DIÁRIO ATÉ 09:30',
+          accent: '#059669',
+          ogImg: `${base}assets/og/og-sitrep.png`,
+          url: obterUrlSitrepFixoSecao(),
+          shortPath: '/sitrep/',
+          paraQueServe: 'Link fixo do grupo para o militar marcar presença, serviço, férias, licença ou afastamento antes das 09:30.'
+        },
+        {
+          id: 'cadastro',
+          nomeCurto: 'Portal Cadastro & Capacitação',
+          titulo: 'Portal Geral — Ficha 12.2 & Capacitação',
+          badge: 'LINK ÚNICO c/ CÓDIGO',
+          accent: '#0891B2',
+          ogImg: `${base}assets/og/og-cadastro.png`,
+          url: obterUrlPortalGeralSecao(),
+          shortPath: '/cadastro/',
+          paraQueServe: 'Link geral com código de 4 dígitos para preencher Ficha Individual 12.2 ou iniciar Papeleta de Capacitação (chega cifrado).'
+        },
+        {
+          id: 'checklist',
+          nomeCurto: 'Checklist Tela Cheia',
+          titulo: 'Checklist Operacional do Serviço',
+          badge: 'FOCO SEM ROLAGEM',
+          accent: '#0D9488',
+          ogImg: `${base}assets/og/og-checklist.png`,
+          url: obterUrlChecklistTelaCheia(),
+          shortPath: '/checklist/',
+          paraQueServe: 'Abre direto o Checklist Montável em tela cheia (Parte Fixa, Meteoromarinha 00Z/12Z, PORT/SafetyNet, BPMEs e Avisos).'
+        }
+      ];
+    }
+
+    function carregarConfigCartazQrSecao() {
+      const defaults = {
+        model: 'mural3',
+        title: 'SEÇÃO DE PREVISÃO CH-12.2 — ACESSO RÁPIDO POR QR CODE',
+        subtitle: 'Aponte a câmera do celular para acessar o link identificado abaixo.',
+        footer: 'Marinha do Brasil • Centro de Hidrografia da Marinha • Serviço Meteorológico Marinho',
+        theme: 'institucional',
+        withBrasao: true,
+        showCode: true,
+        personId: '',
+        personKind: 'ficha'
+      };
+      try {
+        const raw = localStorage.getItem(SMM_QR_POSTER_STORAGE_KEY);
+        if (raw) return { ...defaults, ...JSON.parse(raw) };
+      } catch (e) {}
+      return defaults;
+    }
+
+    function salvarConfigCartazQrSecao(partial = {}) {
+      const next = { ...carregarConfigCartazQrSecao(), ...partial };
+      try { localStorage.setItem(SMM_QR_POSTER_STORAGE_KEY, JSON.stringify(next)); } catch (e) {}
+      return next;
+    }
+
+    function copiarLinkNomeadoSMM(id) {
+      const item = obterCatalogoLinksOficiaisSMM().find(x => x.id === id);
+      if (!item) return;
+      const txt = `⚓ *${item.titulo}*\n${item.paraQueServe}\n\n🔗 ${item.url}`;
+      copiarTexto(txt, `📋 Link identificado "${item.nomeCurto}" copiado!`);
+    }
+
+    function enviarLinkCatalogoWhatsappSMM(id) {
+      const item = obterCatalogoLinksOficiaisSMM().find(x => x.id === id);
+      if (!item) return;
+      if (id === 'cadastro') { enviarPortalGeralWhatsapp(); return; }
+      const msg = `⚓ *${item.titulo}*\n\n${item.paraQueServe}\n\n🔗 ${item.url}`;
+      abrirWhatsappUrl('', msg);
+    }
+
+    async function gerarCartaoQrPersonalizadoPngDataUrl(opts = {}) {
+      const W = 760, H = 980;
+      const canvas = document.createElement('canvas');
+      canvas.width = W; canvas.height = H;
+      const ctx = canvas.getContext('2d');
+      const isEco = opts.theme === 'economico';
+      const accent = opts.accent || '#0369A1';
+      const qrDataUrl = await gerarQrCodeDataUrl(opts.url || obterUrlSistemaPrincipal(), {
+        size: 520,
+        withBrasao: opts.withBrasao !== false,
+        accentColor: accent
+      });
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = isEco ? '#0F172A' : '#0B1F3A';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(14, 14, W - 28, H - 28);
+
+      // Cabeçalho
+      ctx.fillStyle = isEco ? '#F1F5F9' : '#0B1F3A';
+      ctx.fillRect(17, 17, W - 34, 172);
+      ctx.fillStyle = '#D4AF37';
+      ctx.fillRect(17, 185, W - 34, 6);
+
+      const crest = await smmCarregarImagemBrasaoCached();
+      if (crest) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(98, 102, 54, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.drawImage(crest, 44, 48, 108, 108);
+        ctx.restore();
+        ctx.beginPath();
+        ctx.arc(98, 102, 56, 0, Math.PI * 2);
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#D4AF37';
+        ctx.stroke();
+      }
+
+      const txtX = crest ? 174 : 44;
+      ctx.fillStyle = isEco ? '#0F172A' : '#7DD3FC';
+      ctx.font = 'bold 17px "Segoe UI", Arial, sans-serif';
+      ctx.fillText('MARINHA DO BRASIL • CENTRO DE HIDROGRAFIA DA MARINHA', txtX, 74);
+      ctx.fillStyle = isEco ? '#0369A1' : '#FFFFFF';
+      ctx.font = 'bold 28px "Segoe UI", Arial, sans-serif';
+      ctx.fillText('SEÇÃO CH-12.2 (SMM)', txtX, 114);
+      ctx.fillStyle = isEco ? '#334155' : '#CBD5E1';
+      ctx.font = '600 17px "Segoe UI", Arial, sans-serif';
+      ctx.fillText(String(opts.badge || 'ACESSO OFICIAL'), txtX, 150);
+
+      // Título do QR
+      ctx.fillStyle = '#0F172A';
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 31px "Segoe UI", Arial, sans-serif';
+      ctx.fillText(String(opts.title || 'Acesso Rápido CH-12.2').slice(0, 42), W / 2, 244);
+
+      if (opts.subtitle) {
+        ctx.fillStyle = '#475569';
+        ctx.font = '18px "Segoe UI", Arial, sans-serif';
+        ctx.fillText(String(opts.subtitle).slice(0, 68), W / 2, 278);
+      }
+
+      // Moldura + QR
+      const qrBox = 470, qrX = (W - qrBox) / 2, qrY = 304;
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 4;
+      ctx.strokeRect(qrX - 10, qrY - 10, qrBox + 20, qrBox + 20);
+      const qrImg = await new Promise(res => {
+        const im = new Image();
+        im.onload = () => res(im);
+        im.onerror = () => res(null);
+        im.src = qrDataUrl;
+      });
+      if (qrImg) ctx.drawImage(qrImg, qrX, qrY, qrBox, qrBox);
+
+      let nextY = qrY + qrBox + 46;
+      if (opts.code) {
+        ctx.fillStyle = '#0F172A';
+        ctx.fillRect(W / 2 - 190, nextY - 30, 380, 44);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = 'bold 21px Consolas, monospace';
+        ctx.fillText(`CÓDIGO DA SEÇÃO: ${opts.code}`, W / 2, nextY - 1);
+        nextY += 46;
+      }
+
+      ctx.fillStyle = accent;
+      ctx.font = 'bold 17px Consolas, monospace';
+      ctx.fillText(String(opts.url || '').slice(0, 64), W / 2, Math.min(H - 64, nextY));
+
+      ctx.fillStyle = '#64748B';
+      ctx.font = '14px "Segoe UI", Arial, sans-serif';
+      ctx.fillText(String(opts.footer || 'Aponte a câmera do celular para abrir direto no sistema').slice(0, 82), W / 2, H - 30);
+
+      return canvas.toDataURL('image/png');
+    }
+
+    async function gerarUrlPapeletaMilitarPorPessoaId(personId) {
+      const p = (adestData.people || []).find(x => x.id === personId);
+      if (!p) return null;
+      if (!Array.isArray(adestData.sheets)) adestData.sheets = [];
+      let sh = adestData.sheets.find(s => s.personId === p.id && s.token);
+      if (!sh) {
+        const tpls = (typeof adestData !== 'undefined' && Array.isArray(adestData.templates) && adestData.templates.length)
+          ? adestData.templates
+          : (typeof DEFAULT_ADEST_TEMPLATES !== 'undefined' ? DEFAULT_ADEST_TEMPLATES : []);
+        const tpl = tpls.find(t => t.circle === p.circle) || tpls[0];
+        if (!tpl) return null;
+        const token = typeof gerarTokenComNomeMilitar === 'function'
+          ? gerarTokenComNomeMilitar(p.rank, p.nomeGuerra)
+          : `${String(p.nomeGuerra || 'mil').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now().toString(36)}`;
+        const nowIso = new Date().toISOString();
+        sh = {
+          id: 'sh_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+          token,
+          personId: p.id,
+          rank: p.rank || '',
+          nomeGuerra: p.nomeGuerra || '',
+          templateId: tpl.id,
+          roleName: tpl.roleName || 'Capacitação SMM',
+          oiRef: tpl.oiRef || adestData?.osConfig?.oiRef || 'OI 40-03D',
+          photoDataUrl: p.photoDataUrl || '',
+          traineeSelfData: { fullName: p.fullName || '', nip: p.nip || '', originSector: p.originSector || '', phone: p.sectionProfile?.phone || '' },
+          status: 'PREENCHENDO',
+          supervisorNote: '',
+          items: (tpl.items || []).map((it, idx) => ({
+            id: it.id || ('it_' + idx),
+            group: it.group || 'Geral',
+            text: it.text || '',
+            done: false,
+            instructor: '',
+            date: '',
+            note: ''
+          })),
+          createdAt: nowIso,
+          submittedAt: '',
+          reviewedAt: '',
+          updatedAt: nowIso
+        };
+        adestData.sheets.unshift(sh);
+        await salvarAdestNuvem();
+      }
+      if (typeof publicarEspelhoPapeletaNuvem === 'function') {
+        await publicarEspelhoPapeletaNuvem(sh).catch(() => false);
+      }
+      return typeof obterUrlPublicaPapeleta === 'function'
+        ? obterUrlPublicaPapeleta(sh.token)
+        : `${obterBaseUrlSistemaSMM()}capacitacao/?adestramento=${encodeURIComponent(sh.token)}`;
+    }
+
+    async function resolverAlvosPersonalizadosCartazQr(cfg) {
+      const cat = obterCatalogoLinksOficiaisSMM();
+      const secCfg = garantirSecurityCfg();
+      if (cfg.model === 'mural3') {
+        return ['sistema', 'sitrep', 'cadastro'].map(id => cat.find(x => x.id === id)).filter(Boolean);
+      }
+      if (cfg.model === 'militar') {
+        const p = (adestData.people || []).find(x => x.id === cfg.personId) || obterPessoasOrdenadasAdest().find(x => x.isSectionMember);
+        if (p) {
+          if (cfg.personKind === 'capacitacao' && typeof gerarUrlPapeletaMilitarPorPessoaId === 'function') {
+            const urlCap = await gerarUrlPapeletaMilitarPorPessoaId(p.id);
+            if (urlCap) {
+              return [{
+                id: 'capacitacao',
+                badge: 'CAPACITAÇÃO • OI 40-03D',
+                accent: '#D97706',
+                titulo: `Capacitação SMM — ${p.rank} ${p.nomeGuerra}`,
+                paraQueServe: 'Link exclusivo da Papeleta de Capacitação para o Serviço.',
+                url: urlCap
+              }];
+            }
+          }
+          const resF = await garantirLinkFichaSecao(p.id);
+          if (resF?.url) {
+            return [{
+              id: 'ficha',
+              badge: 'FICHA INDIVIDUAL • CH-12.2',
+              accent: '#2563EB',
+              titulo: `Ficha Individual — ${p.rank} ${p.nomeGuerra}`,
+              paraQueServe: 'Link exclusivo para preenchimento e atualização da Ficha CH-12.2.',
+              url: resF.url
+            }];
+          }
+        }
+      }
+      const one = cat.find(x => x.id === cfg.model) || cat.find(x => x.id === 'cadastro') || cat[0];
+      return [{
+        ...one,
+        titulo: cfg.title || one.titulo,
+        paraQueServe: cfg.subtitle || one.paraQueServe,
+        code: (one.id === 'cadastro' && cfg.showCode && secCfg.portalCodeHint) ? secCfg.portalCodeHint : ''
+      }];
+    }
+
+    async function baixarQrPersonalizadoPng(modelId = 'cadastro', fromPoster = false) {
+      const cfg = fromPoster ? carregarConfigCartazQrSecao() : { ...carregarConfigCartazQrSecao(), model: modelId };
+      const secCfg = garantirSecurityCfg();
+      const targets = await resolverAlvosPersonalizadosCartazQr(cfg);
+      const t = targets[0];
+      if (!t) return;
+      const dataUrl = await gerarCartaoQrPersonalizadoPngDataUrl({
+        badge: t.badge,
+        accent: t.accent,
+        title: fromPoster ? (cfg.title || t.titulo) : t.titulo,
+        subtitle: fromPoster ? (cfg.subtitle || t.paraQueServe) : '',
+        footer: cfg.footer,
+        url: t.url,
+        code: ((t.id === 'cadastro' || cfg.showCode) && secCfg.portalCodeHint && t.id === 'cadastro') ? secCfg.portalCodeHint : '',
+        theme: cfg.theme,
+        withBrasao: cfg.withBrasao !== false
+      });
+      const a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = `QR_CH122_${String(t.id || 'sistema').toUpperCase()}.png`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      mostrarToast(`🖼️ Imagem QR Code personalizada (${t.badge}) baixada em .PNG!`);
+    }
+
+    async function imprimirCartazQrPersonalizadoA4(modelOverride = '') {
+      const cfg = modelOverride ? { ...carregarConfigCartazQrSecao(), model: modelOverride } : carregarConfigCartazQrSecao();
+      const secCfg = garantirSecurityCfg();
+      const targets = await resolverAlvosPersonalizadosCartazQr(cfg);
+      const isEco = cfg.theme === 'economico';
+      const crest = (typeof BRASAO_CH122_DATA_URL === 'string' && BRASAO_CH122_DATA_URL)
+        ? `<img src="${BRASAO_CH122_DATA_URL}" style="width:76px;height:76px;border-radius:50%;object-fit:cover;border:2px solid #D4AF37;" />` : '';
+
+      const qrsHtml = await Promise.all(targets.map(async (t, idx) => {
+        const qrSrc = await gerarQrCodeDataUrl(t.url, {
+          size: targets.length > 1 ? 360 : 520,
+          withBrasao: cfg.withBrasao !== false,
+          accentColor: t.accent
+        });
+        const showPortalCode = t.id === 'cadastro' && cfg.showCode !== false && secCfg.portalCodeHint;
+        const sizePx = targets.length > 1 ? '175px' : '270px';
+        return `
+          <div style="border:2px solid ${t.accent};border-radius:14px;padding:${targets.length > 1 ? '14px 12px' : '20px 18px'};background:#fff;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:8px;${targets.length === 3 && idx === 0 ? 'grid-column:1 / -1;' : ''}">
+            <span style="display:inline-block;background:${t.accent};color:#fff;font-size:${targets.length > 1 ? '9pt' : '11pt'};font-weight:800;padding:3px 12px;border-radius:999px;letter-spacing:.05em;">${escapeHtml(t.badge)}</span>
+            <div style="font-size:${targets.length > 1 ? '12.5pt' : '16pt'};font-weight:900;color:#0f172a;line-height:1.2;">${escapeHtml(targets.length === 1 && !modelOverride && cfg.title ? cfg.title : t.titulo)}</div>
+            <div style="font-size:${targets.length > 1 ? '9pt' : '10.5pt'};color:#475569;max-width:460px;line-height:1.35;">${escapeHtml(targets.length === 1 && !modelOverride && cfg.subtitle ? cfg.subtitle : t.paraQueServe)}</div>
+            <img src="${escapeHtml(qrSrc)}" style="width:${sizePx};height:${sizePx};border:2px solid #cbd5e1;border-radius:10px;padding:6px;background:#fff;" />
+            ${showPortalCode ? `<div style="padding:5px 16px;border:2px dashed #0f172a;border-radius:8px;font-size:${targets.length > 1 ? '11pt' : '14pt'};font-weight:900;letter-spacing:0.12em;color:#0f172a;">CÓDIGO: ${escapeHtml(secCfg.portalCodeHint)}</div>` : ''}
+            <div style="font-family:Consolas,monospace;font-size:${targets.length > 1 ? '8pt' : '9.5pt'};font-weight:700;color:${t.accent};word-break:break-all;">${escapeHtml(t.url)}</div>
+          </div>`;
+      }));
+
+      const hdrBg = isEco ? 'background:#f8fafc;color:#0f172a;border-bottom:3px solid #0f172a;' : 'background:#0B1F3A;color:#fff;border-bottom:4px solid #D4AF37;';
+      document.getElementById('printArea').innerHTML = `
+        <div style="font-family:Arial,sans-serif;color:#0f172a;border:2px solid #0f172a;border-radius:14px;overflow:hidden;background:#fff;">
+          <div style="${hdrBg}padding:16px 20px;display:flex;align-items:center;gap:14px;justify-content:center;text-align:left;">
+            ${crest}
+            <div>
+              <div style="font-size:10pt;font-weight:700;opacity:0.85;">MARINHA DO BRASIL • CENTRO DE HIDROGRAFIA DA MARINHA</div>
+              <div style="font-size:16pt;font-weight:900;line-height:1.15;">${escapeHtml(cfg.title || 'SEÇÃO DE PREVISÃO CH-12.2 (SMM)')}</div>
+              <div style="font-size:10pt;opacity:0.9;margin-top:2px;">${escapeHtml(cfg.subtitle || 'Aponte a câmera do celular para acessar diretamente.')}</div>
+            </div>
+          </div>
+          <div style="padding:16px;display:grid;grid-template-columns:${targets.length > 1 ? '1fr 1fr' : '1fr'};gap:14px;">
+            ${qrsHtml.join('')}
+          </div>
+          <div style="padding:10px 16px;background:#f8fafc;border-top:1px solid #cbd5e1;text-align:center;font-size:9pt;color:#475569;font-weight:600;">
+            ${escapeHtml(cfg.footer || 'CHM • Serviço Meteorológico Marinho — Seção CH-12.2')}
+          </div>
+        </div>`;
+      window.print();
+    }
+
+    function imprimirCartazQrPortalA4(tipo = '') {
+      return imprimirCartazQrPersonalizadoA4(tipo || 'cadastro');
+    }
+
+    async function atualizarPreviewCartazQrSecao() {
+      const prevEl = document.getElementById('secPosterPreviewHost');
+      if (!prevEl) return;
+      const cfg = carregarConfigCartazQrSecao();
+      const targets = await resolverAlvosPersonalizadosCartazQr(cfg);
+      const secCfg = garantirSecurityCfg();
+      const isEco = cfg.theme === 'economico';
+      const thumbs = await Promise.all(targets.map(async t => {
+        const src = await gerarQrCodeDataUrl(t.url, { size: 240, withBrasao: cfg.withBrasao !== false, accentColor: t.accent });
+        return `<div style="border:1.5px solid ${t.accent};border-radius:8px;padding:8px;background:#fff;color:#0f172a;text-align:center;flex:1;min-width:120px;">
+          <div style="font-size:0.62rem;font-weight:800;color:#fff;background:${t.accent};border-radius:99px;padding:2px 7px;display:inline-block;margin-bottom:4px;">${escapeHtml(t.badge)}</div>
+          <div style="font-size:0.70rem;font-weight:800;margin-bottom:4px;">${escapeHtml(targets.length === 1 ? (cfg.title || t.titulo) : t.titulo)}</div>
+          <img src="${escapeHtml(src)}" alt="Preview QR" style="width:94px;height:94px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;" />
+          ${(t.id === 'cadastro' && cfg.showCode && secCfg.portalCodeHint) ? `<div style="font-size:0.65rem;font-weight:900;margin-top:3px;">CÓDIGO: ${escapeHtml(secCfg.portalCodeHint)}</div>` : ''}
+          <div style="font-size:0.58rem;font-family:monospace;color:${t.accent};word-break:break-all;margin-top:3px;">${escapeHtml(t.shortPath || t.url)}</div>
+        </div>`;
+      }));
+      prevEl.innerHTML = `
+        <div style="border-radius:10px;overflow:hidden;border:1px solid var(--border);background:#fff;color:#0f172a;">
+          <div style="padding:8px 12px;${isEco ? 'background:#f1f5f9;color:#0f172a;border-bottom:2px solid #0f172a;' : 'background:#0B1F3A;color:#fff;border-bottom:3px solid #D4AF37;'}text-align:center;">
+            <div style="font-size:0.72rem;font-weight:900;">${escapeHtml(cfg.title)}</div>
+            <div style="font-size:0.62rem;opacity:0.85;">${escapeHtml(cfg.subtitle)}</div>
+          </div>
+          <div style="padding:10px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">${thumbs.join('')}</div>
+          <div style="padding:5px 10px;background:#f8fafc;border-top:1px solid #e2e8f0;font-size:0.60rem;color:#64748B;text-align:center;">${escapeHtml(cfg.footer)}</div>
+        </div>`;
+    }
+
+    function lerCamposPersonalizadorCartazQrSecao() {
+      const m = document.getElementById('secPosterModelSel')?.value || 'mural3';
+      const secCfg = carregarConfigCartazQrSecao();
+      const updated = salvarConfigCartazQrSecao({
+        model: m,
+        title: (document.getElementById('secPosterTitleInp')?.value ?? secCfg.title).trim() || 'SEÇÃO DE PREVISÃO CH-12.2',
+        subtitle: (document.getElementById('secPosterSubInp')?.value ?? secCfg.subtitle).trim(),
+        footer: (document.getElementById('secPosterFootInp')?.value ?? secCfg.footer).trim(),
+        theme: document.getElementById('secPosterThemeSel')?.value || 'institucional',
+        withBrasao: document.getElementById('secPosterBrasaoChk')?.checked !== false,
+        showCode: document.getElementById('secPosterCodeChk')?.checked !== false,
+        personId: document.getElementById('secPosterPersonSel')?.value || '',
+        personKind: document.getElementById('secPosterPersonKindSel')?.value || 'ficha'
+      });
+      const wrapMil = document.getElementById('secPosterMilitarWrap');
+      if (wrapMil) wrapMil.style.display = updated.model === 'militar' ? 'grid' : 'none';
+      atualizarPreviewCartazQrSecao();
+    }
+
+    async function acionarLinkIndividualMilitarPainel(acao) {
+      const pid = document.getElementById('secIndivLinkPersonSel')?.value || '';
+      const tipo = document.getElementById('secIndivLinkKindSel')?.value || 'ficha';
+      if (!pid) { mostrarToast('⚠️ Selecione um militar primeiro.'); return; }
+      const p = (adestData.people || []).find(x => x.id === pid);
+      if (!p) return;
+      if (tipo === 'capacitacao') {
+        const res = (typeof gerarUrlPapeletaMilitarPorPessoaId === 'function')
+          ? await gerarUrlPapeletaMilitarPorPessoaId(pid)
+          : null;
+        if (!res) { mostrarToast('⚠️ Não foi possível gerar o link de capacitação.'); return; }
+        if (acao === 'copiar') copiarTexto(res, `🎓 Link de Capacitação de ${p.rank} ${p.nomeGuerra} copiado!`);
+        else if (acao === 'whatsapp') abrirWhatsappPorPessoa(pid, `🎓 *Papeleta de Capacitação (SMM) — ${p.rank} ${p.nomeGuerra}*\nPreencha sua qualificação pelo celular:\n\n${res}`);
+        else if (acao === 'qr') {
+          salvarConfigCartazQrSecao({ model: 'militar', personId: pid, personKind: 'capacitacao' });
+          await baixarQrPersonalizadoPng('militar', true);
+        } else if (acao === 'abrir') window.open(res, '_blank', 'noopener');
+        return;
+      }
+      if (acao === 'copiar') await gerarECopiarLinkFichaSecao(pid);
+      else if (acao === 'whatsapp') await enviarLinkFichaWhatsapp(pid);
+      else if (acao === 'qr') {
+        salvarConfigCartazQrSecao({ model: 'militar', personId: pid, personKind: 'ficha' });
+        await baixarQrPersonalizadoPng('militar', true);
+      } else if (acao === 'abrir') {
+        const info = await garantirLinkFichaSecao(pid);
+        if (info?.url) window.open(info.url, '_blank', 'noopener');
+      }
     }
 
     async function renderizarPainelConfigSegurancaSecao() {
       const box = document.getElementById('sec122PanelConfig');
       if (!box) return;
       const cfg = garantirSecurityCfg();
-      const portalUrl = obterUrlPortalGeralSecao();
-      const sitrepUrl = obterUrlSitrepFixoSecao();
-      const qrSrc = await gerarQrCodeDataUrl(portalUrl);
-      const qrSitrepSrc = await gerarQrCodeDataUrl(sitrepUrl);
+      const cat = obterCatalogoLinksOficiaisSMM();
+      const qrMap = {};
+      await Promise.all(cat.map(async item => {
+        qrMap[item.id] = await gerarQrCodeDataUrl(item.url, { size: 280, withBrasao: true, accentColor: item.accent });
+      }));
+      const posterCfg = carregarConfigCartazQrSecao();
+      const secPeople = obterPessoasOrdenadasAdest().filter(p => p.isSectionMember);
+      const peopleOptsHtml = secPeople.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(`${p.rank || ''} ${p.nomeGuerra || ''}`.trim())}</option>`).join('');
+
+      const cardsHtml = cat.map(item => `
+        <div class="gov-card" style="display:flex;flex-direction:column;gap:8px;border-color:${item.accent}55;padding:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+            <strong style="font-size:0.86rem;color:#f1f5f9;">${escapeHtml(item.titulo)}</strong>
+            <span style="font-size:0.65rem;font-weight:800;padding:2px 8px;border-radius:999px;background:${item.accent}28;border:1px solid ${item.accent}88;color:#e0f2fe;">${escapeHtml(item.badge)}</span>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+            <img src="${escapeHtml(item.ogImg)}" alt="Prévia ${escapeHtml(item.nomeCurto)}" style="width:176px;aspect-ratio:1200/630;object-fit:cover;border-radius:8px;border:1px solid rgba(148,163,184,0.28);background:#07172A;flex-shrink:0;" onerror="this.style.display='none'" />
+            <img src="${escapeHtml(qrMap[item.id] || '')}" alt="QR Code ${escapeHtml(item.nomeCurto)}" style="width:94px;height:94px;border-radius:8px;background:#fff;padding:4px;border:1px solid #cbd5e1;flex-shrink:0;" />
+          </div>
+          <div style="font-size:0.73rem;color:#cbd5e1;line-height:1.38;">
+            <b style="color:#7dd3fc;">Para que serve:</b> ${escapeHtml(item.paraQueServe)}
+          </div>
+          <code style="font-size:0.70rem;word-break:break-all;background:rgba(0,0,0,0.32);padding:5px 8px;border-radius:6px;color:#38bdf8;">${escapeHtml(item.url)}</code>
+          <div style="display:flex;gap:4px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-xs btn-info" onclick="copiarTexto('${escapeHtml(item.url)}','🔗 Link (${escapeHtml(item.shortPath)}) copiado!')">🔗 Copiar Link</button>
+            <button type="button" class="btn btn-xs" onclick="copiarLinkNomeadoSMM('${item.id}')" title="Copia o nome, descrição e URL para colar no WhatsApp">📋 Copiar c/ Nome</button>
+            <button type="button" class="btn btn-xs btn-success" onclick="enviarLinkCatalogoWhatsappSMM('${item.id}')">📲 WhatsApp</button>
+            <button type="button" class="btn btn-xs" onclick="baixarQrPersonalizadoPng('${item.id}', false)" title="Baixar QR Code com o Brasão em .PNG">🖼️ Baixar QR</button>
+            <button type="button" class="btn btn-xs btn-primary" onclick="imprimirCartazQrPersonalizadoA4('${item.id}')">🖨️ Cartaz A4</button>
+            <a class="btn btn-xs" href="${escapeHtml(item.url)}" target="_blank" rel="noopener">↗ Abrir</a>
+          </div>
+          ${item.id === 'cadastro' ? `
+          <div style="border-top:1px solid var(--border);padding-top:7px;margin-top:2px;">
+            <label style="display:block;font-size:0.71rem;font-weight:800;margin-bottom:4px;">🔢 Código Curto do Portal (4 dígitos — protege Cadastro &amp; Capacitação)</label>
+            <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
+              <input id="secPortalCodeInput" class="inline-input mono" inputmode="numeric" style="width:105px;text-align:center;font-weight:900;letter-spacing:0.16em;" maxlength="6" placeholder="Ex.: 1220" value="${escapeHtml(cfg.portalCodeHint || '')}" />
+              <button type="button" class="btn btn-xs btn-success" onclick="salvarCodigoPortalSecao()">💾 Salvar</button>
+              <button type="button" class="btn btn-xs" onclick="gerarNovoCodigoPortalSecao()">🎲 Aleatório</button>
+              <span style="font-size:0.68rem;color:var(--text-muted);">${cfg.portalCodeHash ? '✅ Código ativo' : '⚠️ Sem código ainda'}</span>
+            </div>
+          </div>` : ''}
+        </div>`).join('');
 
       box.innerHTML = `
         <div class="gov-card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;border-color:rgba(56,189,248,0.45);background:linear-gradient(90deg,rgba(2,132,199,0.14),rgba(15,23,42,0.22));">
@@ -6230,84 +6807,122 @@ function baixarJson(){
           </div>
           <button type="button" class="btn btn-xs btn-info" style="font-weight:800;" onclick="trocarSubAbaSecao('usuarios')">👥 Abrir Gestão de Usuários</button>
         </div>
-        <div style="display:grid;grid-template-columns:1.15fr 1fr;gap:12px;align-items:start;">
-          <!-- LINK GERAL & QR CODE -->
-          <div class="gov-card" style="display:flex;flex-direction:column;gap:10px;">
-            <strong style="color:var(--accent);font-size:0.88rem;">🔗 Link Geral Fixo da Seção + QR Code (Mandar 1 vez no grupo ou imprimir)</strong>
-            <div style="font-size:0.75rem;color:var(--text-muted);line-height:1.42;">
-              Com este link único, <b>você não precisa enviar links um por um pelo seu WhatsApp</b>. Ao abrir no celular e informar o código de 4 dígitos, o militar escolhe entre <b>Ficha Individual da Seção CH-12.2</b> ou <b>Capacitação para o Serviço (SMM)</b> — e tudo chega <b>criptografado</b> na sua fila <b>📥 Fichas Recebidas</b>.
-            </div>
-            <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--bg-subtle);border:1px solid var(--border);border-radius:9px;padding:10px;">
-              <img id="secPortalQrImg" src="${escapeHtml(qrSrc)}" alt="QR Code Portal Geral CH-12.2" style="width:142px;height:142px;border-radius:8px;background:#fff;padding:6px;border:1px solid #cbd5e1;" />
-              <div style="flex:1;min-width:210px;display:flex;flex-direction:column;gap:7px;">
-                <code style="font-size:0.72rem;word-break:break-all;background:rgba(0,0,0,0.28);padding:6px 8px;border-radius:6px;">${escapeHtml(portalUrl)}</code>
-                <div style="display:flex;gap:5px;flex-wrap:wrap;">
-                  <button type="button" class="btn btn-xs btn-info" onclick="copiarTexto('${escapeHtml(portalUrl)}','🔗 Link Geral copiado!')">🔗 Copiar Link</button>
-                  <button type="button" class="btn btn-xs btn-success" onclick="enviarPortalGeralWhatsapp()">📲 Enviar no Grupo</button>
-                  <button type="button" class="btn btn-xs btn-primary" onclick="imprimirCartazQrPortalA4()">🖨️ Cartaz A4 c/ QR</button>
-                  <a class="btn btn-xs" href="${escapeHtml(portalUrl)}" target="_blank" rel="noopener">↗ Testar Link</a>
-                </div>
-                <div style="border-top:1px solid var(--border);padding-top:7px;">
-                  <label style="display:block;font-size:0.72rem;font-weight:800;margin-bottom:4px;">🔢 Código Curto da Seção (4 dígitos — troque quando quiser)</label>
-                  <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
-                    <input id="secPortalCodeInput" class="inline-input mono" style="width:110px;text-align:center;font-weight:900;letter-spacing:0.16em;" maxlength="6" placeholder="Ex.: 1220" value="${escapeHtml(cfg.portalCodeHint || '')}" />
-                    <button type="button" class="btn btn-xs btn-success" onclick="salvarCodigoPortalSecao()">💾 Salvar Código</button>
-                    <button type="button" class="btn btn-xs" onclick="gerarNovoCodigoPortalSecao()">🎲 Gerar Aleatório</button>
-                  </div>
-                  <div style="font-size:0.68rem;color:var(--text-muted);margin-top:3px;">${cfg.portalCodeHash ? '✅ Código ativo (protegendo o Link Geral).' : '⚠️ Nenhum código definido ainda — recomendo definir 4 dígitos.'}</div>
-                </div>
-              </div>
-            </div>
 
-            <!-- LINK FIXO DO SITREP DIÁRIO -->
-            <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--bg-subtle);border:1px solid rgba(56,189,248,0.35);border-radius:9px;padding:10px;">
-              <img src="${escapeHtml(qrSitrepSrc)}" alt="QR Code SITREP Diário" style="width:92px;height:92px;border-radius:8px;background:#fff;padding:4px;border:1px solid #cbd5e1;" />
-              <div style="flex:1;min-width:210px;display:flex;flex-direction:column;gap:5px;">
-                <strong style="font-size:0.80rem;color:#38bdf8;">📋 Link Fixo do SITREP Diário (Fixar no Grupo CH-12.2)</strong>
-                <code style="font-size:0.70rem;word-break:break-all;">${escapeHtml(sitrepUrl)}</code>
-                <div style="display:flex;gap:5px;flex-wrap:wrap;">
-                  <button type="button" class="btn btn-xs btn-info" onclick="copiarTexto('${escapeHtml(sitrepUrl)}','📋 Link do SITREP copiado!')">🔗 Copiar Link SITREP</button>
-                  <button type="button" class="btn btn-xs btn-success" onclick="abrirWhatsappUrl('','📋 *LINK FIXO DO SITREP DIÁRIO — SEÇÃO CH-12.2*\\n\\nMarque sua situação do dia antes das 09:30 (quem estiver de férias/dispensa/destaque/licença já aparece preenchido automaticamente):\\n\\n'+obterUrlSitrepFixoSecao())">📲 Enviar p/ Fixar no Grupo</button>
-                  <a class="btn btn-xs" href="${escapeHtml(sitrepUrl)}" target="_blank" rel="noopener">↗ Abrir</a>
+        <!-- CENTRAL DE LINKS IDENTIFICADOS + IMAGENS + QR CODES C/ BRASÃO -->
+        <div style="margin-bottom:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+            <div>
+              <strong style="color:var(--accent);font-size:0.92rem;">🔗 Central de Links Identificados &amp; QR Codes Oficiais (c/ Brasão CH-12.2)</strong>
+              <div style="font-size:0.73rem;color:var(--text-muted);">Cada link agora tem nome amigável na URL e imagem própria ao compartilhar no WhatsApp.</div>
+            </div>
+            <button type="button" class="btn btn-sm btn-primary" style="font-weight:800;" onclick="imprimirCartazQrPersonalizadoA4('mural3')">🖨️ Imprimir Mural 3 em 1 (Parede da Seção)</button>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:10px;">
+            ${cardsHtml}
+          </div>
+        </div>
+
+        <!-- LINKS INDIVIDUAIS COM NOME DO MILITAR -->
+        <div class="gov-card" style="margin-bottom:12px;display:flex;flex-direction:column;gap:8px;border-color:rgba(37,99,235,0.4);">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <strong style="color:#93c5fd;font-size:0.86rem;">👤 Links Individuais com o Nome do Militar (/ficha/ e /capacitacao/)</strong>
+            <span style="font-size:0.71rem;color:var(--text-muted);">O posto e nome de guerra do militar já vão escritos dentro da URL</span>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <select id="secIndivLinkPersonSel" class="inline-input" style="min-width:210px;">${peopleOptsHtml || '<option value="">Cadastre militares na Seção...</option>'}</select>
+            <select id="secIndivLinkKindSel" class="inline-input" style="min-width:220px;">
+              <option value="ficha">👤 Ficha Individual CH-12.2 (/ficha/)</option>
+              <option value="capacitacao">🎓 Papeleta de Capacitação (/capacitacao/)</option>
+            </select>
+            <button type="button" class="btn btn-xs btn-info" onclick="acionarLinkIndividualMilitarPainel('copiar')">🔗 Copiar Link</button>
+            <button type="button" class="btn btn-xs btn-success" onclick="acionarLinkIndividualMilitarPainel('whatsapp')">📲 WhatsApp</button>
+            <button type="button" class="btn btn-xs" onclick="acionarLinkIndividualMilitarPainel('qr')">🖼️ Baixar QR (.PNG)</button>
+            <button type="button" class="btn btn-xs" onclick="acionarLinkIndividualMilitarPainel('abrir')">↗ Abrir</button>
+          </div>
+        </div>
+
+        <!-- PERSONALIZADOR DE CARTAZ A4 P/ FIXAR NA SEÇÃO -->
+        <div class="gov-card" style="margin-bottom:12px;border-color:rgba(212,175,55,0.45);">
+          <strong style="color:#fde68a;font-size:0.88rem;">🖨️ Personalizador de QR Code &amp; Cartaz A4 para Fixar na Seção</strong>
+          <div style="font-size:0.73rem;color:var(--text-muted);margin:3px 0 10px;">Personalize título, chamada, rodapé e estilo antes de imprimir em A4 para colar no mural ou baixar o cartão em .PNG.</div>
+          <div style="display:grid;grid-template-columns:1.15fr 1fr;gap:12px;align-items:start;">
+            <div style="display:flex;flex-direction:column;gap:7px;">
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
+                <div class="field">
+                  <label>Modelo de Cartaz / QR</label>
+                  <select id="secPosterModelSel" onchange="lerCamposPersonalizadorCartazQrSecao()">
+                    <option value="mural3" ${posterCfg.model === 'mural3' ? 'selected' : ''}>🧱 Mural Completo 3 em 1 (Sistema + SITREP + Cadastro)</option>
+                    <option value="sitrep" ${posterCfg.model === 'sitrep' ? 'selected' : ''}>📋 Apenas SITREP Diário (/sitrep/)</option>
+                    <option value="cadastro" ${posterCfg.model === 'cadastro' ? 'selected' : ''}>📝 Apenas Portal Cadastro &amp; Capacitação (/cadastro/)</option>
+                    <option value="sistema" ${posterCfg.model === 'sistema' ? 'selected' : ''}>⚓ Apenas Sistema Principal (/)</option>
+                    <option value="checklist" ${posterCfg.model === 'checklist' ? 'selected' : ''}>✅ Apenas Checklist Operacional (/checklist/)</option>
+                    <option value="militar" ${posterCfg.model === 'militar' ? 'selected' : ''}>👤 Militar Individual (/ficha/ ou /capacitacao/)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Estilo de Impressão</label>
+                  <select id="secPosterThemeSel" onchange="lerCamposPersonalizadorCartazQrSecao()">
+                    <option value="institucional" ${posterCfg.theme !== 'economico' ? 'selected' : ''}>⚓ Institucional (Azul Marinho + Dourado)</option>
+                    <option value="economico" ${posterCfg.theme === 'economico' ? 'selected' : ''}>🖨️ Econômico (Fundo Branco / Menos Tinta)</option>
+                  </select>
                 </div>
               </div>
+              <div id="secPosterMilitarWrap" style="display:${posterCfg.model === 'militar' ? 'grid' : 'none'};grid-template-columns:1fr 1fr;gap:7px;">
+                <div class="field"><label>Militar</label><select id="secPosterPersonSel" onchange="lerCamposPersonalizadorCartazQrSecao()">${peopleOptsHtml}</select></div>
+                <div class="field"><label>Tipo de Link</label><select id="secPosterPersonKindSel" onchange="lerCamposPersonalizadorCartazQrSecao()"><option value="ficha" ${posterCfg.personKind !== 'capacitacao' ? 'selected' : ''}>Ficha Individual</option><option value="capacitacao" ${posterCfg.personKind === 'capacitacao' ? 'selected' : ''}>Capacitação</option></select></div>
+              </div>
+              <div class="field"><label>Título do Cartaz</label><input id="secPosterTitleInp" type="text" value="${escapeHtml(posterCfg.title)}" oninput="lerCamposPersonalizadorCartazQrSecao()" /></div>
+              <div class="field"><label>Subtítulo / Instrução</label><input id="secPosterSubInp" type="text" value="${escapeHtml(posterCfg.subtitle)}" oninput="lerCamposPersonalizadorCartazQrSecao()" /></div>
+              <div class="field"><label>Texto de Rodapé</label><input id="secPosterFootInp" type="text" value="${escapeHtml(posterCfg.footer)}" oninput="lerCamposPersonalizadorCartazQrSecao()" /></div>
+              <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:0.76rem;">
+                <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input id="secPosterBrasaoChk" type="checkbox" ${posterCfg.withBrasao !== false ? 'checked' : ''} onchange="lerCamposPersonalizadorCartazQrSecao()" /> Brasão CH-12.2 no centro do QR</label>
+                <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input id="secPosterCodeChk" type="checkbox" ${posterCfg.showCode !== false ? 'checked' : ''} onchange="lerCamposPersonalizadorCartazQrSecao()" /> Mostrar Código da Seção (4 dígitos)</label>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
+                <button type="button" class="btn btn-sm btn-primary" style="font-weight:800;" onclick="imprimirCartazQrPersonalizadoA4()">🖨️ Imprimir Cartaz A4</button>
+                <button type="button" class="btn btn-sm btn-info" onclick="baixarQrPersonalizadoPng(carregarConfigCartazQrSecao().model, true)">🖼️ Baixar Cartão QR (.PNG)</button>
+              </div>
+            </div>
+            <div id="secPosterPreviewHost"></div>
+          </div>
+        </div>
+
+        <!-- SEGURANÇA CRIPTOGRÁFICA & CÓPIAS DE ALERTAS IS -->
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start;">
+          <div class="gov-card" style="display:flex;flex-direction:column;gap:8px;">
+            <strong style="color:var(--accent);font-size:0.86rem;">🛡️ Proteção Criptográfica dos Dados</strong>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:8px 10px;">
+              <div>
+                <strong style="font-size:0.79rem;">🔐 Chave de Proteção dos Dados (E2E)</strong>
+                <div style="font-size:0.70rem;color:var(--text-muted);">${cfg.dataKeyEnabled ? (secDataRsaPrivObj ? '✅ Ativa e desbloqueada neste PC.' : '🔒 Ativa — clique para desbloquear.') : '⚠️ Ainda não configurada (ative para cifrar fichas do celular).'}</div>
+              </div>
+              <button type="button" class="btn btn-xs ${cfg.dataKeyEnabled ? 'btn-success' : 'btn-warn'}" onclick="abrirModalChaveDadosSecao()">${cfg.dataKeyEnabled ? 'Gerenciar' : '🔐 Ativar'}</button>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:8px 10px;">
+              <div>
+                <strong style="font-size:0.79rem;">🎖️ Senha Exclusiva dos Oficiais</strong>
+                <div style="font-size:0.70rem;color:var(--text-muted);">${cfg.officerPassEnabled ? (secOfficerAesObj ? '🔓 Desbloqueada nesta sessão.' : '🔒 Bloqueada (dados cifrados na nuvem).') : '⚠️ Não definida — clique para proteger as fichas dos Oficiais.'}</div>
+              </div>
+              <button type="button" class="btn btn-xs btn-warn" onclick="clicarBotaoSenhaOficiais()">${cfg.officerPassEnabled ? (secOfficerAesObj ? '🔒 Bloquear' : '🔓 Desbloquear') : '🎖️ Definir'}</button>
             </div>
           </div>
 
-          <!-- SEGURANÇA CRIPTOGRÁFICA & CÓPIAS DE ALERTAS IS -->
-          <div style="display:flex;flex-direction:column;gap:10px;">
-            <div class="gov-card" style="display:flex;flex-direction:column;gap:8px;">
-              <strong style="color:var(--accent);font-size:0.86rem;">🛡️ Proteção Criptográfica dos Dados</strong>
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:8px 10px;">
-                <div>
-                  <strong style="font-size:0.79rem;">🔐 Chave de Proteção dos Dados (E2E)</strong>
-                  <div style="font-size:0.70rem;color:var(--text-muted);">${cfg.dataKeyEnabled ? (secDataRsaPrivObj ? '✅ Ativa e desbloqueada neste PC.' : '🔒 Ativa — clique para desbloquear.') : '⚠️ Ainda não configurada (ative para cifrar fichas do celular).'}</div>
-                </div>
-                <button type="button" class="btn btn-xs ${cfg.dataKeyEnabled ? 'btn-success' : 'btn-warn'}" onclick="abrirModalChaveDadosSecao()">${cfg.dataKeyEnabled ? 'Gerenciar' : '🔐 Ativar'}</button>
-              </div>
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:8px 10px;">
-                <div>
-                  <strong style="font-size:0.79rem;">🎖️ Senha Exclusiva dos Oficiais</strong>
-                  <div style="font-size:0.70rem;color:var(--text-muted);">${cfg.officerPassEnabled ? (secOfficerAesObj ? '🔓 Desbloqueada nesta sessão.' : '🔒 Bloqueada (dados cifrados na nuvem).') : '⚠️ Não definida — clique para proteger as fichas dos Oficiais.'}</div>
-                </div>
-                <button type="button" class="btn btn-xs btn-warn" onclick="clicarBotaoSenhaOficiais()">${cfg.officerPassEnabled ? (secOfficerAesObj ? '🔒 Bloquear' : '🔓 Desbloquear') : '🎖️ Definir'}</button>
-              </div>
+          <div class="gov-card" style="display:flex;flex-direction:column;gap:8px;">
+            <strong style="color:var(--accent);font-size:0.86rem;">📲 Cópias dos Alertas de Inspeção de Saúde (Chefe + Supervisor)</strong>
+            <div style="font-size:0.72rem;color:var(--text-muted);">Cadastre os WhatsApps do <b>Chefe da Seção</b> e do <b>Supervisor</b> para os botões de cópia rápida nos alertas de IS (4º, 3º, 2º mês e a cada 10 dias no último mês).</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
+              <div class="field"><label>Nome do Chefe da Seção</label><input id="secCfgChiefName" type="text" value="${escapeHtml(cfg.chiefName || '')}" placeholder="Ex.: CT Romão" /></div>
+              <div class="field"><label>WhatsApp do Chefe (c/ DDD)</label><input id="secCfgChiefPhone" type="text" value="${escapeHtml(cfg.chiefPhone || '')}" placeholder="(21) 99999-0000" /></div>
+              <div class="field"><label>Nome do Supervisor</label><input id="secCfgSupName" type="text" value="${escapeHtml(cfg.supervisorName || '')}" placeholder="Ex.: 1ºSG Gualberto" /></div>
+              <div class="field"><label>WhatsApp do Supervisor (c/ DDD)</label><input id="secCfgSupPhone" type="text" value="${escapeHtml(cfg.supervisorPhone || '')}" placeholder="(21) 99999-1111" /></div>
             </div>
-
-            <div class="gov-card" style="display:flex;flex-direction:column;gap:8px;">
-              <strong style="color:var(--accent);font-size:0.86rem;">📲 Cópias dos Alertas de Inspeção de Saúde (Chefe + Supervisor)</strong>
-              <div style="font-size:0.72rem;color:var(--text-muted);">Cadastre os WhatsApps do <b>Chefe da Seção</b> e do <b>Supervisor</b> para os botões de cópia rápida nos alertas de IS (4º, 3º, 2º mês e a cada 10 dias no último mês).</div>
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
-                <div class="field"><label>Nome do Chefe da Seção</label><input id="secCfgChiefName" type="text" value="${escapeHtml(cfg.chiefName || '')}" placeholder="Ex.: CT Romão" /></div>
-                <div class="field"><label>WhatsApp do Chefe (c/ DDD)</label><input id="secCfgChiefPhone" type="text" value="${escapeHtml(cfg.chiefPhone || '')}" placeholder="(21) 99999-0000" /></div>
-                <div class="field"><label>Nome do Supervisor</label><input id="secCfgSupName" type="text" value="${escapeHtml(cfg.supervisorName || '')}" placeholder="Ex.: 1ºSG Gualberto" /></div>
-                <div class="field"><label>WhatsApp do Supervisor (c/ DDD)</label><input id="secCfgSupPhone" type="text" value="${escapeHtml(cfg.supervisorPhone || '')}" placeholder="(21) 99999-1111" /></div>
-              </div>
-              <button type="button" class="btn btn-sm btn-primary" style="font-weight:800;" onclick="salvarContatosCopiasSecao()">💾 Salvar Contatos de Cópia</button>
-            </div>
+            <button type="button" class="btn btn-sm btn-primary" style="font-weight:800;" onclick="salvarContatosCopiasSecao()">💾 Salvar Contatos de Cópia</button>
           </div>
         </div>
         <div id="sec122WaFixoHost" style="margin-top:12px;"></div>`;
+      const selPersonPoster = document.getElementById('secPosterPersonSel');
+      if (selPersonPoster && posterCfg.personId) selPersonPoster.value = posterCfg.personId;
+      atualizarPreviewCartazQrSecao();
       if (typeof renderizarCardWhatsappFixo === 'function') renderizarCardWhatsappFixo();
     }
 
@@ -6346,30 +6961,6 @@ function baixarJson(){
       const codeTxt = cfg.portalCodeHint ? `\n🔑 *Código da Seção:* ${cfg.portalCodeHint}` : '';
       const msg = `⚓ *SEÇÃO CH-12.2 (SMM / CHM) — PORTAL DE CADASTRO & CAPACITAÇÃO*\n\nAcesse o link abaixo pelo celular para preencher/atualizar sua *Ficha Individual da Seção CH-12.2* ou iniciar sua *Ficha de Capacitação para o Serviço (SMM)*:\n\n${url}${codeTxt}\n\n🔒 Seus dados seguem criptografados diretamente para a Área Exclusiva da Seção.`;
       abrirWhatsappUrl('', msg);
-    }
-
-    async function imprimirCartazQrPortalA4() {
-      const cfg = garantirSecurityCfg();
-      const url = obterUrlPortalGeralSecao();
-      const qrSrc = await gerarQrCodeDataUrl(url);
-      const crest = (typeof BRASAO_CH122_DATA_URL === 'string' && BRASAO_CH122_DATA_URL)
-        ? `<img src="${BRASAO_CH122_DATA_URL}" style="width:92px;height:92px;border-radius:50%;object-fit:cover;border:3px solid #0f172a;" />` : '';
-      document.getElementById('printArea').innerHTML = `
-        <div style="font-family:Arial,sans-serif;color:#0f172a;text-align:center;padding:28px 24px;border:3px double #0f172a;border-radius:14px;">
-          ${crest}
-          <div style="font-size:12pt;font-weight:700;margin-top:8px;">MARINHA DO BRASIL • CENTRO DE HIDROGRAFIA DA MARINHA</div>
-          <div style="font-size:18pt;font-weight:900;margin:6px 0 4px;">SEÇÃO DE PREVISÃO CH-12.2 (SMM)</div>
-          <div style="font-size:13pt;font-weight:700;color:#0369a1;margin-bottom:18px;">PORTAL DIGITAL — FICHA INDIVIDUAL &amp; CAPACITAÇÃO PARA SERVIÇO</div>
-          <img src="${escapeHtml(qrSrc)}" style="width:270px;height:270px;border:2px solid #0f172a;border-radius:12px;padding:10px;background:#fff;" />
-          <div style="font-size:12pt;font-weight:800;margin-top:16px;">Aponte a câmera do celular para o QR Code acima</div>
-          ${cfg.portalCodeHint ? `<div style="margin:12px auto;display:inline-block;padding:8px 22px;border:2px dashed #0f172a;border-radius:8px;font-size:15pt;font-weight:900;letter-spacing:0.12em;">CÓDIGO DA SEÇÃO: ${escapeHtml(cfg.portalCodeHint)}</div>` : ''}
-          <div style="font-size:9.5pt;color:#475569;margin-top:10px;word-break:break-all;">${escapeHtml(url)}</div>
-          <div style="margin-top:18px;font-size:10pt;text-align:left;max-width:520px;margin-left:auto;margin-right:auto;line-height:1.5;">
-            <b>1.</b> Se você é da <b>Seção CH-12.2</b>: escolha <i>Ficha Individual</i> (Controle de Busca, Carreira, IS, Férias, Cursos e Anexos).<br/>
-            <b>2.</b> Se você está em <b>Capacitação para o Serviço (SMM)</b>: escolha <i>Capacitação</i> para gerar na hora o seu link pessoal editável.
-          </div>
-        </div>`;
-      window.print();
     }
 
     // --- FILA DE "FICHAS RECEBIDAS" (CRIPTOGRAFADA PONTA A PONTA) ---
@@ -6595,7 +7186,7 @@ function baixarJson(){
     // --- MODO PORTAL GERAL MOBILE-FIRST (?cadastro=1) ---
     async function iniciarModoPortalGeralPublico() {
       cloudSyncCfg = carregarConfigCloudSync();
-      document.title = 'Portal Digital — Seção CH-12.2 / SMM (CHM)';
+      document.title = 'Portal de Cadastro & Capacitação — Seção CH-12.2';
       ['smmIntroOverlay', 'pinLockOverlay', 'pinLockBackdrop', 'btnSectionLogin'].forEach(id => {
         const el = document.getElementById(id); if (el) el.style.display = 'none';
       });
@@ -7950,7 +8541,7 @@ function baixarJson(){
           </div>
           <div style="display:flex;gap:5px;flex-wrap:wrap;">
             <button type="button" class="btn btn-xs btn-info" onclick="sincronizarSitrepNuvem('',true).then(n=>{renderizarPainelSitrepSecao();mostrarToast(n?'🔄 '+n+' resposta(s) recebida(s) do celular!':'☁️ SITREP atualizado.');})">🔄 Sincronizar Celulares</button>
-            <button type="button" class="btn btn-xs" onclick="copiarTexto(obterUrlSitrepFixoSecao(),'📋 Link fixo do SITREP (?sitrep=1) copiado!')">🔗 Copiar Link ?sitrep=1</button>
+            <button type="button" class="btn btn-xs" onclick="copiarTexto(obterUrlSitrepFixoSecao(),'📋 Link do SITREP (/sitrep/) copiado!')">🔗 Copiar Link SITREP</button>
             <a class="btn btn-xs" href="${escapeHtml(obterUrlSitrepFixoSecao())}" target="_blank" rel="noopener">↗ Testar Link Mobile</a>
           </div>
         </div>`;
@@ -8581,7 +9172,7 @@ function baixarJson(){
 
     async function iniciarModoSitrepPublico() {
       cloudSyncCfg = carregarConfigCloudSync();
-      document.title = 'SITREP Diário — Seção CH-12.2';
+      document.title = 'SITREP Diário (09:30) — Seção CH-12.2 | SMM';
       ['smmIntroOverlay', 'pinLockOverlay', 'pinLockBackdrop', 'btnSectionLogin'].forEach(id => {
         const el = document.getElementById(id); if (el) el.style.display = 'none';
       });

@@ -27,13 +27,13 @@
     {
       "name": "SITREP Diário (09:30)",
       "short_name": "SITREP",
-      "url": "./index.html?sitrep=1",
+      "url": "./sitrep/",
       "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192" }]
     },
     {
       "name": "Portal Geral CH-12.2",
       "short_name": "Portal CH-12.2",
-      "url": "./index.html?cadastro=1",
+      "url": "./cadastro/",
       "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192" }]
     }
   ]
