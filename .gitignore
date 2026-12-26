@@ -15,3 +15,15 @@
 !assets/js/*.js
 !assets/icons/
 !assets/icons/*.png
+!assets/og/
+!assets/og/*.png
+!sitrep/
+!sitrep/index.html
+!cadastro/
+!cadastro/index.html
+!ficha/
+!ficha/index.html
+!capacitacao/
+!capacitacao/index.html
+!checklist/
+!checklist/index.html
