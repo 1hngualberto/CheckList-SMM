@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://unpkg.com https://esm.sh https://accounts.google.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; img-src 'self' data: blob: https://a.espncdn.com https://api.qrserver.com https://*.nesdis.noaa.gov https://satelite.cptec.inpe.br https://*.supabase.co; font-src 'self' data:; media-src 'self' data: blob:; worker-src 'self' blob: https://cdn.jsdelivr.net; frame-src 'self' blob: data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://generativelanguage.googleapis.com https://api.open-meteo.com https://archive-api.open-meteo.com https://historical-forecast-api.open-meteo.com https://marine-api.open-meteo.com https://mesonet.agron.iastate.edu https://viacep.com.br https://aviationweather.gov https://www.redemet.decea.mil.br https://metar.vatsim.net https://simcosta.furg.br https://alertas2.inmet.gov.br https://apiprevmet3.inmet.gov.br https://cdn.jsdelivr.net https://unpkg.com https://esm.sh https://a.espncdn.com https://accounts.google.com https://www.googleapis.com https://smm-r2-gateway.antunes-synop.workers.dev; object-src 'none'; base-uri 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://unpkg.com https://esm.sh https://accounts.google.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; img-src 'self' data: blob: https://a.espncdn.com https://api.qrserver.com https://*.nesdis.noaa.gov https://satelite.cptec.inpe.br https://*.supabase.co; font-src 'self' data:; media-src 'self' data: blob:; worker-src 'self' blob: https://cdn.jsdelivr.net; frame-src 'self' blob: data:; connect-src 'self' data: blob: https://tessdata.projectnaptha.com https://*.supabase.co wss://*.supabase.co https://generativelanguage.googleapis.com https://api.open-meteo.com https://archive-api.open-meteo.com https://historical-forecast-api.open-meteo.com https://marine-api.open-meteo.com https://mesonet.agron.iastate.edu https://viacep.com.br https://aviationweather.gov https://www.redemet.decea.mil.br https://metar.vatsim.net https://simcosta.furg.br https://alertas2.inmet.gov.br https://apiprevmet3.inmet.gov.br https://cdn.jsdelivr.net https://unpkg.com https://esm.sh https://a.espncdn.com https://accounts.google.com https://www.googleapis.com https://smm-r2-gateway.antunes-synop.workers.dev; object-src 'none'; base-uri 'self';" />
   <title>Sistema de Gestão Operacional — SMM (CHM)</title>
   <meta name="theme-color" content="#071923" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="assets/css/smm-styles.css?v=50.1" />
+  <link rel="stylesheet" href="assets/css/smm-styles.css?v=50.3" />
 </head>
 <body>
 
@@ -562,9 +562,10 @@
                 <div id="pdfEscalaActions" style="display:flex;gap:5px;"></div>
               </div>
               <input id="pdfUploadUnico" type="file" accept="application/pdf,.pdf" style="display:none" onchange="handlePdfUploadUnico(event)" />
+              <div id="pdfEscalaExtractStatus" style="display:none;margin-top:6px;font-size:0.76rem;padding:7px 10px;border-radius:7px;border:1px solid var(--border);background:var(--bg-subtle);"></div>
 
               <div class="inpe-status" style="margin-top:8px;">
-                📅 Escala de <strong>Dezembro/2026</strong> já carregada automaticamente. Para inserir a escala de Janeiro/2027 ou próximos meses, use a sub-aba <strong>📅 Inserir Novas Escalas</strong> acima.
+                📅 Ao anexar o PDF oficial da <strong>Escala / Detalhe Mensal</strong> acima, os militares de serviço (Praças e Previsores) são preenchidos automaticamente na Passagem, Tabela de Escalas, Checklist, Comparações e SITREP. Você também pode colar/editar linhas na sub-aba <strong>📅 Inserir Novas Escalas</strong>.
               </div>
             </div>
 
@@ -585,7 +586,8 @@
                 <textarea id="scaleQuickPaste" placeholder="Cole as linhas do PDF da escala (Praças e/ou Previsores) ou separado por ; / TAB:&#10;Ex. Praças:   04/01/27 SEGUNDA-FEIRA 1ºSG-HN SARDI 2ºSG-HN MAIA 2ºSG-HN MOTTA&#10;Ex. Previsor: 04/01-seg CT (T) RAFAEL PEREIRA CT (T) ROMÃO&#10;Ex. Planilha: 04/01/27 ; Analista Noite ; Analista Dia ; Operador ; Previsor"></textarea>
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
                   <span style="font-size:0.74rem;color:var(--text-muted);">Pode colar o texto inteiro do PDF de uma vez: o sistema cruza Praças e Previsores pelas datas!</span>
-                  <div style="display:flex;gap:5px;">
+                  <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-xs btn-info" onclick="document.getElementById('pdfUploadUnico').click()">📎 Importar PDF da Escala</button>
                     <button class="btn btn-xs" onclick="document.getElementById('scaleQuickPaste').value=''">Limpar</button>
                     <button class="btn btn-xs btn-primary" onclick="processarNovaEscalaColada()">✅ Importar Nova Escala</button>
                   </div>
@@ -2319,7 +2321,7 @@
             </table>
           </div>
           <div style="font-size:0.72rem;color:var(--text-muted);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
-            <span>Motor v44.0 (paridade Colab): <code>FM-13 SHIP</code> (±6h) + <code>METAR/Plataformas @10m</code> (IEM) + <code>Boias SiMCosta</code> + <code>ERA5/Open-Meteo Marine</code> multi-ponto + regra 5% de áreas. • Interface v50.1</span>
+            <span>Motor v44.0 (paridade Colab): <code>FM-13 SHIP</code> (±6h) + <code>METAR/Plataformas @10m</code> (IEM) + <code>Boias SiMCosta</code> + <code>ERA5/Open-Meteo Marine</code> multi-ponto + regra 5% de áreas. • Interface v50.3</span>
             <a class="btn btn-xs" href="https://colab.research.google.com/drive/1Ry4EEISojrj6UDvjpKseglvt43w4R07W" target="_blank" rel="noreferrer" style="text-decoration:none;">↗ Abrir Notebook Colab Oficial</a>
           </div>
         </div>
@@ -2381,7 +2383,7 @@
             </table>
           </div>
           <div style="font-size:0.72rem;color:var(--text-muted);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
-            <span>Motor v44.0 (paridade Colab): 6 parâmetros SGQ (<code>WW, Vdd, Vff, OndD, OndH, Vis</code>) em 24H/48H + <code>SHIP</code> + <code>METAR @10m</code> + <code>SiMCosta</code> + <code>ERA5/Marine</code> + Detalhe (<code>dt_prev / dt_alvo</code>). • Interface v50.1</span>
+            <span>Motor v44.0 (paridade Colab): 6 parâmetros SGQ (<code>WW, Vdd, Vff, OndD, OndH, Vis</code>) em 24H/48H + <code>SHIP</code> + <code>METAR @10m</code> + <code>SiMCosta</code> + <code>ERA5/Marine</code> + Detalhe (<code>dt_prev / dt_alvo</code>). • Interface v50.3</span>
             <a class="btn btn-xs" href="https://colab.research.google.com/drive/13Wd0dZUSdI9We6ctMm54tTmszsYMDaZ-" target="_blank" rel="noreferrer" style="text-decoration:none;">↗ Abrir Notebook Colab Oficial</a>
           </div>
         </div>
@@ -3935,26 +3937,26 @@
     </div>
   </div>
 
-  <script src="assets/js/00-assets-b64.js?v=50.1"></script>
-  <script src="assets/js/01-core-operacao.js?v=50.1"></script>
-  <script src="assets/js/02-sync-chat-secao.js?v=50.1"></script>
-  <script src="assets/js/03-auditoria-sgq-comando.js?v=50.1"></script>
-  <script src="assets/js/04-secao122-sitrep.js?v=50.1"></script>
-  <script src="assets/js/05-usuarios-nav.js?v=50.1"></script>
-  <script src="assets/js/06-pwa-storage-audit.js?v=50.1"></script>
-  <script src="assets/js/07-collab-merge.js?v=50.1"></script>
-  <script src="assets/js/08-ai-gemini-preditivo.js?v=50.1"></script>
-  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=50.1"></script>
-  <script src="assets/js/11-submoura-sgq-docs.js?v=50.1"></script>
-  <script src="assets/js/12-perf-odt-v43.js?v=50.1"></script>
-  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=50.1"></script>
-  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=50.1"></script>
-  <script src="assets/js/15-comp-motor-colab-v44.js?v=50.1"></script>
-  <script src="assets/js/16-ux-operacional-admin-v45.js?v=50.1"></script>
-  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=50.1"></script>
-  <script src="assets/js/18-ux-clean-v47.js?v=50.1"></script>
-  <script src="assets/js/19-secao-explorer-ferias-v48.js?v=50.1"></script>
-  <script src="assets/js/20-comp-live-monitor-v50.js?v=50.1"></script>
-  <script src="assets/js/21-storage-perf-v50.js?v=50.1"></script>
+  <script src="assets/js/00-assets-b64.js?v=50.3"></script>
+  <script src="assets/js/01-core-operacao.js?v=50.3"></script>
+  <script src="assets/js/02-sync-chat-secao.js?v=50.3"></script>
+  <script src="assets/js/03-auditoria-sgq-comando.js?v=50.3"></script>
+  <script src="assets/js/04-secao122-sitrep.js?v=50.3"></script>
+  <script src="assets/js/05-usuarios-nav.js?v=50.3"></script>
+  <script src="assets/js/06-pwa-storage-audit.js?v=50.3"></script>
+  <script src="assets/js/07-collab-merge.js?v=50.3"></script>
+  <script src="assets/js/08-ai-gemini-preditivo.js?v=50.3"></script>
+  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=50.3"></script>
+  <script src="assets/js/11-submoura-sgq-docs.js?v=50.3"></script>
+  <script src="assets/js/12-perf-odt-v43.js?v=50.3"></script>
+  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=50.3"></script>
+  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=50.3"></script>
+  <script src="assets/js/15-comp-motor-colab-v44.js?v=50.3"></script>
+  <script src="assets/js/16-ux-operacional-admin-v45.js?v=50.3"></script>
+  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=50.3"></script>
+  <script src="assets/js/18-ux-clean-v47.js?v=50.3"></script>
+  <script src="assets/js/19-secao-explorer-ferias-v48.js?v=50.3"></script>
+  <script src="assets/js/20-comp-live-monitor-v50.js?v=50.3"></script>
+  <script src="assets/js/21-storage-perf-v50.js?v=50.3"></script>
 </body>
 </html>

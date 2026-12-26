@@ -4655,7 +4655,7 @@
       return URL.createObjectURL(new Blob([bytes], { type: mime }));
     }
 
-    function handlePdfUploadUnico(ev) {
+    async function handlePdfUploadUnico(ev) {
       const f = ev.target.files[0]; if (!f) return;
       if (f.size > 3.5 * 1024 * 1024) {
         mostrarToast('⚠️ Arquivo PDF acima de 3,5 MB — anexe uma versão compactada para sincronizar entre todos os PCs.');
@@ -4663,18 +4663,44 @@
         return;
       }
       if (sessionPdfEscala?.url) URL.revokeObjectURL(sessionPdfEscala.url);
-      sessionPdfEscala = { name: f.name, url: URL.createObjectURL(f), uploadedBy: obterPerfilChat().name || cloudSyncCfg?.terminal || 'Este PC', uploadedAt: new Date().toISOString() };
+      let ab = null;
+      try { ab = await f.arrayBuffer(); } catch (_) {}
+      const rawBytes = ab ? new Uint8Array(ab) : null;
+      sessionPdfEscala = {
+        name: f.name,
+        url: URL.createObjectURL(f),
+        rawBytes,
+        uploadedBy: obterPerfilChat().name || cloudSyncCfg?.terminal || 'Este PC',
+        uploadedAt: new Date().toISOString()
+      };
       renderizarPdfEscalaUnico();
-      mostrarToast(`📎 PDF "${f.name}" anexado — enviando para todos os PCs...`);
+      mostrarToast(`📎 PDF "${f.name}" anexado — enviando para todos os PCs e lendo militares...`);
 
       // Converte para base64 e envia para public.smm_shared_docs no Supabase para todos os PCs verem!
-      const reader = new FileReader();
-      reader.onload = async () => {
-        const res = String(reader.result || '');
-        const b64 = res.includes(',') ? res.split(',')[1] : res;
-        if (b64) await enviarPdfEscalaParaNuvem(f.name, f.type || 'application/pdf', b64);
-      };
-      reader.readAsDataURL(f);
+      const uploadPromise = (async () => {
+        try {
+          if (ab && typeof arrayBufferParaBase64 === 'function') {
+            const b64 = arrayBufferParaBase64(ab);
+            if (b64) return await enviarPdfEscalaParaNuvem(f.name, f.type || 'application/pdf', b64);
+          }
+          const b64Reader = await new Promise(resolve => {
+            const reader = new FileReader();
+            reader.onload = () => {
+              const res = String(reader.result || '');
+              resolve(res.includes(',') ? res.split(',')[1] : res);
+            };
+            reader.onerror = () => resolve('');
+            reader.readAsDataURL(f);
+          });
+          if (b64Reader) await enviarPdfEscalaParaNuvem(f.name, f.type || 'application/pdf', b64Reader);
+        } catch (_) {}
+      })();
+
+      const extractPromise = (typeof extrairEscalaDoPdfAnexadoAtualSMM === 'function')
+        ? extrairEscalaDoPdfAnexadoAtualSMM({ rawBytes, fileName: f.name, fromUpload: true }).catch(() => null)
+        : Promise.resolve(null);
+
+      await Promise.all([uploadPromise, extractPromise]);
       ev.target.value = '';
     }
     function abrirPdfModalUnico() {
@@ -4695,8 +4721,8 @@
       const actEl = document.getElementById('pdfEscalaActions');
       if (actEl) {
         actEl.innerHTML = sessionPdfEscala
-          ? `<button class="btn btn-xs btn-info" onclick="abrirPdfModalUnico()">👁️ Abrir PDF</button><button class="btn btn-xs" onclick="document.getElementById('pdfUploadUnico').click()">Trocar PDF</button>`
-          : `<button class="btn btn-xs btn-primary" onclick="document.getElementById('pdfUploadUnico').click()">📎 Anexar PDF da Escala</button>`;
+          ? `<button type="button" class="btn btn-xs btn-success" style="font-weight:800;" onclick="if(typeof extrairEscalaDoPdfAnexadoAtualSMM==='function')extrairEscalaDoPdfAnexadoAtualSMM({manual:true})" title="Ler Previsores e Praças deste PDF e preencher Passagem, Escalas, Checklist e SITREP">⚡ Ler Militares do PDF</button><button type="button" class="btn btn-xs btn-info" onclick="abrirPdfModalUnico()">👁️ Abrir PDF</button><button type="button" class="btn btn-xs" onclick="document.getElementById('pdfUploadUnico').click()">Trocar PDF</button>`
+          : `<button type="button" class="btn btn-xs btn-primary" onclick="document.getElementById('pdfUploadUnico').click()">📎 Anexar PDF da Escala</button>`;
       }
     }
 

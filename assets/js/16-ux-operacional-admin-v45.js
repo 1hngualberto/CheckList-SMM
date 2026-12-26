@@ -1559,11 +1559,102 @@
     }
   }
 
+  function aplicarFacilidadesTecladoMobileV50(root = (typeof document !== 'undefined' ? document : null)) {
+    if (!root || typeof root.querySelectorAll !== 'function') return 0;
+    let count = 0;
+    const isNumHint = id => /cep|nip|addrnum|addrnumber|year|ano|days|dias|code|pin|numos|osnum|snid|snegc|avisos|grade|isval|qtd|seadays/i.test(id);
+    const isDecHint = id => /kb|hora|hours|temporesposta/i.test(id);
+    const isTelHint = id => /phone|tel|whats|ramal/i.test(id);
+    const isEmailHint = id => /email|zimbra/i.test(id);
+    const isNoCapHint = id => /email|zimbra|insta/i.test(id);
+
+    const inputs = root.querySelectorAll('input');
+    for (let i = 0; i < inputs.length; i++) {
+      const inp = inputs[i];
+      if (!inp || inp.disabled || inp.readOnly) continue;
+      const t = String(inp.type || 'text').toLowerCase();
+      if (['hidden', 'checkbox', 'radio', 'file', 'button', 'submit', 'date', 'time', 'color', 'range'].includes(t)) continue;
+      const key = `${inp.id || ''} ${inp.name || ''} ${inp.getAttribute('data-mask') || ''}`;
+
+      if ((isTelHint(key) || inp.getAttribute('data-mask') === 'phone-br') && t !== 'password') {
+        if (t === 'text') { try { inp.type = 'tel'; } catch (_) {} }
+        if (!inp.getAttribute('inputmode')) inp.setAttribute('inputmode', 'tel');
+        if (!inp.getAttribute('autocomplete')) inp.setAttribute('autocomplete', 'tel');
+        count++;
+      } else if (isDecHint(key) || (t === 'number' && String(inp.getAttribute('step') || '').includes('.'))) {
+        if (!inp.getAttribute('inputmode')) inp.setAttribute('inputmode', 'decimal');
+        count++;
+      } else if (isNumHint(key) || t === 'number') {
+        if (!inp.getAttribute('inputmode')) inp.setAttribute('inputmode', 'numeric');
+        if (/cep/i.test(key) && !inp.getAttribute('autocomplete')) inp.setAttribute('autocomplete', 'postal-code');
+        count++;
+      } else if (isEmailHint(key)) {
+        if (!inp.getAttribute('inputmode')) inp.setAttribute('inputmode', 'email');
+        if (/pessoal|email/i.test(key) && !/zimbra/i.test(key) && !inp.getAttribute('autocomplete')) inp.setAttribute('autocomplete', 'email');
+        count++;
+      }
+
+      if (isNoCapHint(key) || t === 'email') {
+        if (!inp.getAttribute('autocapitalize')) inp.setAttribute('autocapitalize', 'none');
+        if (!inp.getAttribute('autocorrect')) inp.setAttribute('autocorrect', 'off');
+        if (!inp.getAttribute('spellcheck')) inp.setAttribute('spellcheck', 'false');
+      }
+
+      if (/addrstreet/i.test(key) && !inp.getAttribute('autocomplete')) inp.setAttribute('autocomplete', 'street-address');
+      if (/addrcity/i.test(key) && !inp.getAttribute('autocomplete')) inp.setAttribute('autocomplete', 'address-level2');
+      if (/birthdate/i.test(key) && !inp.getAttribute('autocomplete')) inp.setAttribute('autocomplete', 'bday');
+
+      if (!inp.getAttribute('enterkeyhint')) inp.setAttribute('enterkeyhint', 'next');
+    }
+
+    const containers = root.querySelectorAll('.adest-pub-card, .std-modal-body');
+    for (let c = 0; c < containers.length; c++) {
+      const edits = Array.from(containers[c].querySelectorAll('input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"])'))
+        .filter(el => !el.disabled && !el.readOnly);
+      if (edits.length) {
+        edits.forEach((el, idx) => {
+          el.setAttribute('enterkeyhint', idx === edits.length - 1 ? 'done' : 'next');
+        });
+      }
+    }
+    return count;
+  }
+
+  function vincularEnterParaAvancarMobileV50() {
+    if (typeof document === 'undefined' || global.__smmMobileNavBoundV50) return;
+    global.__smmMobileNavBoundV50 = true;
+    document.addEventListener('focusin', ev => {
+      const t = ev.target;
+      if (t && t.tagName === 'INPUT') {
+        const box = t.closest('.adest-pub-card, .std-modal-body, form, .card');
+        if (box) aplicarFacilidadesTecladoMobileV50(box);
+      }
+    });
+    document.addEventListener('keydown', ev => {
+      if (ev.key !== 'Enter') return;
+      const t = ev.target;
+      if (!t || t.tagName !== 'INPUT' || t.hasAttribute('onkeydown')) return;
+      const type = String(t.type || 'text').toLowerCase();
+      if (['submit', 'button', 'checkbox', 'radio', 'file'].includes(type)) return;
+      const scope = t.closest('.adest-pub-card, .std-modal-body');
+      if (!scope) return;
+      const fields = Array.from(scope.querySelectorAll('input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]), select'))
+        .filter(el => !el.disabled && !el.readOnly && el.offsetParent !== null);
+      const idx = fields.indexOf(t);
+      if (idx >= 0 && idx < fields.length - 1) {
+        ev.preventDefault();
+        try { fields[idx + 1].focus(); } catch (_) {}
+      }
+    });
+  }
+
   /* --------------------------------------------------------------------------
      INICIALIZACAO GLOBAL
      -------------------------------------------------------------------------- */
   function initUxOperacionalV45() {
     vincularMascarasGlobaisV45();
+    vincularEnterParaAvancarMobileV50();
+    aplicarFacilidadesTecladoMobileV50();
     aplicarVisibilidadeAdminV45();
     aplicarIconesProfissionaisV45();
     iniciarModoChecklistTelaCheiaV45();
@@ -1578,6 +1669,7 @@
         timer = setTimeout(() => {
           timer = null;
           aplicarIconesProfissionaisV45();
+          aplicarFacilidadesTecladoMobileV50();
         }, 120);
       });
       obs.observe(document.body, { childList: true, subtree: true });
@@ -1640,6 +1732,7 @@
   global.alternarVisibilidadeFainaPadraoV46 = alternarVisibilidadeFainaPadraoV46;
   global.adicionarFainaCustomizadaV46 = adicionarFainaCustomizadaV46;
   global.removerFainaCustomizadaV46 = removerFainaCustomizadaV46;
+  global.aplicarFacilidadesTecladoMobileV50 = aplicarFacilidadesTecladoMobileV50;
 
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') {

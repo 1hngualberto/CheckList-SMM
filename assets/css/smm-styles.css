@@ -8135,3 +8135,16 @@ tr.files-cat-subgroup-row-v49 td {
   border-color: #38bdf8;
   color: #f0f9ff;
 }
+
+/* Pacote Mobile UX v50.3: previne zoom automático ao focar inputs em iOS/Android */
+@media (max-width: 768px) {
+  .adest-pub-input,
+  .field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  .field select,
+  .field textarea,
+  .std-modal input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  .std-modal select,
+  .std-modal textarea {
+    font-size: 16px !important;
+  }
+}

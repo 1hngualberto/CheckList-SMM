@@ -1201,23 +1201,23 @@
               <div><label style="display:block;font-size:0.74rem;color:#94a3b8;margin-bottom:3px;font-weight:700;">⭐ Círculo Hierárquico</label><select id="pubCircleSel" class="adest-pub-input" onchange="atualizarCampoFichaPublica('circle',this.value)"><option value="Praça" ${(st.circle || pr.circle || 'Praça') !== 'Oficial' ? 'selected' : ''}>Praça</option><option value="Oficial" ${(st.circle || pr.circle) === 'Oficial' ? 'selected' : ''}>Oficial</option></select></div>
               <div><label style="display:block;font-size:0.74rem;color:#94a3b8;margin-bottom:3px;font-weight:700;">🎂 Data de Nascimento</label><input class="adest-pub-input" type="date" value="${escapeHtml(pr.birthDate || '')}" onchange="atualizarCampoFichaPublica('birthDate',this.value)" /></div>
               <div><label style="display:block;font-size:0.74rem;color:#94a3b8;margin-bottom:3px;font-weight:700;">⚓ Data de Embarque (CHM)</label><input class="adest-pub-input" type="date" value="${escapeHtml(pr.embarkDate || '')}" onchange="atualizarCampoFichaPublica('embarkDate',this.value)" /></div>
-              <div><label style="display:block;font-size:0.74rem;color:#94a3b8;margin-bottom:3px;font-weight:700;">📞 Telefone / WhatsApp</label><input id="pubPersonalPhone" data-mask="phone-br" class="adest-pub-input" type="tel" value="${escapeHtml(pr.phone || '')}" placeholder="(21)98711-5622" oninput="this.value=(typeof formatarTelefoneBrV45==='function'?formatarTelefoneBrV45(this.value):this.value);atualizarCampoFichaPublica('phone',this.value,true)" /></div>
+              <div><label style="display:block;font-size:0.74rem;color:#94a3b8;margin-bottom:3px;font-weight:700;">📞 Telefone / WhatsApp</label><input id="pubPersonalPhone" data-mask="phone-br" class="adest-pub-input" type="tel" inputmode="tel" autocomplete="tel" enterkeyhint="next" value="${escapeHtml(pr.phone || '')}" placeholder="(21)98711-5622" oninput="this.value=(typeof formatarTelefoneBrV45==='function'?formatarTelefoneBrV45(this.value):this.value);atualizarCampoFichaPublica('phone',this.value,true)" /></div>
             </div>
             <div class="adest-pub-item-fields">
               <div>
                 <label style="display:block;font-size:0.74rem;color:#94a3b8;margin-bottom:3px;font-weight:700;">✉️ E-mail Zimbra (digite só o usuário)</label>
-                <div class="zimbra-combo"><input class="adest-pub-input" style="border:none;" type="text" value="${escapeHtml(zimbraUser)}" placeholder="nome.sobrenome" oninput="atualizarCampoFichaPublica('emailZimbra',normalizarEmailZimbra(this.value),true)" /><span>@marinha.mil.br</span></div>
+                <div class="zimbra-combo"><input class="adest-pub-input" style="border:none;" type="text" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" value="${escapeHtml(zimbraUser)}" placeholder="nome.sobrenome" oninput="atualizarCampoFichaPublica('emailZimbra',normalizarEmailZimbra(this.value),true)" /><span>@marinha.mil.br</span></div>
               </div>
-              <div><label style="display:block;font-size:0.74rem;color:#94a3b8;margin-bottom:3px;font-weight:700;">📧 E-mail Pessoal</label><input class="adest-pub-input" type="email" value="${escapeHtml(pr.emailPessoal || '')}" placeholder="seuemail@gmail.com" oninput="atualizarCampoFichaPublica('emailPessoal',this.value,true)" /></div>
+              <div><label style="display:block;font-size:0.74rem;color:#94a3b8;margin-bottom:3px;font-weight:700;">📧 E-mail Pessoal</label><input class="adest-pub-input" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" value="${escapeHtml(pr.emailPessoal || '')}" placeholder="seuemail@gmail.com" oninput="atualizarCampoFichaPublica('emailPessoal',this.value,true)" /></div>
             </div>
 
             <!-- ENDEREÇO SEPARADO + CEP -->
             <div style="background:rgba(15,23,42,0.55);border:1px solid rgba(56,189,248,0.25);border-radius:8px;padding:9px;display:flex;flex-direction:column;gap:8px;">
               <strong style="font-size:0.78rem;color:#7dd3fc;">🏠 Endereço (preenchimento automático pelo CEP)</strong>
               <div class="adest-pub-item-fields">
-                <div><label style="display:block;font-size:0.72rem;color:#94a3b8;margin-bottom:2px;">CEP (preenche automático)</label><input id="pubAddrCep" class="adest-pub-input mono" inputmode="numeric" maxlength="9" value="${escapeHtml(pr.addrCep || '')}" placeholder="24000-000" oninput="this.value=formatarMascaraCep(this.value);atualizarCampoFichaPublica('addrCep',this.value,true)" onchange="sincronizarEnderecoFichaPublicaDeInputs()" onblur="buscarCepViaCepGenerico(this.value,'pub')" /></div>
-                <div><label style="display:block;font-size:0.72rem;color:#94a3b8;margin-bottom:2px;">Rua / Logradouro</label><input id="pubAddrStreet" class="adest-pub-input" type="text" value="${escapeHtml(pr.addrStreet || '')}" placeholder="Rua / Av." oninput="atualizarEnderecoFichaPublica('addrStreet',this.value)" onchange="sincronizarEnderecoFichaPublicaDeInputs()" /></div>
-                <div><label style="display:block;font-size:0.72rem;color:#94a3b8;margin-bottom:2px;">Número</label><input id="pubAddrNumber" class="adest-pub-input" type="text" value="${escapeHtml(pr.addrNumber || '')}" placeholder="123" oninput="atualizarEnderecoFichaPublica('addrNumber',this.value)" onchange="sincronizarEnderecoFichaPublicaDeInputs()" /></div>
+                <div><label style="display:block;font-size:0.72rem;color:#94a3b8;margin-bottom:2px;">CEP (preenche automático)</label><input id="pubAddrCep" class="adest-pub-input mono" type="text" inputmode="numeric" autocomplete="postal-code" enterkeyhint="next" maxlength="9" value="${escapeHtml(pr.addrCep || '')}" placeholder="24000-000" oninput="this.value=formatarMascaraCep(this.value,'pub');atualizarCampoFichaPublica('addrCep',this.value,true)" onchange="sincronizarEnderecoFichaPublicaDeInputs()" onblur="buscarCepViaCepGenerico(this.value,'pub')" /></div>
+                <div><label style="display:block;font-size:0.72rem;color:#94a3b8;margin-bottom:2px;">Rua / Logradouro</label><input id="pubAddrStreet" class="adest-pub-input" type="text" autocomplete="street-address" enterkeyhint="next" value="${escapeHtml(pr.addrStreet || '')}" placeholder="Rua / Av." oninput="atualizarEnderecoFichaPublica('addrStreet',this.value)" onchange="sincronizarEnderecoFichaPublicaDeInputs()" /></div>
+                <div><label style="display:block;font-size:0.72rem;color:#94a3b8;margin-bottom:2px;">Número</label><input id="pubAddrNumber" class="adest-pub-input" type="text" inputmode="numeric" enterkeyhint="next" value="${escapeHtml(pr.addrNumber || '')}" placeholder="123" oninput="atualizarEnderecoFichaPublica('addrNumber',this.value)" onchange="sincronizarEnderecoFichaPublicaDeInputs()" /></div>
               </div>
               <div class="adest-pub-item-fields">
                 <div><label style="display:block;font-size:0.72rem;color:#94a3b8;margin-bottom:2px;">Complemento</label><input id="pubAddrComp" class="adest-pub-input" type="text" value="${escapeHtml(pr.addrComp || '')}" placeholder="Bloco / Apto" oninput="atualizarEnderecoFichaPublica('addrComp',this.value)" onchange="sincronizarEnderecoFichaPublicaDeInputs()" /></div>
@@ -4633,9 +4633,17 @@ function baixarJson(){
       return `${u.toLowerCase()}@marinha.mil.br`;
     }
 
-    function formatarMascaraCep(val) {
+    function formatarMascaraCep(val, autoPrefix = '') {
       const d = String(val || '').replace(/\D+/g, '').slice(0, 8);
-      return d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d;
+      const fmt = d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d;
+      if (autoPrefix && d.length === 8) {
+        if (!buscarCepViaCepGenerico._lastAuto) buscarCepViaCepGenerico._lastAuto = {};
+        if (buscarCepViaCepGenerico._lastAuto[autoPrefix] !== d) {
+          buscarCepViaCepGenerico._lastAuto[autoPrefix] = d;
+          buscarCepViaCepGenerico(fmt, autoPrefix, { moveFocusToNumber: true });
+        }
+      }
+      return fmt;
     }
 
     function montarEnderecoCompletoObj(pr) {
@@ -4648,7 +4656,7 @@ function baixarJson(){
       return parts.length ? parts.join(' — ') : String(pr.address || '');
     }
 
-    async function buscarCepViaCepGenerico(cepRaw, prefix) {
+    async function buscarCepViaCepGenerico(cepRaw, prefix, opts = {}) {
       const digits = String(cepRaw || '').replace(/\D+/g, '');
       if (digits.length !== 8) return;
       try {
@@ -4666,6 +4674,12 @@ function baixarJson(){
         setEl('AddrCity', j.localidade || '');
         setEl('AddrUf', j.uf || 'RJ');
         mostrarToast(`✅ CEP localizado: ${j.logradouro || j.bairro || j.localidade}/${j.uf}`);
+        if (opts.moveFocusToNumber && typeof document !== 'undefined') {
+          const numEl = document.getElementById(prefix + 'AddrNumber');
+          if (numEl && !String(numEl.value || '').trim()) {
+            setTimeout(() => { try { numEl.focus(); } catch (_) {} }, 60);
+          }
+        }
       } catch (e) {}
     }
 
@@ -5720,28 +5734,28 @@ function baixarJson(){
             <div class="field"><label for="sfFullNameV48">🪪 Nome Completo (documentos / férias)</label><input id="sfFullNameV48" type="text" data-uppercase="1" style="text-transform:uppercase;" value="${escapeHtml(p.nomeCompleto || prof.nomeCompleto || '')}" placeholder="NOME COMPLETO DO MILITAR" /></div>
           </div>
           <div style="display:grid;grid-template-columns:125px 1.1fr 1.1fr 1fr 1fr;gap:8px;">
-            <div class="field"><label for="sfNip">${escapeHtml(obterLabelCampoFichaV47('nip', 'NIP *'))}</label><input id="sfNip" class="mono" type="text" maxlength="10" value="${escapeHtml(formatarMascaraNip(p.nip || ''))}" placeholder="04.0115.11" oninput="aplicarMascaraNipInput(this)" /></div>
+            <div class="field"><label for="sfNip">${escapeHtml(obterLabelCampoFichaV47('nip', 'NIP *'))}</label><input id="sfNip" class="mono" type="text" inputmode="numeric" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" maxlength="10" value="${escapeHtml(formatarMascaraNip(p.nip || ''))}" placeholder="04.0115.11" oninput="aplicarMascaraNipInput(this)" /></div>
             ${campoBaseFichaVisivelV47('sectionRole') ? `<div class="field"><label for="sfSectionRole">${escapeHtml(obterLabelCampoFichaV47('sectionRole', 'Função na Seção'))}</label><input id="sfSectionRole" type="text" value="${escapeHtml(p.sectionRole || '')}" placeholder="Encarregado, Supervisor..." /></div>` : ''}
             <div class="field"><label for="sfSitrepHojeV48">📡 Situação SITREP Hoje</label><select id="sfSitrepHojeV48">${SITREP_STATUS_OPTS.map(o => `<option value="${escapeHtml(o.code)}" ${(sitHoje?.status || 'a bordo') === o.code ? 'selected' : ''}>${o.icon} ${escapeHtml(o.label)}</option>`).join('')}</select></div>
             ${campoBaseFichaVisivelV47('birthDate') ? `<div class="field"><label for="sfBirthDate">${escapeHtml(obterLabelCampoFichaV47('birthDate', '🎂 Nascimento'))}</label><input id="sfBirthDate" type="date" value="${escapeHtml(prof.birthDate || '')}" /></div>` : ''}
             ${campoBaseFichaVisivelV47('embarkDate') ? `<div class="field"><label for="sfEmbarkDate">${escapeHtml(obterLabelCampoFichaV47('embarkDate', '⚓ Embarque (CHM)'))}</label><input id="sfEmbarkDate" type="date" value="${escapeHtml(prof.embarkDate || '')}" /></div>` : ''}
           </div>
           <div style="display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:8px;">
-            ${campoBaseFichaVisivelV47('phone') ? `<div class="field"><label for="sfPhone">${escapeHtml(obterLabelCampoFichaV47('phone', '📞 Telefone / WhatsApp'))}</label><input id="sfPhone" type="text" value="${escapeHtml(prof.phone || '')}" placeholder="(21) 99999-9999" /></div>` : ''}
+            ${campoBaseFichaVisivelV47('phone') ? `<div class="field"><label for="sfPhone">${escapeHtml(obterLabelCampoFichaV47('phone', '📞 Telefone / WhatsApp'))}</label><input id="sfPhone" data-mask="phone-br" type="tel" inputmode="tel" autocomplete="tel" enterkeyhint="next" value="${escapeHtml(prof.phone || '')}" placeholder="(21) 99999-9999" /></div>` : ''}
             ${campoBaseFichaVisivelV47('emailZimbra') ? `<div class="field">
               <label for="sfEmailZimbra">${escapeHtml(obterLabelCampoFichaV47('emailZimbra', '✉️ E-mail Zimbra (só o usuário)'))}</label>
-              <div class="zimbra-combo"><input id="sfEmailZimbra" type="text" data-lowercase="1" style="text-transform:lowercase;" value="${escapeHtml(extrairUserZimbra(prof.emailZimbra || '').toLowerCase())}" placeholder="nome.sobrenome" /><span>@marinha.mil.br</span></div>
+              <div class="zimbra-combo"><input id="sfEmailZimbra" type="text" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" data-lowercase="1" style="text-transform:lowercase;" value="${escapeHtml(extrairUserZimbra(prof.emailZimbra || '').toLowerCase())}" placeholder="nome.sobrenome" /><span>@marinha.mil.br</span></div>
             </div>` : ''}
-            ${campoBaseFichaVisivelV47('emailPessoal') ? `<div class="field"><label for="sfEmailPessoal">${escapeHtml(obterLabelCampoFichaV47('emailPessoal', '📧 E-mail Pessoal'))}</label><input id="sfEmailPessoal" type="email" data-lowercase="1" style="text-transform:lowercase;" value="${escapeHtml(String(prof.emailPessoal || '').toLowerCase())}" placeholder="nome@gmail.com" /></div>` : ''}
+            ${campoBaseFichaVisivelV47('emailPessoal') ? `<div class="field"><label for="sfEmailPessoal">${escapeHtml(obterLabelCampoFichaV47('emailPessoal', '📧 E-mail Pessoal'))}</label><input id="sfEmailPessoal" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" data-lowercase="1" style="text-transform:lowercase;" value="${escapeHtml(String(prof.emailPessoal || '').toLowerCase())}" placeholder="nome@gmail.com" /></div>` : ''}
           </div>
           <!-- ENDEREÇO SEPARADO + CEP -->
           <div style="background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:7px;">
             <strong style="font-size:0.76rem;color:var(--accent);">🏠 Endereço Residencial (Controle de Busca — CEP automático)</strong>
             <div style="display:grid;grid-template-columns:125px 2fr 95px 1.1fr;gap:7px;">
-              <div class="field"><label for="sfAddrCep">CEP (auto)</label><input id="sfAddrCep" class="mono" type="text" maxlength="9" value="${escapeHtml(prof.addrCep || '')}" placeholder="24048-900" oninput="this.value=formatarMascaraCep(this.value);if(this.value.replace(/\\D/g,'').length===8)buscarCepViaCepGenerico(this.value,'sf')" /></div>
-              <div class="field"><label for="sfAddrStreet">Rua / Logradouro</label><input id="sfAddrStreet" type="text" value="${escapeHtml(prof.addrStreet || (!prof.addrCity && prof.address ? prof.address : ''))}" placeholder="Rua, Avenida..." /></div>
-              <div class="field"><label for="sfAddrNumber">Número</label><input id="sfAddrNumber" type="text" value="${escapeHtml(prof.addrNumber || '')}" placeholder="Nº" /></div>
-              <div class="field"><label for="sfAddrComp">Complemento</label><input id="sfAddrComp" type="text" value="${escapeHtml(prof.addrComp || '')}" placeholder="Apto, Bloco..." /></div>
+              <div class="field"><label for="sfAddrCep">CEP (auto)</label><input id="sfAddrCep" class="mono" type="text" inputmode="numeric" autocomplete="postal-code" enterkeyhint="next" maxlength="9" value="${escapeHtml(prof.addrCep || '')}" placeholder="24048-900" oninput="this.value=formatarMascaraCep(this.value,'sf')" onblur="buscarCepViaCepGenerico(this.value,'sf')" /></div>
+              <div class="field"><label for="sfAddrStreet">Rua / Logradouro</label><input id="sfAddrStreet" type="text" autocomplete="street-address" enterkeyhint="next" value="${escapeHtml(prof.addrStreet || (!prof.addrCity && prof.address ? prof.address : ''))}" placeholder="Rua, Avenida..." /></div>
+              <div class="field"><label for="sfAddrNumber">Número</label><input id="sfAddrNumber" type="text" inputmode="numeric" enterkeyhint="next" value="${escapeHtml(prof.addrNumber || '')}" placeholder="Nº" /></div>
+              <div class="field"><label for="sfAddrComp">Complemento</label><input id="sfAddrComp" type="text" enterkeyhint="next" value="${escapeHtml(prof.addrComp || '')}" placeholder="Apto, Bloco..." /></div>
             </div>
             <div style="display:grid;grid-template-columns:1.2fr 1.2fr 82px 1.2fr;gap:7px;">
               <div class="field"><label for="sfAddrNeighborhood">Bairro</label><input id="sfAddrNeighborhood" type="text" value="${escapeHtml(prof.addrNeighborhood || '')}" /></div>
@@ -7138,6 +7152,7 @@ function baixarJson(){
     const SITREP_STATUS_OPTS = [
       { code: 'a bordo', label: 'A bordo', icon: '✅', cat: 'presente', isAway: false },
       { code: 'recesso', label: 'Recesso', icon: '🎄', cat: 'recesso', isAway: true, askReturn: true },
+      { code: 'lic geral', label: 'LIC GERAL', icon: '🏛️', cat: 'lic_geral', isAway: true },
       { code: 'svc diurno', label: 'Svc Diurno (SMM)', icon: '☀️', cat: 'svc', isAway: false },
       { code: 'svc noturno', label: 'Svc Noturno (SMM)', icon: '🌙', cat: 'svc', isAway: false },
       { code: 'lic SMM', label: 'Lic SMM', icon: '🛌', cat: 'lic_smm', isAway: true },
@@ -7150,7 +7165,7 @@ function baixarJson(){
       { code: 'LTS', label: 'LTS (Saúde)', icon: '🏥', cat: 'lts', isAway: true, askReturn: true },
       { code: 'curso', label: 'Curso', icon: '🎓', cat: 'curso', isAway: true, askDetail: true, askReturn: true },
       { code: 'comissão', label: 'Comissão / Embarque', icon: '⚓', cat: 'curso', isAway: true, askDetail: true, askReturn: true },
-      { code: 'folga', label: 'Folga / Fim de Semana', icon: '📅', cat: 'folga', isAway: false },
+      { code: 'licença', label: 'Licença (FDS)', icon: '📅', cat: 'folga', isAway: false },
       { code: 'outros', label: 'Outros', icon: '📌', cat: 'outros', isAway: false, askDetail: true }
     ];
 
@@ -7158,7 +7173,7 @@ function baixarJson(){
     let sitrepSelectedDate = formatDateISO(new Date());
     let sitrepShowReturnInMsg = false;
     let sitrepAnnualYear = new Date().getFullYear();
-    let sitrepAnnualMonth = 'ALL'; // 'ALL' | '01'..'12'
+    let sitrepAnnualMonth = String(new Date().getMonth() + 1).padStart(2, '0'); // Abre no mês atual ('01'..'12' | 'ALL')
     let sitrepAnnualIncludeFuture = false;
     let sitrepLogSearch = '';
     let sitrepLogSource = 'ALL';
@@ -7275,11 +7290,108 @@ function baixarJson(){
       return null;
     }
 
+    function normalizarTokensGuerraEscalaSMM(txt) {
+      let s = String(txt || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+      s = s.replace(/\([A-Z0-9\-]+\)/g, ' ').replace(/[*#()\[\]]+/g, ' ');
+      s = s.replace(/\b(?:CMG|CF|CC|CT|1[º°]?T|2[º°]?T|GM|SO|[123][º°]?\s*SG|SG|CB|MN)(?:\s*-\s*[A-Z]{2})?\b/g, ' ');
+      s = s.replace(/\s+/g, ' ').trim();
+      if (!s) return [];
+      const stop = new Set(['DE', 'DA', 'DO', 'DOS', 'DAS', 'T', 'S', 'O', 'R']);
+      return s.split(/[^A-Z0-9]+/).filter(t => t && t.length >= 2 && !stop.has(t));
+    }
+
+    function nomeMilitarCasaComCelulaEscalaSMM(p, cellText, slotType) {
+      if (!p || !cellText) return false;
+      const circ = String(p.circle || '').toLowerCase();
+      if (circ) {
+        const isOf = /oficial/.test(circ);
+        const isPr = /pra[cç]a/.test(circ);
+        if (slotType === 'prev' && isPr && !isOf) return false;
+        if (slotType !== 'prev' && isOf && !isPr) return false;
+      }
+      const pTokens = normalizarTokensGuerraEscalaSMM(p.nomeGuerra || p.fullName || '');
+      if (!pTokens.length) return false;
+
+      const allPeople = (typeof adestData !== 'undefined' && Array.isArray(adestData?.people)) ? adestData.people : [];
+      const parts = String(cellText || '').split('/').map(x => x.trim()).filter(Boolean);
+      for (const part of parts) {
+        const cTokens = normalizarTokensGuerraEscalaSMM(part);
+        if (!cTokens.length) continue;
+        if (pTokens.length >= 2) {
+          if (pTokens.every(pt => cTokens.includes(pt))) return true;
+        } else {
+          const tok = pTokens[0];
+          if (cTokens.length === 1 && cTokens[0] === tok) return true;
+          if (cTokens[0] === tok) {
+            const homonimos = allPeople.filter(o => {
+              if (!o || o.id === p.id) return false;
+              const ot = normalizarTokensGuerraEscalaSMM(o.nomeGuerra || o.fullName || '');
+              return ot[0] === tok;
+            });
+            if (!homonimos.length) return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    function obterServicoEscalaMilitarDataSMM(p, isoDate) {
+      if (!p || !isoDate) return null;
+      const iso = String(isoDate).slice(0, 10);
+      let row = (typeof state !== 'undefined' && Array.isArray(state?.schedule))
+        ? state.schedule.find(r => r && r.date === iso)
+        : null;
+      if (!row && typeof sectionData !== 'undefined' && sectionData?.detalhesParsedByPeriod) {
+        const dObj = sectionData.detalhesParsedByPeriod[iso.slice(0, 7)]?.days?.[iso];
+        if (dObj) {
+          row = {
+            date: iso,
+            noite: dObj.analistaNoite || '',
+            dia: dObj.analistaDia || '',
+            op: dObj.operador || '',
+            prev: [dObj.previsor1, dObj.previsor2].filter(x => x && x !== '—').join(' / ')
+          };
+        }
+      }
+      if (!row) return null;
+      if (nomeMilitarCasaComCelulaEscalaSMM(p, row.noite, 'noite')) return { code: 'svc noturno', funcao: 'Analista Noite (Escala SMM)' };
+      if (nomeMilitarCasaComCelulaEscalaSMM(p, row.dia, 'dia')) return { code: 'svc diurno', funcao: 'Analista Dia (Escala SMM)' };
+      if (nomeMilitarCasaComCelulaEscalaSMM(p, row.op, 'op')) return { code: 'svc diurno', funcao: 'Operador (Escala SMM)' };
+      if (nomeMilitarCasaComCelulaEscalaSMM(p, row.prev, 'prev')) return { code: 'svc diurno', funcao: 'Previsor (Escala SMM)' };
+      return null;
+    }
+    if (typeof globalThis !== 'undefined') {
+      globalThis.normalizarTokensGuerraEscalaSMM = normalizarTokensGuerraEscalaSMM;
+      globalThis.nomeMilitarCasaComCelulaEscalaSMM = nomeMilitarCasaComCelulaEscalaSMM;
+      globalThis.obterServicoEscalaMilitarDataSMM = obterServicoEscalaMilitarDataSMM;
+    }
+
+    function ehDiaSemanaIso(isoDate) {
+      if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return -1;
+      const [y, m, d] = isoDate.split('-').map(Number);
+      return new Date(y, m - 1, d).getDay();
+    }
+
+    function verificarLicSmmPosDomingoNoturnoSMM(p, isoDate) {
+      if (!p || !isoDate || ehDiaSemanaIso(isoDate) !== 1) return false;
+      const domIso = somarDiasIso(isoDate, -1);
+      if (!domIso) return false;
+      const domExplicit = adestData.sitrepDays?.[domIso]?.entries?.[p.id];
+      if (domExplicit && domExplicit.status) {
+        return domExplicit.status === 'svc noturno';
+      }
+      const domEsc = obterServicoEscalaMilitarDataSMM(p, domIso);
+      return Boolean(domEsc && domEsc.code === 'svc noturno');
+    }
+    if (typeof globalThis !== 'undefined') globalThis.verificarLicSmmPosDomingoNoturnoSMM = verificarLicSmmPosDomingoNoturnoSMM;
+
     function obterSituacaoSitrepMilitarData(p, isoDate) {
       const dayRec = adestData.sitrepDays?.[isoDate];
       const explicit = dayRec?.entries?.[p.id];
       if (explicit && explicit.status) {
-        const meta = SITREP_STATUS_OPTS.find(o => o.code === explicit.status) || SITREP_STATUS_OPTS[0];
+        const meta = explicit.status === 'folga'
+          ? { cat: 'folga', isAway: false }
+          : (SITREP_STATUS_OPTS.find(o => o.code === explicit.status) || SITREP_STATUS_OPTS[0]);
         const det = String(explicit.detail || '').trim();
         return {
           status: explicit.status,
@@ -7312,11 +7424,42 @@ function baixarJson(){
           source: prog.source
         };
       }
+      const escalaSvc = obterServicoEscalaMilitarDataSMM(p, isoDate);
+      if (escalaSvc) {
+        const meta = SITREP_STATUS_OPTS.find(o => o.code === escalaSvc.code) || { cat: 'svc', isAway: false };
+        return {
+          status: escalaSvc.code,
+          detail: '',
+          label: escalaSvc.code,
+          returnDate: '',
+          cat: meta.cat,
+          isAway: false,
+          confirmed: true,
+          unconfirmed: false,
+          auto: true,
+          source: 'escala_smm',
+          escalaFuncao: escalaSvc.funcao
+        };
+      }
+      if (verificarLicSmmPosDomingoNoturnoSMM(p, isoDate)) {
+        return {
+          status: 'lic SMM',
+          detail: '',
+          label: 'lic SMM',
+          returnDate: '',
+          cat: 'lic_smm',
+          isAway: true,
+          confirmed: true,
+          unconfirmed: false,
+          auto: true,
+          source: 'pos_svc_dom_noturno'
+        };
+      }
       if (ehFimDeSemanaIso(isoDate)) {
         return {
-          status: 'folga',
+          status: 'licença',
           detail: '',
-          label: 'folga',
+          label: 'licença',
           returnDate: '',
           cat: 'folga',
           isAway: false,
@@ -7339,6 +7482,7 @@ function baixarJson(){
         source: 'padrao_0930'
       };
     }
+    if (typeof globalThis !== 'undefined') globalThis.obterSituacaoSitrepMilitarData = obterSituacaoSitrepMilitarData;
 
     function obterSituacaoSitrepHojeMilitar(p) {
       return obterSituacaoSitrepMilitarData(p, formatDateISO(new Date()));
@@ -7599,6 +7743,40 @@ function baixarJson(){
       fecharModal('sitrepRecessoModal');
     }
 
+    async function aplicarLicGeralTodosSitrepDia(isoDate = sitrepSelectedDate) {
+      garantirSitrepCfg();
+      const dk = isoDate || formatDateISO(new Date());
+      const secPeople = obterPessoasOrdenadasAdest().filter(p => p.isSectionMember);
+      if (!secPeople.length) {
+        mostrarToast('⚠️ Nenhum militar cadastrado no Efetivo da Seção CH-12.2.');
+        return;
+      }
+      if (!adestData.sitrepDays[dk]) adestData.sitrepDays[dk] = { entries: {}, sentAt: '' };
+      if (!adestData.sitrepDays[dk].entries) adestData.sitrepDays[dk].entries = {};
+      const nowIso = new Date().toISOString();
+      let aplicados = 0;
+      secPeople.forEach(p => {
+        const curSit = obterSituacaoSitrepMilitarData(p, dk);
+        if (curSit.cat === 'svc' || curSit.cat === 'ferias' || curSit.cat === 'lts' || curSit.status === 'lic maternidade' || curSit.status === 'lic paternidade') {
+          return;
+        }
+        adestData.sitrepDays[dk].entries[p.id] = {
+          status: 'lic geral',
+          detail: '',
+          returnDate: '',
+          source: 'supervisor',
+          updatedAt: nowIso
+        };
+        aplicados++;
+      });
+      await salvarAdestNuvem();
+      await publicarDiaSitrepNuvem(dk);
+      renderizarPainelSitrepSecao();
+      renderizarKpisSecaoCH122();
+      mostrarToast(`🏛️ LIC GERAL aplicada para ${aplicados} militar(es) em ${formatarDataBRCurta(dk)} (serviços e férias preservados).`);
+    }
+    if (typeof globalThis !== 'undefined') globalThis.aplicarLicGeralTodosSitrepDia = aplicarLicGeralTodosSitrepDia;
+
     async function executarAplicacaoRecessoIntervaloV46(startIso, endIso, note = '') {
       garantirSitrepCfg();
       const secPeople = obterPessoasOrdenadasAdest().filter(p => p.isSectionMember);
@@ -7767,7 +7945,7 @@ function baixarJson(){
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
             <button type="button" class="btn btn-sm ${sitrepUiSubMode === 'diario' ? 'btn-primary' : ''}" onclick="sitrepUiSubMode='diario';renderizarPainelSitrepSecao()">📋 SITREP Diário (09:30)</button>
             <button type="button" class="btn btn-sm ${sitrepUiSubMode === 'planilha' ? 'btn-primary' : ''}" onclick="sitrepUiSubMode='planilha';sincronizarSitrepNuvem().then(()=>renderizarPainelSitrepSecao())">📑 Planilha Online (Tempo Real)</button>
-            <button type="button" class="btn btn-sm ${sitrepUiSubMode === 'anual' ? 'btn-primary' : ''}" onclick="sitrepUiSubMode='anual';renderizarPainelSitrepSecao()">📊 Planilha Anual (Presença &amp; Ausências)</button>
+            <button type="button" class="btn btn-sm ${sitrepUiSubMode === 'anual' ? 'btn-primary' : ''}" onclick="sitrepUiSubMode='anual';renderizarPainelSitrepSecao()">📊 Planilha Mensal / Anual</button>
             <button type="button" class="btn btn-sm ${sitrepUiSubMode === 'stats' ? 'btn-primary' : ''}" onclick="sitrepUiSubMode='stats';renderizarPainelSitrepSecao()">📈 Relatório Estatístico</button>
           </div>
           <div style="display:flex;gap:5px;flex-wrap:wrap;">
@@ -7812,11 +7990,15 @@ function baixarJson(){
             ? `<span class="badge badge-success">📱 Celular ${horaConf ? '(' + horaConf + ')' : ''}</span>`
             : (st.source === 'ficha_ferias' || st.source === 'ficha_afast'
               ? '<span class="badge badge-info">📅 Auto (Ficha)</span>'
-              : (st.source === 'sitrep_anterior'
-                ? '<span class="badge badge-info">📅 Auto (Retorno)</span>'
-                : (st.source === 'fim_de_semana'
-                  ? '<span class="badge">📅 Fim de semana</span>'
-                  : `<span class="badge badge-success">💻 Confirmado ${horaConf ? '(' + horaConf + ')' : ''}</span>`))));
+              : (st.source === 'escala_smm'
+                ? `<span class="badge badge-info" title="${escapeHtml(st.escalaFuncao || 'Escala SMM')}">⚓ Auto (Escala)</span>`
+                : (st.source === 'pos_svc_dom_noturno'
+                  ? '<span class="badge badge-info" title="Licença SMM após serviço noturno de domingo">🛌 Auto (Pós-Svc Dom)</span>'
+                  : (st.source === 'sitrep_anterior'
+                    ? '<span class="badge badge-info">📅 Auto (Retorno)</span>'
+                    : (st.source === 'fim_de_semana'
+                      ? '<span class="badge">📅 Licença (FDS)</span>'
+                      : `<span class="badge badge-success">💻 Confirmado ${horaConf ? '(' + horaConf + ')' : ''}</span>`))))));
 
         const optsHtml = SITREP_STATUS_OPTS.map(o => `<option value="${escapeHtml(o.code)}" ${st.status === o.code ? 'selected' : ''}>${o.icon} ${escapeHtml(o.label)}</option>`).join('');
         const extraDetail = (optMeta.askDetail || st.detail)
@@ -7853,9 +8035,10 @@ function baixarJson(){
               <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;">
                 <strong style="color:var(--accent);font-size:0.86rem;">📅 Data do SITREP:</strong>
                 <input type="date" class="inline-input" style="width:150px;" value="${escapeHtml(dk)}" onchange="sitrepSelectedDate=this.value;sincronizarSitrepNuvem(this.value).then(()=>renderizarPainelSitrepSecao())" />
-                <span class="badge ${isFds ? 'badge-warn' : 'badge-info'}">${escapeHtml(nomeDiaSemanaPt(dk))}${isFds ? ' (FDS — padrão folga)' : ' (Dia útil — padrão a bordo)'}</span>
+                <span class="badge ${isFds ? 'badge-warn' : 'badge-info'}">${escapeHtml(nomeDiaSemanaPt(dk))}${isFds ? ' (FDS — padrão licença, exceto Svc SMM)' : ' (Dia útil — padrão a bordo)'}</span>
               </div>
               <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-xs btn-info" style="font-weight:800;" onclick="aplicarLicGeralTodosSitrepDia()" title="Marcar LIC GERAL para toda a Seção neste dia (preserva quem está de serviço ou férias)">🏛️ LIC GERAL (Todos)</button>
                 <button type="button" class="btn btn-xs btn-warn" onclick="aplicarRecessoTodosSitrepDia()">🎄 Aplicar Recesso p/ Todos</button>
                 <button type="button" class="btn btn-xs btn-success" onclick="confirmarTodosSitrepDia()">✅ Confirmar Todos</button>
               </div>
@@ -7912,7 +8095,7 @@ function baixarJson(){
         </div>`;
     }
 
-    // --- PLANILHA ANUAL DE PRESENÇA & AUSÊNCIAS (CÁLCULO + HTML + .XLSX) ---
+    // --- PLANILHA MENSAL / ANUAL DE PRESENÇA & AUSÊNCIAS (CÁLCULO + GRADE DIÁRIA + HTML + .XLSX) ---
     function calcularPlanilhaAnualSitrep(year = sitrepAnnualYear, monthFilter = sitrepAnnualMonth, includeFuture = sitrepAnnualIncludeFuture) {
       const y = Number(year) || new Date().getFullYear();
       const todayIso = formatDateISO(new Date());
@@ -7920,16 +8103,51 @@ function baixarJson(){
       const mEnd = monthFilter === 'ALL' ? 12 : Number(monthFilter);
       const startDt = new Date(y, mStart - 1, 1);
       const endDtRaw = new Date(y, mEnd, 0);
-      const endIsoLimit = (!includeFuture && y === new Date().getFullYear())
-        ? (formatDateISO(endDtRaw) > todayIso ? todayIso : formatDateISO(endDtRaw))
-        : formatDateISO(endDtRaw);
+      const startIso = formatDateISO(startDt);
+      const endRawIso = formatDateISO(endDtRaw);
+      const isEntirelyFuture = !includeFuture && startIso > todayIso;
+      const endIsoLimit = includeFuture
+        ? endRawIso
+        : (endRawIso > todayIso ? todayIso : endRawIso);
 
       const allDates = [];
-      for (let d = new Date(startDt); formatDateISO(d) <= endIsoLimit; d.setDate(d.getDate() + 1)) {
-        allDates.push(formatDateISO(d));
+      if (!isEntirelyFuture) {
+        for (let d = new Date(startDt); formatDateISO(d) <= endIsoLimit; d.setDate(d.getDate() + 1)) {
+          allDates.push(formatDateISO(d));
+        }
       }
 
       const secPeople = obterPessoasOrdenadasAdest().filter(p => p.isSectionMember);
+
+      // Afastamentos programados em datas futuras (nunca conta "A Bordo" em dias que ainda não ocorreram!)
+      const futureScheduled = { ferias: 0, recesso: 0, licOutras: 0, total: 0, items: [] };
+      const futStartIso = startIso > todayIso ? startIso : somarDiasIso(todayIso, 1);
+      if (futStartIso <= endRawIso && secPeople.length) {
+        const [fsY, fsM, fsD] = futStartIso.split('-').map(Number);
+        const futSet = new Map();
+        for (let d = new Date(fsY, fsM - 1, fsD); formatDateISO(d) <= endRawIso; d.setDate(d.getDate() + 1)) {
+          const iso = formatDateISO(d);
+          secPeople.forEach(p => {
+            const explicit = adestData.sitrepDays?.[iso]?.entries?.[p.id];
+            const prog = obterAusenciaProgramadaMilitarData(p, iso);
+            const stCode = explicit?.status || prog?.status || '';
+            if (!stCode || stCode === 'a bordo' || stCode === 'folga' || stCode === 'licença') return;
+            futureScheduled.total++;
+            if (stCode === 'férias') futureScheduled.ferias++;
+            else if (stCode === 'recesso') futureScheduled.recesso++;
+            else futureScheduled.licOutras++;
+            const key = `${p.id}|${stCode}`;
+            if (!futSet.has(key)) {
+              futSet.set(key, { militar: `${p.rank} ${p.nomeGuerra}`.trim(), status: stCode, count: 0, firstDate: iso, lastDate: iso });
+            }
+            const agg = futSet.get(key);
+            agg.count++;
+            agg.lastDate = iso;
+          });
+        }
+        futureScheduled.items = Array.from(futSet.values());
+      }
+
       const summary = secPeople.map(p => {
         const rec = {
           person: p,
@@ -7938,6 +8156,7 @@ function baixarJson(){
           aBordo: 0,
           svcSmm: 0,
           recesso: 0,
+          licGeral: 0,
           licSmm: 0,
           ferias: 0,
           dispensa: 0,
@@ -7948,7 +8167,7 @@ function baixarJson(){
           folgaFds: 0,
           totalAusencias: 0,
           diasUteis: 0,
-          pctPresenca: 100
+          pctPresenca: null
         };
         allDates.forEach(iso => {
           const fds = ehFimDeSemanaIso(iso);
@@ -7957,6 +8176,7 @@ function baixarJson(){
           if (st.cat === 'svc') rec.svcSmm++;
           else if (st.cat === 'presente') rec.aBordo++;
           else if (st.cat === 'recesso') { rec.recesso++; }
+          else if (st.cat === 'lic_geral') { rec.licGeral++; }
           else if (st.cat === 'lic_smm') { rec.licSmm++; rec.totalAusencias++; }
           else if (st.cat === 'ferias') { rec.ferias++; rec.totalAusencias++; }
           else if (st.cat === 'dispensa') { rec.dispensa++; rec.totalAusencias++; }
@@ -7966,25 +8186,55 @@ function baixarJson(){
           else if (st.cat === 'curso') { rec.cursoCom++; rec.totalAusencias++; }
           else rec.folgaFds++;
         });
-        const denom = Math.max(1, rec.aBordo + rec.svcSmm + rec.totalAusencias);
-        rec.pctPresenca = Math.round(((rec.aBordo + rec.svcSmm) / denom) * 100);
+        const denom = rec.aBordo + rec.svcSmm + rec.totalAusencias;
+        rec.pctPresenca = (allDates.length > 0 && denom > 0)
+          ? Math.round(((rec.aBordo + rec.svcSmm) / denom) * 100)
+          : null;
         return rec;
       });
 
-      return { year: y, monthFilter, allDates, summary, periodLabel: allDates.length ? `${formatarDataBRCurta(allDates[0])} a ${formatarDataBRCurta(allDates[allDates.length - 1])}` : 'Sem dias no período' };
+      const periodLabel = allDates.length
+        ? `${formatarDataBRCurta(allDates[0])} a ${formatarDataBRCurta(allDates[allDates.length - 1])}`
+        : `Período futuro (${formatarDataBRCurta(startIso)} a ${formatarDataBRCurta(endRawIso)}) — 0 dias decorridos`;
+
+      return { year: y, monthFilter, isEntirelyFuture, futureScheduled, allDates, summary, periodLabel };
     }
+    if (typeof globalThis !== 'undefined') globalThis.calcularPlanilhaAnualSitrep = calcularPlanilhaAnualSitrep;
+
+    const SITREP_SIGLAS_GRADE_V50 = {
+      'a bordo': { sig: 'AB', cor: '#10b981', bg: 'rgba(16,185,129,0.16)' },
+      'svc diurno': { sig: 'SD', cor: '#38bdf8', bg: 'rgba(56,189,248,0.18)' },
+      'svc noturno': { sig: 'SN', cor: '#818cf8', bg: 'rgba(129,140,248,0.20)' },
+      'lic SMM': { sig: 'LS', cor: '#c084fc', bg: 'rgba(192,132,252,0.18)' },
+      'lic geral': { sig: 'LG', cor: '#22d3ee', bg: 'rgba(34,211,238,0.16)' },
+      'recesso': { sig: 'RC', cor: '#34d399', bg: 'rgba(52,211,153,0.15)' },
+      'férias': { sig: 'FR', cor: '#fbbf24', bg: 'rgba(251,191,36,0.18)' },
+      'dispensa': { sig: 'DP', cor: '#fb923c', bg: 'rgba(251,146,60,0.18)' },
+      'DST': { sig: 'DS', cor: '#f472b6', bg: 'rgba(244,114,182,0.18)' },
+      'LTS': { sig: 'LT', cor: '#f87171', bg: 'rgba(248,113,113,0.20)' },
+      'lic autorizada': { sig: 'LA', cor: '#facc15', bg: 'rgba(250,204,21,0.15)' },
+      'lic maternidade': { sig: 'LM', cor: '#f472b6', bg: 'rgba(244,114,182,0.16)' },
+      'lic paternidade': { sig: 'LP', cor: '#60a5fa', bg: 'rgba(96,165,250,0.16)' },
+      'curso': { sig: 'CR', cor: '#a78bfa', bg: 'rgba(167,139,250,0.16)' },
+      'comissão': { sig: 'CM', cor: '#38bdf8', bg: 'rgba(56,189,248,0.16)' },
+      'licença': { sig: 'LI', cor: '#94a3b8', bg: 'rgba(148,163,184,0.12)' },
+      'folga': { sig: 'LI', cor: '#94a3b8', bg: 'rgba(148,163,184,0.12)' },
+      'outros': { sig: 'OT', cor: '#cbd5e1', bg: 'rgba(203,213,225,0.12)' }
+    };
 
     function montarHtmlPlanilhaAnualSitrep() {
       const res = calcularPlanilhaAnualSitrep(sitrepAnnualYear, sitrepAnnualMonth, sitrepAnnualIncludeFuture);
       const curY = new Date().getFullYear();
       const years = [curY - 1, curY, curY + 1];
       const meses = [['ALL', 'Ano Completo'], ['01', 'Janeiro'], ['02', 'Fevereiro'], ['03', 'Março'], ['04', 'Abril'], ['05', 'Maio'], ['06', 'Junho'], ['07', 'Julho'], ['08', 'Agosto'], ['09', 'Setembro'], ['10', 'Outubro'], ['11', 'Novembro'], ['12', 'Dezembro']];
+      const nomeMesSel = (meses.find(m => m[0] === res.monthFilter) || ['', 'Ano'])[1];
 
       const rows = res.summary.length ? res.summary.map(r => `<tr>
         <td><strong>${escapeHtml(r.militar)}</strong><div style="font-size:0.67rem;color:var(--text-muted);">${escapeHtml(r.circle)}</div></td>
         <td class="mono" style="text-align:center;color:#10b981;font-weight:800;">${r.aBordo}</td>
         <td class="mono" style="text-align:center;color:#38bdf8;font-weight:800;">${r.svcSmm}</td>
         <td class="mono" style="text-align:center;color:#34d399;font-weight:700;">${r.recesso}</td>
+        <td class="mono" style="text-align:center;color:#22d3ee;font-weight:700;">${r.licGeral}</td>
         <td class="mono" style="text-align:center;">${r.licSmm}</td>
         <td class="mono" style="text-align:center;color:#fbbf24;">${r.ferias}</td>
         <td class="mono" style="text-align:center;">${r.dispensa}</td>
@@ -7994,13 +8244,45 @@ function baixarJson(){
         <td class="mono" style="text-align:center;">${r.cursoCom}</td>
         <td class="mono" style="text-align:center;font-weight:900;color:${r.totalAusencias ? '#fb923c' : 'var(--text-muted)'};">${r.totalAusencias}</td>
         <td class="mono" style="text-align:center;">${r.folgaFds}</td>
-        <td class="mono" style="text-align:center;font-weight:800;">${r.pctPresenca}%</td>
-      </tr>`).join('') : `<tr><td colspan="14" style="text-align:center;color:var(--text-muted);padding:20px;">Nenhum militar cadastrado na Seção CH-12.2.</td></tr>`;
+        <td class="mono" style="text-align:center;font-weight:800;">${r.pctPresenca != null ? r.pctPresenca + '%' : '—'}</td>
+      </tr>`).join('') : `<tr><td colspan="15" style="text-align:center;color:var(--text-muted);padding:20px;">Nenhum militar cadastrado na Seção CH-12.2.</td></tr>`;
+
+      const futureBanner = (res.allDates.length === 0)
+        ? `<div style="background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.40);border-radius:8px;padding:10px 12px;font-size:0.77rem;">
+            <strong>⏳ Este período (${escapeHtml(nomeMesSel)} / ${res.year}) ainda não começou</strong> (hoje é <b>${escapeHtml(formatarDataBRCurta(formatDateISO(new Date())))}</b>) — <b>0 dias decorridos</b>.
+            ${res.futureScheduled.total > 0
+              ? `<div style="margin-top:5px;color:#fcd34d;">📅 <b>Afastamentos já programados para ${res.year}:</b> ${res.futureScheduled.items.slice(0, 6).map(x => `${escapeHtml(x.militar)} (${escapeHtml(x.status)}: ${x.count}d de ${formatarDataBRCurta(x.firstDate)} a ${formatarDataBRCurta(x.lastDate)})`).join(' • ')}</div>`
+              : `<div style="margin-top:3px;color:var(--text-muted);">Os dias úteis e finais de semana passam a ser contabilizados automaticamente a partir do dia 1º do período.</div>`}
+          </div>`
+        : '';
+
+      let dailyGridHtml = '';
+      if (res.monthFilter !== 'ALL' && res.allDates.length > 0 && res.summary.length > 0) {
+        const dayHeaders = res.allDates.map(iso => `<th style="text-align:center;min-width:28px;font-size:0.66rem;padding:4px 2px;" title="${escapeHtml(nomeDiaSemanaPt(iso))} (${escapeHtml(formatarDataBRCurta(iso))})">${iso.slice(8, 10)}</th>`).join('');
+        const gridRows = res.summary.map(r => {
+          const cells = res.allDates.map(iso => {
+            const st = obterSituacaoSitrepMilitarData(r.person, iso);
+            const metaSig = SITREP_SIGLAS_GRADE_V50[st.status] || { sig: '?', cor: '#cbd5e1', bg: 'rgba(148,163,184,0.12)' };
+            return `<td style="text-align:center;padding:3px 2px;background:${metaSig.bg};color:${metaSig.cor};font-weight:800;font-size:0.67rem;cursor:pointer;" title="${escapeHtml(r.militar)} em ${escapeHtml(formatarDataBRCurta(iso))}: ${escapeHtml(st.label || st.status)} (clique para editar no SITREP Diário)" onclick="sitrepSelectedDate='${iso}';sitrepUiSubMode='diario';renderizarPainelSitrepSecao()">${metaSig.sig}</td>`;
+          }).join('');
+          return `<tr><td style="white-space:nowrap;font-size:0.74rem;font-weight:700;position:sticky;left:0;background:var(--bg-card);z-index:1;">${escapeHtml(r.militar)}</td>${cells}</tr>`;
+        }).join('');
+        dailyGridHtml = `
+          <div style="border-top:1px solid var(--border);padding-top:10px;display:flex;flex-direction:column;gap:6px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <strong style="font-size:0.82rem;color:var(--accent);">🗓️ Acompanhamento Diário — ${escapeHtml(nomeMesSel)}/${res.year} (clique em qualquer dia para ajustar)</strong>
+              <span style="font-size:0.69rem;color:var(--text-muted);"><b>AB</b>: A bordo • <b>SD</b>: Svc Diurno • <b>SN</b>: Svc Noturno • <b>LI</b>: Licença FDS • <b>LS</b>: Lic SMM • <b>LG</b>: LIC GERAL • <b>FR</b>: Férias • <b>RC</b>: Recesso</span>
+            </div>
+            <div style="border:1px solid var(--border);border-radius:8px;overflow:auto;">
+              <table class="data-table"><thead><tr><th style="position:sticky;left:0;z-index:2;background:var(--bg-elev);">Militar</th>${dayHeaders}</tr></thead><tbody>${gridRows}</tbody></table>
+            </div>
+          </div>`;
+      }
 
       return `<div class="gov-card" style="display:flex;flex-direction:column;gap:10px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
           <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;">
-            <strong style="color:var(--accent);font-size:0.86rem;">📊 Planilha Anual de Presença &amp; Ausências — CH-12.2</strong>
+            <strong style="color:var(--accent);font-size:0.86rem;">📊 Planilha Mensal / Anual de Presença &amp; Ausências — CH-12.2</strong>
             <select class="inline-input" style="width:92px;" onchange="sitrepAnnualYear=Number(this.value);renderizarPainelSitrepSecao()">
               ${years.map(y => `<option value="${y}" ${y === res.year ? 'selected' : ''}>${y}</option>`).join('')}
             </select>
@@ -8008,7 +8290,7 @@ function baixarJson(){
               ${meses.map(([k, lbl]) => `<option value="${k}" ${k === res.monthFilter ? 'selected' : ''}>${lbl}</option>`).join('')}
             </select>
             <label style="font-size:0.72rem;display:flex;align-items:center;gap:4px;cursor:pointer;">
-              <input type="checkbox" ${sitrepAnnualIncludeFuture ? 'checked' : ''} onchange="sitrepAnnualIncludeFuture=this.checked;renderizarPainelSitrepSecao()" /> Incluir dias futuros (férias/afastamentos já programados)
+              <input type="checkbox" ${sitrepAnnualIncludeFuture ? 'checked' : ''} onchange="sitrepAnnualIncludeFuture=this.checked;renderizarPainelSitrepSecao()" /> Incluir dias futuros
             </label>
           </div>
           <div style="display:flex;gap:5px;flex-wrap:wrap;">
@@ -8018,18 +8300,20 @@ function baixarJson(){
           </div>
         </div>
         <div style="font-size:0.73rem;color:var(--text-muted);">
-          Período contabilizado: <b>${escapeHtml(res.periodLabel)}</b> (${res.allDates.length} dia(s) corridos). <b>Recesso</b> e <b>Folga/FDS</b> têm colunas próprias e <b>não</b> penalizam a presença (exceto Svc SMM no FDS, somado em Svc SMM).
+          Período contabilizado: <b>${escapeHtml(res.periodLabel)}</b> (${res.allDates.length} dia(s) decorridos). FDS sem serviço = <b>Licença (FDS)</b>; Segunda pós-Svc Noturno de domingo = <b>Lic SMM</b> automática; <b>Recesso</b> e <b>LIC GERAL</b> não penalizam a presença.
         </div>
+        ${futureBanner}
         <div style="border:1px solid var(--border);border-radius:8px;overflow:auto;">
           <table class="data-table">
             <thead>
               <tr>
-                <th>Militar</th><th>A Bordo</th><th>Svc SMM</th><th>Recesso</th><th>Lic SMM</th><th>Férias</th><th>Dispensa</th><th>DST</th><th>Licenças</th><th>LTS</th><th>Curso/Com.</th><th>Total Ausênc.</th><th>Folga/FDS</th><th>% Pres.</th>
+                <th>Militar</th><th>A Bordo</th><th>Svc SMM</th><th>Recesso</th><th>LIC GERAL</th><th>Lic SMM</th><th>Férias</th><th>Dispensa</th><th>DST</th><th>Licenças</th><th>LTS</th><th>Curso/Com.</th><th>Total Ausênc.</th><th>Licença FDS</th><th>% Pres.</th>
               </tr>
             </thead>
             <tbody>${rows}</tbody>
           </table>
         </div>
+        ${dailyGridHtml}
       </div>`;
     }
 
@@ -8038,25 +8322,29 @@ function baixarJson(){
       const curY = new Date().getFullYear();
       const years = [curY - 1, curY, curY + 1];
       const meses = [['ALL', 'Ano Completo'], ['01', 'Janeiro'], ['02', 'Fevereiro'], ['03', 'Março'], ['04', 'Abril'], ['05', 'Maio'], ['06', 'Junho'], ['07', 'Julho'], ['08', 'Agosto'], ['09', 'Setembro'], ['10', 'Outubro'], ['11', 'Novembro'], ['12', 'Dezembro']];
+      const nomeMesSel = (meses.find(m => m[0] === res.monthFilter) || ['', 'Ano'])[1];
+      const lblPeriodoTitulo = res.monthFilter === 'ALL' ? `${res.year}` : `${nomeMesSel}/${res.year}`;
       const sm = res.summary || [];
       const sumField = k => sm.reduce((acc, r) => acc + (Number(r[k]) || 0), 0);
       const totABordo = sumField('aBordo');
       const totSvc = sumField('svcSmm');
       const totFerias = sumField('ferias');
       const totRecesso = sumField('recesso');
+      const totLicGeral = sumField('licGeral');
       const totOutrasAfast = sumField('licSmm') + sumField('dispensa') + sumField('dst') + sumField('licOutras') + sumField('lts') + sumField('cursoCom');
       const totAusencias = sumField('totalAusencias');
-      const avgPres = sm.length ? (sm.reduce((a, r) => a + (Number(r.pctPresenca) || 0), 0) / sm.length).toFixed(1) : '0.0';
+      const comBase = sm.filter(r => r.pctPresenca != null);
+      const avgPres = comBase.length ? (comBase.reduce((a, r) => a + r.pctPresenca, 0) / comBase.length).toFixed(1) : '—';
 
-      const chCat = typeof renderSvgGroupedBarChart === 'function' ? renderSvgGroupedBarChart({
-        title: `DISTRIBUIÇÃO GERAL DO CONTROLE DE PESSOAL — CH12.2 (${res.year})`,
-        categories: ['A Bordo', 'Svc SMM', 'Férias', 'Recesso', 'Disp./Lic./DST/LTS'],
-        series: [{ name: 'Homem-Dia', color: '#0284c7', values: [totABordo, totSvc, totFerias, totRecesso, totOutrasAfast] }],
+      const chCat = (res.allDates.length > 0 && typeof renderSvgGroupedBarChart === 'function') ? renderSvgGroupedBarChart({
+        title: `DISTRIBUIÇÃO GERAL DO CONTROLE DE PESSOAL — CH12.2 (${lblPeriodoTitulo})`,
+        categories: ['A Bordo', 'Svc SMM', 'Férias', 'Recesso', 'LIC GERAL', 'Disp./Lic./DST/LTS'],
+        series: [{ name: 'Homem-Dia', color: '#0284c7', values: [totABordo, totSvc, totFerias, totRecesso, totLicGeral, totOutrasAfast] }],
         height: 230, full: true
       }) : '';
 
-      const chMil = sm.length && typeof renderSvgGroupedBarChart === 'function' ? renderSvgGroupedBarChart({
-        title: `PRESENÇA VS AUSÊNCIAS POR MILITAR (${res.year})`,
+      const chMil = (res.allDates.length > 0 && sm.length && typeof renderSvgGroupedBarChart === 'function') ? renderSvgGroupedBarChart({
+        title: `PRESENÇA VS AUSÊNCIAS POR MILITAR (${lblPeriodoTitulo})`,
         categories: sm.map(r => r.militar.split(' ').slice(-1)[0] || r.militar),
         series: [
           { name: 'A Bordo + Svc', color: '#10b981', values: sm.map(r => (r.aBordo || 0) + (r.svcSmm || 0)) },
@@ -8065,19 +8353,29 @@ function baixarJson(){
         height: 240, full: true
       }) : '';
 
+      const futureNoteHtml = (res.allDates.length === 0)
+        ? `<div style="background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.40);border-radius:8px;padding:12px 14px;font-size:0.80rem;">
+            <strong>⏳ Período futuro (${escapeHtml(lblPeriodoTitulo)}) ainda não iniciado</strong> — <b>0 dias realizados</b> até hoje (<b>${escapeHtml(formatarDataBRCurta(formatDateISO(new Date())))}</b>).
+            ${res.futureScheduled.total > 0
+              ? `<div style="margin-top:6px;color:#fcd34d;">📅 <b>Afastamentos programados já cadastrados para ${escapeHtml(lblPeriodoTitulo)}:</b> ${res.futureScheduled.items.slice(0, 8).map(x => `${escapeHtml(x.militar)} (${escapeHtml(x.status)}: ${x.count}d de ${formatarDataBRCurta(x.firstDate)} a ${formatarDataBRCurta(x.lastDate)})`).join(' • ')}</div>`
+              : `<div style="margin-top:4px;color:var(--text-muted);">Não há registros futuros computados — os gráficos serão preenchidos dia a dia conforme o mês acontecer.</div>`}
+          </div>`
+        : '';
+
       const rows = sm.length ? sm.map(r => `<tr>
         <td><strong>${escapeHtml(r.militar)}</strong></td>
         <td class="mono" style="text-align:center;color:#10b981;font-weight:800;">${(r.aBordo || 0) + (r.svcSmm || 0)}</td>
         <td class="mono" style="text-align:center;color:#fbbf24;">${r.ferias || 0}</td>
         <td class="mono" style="text-align:center;color:#34d399;">${r.recesso || 0}</td>
+        <td class="mono" style="text-align:center;color:#22d3ee;">${r.licGeral || 0}</td>
         <td class="mono" style="text-align:center;color:#fb923c;font-weight:800;">${r.totalAusencias || 0}</td>
-        <td class="mono" style="text-align:center;font-weight:800;">${r.pctPresenca}%</td>
-      </tr>`).join('') : `<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:20px;">Nenhum militar cadastrado na Seção CH-12.2.</td></tr>`;
+        <td class="mono" style="text-align:center;font-weight:800;">${r.pctPresenca != null ? r.pctPresenca + '%' : '—'}</td>
+      </tr>`).join('') : `<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:20px;">Nenhum militar cadastrado na Seção CH-12.2.</td></tr>`;
 
       return `<div class="gov-card" style="display:flex;flex-direction:column;gap:10px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
           <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;">
-            <strong style="color:var(--accent);font-size:0.86rem;">📈 Relatório Estatístico de Pessoal (SITREP) — CH12.2</strong>
+            <strong style="color:var(--accent);font-size:0.86rem;">📈 Relatório Estatístico Mensal / Anual (SITREP) — CH12.2 (${escapeHtml(lblPeriodoTitulo)})</strong>
             <select class="inline-input" style="width:92px;" onchange="sitrepAnnualYear=Number(this.value);renderizarPainelSitrepSecao()">
               ${years.map(y => `<option value="${y}" ${y === res.year ? 'selected' : ''}>${y}</option>`).join('')}
             </select>
@@ -8086,20 +8384,22 @@ function baixarJson(){
             </select>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-xs btn-success" onclick="exportarPlanilhaAnualSitrepXlsx()">📊 Exportar .XLSX</button>
             <button type="button" class="btn btn-xs btn-primary" onclick="exportarRelatorioEstatisticoSitrepHtmlV46()">🌐 Exportar Relatório HTML / A4</button>
           </div>
         </div>
         <div class="adest-kpi-strip">
-          <div class="adest-kpi" style="border-top-color:#10b981;"><span class="adest-kpi-lbl">📊 Taxa Média Presença</span><span class="adest-kpi-val" style="color:#34d399;">${avgPres}%</span><span class="adest-kpi-sub">${escapeHtml(res.periodLabel)}</span></div>
+          <div class="adest-kpi" style="border-top-color:#10b981;"><span class="adest-kpi-lbl">📊 Taxa Média Presença</span><span class="adest-kpi-val" style="color:#34d399;">${avgPres === '—' ? '—' : avgPres + '%'}</span><span class="adest-kpi-sub">${escapeHtml(res.periodLabel)}</span></div>
           <div class="adest-kpi" style="border-top-color:#0284c7;"><span class="adest-kpi-lbl">⚓ A Bordo / Svc SMM</span><span class="adest-kpi-val" style="color:#38bdf8;">${totABordo} / ${totSvc}</span><span class="adest-kpi-sub">Homens-dia produtivos</span></div>
-          <div class="adest-kpi" style="border-top-color:#f59e0b;"><span class="adest-kpi-lbl">🏖️ Férias / Recesso</span><span class="adest-kpi-val" style="color:#fbbf24;">${totFerias} / ${totRecesso}</span><span class="adest-kpi-sub">Programação &amp; recesso</span></div>
+          <div class="adest-kpi" style="border-top-color:#f59e0b;"><span class="adest-kpi-lbl">🏖️ Férias / Recesso / LIC GERAL</span><span class="adest-kpi-val" style="color:#fbbf24;">${totFerias} / ${totRecesso} / ${totLicGeral}</span><span class="adest-kpi-sub">Sem penalizar presença</span></div>
           <div class="adest-kpi" style="border-top-color:#fb923c;"><span class="adest-kpi-lbl">📋 Total Ausências</span><span class="adest-kpi-val" style="color:#fb923c;">${totAusencias}</span><span class="adest-kpi-sub">Licenças, LTS, DST, Férias</span></div>
         </div>
+        ${futureNoteHtml}
         ${chCat}
         ${chMil}
         <div style="border:1px solid var(--border);border-radius:8px;overflow:auto;">
           <table class="data-table">
-            <thead><tr><th>Militar</th><th>A Bordo + Svc</th><th>Férias</th><th>Recesso</th><th>Total Ausências</th><th>% Presença</th></tr></thead>
+            <thead><tr><th>Militar</th><th>A Bordo + Svc</th><th>Férias</th><th>Recesso</th><th>LIC GERAL</th><th>Total Ausências</th><th>% Presença</th></tr></thead>
             <tbody>${rows}</tbody>
           </table>
         </div>
@@ -8109,8 +8409,8 @@ function baixarJson(){
     function exportarRelatorioEstatisticoSitrepHtmlV46() {
       const res = calcularPlanilhaAnualSitrep(sitrepAnnualYear, sitrepAnnualMonth, sitrepAnnualIncludeFuture);
       const html = montarHtmlRelatorioAnualSitrepCompleto(res);
-      baixarArquivo(`Relatorio_Estatistico_SITREP_CH122_${res.year}.html`, html, 'text/html;charset=utf-8');
-      mostrarToast(`🌐 Relatório Estatístico SITREP (${res.year}) baixado!`);
+      baixarArquivo(`Relatorio_Estatistico_SITREP_CH122_${res.year}${res.monthFilter !== 'ALL' ? '_' + res.monthFilter : ''}.html`, html, 'text/html;charset=utf-8');
+      mostrarToast(`🌐 Relatório Estatístico SITREP (${res.monthFilter !== 'ALL' ? res.monthFilter + '/' : ''}${res.year}) baixado!`);
     }
 
     function montarHtmlRelatorioAnualSitrepCompleto(res) {
@@ -8122,6 +8422,7 @@ function baixarJson(){
         <td style="text-align:center;color:#047857;font-weight:700;">${r.aBordo}</td>
         <td style="text-align:center;color:#0369a1;font-weight:700;">${r.svcSmm}</td>
         <td style="text-align:center;color:#059669;font-weight:700;">${r.recesso}</td>
+        <td style="text-align:center;color:#0e7490;font-weight:700;">${r.licGeral}</td>
         <td style="text-align:center;">${r.licSmm}</td>
         <td style="text-align:center;">${r.ferias}</td>
         <td style="text-align:center;">${r.dispensa}</td>
@@ -8131,9 +8432,9 @@ function baixarJson(){
         <td style="text-align:center;">${r.cursoCom}</td>
         <td style="text-align:center;font-weight:800;color:#b45309;">${r.totalAusencias}</td>
         <td style="text-align:center;">${r.folgaFds}</td>
-        <td style="text-align:center;font-weight:700;">${r.pctPresenca}%</td>
+        <td style="text-align:center;font-weight:700;">${r.pctPresenca != null ? r.pctPresenca + '%' : '—'}</td>
       </tr>`).join('');
-      return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Planilha Anual de Presença & Ausências — CH-12.2 (${res.year})</title>
+      return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Planilha de Presença & Ausências — CH-12.2 (${res.year})</title>
         <style>body{font-family:Arial,sans-serif;color:#0f172a;margin:20px;}table{width:100%;border-collapse:collapse;font-size:12px;}th,td{border:1px solid #cbd5e1;padding:6px 8px;}th{background:#0f172a;color:#fff;}</style>
       </head><body>
         <div style="display:flex;align-items:center;gap:12px;border-bottom:2px solid #0f172a;padding-bottom:10px;margin-bottom:14px;">
@@ -8141,12 +8442,12 @@ function baixarJson(){
           <div>
             <div style="font-weight:800;font-size:14px;">MARINHA DO BRASIL — CENTRO DE HIDROGRAFIA DA MARINHA</div>
             <div style="font-weight:900;font-size:15px;color:#0369a1;">CH12.2 SEÇÃO DE SERVIÇO</div>
-            <div style="font-weight:700;font-size:12px;color:#0f172a;">PLANILHA ANUAL DE PRESENÇA, SERVIÇOS, RECESSO E AUSÊNCIAS (${res.year} • ${escapeHtml(res.periodLabel)})</div>
-            <div style="font-size:11px;color:#475569;">Emitido em ${new Date().toLocaleString('pt-BR')} • Fins de semana = Folga (exceto Svc SMM) • Recesso em coluna própria.</div>
+            <div style="font-weight:700;font-size:12px;color:#0f172a;">PLANILHA DE PRESENÇA, SERVIÇOS, RECESSO, LIC GERAL E AUSÊNCIAS (${res.year} • ${escapeHtml(res.periodLabel)})</div>
+            <div style="font-size:11px;color:#475569;">Emitido em ${new Date().toLocaleString('pt-BR')} • Fins de semana = Licença FDS (exceto Svc SMM) • Recesso e LIC GERAL em colunas próprias.</div>
           </div>
         </div>
         <table>
-          <thead><tr><th>#</th><th>Militar</th><th>A Bordo</th><th>Svc SMM</th><th>Recesso</th><th>Lic SMM</th><th>Férias</th><th>Dispensa</th><th>DST</th><th>Licenças</th><th>LTS</th><th>Curso/Com.</th><th>Total Ausências</th><th>Folga/FDS</th><th>% Presença</th></tr></thead>
+          <thead><tr><th>#</th><th>Militar</th><th>A Bordo</th><th>Svc SMM</th><th>Recesso</th><th>LIC GERAL</th><th>Lic SMM</th><th>Férias</th><th>Dispensa</th><th>DST</th><th>Licenças</th><th>LTS</th><th>Curso/Com.</th><th>Total Ausências</th><th>Licença FDS</th><th>% Presença</th></tr></thead>
           <tbody>${trs}</tbody>
         </table>
       </body></html>`;
@@ -8154,8 +8455,8 @@ function baixarJson(){
 
     function exportarPlanilhaAnualSitrepHtml() {
       const res = calcularPlanilhaAnualSitrep(sitrepAnnualYear, sitrepAnnualMonth, sitrepAnnualIncludeFuture);
-      baixarArquivo(`Planilha_Presenca_Ausencias_CH122_${res.year}.html`, montarHtmlRelatorioAnualSitrepCompleto(res), 'text/html;charset=utf-8');
-      mostrarToast(`🌐 Planilha HTML anual (${res.year}) baixada!`);
+      baixarArquivo(`Planilha_Presenca_Ausencias_CH122_${res.year}${res.monthFilter !== 'ALL' ? '_' + res.monthFilter : ''}.html`, montarHtmlRelatorioAnualSitrepCompleto(res), 'text/html;charset=utf-8');
+      mostrarToast(`🌐 Planilha HTML (${res.monthFilter !== 'ALL' ? res.monthFilter + '/' : ''}${res.year}) baixada!`);
     }
 
     function imprimirPlanilhaAnualSitrepA4() {
@@ -8171,12 +8472,12 @@ function baixarJson(){
       const rowsResumo = [
         ['MARINHA DO BRASIL — CENTRO DE HIDROGRAFIA DA MARINHA'],
         ['CH12.2 SEÇÃO DE SERVIÇO'],
-        [`PLANILHA ANUAL DE PRESENÇA, SERVIÇOS, RECESSO E AUSÊNCIAS (${res.year} • ${res.periodLabel}) — Emitido em ${new Date().toLocaleString('pt-BR')}`],
+        [`PLANILHA DE PRESENÇA, SERVIÇOS, RECESSO, LIC GERAL E AUSÊNCIAS (${res.year} • ${res.periodLabel}) — Emitido em ${new Date().toLocaleString('pt-BR')}`],
         [],
-        ['Militar', 'Círculo', 'A Bordo', 'Svc SMM', 'Recesso', 'Lic SMM', 'Férias', 'Dispensa', 'DST', 'Licenças (Aut/Mat/Pat)', 'LTS', 'Curso/Comissão', 'Total Ausências', 'Folga/FDS', '% Presença']
+        ['Militar', 'Círculo', 'A Bordo', 'Svc SMM', 'Recesso', 'LIC GERAL', 'Lic SMM', 'Férias', 'Dispensa', 'DST', 'Licenças (Aut/Mat/Pat)', 'LTS', 'Curso/Comissão', 'Total Ausências', 'Licença FDS', '% Presença']
       ];
       res.summary.forEach(r => {
-        rowsResumo.push([r.militar, r.circle, r.aBordo, r.svcSmm, r.recesso, r.licSmm, r.ferias, r.dispensa, r.dst, r.licOutras, r.lts, r.cursoCom, r.totalAusencias, r.folgaFds, `${r.pctPresenca}%`]);
+        rowsResumo.push([r.militar, r.circle, r.aBordo, r.svcSmm, r.recesso, r.licGeral, r.licSmm, r.ferias, r.dispensa, r.dst, r.licOutras, r.lts, r.cursoCom, r.totalAusencias, r.folgaFds, r.pctPresenca != null ? `${r.pctPresenca}%` : '—']);
       });
       const rowsDiario = [
         ['MARINHA DO BRASIL — CENTRO DE HIDROGRAFIA DA MARINHA'],
@@ -8272,7 +8573,7 @@ function baixarJson(){
         let sitTxt = 'a bordo';
         if (ent) sitTxt = `${ent.status || 'a bordo'}${ent.detail ? ' ' + ent.detail : ''}`;
         else if (autoAway) sitTxt = autoAway.label || 'afastado';
-        else if (isFds) sitTxt = 'folga';
+        else if (isFds) sitTxt = 'licença';
         linhas.push(`${m.rank} ${m.nomeGuerra}: ${sitTxt}`);
       });
       return linhas.join('\n');
@@ -8379,7 +8680,7 @@ function baixarJson(){
         const rowsQuadro = st.roster.length ? st.roster.map(m => {
           const ent = st.entries[m.id];
           const autoAway = (!ent && isToday) ? m.autoAway : null;
-          const sitLbl = ent ? `${ent.status}${ent.detail ? ' ' + ent.detail : ''}` : (autoAway ? autoAway.label : (isFds ? 'folga' : 'a bordo'));
+          const sitLbl = ent ? `${ent.status}${ent.detail ? ' ' + ent.detail : ''}` : (autoAway ? autoAway.label : (isFds ? 'licença' : 'a bordo'));
           const badgeClr = ent ? '#10b981' : (autoAway ? '#38bdf8' : '#f59e0b');
           return `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-bottom:1px solid rgba(148,163,184,0.16);gap:8px;">
             <strong style="color:#f8fafc;font-size:0.88rem;">${escapeHtml(m.rank)} ${escapeHtml(m.nomeGuerra)}</strong>
@@ -8402,7 +8703,10 @@ function baixarJson(){
               <a href="${escapeHtml(waHref)}" target="_blank" rel="noreferrer" class="adest-pub-btn" style="flex:1;background:#10b981;color:#042f2e;padding:11px;font-size:0.86rem;text-decoration:none;text-align:center;">💬 Enviar WhatsApp</a>
             </div>
           </div>
-          <button type="button" class="adest-pub-btn" style="width:100%;background:#f59e0b;color:#1e293b;padding:13px;font-size:0.94rem;font-weight:900;" onclick="sitrepPubState.forceEditMode=true;renderizarSitrepPublicoMobile()">✏️ Esqueci / Atualizar minha situação de hoje</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="adest-pub-btn" style="flex:1 1 200px;background:#f59e0b;color:#1e293b;padding:13px;font-size:0.90rem;font-weight:900;" onclick="sitrepPubState.forceEditMode=true;renderizarSitrepPublicoMobile()">✏️ Esqueci / Atualizar situação</button>
+            <button type="button" class="adest-pub-btn" style="flex:0 1 auto;background:#0ea5e9;color:#042f2e;padding:13px 14px;font-size:0.90rem;font-weight:900;" onclick="aplicarLicGeralTodosPublicoMobile()">🏛️ LIC GERAL</button>
+          </div>
         </div>`;
         return;
       }
@@ -8410,13 +8714,13 @@ function baixarJson(){
       if (st.pickedId) {
         const mil = st.roster.find(m => m.id === st.pickedId);
         if (mil) {
-          const cur = st.entries[mil.id] || (isToday && mil.autoAway ? { status: mil.autoAway.label.split(' ')[0], detail: '', returnDate: mil.autoAway.endDate ? somarDiasIso(mil.autoAway.endDate, 1) : '' } : { status: isFds ? 'folga' : 'a bordo', detail: '', returnDate: '' });
+          const cur = st.entries[mil.id] || (isToday && mil.autoAway ? { status: mil.autoAway.label.split(' ')[0], detail: '', returnDate: mil.autoAway.endDate ? somarDiasIso(mil.autoAway.endDate, 1) : '' } : { status: isFds ? 'licença' : 'a bordo', detail: '', returnDate: '' });
           const shortLabels = {
-            'a bordo': 'A bordo', 'recesso': 'Recesso', 'svc diurno': 'Svc Diurno',
+            'a bordo': 'A bordo', 'recesso': 'Recesso', 'lic geral': 'LIC GERAL', 'svc diurno': 'Svc Diurno',
             'svc noturno': 'Svc Noturno', 'lic SMM': 'Lic SMM', 'férias': 'Férias',
             'DST': 'DST', 'lic autorizada': 'Lic Autoriz.', 'dispensa': 'Dispensa',
             'lic maternidade': 'Lic Matern.', 'lic paternidade': 'Lic Patern.',
-            'LTS': 'LTS Saúde', 'curso': 'Curso', 'comissão': 'Comissão', 'folga': 'Folga/FDS', 'outros': 'Outros'
+            'LTS': 'LTS Saúde', 'curso': 'Curso', 'comissão': 'Comissão', 'licença': 'Licença (FDS)', 'folga': 'Licença (FDS)', 'outros': 'Outros'
           };
           const curOpt = SITREP_STATUS_OPTS.find(o => o.code === (cur.status || 'a bordo')) || SITREP_STATUS_OPTS[0];
           const showDetail = Boolean(curOpt.askDetail || cur.detail);
@@ -8468,7 +8772,7 @@ function baixarJson(){
         const autoAway = (!ent && isToday) ? m.autoAway : null;
         const lbl = ent
           ? `${ent.status}${ent.detail ? ' ' + ent.detail : ''}`
-          : (autoAway ? `${autoAway.label} (automático)` : (isFds ? 'folga (FDS)' : 'Toque para informar'));
+          : (autoAway ? `${autoAway.label} (automático)` : (isFds ? 'licença (FDS)' : 'Toque para informar'));
         const ok = Boolean(ent || autoAway);
         return `<button type="button" class="adest-pub-card" style="width:100%;text-align:left;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;border-color:${ent ? '#10b981' : (autoAway ? '#38bdf8' : 'rgba(148,163,184,0.28)')};background:${ent ? 'rgba(16,185,129,0.12)' : (autoAway ? 'rgba(56,189,248,0.12)' : 'rgba(15,23,42,0.82)')};margin-bottom:7px;" onclick="sitrepPubState.pickedId='${escapeHtml(m.id)}';renderizarSitrepPublicoMobile()">
           <div>
@@ -8481,7 +8785,10 @@ function baixarJson(){
 
       host.innerHTML = `<div class="adest-pub-shell">
         ${head}
-        ${(isToday && ehHorarioConsolidadoSitrepV45(new Date())) ? `<button type="button" class="adest-pub-btn" style="width:100%;background:#0f766e;color:#fff;padding:10px;font-size:0.84rem;margin-bottom:8px;" onclick="sitrepPubState.forceEditMode=false;renderizarSitrepPublicoMobile()">📊 Ver Quadro Consolidado do Dia (09:30)</button>` : ''}
+        <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:8px;">
+          ${(isToday && ehHorarioConsolidadoSitrepV45(new Date())) ? `<button type="button" class="adest-pub-btn" style="flex:1 1 200px;background:#0f766e;color:#fff;padding:10px;font-size:0.84rem;" onclick="sitrepPubState.forceEditMode=false;renderizarSitrepPublicoMobile()">📊 Ver Quadro Consolidado (09:30)</button>` : ''}
+          <button type="button" class="adest-pub-btn" style="flex:${(isToday && ehHorarioConsolidadoSitrepV45(new Date())) ? '0 1 auto' : '1'};background:#0ea5e9;color:#042f2e;padding:10px 14px;font-size:0.84rem;font-weight:900;" onclick="aplicarLicGeralTodosPublicoMobile()">🏛️ LIC GERAL (Seção)</button>
+        </div>
         ${listHtml}
         <div style="font-size:0.73rem;color:#94a3b8;text-align:center;padding:8px 4px;">
           Quem estiver de férias, licença, dispensa ou destaque já aparece marcado automaticamente. Quem não responder até 09:30 em dia útil entra como <b>a bordo</b>.
@@ -8517,6 +8824,53 @@ function baixarJson(){
       const btn = document.getElementById('sitrepPubConfirmBtn');
       if (btn && opt) btn.textContent = `✅ Confirmar: ${opt.icon} ${opt.label}`;
     }
+
+    async function aplicarLicGeralTodosPublicoMobile() {
+      const dateIso = sitrepPubState.dateIso;
+      if (!dateIso || !sitrepPubState.roster?.length) return;
+      if (typeof confirm === 'function' && !confirm(`Aplicar LIC GERAL para toda a Seção CH-12.2 em ${formatarDataBRCurta(dateIso)}? (Militares escalados de serviço ou em férias são mantidos.)`)) {
+        return;
+      }
+      try {
+        mostrarToast('⏳ Aplicando LIC GERAL para a Seção...');
+        let entries = { ...(sitrepPubState.entries || {}) };
+        const nowIso = new Date().toISOString();
+        let count = 0;
+        for (const m of sitrepPubState.roster) {
+          const cur = entries[m.id];
+          if (cur && (cur.status === 'svc diurno' || cur.status === 'svc noturno' || cur.status === 'férias' || cur.status === 'LTS')) continue;
+          if (!cur && dateIso === formatDateISO(new Date()) && m.autoAway && /férias|lts|maternidade|paternidade/i.test(m.autoAway.label || '')) continue;
+          const entryObj = { status: 'lic geral', detail: '', returnDate: '', source: 'celular', updatedAt: nowIso };
+          const rpc = await chamarRpcSupabase('smm_confirm_sitrep', { p_date_iso: dateIso, p_person_id: m.id, p_entry: entryObj });
+          if (rpc.ok && rpc.data && typeof rpc.data === 'object') {
+            entries = rpc.data;
+          } else {
+            entries[m.id] = entryObj;
+          }
+          count++;
+        }
+        const roomId = SITREP_ROOM_PREFIX + dateIso;
+        await fetch(`${cloudSyncCfg.url}/rest/v1/smm_sync_rooms?on_conflict=room_id`, {
+          method: 'POST',
+          headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates,return=minimal' }),
+          body: JSON.stringify({
+            room_id: roomId,
+            state_json: { dateIso, entries, updatedAt: new Date().toISOString() },
+            cnpa_json: {},
+            history_json: {},
+            updated_by: 'sitrep_mob|lic_geral',
+            updated_at: new Date().toISOString()
+          })
+        }).catch(() => {});
+        sitrepPubState.entries = entries;
+        sitrepPubState.pickedId = '';
+        renderizarSitrepPublicoMobile();
+        mostrarToast(`🏛️ LIC GERAL aplicada para ${count} militar(es)!`);
+      } catch (e) {
+        mostrarToast(`⚠️ Erro ao aplicar LIC GERAL: ${e?.message || e}`);
+      }
+    }
+    if (typeof globalThis !== 'undefined') globalThis.aplicarLicGeralTodosPublicoMobile = aplicarLicGeralTodosPublicoMobile;
 
     async function confirmarSitrepPublicoMobile() {
       const milId = sitrepPubState.pickedId;

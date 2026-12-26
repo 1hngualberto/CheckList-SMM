@@ -1180,14 +1180,27 @@
       if (sessionPdfEscala?.uploadedAt && doc.uploaded_at && sessionPdfEscala.uploadedAt === doc.uploaded_at) return;
       try {
         if (sessionPdfEscala?.url) URL.revokeObjectURL(sessionPdfEscala.url);
+        const bin = atob(doc.data_base64);
+        const rawBytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) rawBytes[i] = bin.charCodeAt(i);
+        const blobUrl = URL.createObjectURL(new Blob([rawBytes], { type: doc.mime_type || 'application/pdf' }));
         sessionPdfEscala = {
           name: doc.file_name,
-          url: base64ParaBlobUrl(doc.data_base64, doc.mime_type || 'application/pdf'),
+          url: blobUrl,
+          rawBytes,
           uploadedBy: doc.uploaded_by || 'Equipe SMM',
           uploadedAt: doc.uploaded_at || new Date().toISOString()
         };
         renderizarPdfEscalaUnico();
         if (notificar) mostrarToast(`📎 Novo PDF da Escala recebido: "${doc.file_name}" (por ${sessionPdfEscala.uploadedBy})`);
+        if ((!state?.schedule || state.schedule.length === 0) && window.__smmAutoExtractedPdfAt !== doc.uploaded_at && typeof extrairEscalaDoPdfAnexadoAtualSMM === 'function') {
+          window.__smmAutoExtractedPdfAt = doc.uploaded_at;
+          setTimeout(() => {
+            if (typeof extrairEscalaDoPdfAnexadoAtualSMM === 'function') {
+              extrairEscalaDoPdfAnexadoAtualSMM({ rawBytes, fileName: doc.file_name, autoFromCloud: true }).catch(() => {});
+            }
+          }, 400);
+        }
       } catch (e) {}
     }
 
@@ -3174,6 +3187,27 @@
             substituicoes++;
           } else {
             sectionData.files.unshift(novoObj);
+          }
+          if (info.category === 'detalhe' && typeof extrairDetalheServicoArquivoSMM === 'function' && typeof sincronizarDetalheParaEscalaPainelSMM === 'function') {
+            const curYm = new Date().toISOString().slice(0, 7);
+            const nextYm = new Date(Date.now() + 32 * 86400000).toISOString().slice(0, 7);
+            const fileYm = String(info.refDate || '').slice(0, 7);
+            if (items.length <= 4 || !fileYm || fileYm === curYm || fileYm === nextYm) {
+              try {
+                const detParsed = await extrairDetalheServicoArquivoSMM(novoObj, {
+                  rawBytes: abUpload ? new Uint8Array(abUpload) : null,
+                  forceReextract: true,
+                  overwrite: true
+                });
+                if (detParsed && Object.keys(detParsed.days || {}).length) {
+                  sincronizarDetalheParaEscalaPainelSMM(detParsed, {
+                    fromUpload: true,
+                    skipSectionSave: true,
+                    sourceFileName: novoObj.fileName
+                  });
+                }
+              } catch (_) {}
+            }
           }
           if (typeof invalidarHashPastaCompV49 === 'function' && ymNovo) {
             invalidarHashPastaCompV49(info.category, ymNovo);

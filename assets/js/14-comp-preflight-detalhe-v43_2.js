@@ -212,9 +212,10 @@ function _padronizarUmaPartePrevisorSMM(rawPart, opts = {}) {
     return SMM_PREVISOR_CANONICAL_ENTRIES[normKey];
   }
 
-  // 4) Limpeza padrão: remove quadro entre parênteses (T)/(AA) e normaliza 1ºT->1T
+  // 4) Limpeza padrão: corrige confusão OCR IT->1T, remove quadro entre ()/[] e normaliza 1ºT->1T
   let clean = s
-    .replace(/\(\s*[A-Za-z0-9\-]{1,8}\s*\)/g, ' ')
+    .replace(/^\s*IT\s*(?=[\(\[])/i, '1T ')
+    .replace(/[\(\[]\s*[A-Za-z0-9\-]{1,8}\s*[\)\]]?/g, ' ')
     .replace(/^\s*(1|2)[º°o]?\s*T(?:EN)?\b/i, (_, n) => `${n}T`)
     .replace(/\s+/g, ' ')
     .trim()
@@ -494,8 +495,8 @@ function parsearDetalheServicoTextoSMM(texto, periodoHint = '') {
   };
 
   const lines = raw.split('\n').map(l => l.trim()).filter(Boolean);
-  const rankOficialRe = /\b(?:CMG|CF|CC|CT|1[º°]?T|2[º°]?T|GM)\s*(?:\([A-Za-z0-9\-]{1,6}\))?(?:\s+(?!(?:CMG|CF|CC|CT|1[º°]?T|2[º°]?T|GM)\b|\([OS]\))[A-ZÀ-Úa-zà-ú]{2,}){1,3}/g;
-  const rankPracaRe = /\b(?:[123][º°]?\s*SG|SO|CB|MN)(?:\s*-\s*[A-Za-z]{2})?(?:\s+(?!(?:[123][º°]?\s*SG|SO|CB|MN|In[ií]cio|T[eé]rmino|Destaque|Dispensa|F[eé]rias|Observa[cç])\b)[A-ZÀ-Úa-zà-ú]{2,}[*#]*){1,3}/gi;
+  const rankOficialRe = /\b(?:CMG|CF|CC|CT|1[º°]?T|2[º°]?T|IT(?=\s*[\(\[])|GM)\s*(?:[\(\[][A-Za-z0-9\-]{1,6}[\)\]]?)?(?:\s+(?!(?:CMG|CF|CC|CT|1[º°]?T|2[º°]?T|IT(?=\s*[\(\[])|GM)\b|[\(\[][OS][\)\]])[A-ZÀ-Úa-zà-ú]{2,}){1,3}/g;
+  const rankPracaRe = /\b(?:[123][º°]?\s*SG|SO|CB|MN)(?:\s*-\s*[A-Za-z]{2})?(?:\s+(?!(?:[123][º°]?\s*SG|SO|CB|MN|In[ií]cio|T[eé]rmino|Destaque|Dispensa|F[eé]rias|Observa[cç]|Alt(?:era[cç])?|Troca|Licen[cç]|Recesso|Curso|Ciasa|Obs|Acompanh)\b)[A-ZÀ-Úa-zà-ú]{2,}[*#]*){1,3}/gi;
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
@@ -526,13 +527,13 @@ function parsearDetalheServicoTextoSMM(texto, periodoHint = '') {
     }
 
     // Formato 2: Página 2 do Detalhe Oficial (DD/MM/YY DIA-DA-SEMANA PRACA1 PRACA2 PRACA3 ...)
-    const mEq = line.match(/^(\d{2})\/(\d{2})\/(\d{2,4})\s+(SEGUNDA|TER[CÇ]A|QUARTA|QUINTA|SEXTA|S[AÁ]BADO|DOMINGO)(?:-FEIRA)?\s+(.+)$/i);
+    const mEq = line.match(/^[\s|[\](){}_-]*(\d{2})\/(\d{2})\/(\d{2,4})\s+(SEGUNDA|TER[CÇ]A|QUARTA|QUINTA|SEXTA|S[AÁ]BADO|DOMINGO)(?:-FEIRA)?\s+(.+)$/i);
     if (mEq) {
       let yy = parseInt(mEq[3], 10); if (yy < 100) yy += 2000;
       const iso = `${yy}-${mEq[2]}-${mEq[1]}`;
       let resto = mEq[5];
-      // Se próxima linha é continuação de nome quebrado (ex.: "MAURITY" sem começar por data)
-      if (lines[i + 1] && !/^\d{2}\/\d{2}/.test(lines[i + 1]) && !/^(LEGENDA|NITER|JULIO|ASSINADO)/i.test(lines[i + 1])) {
+      // Se próxima linha é continuação de nome quebrado (ex.: "MAURITY" sem começar por data/observação)
+      if (lines[i + 1] && !/^\d{2}\/\d{2}/.test(lines[i + 1]) && !/^(LEGENDA|NITER|JULIO|ASSINADO|IN[IÍ]CIO|T[EÉ]RMINO|DESTAQUE|DISPENSA)/i.test(lines[i + 1])) {
         const nextTrim = lines[i + 1].trim();
         if (/^[A-ZÀ-Ú]{2,}/.test(nextTrim) && nextTrim.length < 28) {
           resto += ' ' + nextTrim;
@@ -549,7 +550,8 @@ function parsearDetalheServicoTextoSMM(texto, periodoHint = '') {
     }
 
     // Formato 3: Página 1 do Detalhe Oficial / OCR (DD/MM-dia PREVISOR1 PREVISOR2 RETEM ...)
-    const mPrev = line.match(/^(\d{2})\/(\d{2})(?:\/(\d{2,4}))?[\s\-_.|]*(?:seg|ter|qua|qui|sex|s[aá]b|dom)?[A-Za-zÀ-ú\-]*\s+(.+)$/i);
+    const linePrev = line.replace(/^([\s|[\](){}_-]*)O(\d\s*[\/\-])/, '$10$2');
+    const mPrev = linePrev.match(/^[\s|[\](){}_-]*(\d{1,2})\s*[\/\-]\s*(\d{1,2})(?:[\/\-](\d{2,4}))?[\s\-_.|]*(?:seg|ter|qua|qui|sex|s[aá]b|dom)?[A-Za-zÀ-ú\-]*[\s|]+(.+)$/i);
     if (mPrev) {
       const ddNum = parseInt(mPrev[1], 10);
       const mmNum = parseInt(mPrev[2], 10);
@@ -558,7 +560,8 @@ function parsearDetalheServicoTextoSMM(texto, periodoHint = '') {
       if (yy < 100) yy += 2000;
       else if (!mPrev[3] && mesBase === 12 && mmNum === 1) yy = anoBase + 1;
       const iso = `${yy}-${String(mmNum).padStart(2, '0')}-${String(ddNum).padStart(2, '0')}`;
-      const oficiais = mPrev[4].match(rankOficialRe) || [];
+      const cleanResto = String(mPrev[4] || '').replace(/[|]+/g, '  ');
+      const oficiais = cleanResto.match(rankOficialRe) || [];
       if (oficiais.length) {
         const dObj = ensureDay(iso);
         if (oficiais[0]) dObj.previsor1 = padronizarNomePrevisorSMM(oficiais[0]);
@@ -580,24 +583,26 @@ function parsearDetalheServicoTextoSMM(texto, periodoHint = '') {
   return { periodo, days, previsorDaysCount, equipeDaysCount };
 }
 
-function _mesclarParsedDetalheSMM(baseParsed, novoParsed) {
+function _mesclarParsedDetalheSMM(baseParsed, novoParsed, opts = {}) {
   const res = {
     periodo: novoParsed?.periodo || baseParsed?.periodo || '',
     days: { ...(baseParsed?.days || {}) },
     previsorDaysCount: 0,
     equipeDaysCount: 0
   };
+  const overwrite = Boolean(opts.overwrite);
   const inDays = novoParsed?.days || {};
   Object.keys(inDays).forEach(iso => {
     const cur = res.days[iso] || { previsor1: '', previsor2: '', retem: '', analistaDia: '', analistaNoite: '', operador: '' };
     const inc = inDays[iso] || {};
+    const pick = (a, b) => overwrite ? (b || a || '') : (a || b || '');
     res.days[iso] = {
-      previsor1: cur.previsor1 || inc.previsor1 || '',
-      previsor2: cur.previsor2 || inc.previsor2 || '',
-      retem: cur.retem || inc.retem || '',
-      analistaDia: cur.analistaDia || inc.analistaDia || '',
-      analistaNoite: cur.analistaNoite || inc.analistaNoite || '',
-      operador: cur.operador || inc.operador || '',
+      previsor1: pick(cur.previsor1, inc.previsor1),
+      previsor2: pick(cur.previsor2, inc.previsor2),
+      retem: pick(cur.retem, inc.retem),
+      analistaDia: pick(cur.analistaDia, inc.analistaDia),
+      analistaNoite: pick(cur.analistaNoite, inc.analistaNoite),
+      operador: pick(cur.operador, inc.operador),
       manual: Boolean(cur.manual || inc.manual)
     };
   });
@@ -623,9 +628,12 @@ const SMM_DETALHE_GEMINI_SCHEMA = {
           mes: { type: 'integer' },
           previsor1: { type: 'string' },
           previsor2: { type: 'string' },
-          retem: { type: 'string' }
+          retem: { type: 'string' },
+          analista_noite: { type: 'string' },
+          analista_dia: { type: 'string' },
+          operador: { type: 'string' }
         },
-        required: ['dia', 'mes', 'previsor1']
+        required: ['dia', 'mes']
       }
     }
   },
@@ -643,107 +651,131 @@ async function extrairDetalheServicoArquivoSMM(fileObj, opts = {}) {
   const isPdf = /pdf/i.test(fileObj.mimeType || '') || /\.pdf$/i.test(fileObj.fileName || fileObj.originalName || '');
   let parsedTotal = parsearDetalheServicoTextoSMM(fileObj.text || '', periodoAlvo);
 
-  if (isPdf && typeof baixarArquivoStorageOuLegadoSMM === 'function' && typeof garantirPdfJs === 'function' && (fileObj.docKey || fileObj.storagePath)) {
+  let rawPdfBytes = null;
+  if (opts.rawBytes instanceof Uint8Array && opts.rawBytes.length) {
+    rawPdfBytes = opts.rawBytes;
+  } else if (opts.rawBytes instanceof ArrayBuffer && opts.rawBytes.byteLength) {
+    rawPdfBytes = new Uint8Array(opts.rawBytes);
+  } else if (isPdf && typeof baixarArquivoStorageOuLegadoSMM === 'function' && (fileObj.docKey || fileObj.storagePath)) {
+    onProg('⏳ Baixando PDF do Detalhe de Serviço da nuvem...');
+    const dl = await baixarArquivoStorageOuLegadoSMM(fileObj.docKey || '', fileObj.storagePath || '', fileObj.storageProvider || '').catch(() => null);
+    if (dl && dl.bytes && dl.bytes.length) rawPdfBytes = dl.bytes;
+  }
+
+  if (isPdf && typeof garantirPdfJs === 'function' && rawPdfBytes && rawPdfBytes.length) {
     try {
-      onProg('⏳ Baixando PDF do Detalhe de Serviço da nuvem...');
-      const dl = await baixarArquivoStorageOuLegadoSMM(fileObj.docKey || '', fileObj.storagePath || '', fileObj.storageProvider || '');
-      if (dl && dl.bytes && dl.bytes.length) {
-        const lib = await garantirPdfJs();
-        const task = lib.getDocument({ data: new Uint8Array(dl.bytes.slice(0)), disableWorker: !lib.__smmWorkerOk });
-        const pdf = await task.promise;
-        const paginasTexto = [];
-        for (let p = 1; p <= Math.min(pdf.numPages || 1, 4); p++) {
-          const page = await pdf.getPage(p);
-          const tc = await page.getTextContent();
-          const lines = [];
-          let lastY = null;
-          let curLine = [];
-          for (const it of (tc.items || [])) {
-            const str = String(it?.str || '');
-            if (!str.trim()) continue;
-            const y = Math.round((it?.transform?.[5]) || 0);
-            if (lastY !== null && Math.abs(y - lastY) > 4) {
-              if (curLine.length) lines.push(curLine.join(' ').replace(/\s+/g, ' ').trim());
-              curLine = [];
-            }
-            curLine.push(str);
-            lastY = y;
-          }
-          if (curLine.length) lines.push(curLine.join(' ').replace(/\s+/g, ' ').trim());
-          paginasTexto.push(lines.join('\n'));
-        }
-        const nativeAll = paginasTexto.join('\n\n').trim();
-        if (nativeAll) {
-          fileObj.text = typeof sanitizarTextoJsonb === 'function' ? sanitizarTextoJsonb(nativeAll, 16000) : nativeAll.slice(0, 16000);
-          parsedTotal = _mesclarParsedDetalheSMM(parsedTotal, parsearDetalheServicoTextoSMM(nativeAll, periodoAlvo));
-        }
+      const lib = await garantirPdfJs();
+      const task = lib.getDocument({ data: new Uint8Array(rawPdfBytes.slice(0)), disableWorker: !lib.__smmWorkerOk });
+      const pdf = await task.promise;
+      const paginasTexto = [];
+      const pageTextLens = {};
+      const numPages = Math.min(pdf.numPages || 1, 6);
 
-        // Página 1 do Detalhe Oficial CHM costuma vir como imagem colada → usar Gemini Vision ou Tesseract OCR local!
-        if (parsedTotal.previsorDaysCount < 5 && (pdf.numPages || 1) >= 1 && typeof document !== 'undefined') {
-          onProg('🔎 Página 1 de Previsores em imagem — lendo tabela automaticamente...');
-          const page1 = await pdf.getPage(1);
-          const vp1 = page1.getViewport({ scale: 1 });
-          const scale = Math.min(2.6, Math.max(2.0, 2000 / Math.max(1, vp1.width)));
-          const vp = page1.getViewport({ scale });
-          const canvas = document.createElement('canvas');
-          canvas.width = Math.round(vp.width);
-          canvas.height = Math.round(vp.height);
-          const ctx = canvas.getContext('2d');
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, canvas.width, canvas.height);
-          await page1.render({ canvasContext: ctx, viewport: vp }).promise;
+      for (let p = 1; p <= numPages; p++) {
+        const page = await pdf.getPage(p);
+        const tc = await page.getTextContent();
+        const buckets = new Map();
+        for (const it of (tc.items || [])) {
+          const str = String(it?.str || '').trim();
+          if (!str) continue;
+          const yKey = Math.round(((it?.transform?.[5]) || 0) / 5);
+          const xVal = Number(it?.transform?.[4] || 0);
+          if (!buckets.has(yKey)) buckets.set(yKey, []);
+          buckets.get(yKey).push({ x: xVal, str });
+        }
+        const sortedYs = Array.from(buckets.keys()).sort((a, b) => b - a);
+        const lines = sortedYs.map(yk =>
+          buckets.get(yk)
+            .sort((a, b) => a.x - b.x)
+            .map(t => t.str)
+            .join(' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+        ).filter(Boolean);
+        const pageTxt = lines.join('\n');
+        paginasTexto.push(pageTxt);
+        pageTextLens[p] = pageTxt.length;
+      }
 
-          let leuViaIa = false;
-          if (typeof iaGeminiDisponivelSMM === 'function' && iaGeminiDisponivelSMM() && typeof executarInteracaoGeminiSMM === 'function') {
-            try {
-              onProg('🤖 Lendo tabela de Previsores via IA Google Gemini...');
-              const dataUrl = canvas.toDataURL('image/png');
-              const b64 = dataUrl.split(',')[1] || '';
-              if (b64) {
-                const resIa = await executarInteracaoGeminiSMM({
-                  action: 'ocr_detalhe_previsores',
-                  systemInstruction: 'Extraia a tabela completa de Previsores do SMM (colunas DATA, PREVISOR 1, PREVISOR 2, RETÉM). Preserve exatamente o número do dia e mês de cada linha.',
-                  input: [
-                    { type: 'image', data: b64, mime_type: 'image/png' },
-                    { type: 'text', text: 'Extraia todas as linhas da tabela de escala de Previsores desta página.' }
-                  ],
-                  jsonSchema: SMM_DETALHE_GEMINI_SCHEMA,
-                  supervisorOnly: true
+      const nativeAll = paginasTexto.join('\n\n').trim();
+      if (nativeAll) {
+        fileObj.text = typeof sanitizarTextoJsonb === 'function' ? sanitizarTextoJsonb(nativeAll, 16000) : nativeAll.slice(0, 16000);
+        parsedTotal = _mesclarParsedDetalheSMM(parsedTotal, parsearDetalheServicoTextoSMM(nativeAll, periodoAlvo));
+      }
+
+      // Páginas em imagem (comum na Pág. 1 de Previsores do Detalhe Oficial CHM) -> Gemini Vision ou Tesseract OCR local
+      const ocrPages = [];
+      if (parsedTotal.previsorDaysCount < 5 && numPages >= 1) ocrPages.push(1);
+      if (parsedTotal.equipeDaysCount < 5 && numPages >= 2 && (pageTextLens[2] || 0) < 250) ocrPages.push(2);
+
+      for (const pageNum of ocrPages) {
+        if (typeof document === 'undefined') break;
+        const labelPag = pageNum === 1 ? 'Previsores' : `Equipe (pág. ${pageNum})`;
+        onProg(`🔎 Lendo página ${pageNum} (${labelPag}) por imagem/OCR...`);
+        const pageObj = await pdf.getPage(pageNum);
+        const vp1 = pageObj.getViewport({ scale: 1 });
+        const scale = Math.min(2.4, Math.max(1.8, 1900 / Math.max(1, vp1.width)));
+        const vp = pageObj.getViewport({ scale });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(vp.width);
+        canvas.height = Math.round(vp.height);
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        await pageObj.render({ canvasContext: ctx, viewport: vp }).promise;
+
+        let leuViaIa = false;
+        if (typeof iaGeminiDisponivelSMM === 'function' && iaGeminiDisponivelSMM() && typeof executarInteracaoGeminiSMM === 'function') {
+          try {
+            onProg(`🤖 Lendo tabela de ${labelPag} via IA Google Gemini...`);
+            const dataUrl = canvas.toDataURL('image/png');
+            const b64 = dataUrl.split(',')[1] || '';
+            if (b64) {
+              const resIa = await executarInteracaoGeminiSMM({
+                action: 'ocr_detalhe_previsores',
+                systemInstruction: 'Extraia todas as linhas da escala de serviço do SMM (Previsores e/ou Equipe de Praça), preservando exatamente dia e mês.',
+                input: [
+                  { type: 'image', data: b64, mime_type: 'image/png' },
+                  { type: 'text', text: 'Extraia todas as linhas da tabela desta página da escala do SMM.' }
+                ],
+                jsonSchema: SMM_DETALHE_GEMINI_SCHEMA,
+                supervisorOnly: true
+              });
+              if (resIa.ok && Array.isArray(resIa.json?.linhas) && resIa.json.linhas.length >= 5) {
+                const perUse = /^\d{4}-\d{2}$/.test(resIa.json.periodo_ym || '') ? resIa.json.periodo_ym : (parsedTotal.periodo || periodoAlvo);
+                const anoUse = parseInt(String(perUse || '').slice(0, 4), 10) || new Date().getFullYear();
+                const mesUse = parseInt(String(perUse || '').slice(5, 7), 10) || 1;
+                const daysIa = {};
+                resIa.json.linhas.forEach(ln => {
+                  const dd = parseInt(ln.dia, 10);
+                  const mm = parseInt(ln.mes, 10);
+                  if (!dd || !mm) return;
+                  const yy = (mesUse === 12 && mm === 1) ? anoUse + 1 : anoUse;
+                  const iso = `${yy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+                  daysIa[iso] = {
+                    previsor1: ln.previsor1 ? padronizarNomePrevisorSMM(ln.previsor1) : '',
+                    previsor2: ln.previsor2 ? padronizarNomePrevisorSMM(ln.previsor2) : '',
+                    retem: ln.retem ? padronizarNomePrevisorSMM(ln.retem) : '',
+                    analistaDia: ln.analista_dia ? padronizarNomeAnalistaSMM(ln.analista_dia) : '',
+                    analistaNoite: ln.analista_noite ? padronizarNomeAnalistaSMM(ln.analista_noite) : '',
+                    operador: ln.operador ? padronizarNomeAnalistaSMM(ln.operador) : ''
+                  };
                 });
-                if (resIa.ok && Array.isArray(resIa.json?.linhas) && resIa.json.linhas.length >= 5) {
-                  const perUse = /^\d{4}-\d{2}$/.test(resIa.json.periodo_ym || '') ? resIa.json.periodo_ym : (parsedTotal.periodo || periodoAlvo);
-                  const anoUse = parseInt(String(perUse || '').slice(0, 4), 10) || new Date().getFullYear();
-                  const mesUse = parseInt(String(perUse || '').slice(5, 7), 10) || 1;
-                  const daysIa = {};
-                  resIa.json.linhas.forEach(ln => {
-                    const dd = parseInt(ln.dia, 10);
-                    const mm = parseInt(ln.mes, 10);
-                    if (!dd || !mm) return;
-                    const yy = (mesUse === 12 && mm === 1) ? anoUse + 1 : anoUse;
-                    const iso = `${yy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
-                    daysIa[iso] = {
-                      previsor1: padronizarNomePrevisorSMM(ln.previsor1 || ''),
-                      previsor2: ln.previsor2 ? padronizarNomePrevisorSMM(ln.previsor2) : '',
-                      retem: ln.retem ? padronizarNomePrevisorSMM(ln.retem) : '',
-                      analistaDia: '', analistaNoite: '', operador: ''
-                    };
-                  });
-                  parsedTotal = _mesclarParsedDetalheSMM(parsedTotal, { periodo: perUse, days: daysIa });
-                  leuViaIa = parsedTotal.previsorDaysCount >= 5;
-                }
+                parsedTotal = _mesclarParsedDetalheSMM(parsedTotal, { periodo: perUse, days: daysIa });
+                leuViaIa = pageNum === 1 ? (parsedTotal.previsorDaysCount >= 5) : (parsedTotal.equipeDaysCount >= 5);
               }
-            } catch (e) {}
-          }
+            }
+          } catch (e) {}
+        }
 
-          if (!leuViaIa && typeof executarOcrEmCanvas === 'function') {
-            try {
-              onProg('🔎 Extraindo Previsores da Página 1 por OCR local no navegador...');
-              const ocrTxt = await executarOcrEmCanvas(canvas, msg => onProg(msg));
-              if (ocrTxt) {
-                parsedTotal = _mesclarParsedDetalheSMM(parsedTotal, parsearDetalheServicoTextoSMM(ocrTxt, periodoAlvo || parsedTotal.periodo));
-              }
-            } catch (e) {}
-          }
+        if (!leuViaIa && typeof executarOcrEmCanvas === 'function') {
+          try {
+            onProg(`🔎 Extraindo ${labelPag} por OCR local no navegador...`);
+            const ocrTxt = await executarOcrEmCanvas(canvas, msg => onProg(msg));
+            if (ocrTxt) {
+              parsedTotal = _mesclarParsedDetalheSMM(parsedTotal, parsearDetalheServicoTextoSMM(ocrTxt, periodoAlvo || parsedTotal.periodo));
+            }
+          } catch (e) {}
         }
       }
     } catch (e) {
@@ -764,9 +796,8 @@ async function extrairDetalheServicoArquivoSMM(fileObj, opts = {}) {
       sectionData.detalhesParsedByPeriod = {};
     }
     const existing = sectionData.detalhesParsedByPeriod[perKey] || null;
-    // Dados editados manualmente pelo usuário nunca são apagados pelo OCR
     const merged = existing
-      ? _mesclarParsedDetalheSMM(parsedTotal, existing)
+      ? _mesclarParsedDetalheSMM(existing, parsedTotal, { overwrite: Boolean(opts.overwrite) })
       : parsedTotal;
     sectionData.detalhesParsedByPeriod[perKey] = {
       ...merged,
@@ -906,13 +937,18 @@ function importarEscalaPainelParaDetalheMesSMM(periodo) {
   const days = {};
   state.schedule.forEach(s => {
     if (!s || !String(s.date || '').startsWith(periodo)) return;
+    const prevRaw = String(s.prev || s.previsor || '').trim();
+    const prevParts = prevRaw ? prevRaw.split(/\s*\/\s*/).map(x => x.trim()).filter(Boolean) : [];
+    const diaRaw = s.dia || s.analistaDia || '';
+    const noiteRaw = s.noite || s.analistaNoite || '';
+    const opRaw = s.op || s.operador || '';
     days[s.date] = {
-      previsor1: s.previsor ? padronizarNomePrevisorSMM(s.previsor) : '',
-      previsor2: '',
+      previsor1: prevParts[0] ? padronizarNomePrevisorSMM(prevParts[0]) : '',
+      previsor2: prevParts[1] ? padronizarNomePrevisorSMM(prevParts[1]) : '',
       retem: '',
-      analistaDia: s.analistaDia ? padronizarNomeAnalistaSMM(s.analistaDia) : '',
-      analistaNoite: s.analistaNoite ? padronizarNomeAnalistaSMM(s.analistaNoite) : '',
-      operador: s.operador ? padronizarNomeAnalistaSMM(s.operador) : ''
+      analistaDia: diaRaw ? padronizarNomeAnalistaSMM(diaRaw) : '',
+      analistaNoite: noiteRaw ? padronizarNomeAnalistaSMM(noiteRaw) : '',
+      operador: opRaw ? padronizarNomeAnalistaSMM(opRaw) : ''
     };
   });
   const count = Object.keys(days).length;
@@ -921,12 +957,200 @@ function importarEscalaPainelParaDetalheMesSMM(periodo) {
     return;
   }
   Object.keys(days).forEach(iso => {
-    ['previsor1', 'analistaDia', 'analistaNoite'].forEach(col => {
+    ['previsor1', 'previsor2', 'analistaDia', 'analistaNoite'].forEach(col => {
       const inp = document.querySelector(`[data-det-day="${iso}"][data-det-col="${col}"]`);
       if (inp && days[iso][col] && !inp.value.trim()) inp.value = days[iso][col];
     });
   });
   if (typeof mostrarToast === 'function') mostrarToast(`⚡ ${count} dia(s) preenchido(s) a partir da Escala do Painel — confira e clique em Salvar.`);
+}
+
+function sincronizarDetalheParaEscalaPainelSMM(parsed, opts = {}) {
+  if (!parsed || !parsed.days || typeof parsed.days !== 'object') {
+    return { totalDays: 0, prevDays: 0, eqDays: 0, periodo: '', meses: [] };
+  }
+  const dayKeys = Object.keys(parsed.days).filter(iso => /^\d{4}-\d{2}-\d{2}$/.test(iso)).sort();
+  if (!dayKeys.length) {
+    return { totalDays: 0, prevDays: 0, eqDays: 0, periodo: parsed.periodo || '', meses: [] };
+  }
+
+  if (typeof state !== 'undefined' && state) {
+    if (!Array.isArray(state.schedule)) state.schedule = [];
+  }
+
+  let prevDays = 0;
+  let eqDays = 0;
+  const mesesSet = new Set();
+  const daysPorMes = {};
+
+  dayKeys.forEach(iso => {
+    const d = parsed.days[iso] || {};
+    const p1 = d.previsor1 && d.previsor1 !== '—' ? String(d.previsor1).trim() : '';
+    const p2 = d.previsor2 && d.previsor2 !== '—' ? String(d.previsor2).trim() : '';
+    const noite = d.analistaNoite && d.analistaNoite !== '—' ? String(d.analistaNoite).trim() : '';
+    const dia = d.analistaDia && d.analistaDia !== '—' ? String(d.analistaDia).trim() : '';
+    const op = d.operador && d.operador !== '—' ? String(d.operador).trim() : '';
+    const prevJoin = [p1, p2].filter(Boolean).join(' / ');
+    if (!noite && !dia && !op && !prevJoin) return;
+
+    const ym = iso.slice(0, 7);
+    mesesSet.add(ym);
+    if (!daysPorMes[ym]) daysPorMes[ym] = {};
+    daysPorMes[ym][iso] = { previsor1: p1, previsor2: p2, retem: d.retem || '', analistaDia: dia, analistaNoite: noite, operador: op, manual: Boolean(d.manual) };
+
+    if (prevJoin) prevDays++;
+    if (dia || noite || op) eqDays++;
+
+    if (typeof state !== 'undefined' && state && Array.isArray(state.schedule)) {
+      let ex = state.schedule.find(r => r && r.date === iso);
+      if (!ex) {
+        ex = { date: iso, noite: '', dia: '', op: '', prev: '' };
+        state.schedule.push(ex);
+      }
+      if (noite) ex.noite = noite;
+      if (dia) ex.dia = dia;
+      if (op) ex.op = op;
+      if (prevJoin) ex.prev = prevJoin;
+    }
+  });
+
+  if (typeof state !== 'undefined' && state && Array.isArray(state.schedule)) {
+    state.schedule.sort((a, b) => String(a?.date || '').localeCompare(String(b?.date || '')));
+    if (typeof aplicarEscalaNoObjeto === 'function') aplicarEscalaNoObjeto(state);
+    if (typeof salvarEstado === 'function') salvarEstado();
+  }
+
+  // Alimenta Comparações (detalhesParsedByPeriod) para cada mês lido
+  const meses = Array.from(mesesSet).sort();
+  if (typeof sectionData !== 'undefined' && sectionData) {
+    if (!sectionData.detalhesParsedByPeriod || typeof sectionData.detalhesParsedByPeriod !== 'object') {
+      sectionData.detalhesParsedByPeriod = {};
+    }
+    meses.forEach(ym => {
+      const existing = sectionData.detalhesParsedByPeriod[ym] || null;
+      const inc = { periodo: ym, days: daysPorMes[ym] };
+      const merged = existing
+        ? _mesclarParsedDetalheSMM(existing, inc, { overwrite: Boolean(opts.fromUpload) })
+        : _mesclarParsedDetalheSMM({ periodo: ym, days: {} }, inc, { overwrite: true });
+      sectionData.detalhesParsedByPeriod[ym] = {
+        ...merged,
+        periodo: ym,
+        sourceFileName: opts.sourceFileName || existing?.sourceFileName || 'Escala PDF',
+        updatedAt: new Date().toISOString()
+      };
+    });
+    if (!opts.skipSectionSave && typeof smmAuthSession !== 'undefined' && smmAuthSession?.isSupervisor) {
+      if (typeof agendarSalvarDadosSecaoNuvemV50 === 'function') {
+        agendarSalvarDadosSecaoNuvemV50({ silent: true, skipConsolidate: true });
+      } else if (typeof salvarDadosSecaoNuvem === 'function') {
+        salvarDadosSecaoNuvem({ silent: true, skipConsolidate: true }).catch(() => {});
+      }
+    }
+  }
+
+  const periodoPrincipal = parsed.periodo || meses[0] || '';
+  if (typeof document !== 'undefined') {
+    const sel = document.getElementById('scaleMonthFilter');
+    if (sel && periodoPrincipal) {
+      if (typeof popularFiltroMesesEscala === 'function') popularFiltroMesesEscala();
+      if ([...sel.options].some(o => o.value === periodoPrincipal)) sel.value = periodoPrincipal;
+    }
+  }
+
+  if (typeof renderizarTudo === 'function') renderizarTudo();
+  if (typeof renderizarPainelSitrepSecao === 'function') renderizarPainelSitrepSecao();
+  if (typeof registrarLog === 'function' && (eqDays > 0 || prevDays > 0)) {
+    registrarLog(`Escala PDF lida (${opts.sourceFileName || periodoPrincipal}): ${dayKeys.length} dia(s) • ${eqDays} Praças • ${prevDays} Previsores.`);
+  }
+
+  return { totalDays: dayKeys.length, prevDays, eqDays, periodo: periodoPrincipal, meses };
+}
+
+function _atualizarStatusExtracaoEscalaUiSMM(msg, tone = 'info') {
+  if (typeof document === 'undefined') return;
+  const el = document.getElementById('pdfEscalaExtractStatus');
+  if (!el) return;
+  el.style.display = msg ? 'block' : 'none';
+  if (!msg) return;
+  const colors = {
+    info: { bg: 'rgba(14,165,233,0.10)', bd: 'rgba(56,189,248,0.40)', fg: 'var(--text)' },
+    ok: { bg: 'rgba(16,185,129,0.12)', bd: 'rgba(52,211,153,0.45)', fg: '#6ee7b7' },
+    warn: { bg: 'rgba(245,158,11,0.12)', bd: 'rgba(251,191,36,0.45)', fg: '#fcd34d' }
+  }[tone] || { bg: 'var(--bg-subtle)', bd: 'var(--border)', fg: 'var(--text)' };
+  el.style.background = colors.bg;
+  el.style.borderColor = colors.bd;
+  el.style.color = colors.fg;
+  el.textContent = msg;
+}
+
+async function extrairEscalaDoPdfAnexadoAtualSMM(opts = {}) {
+  const ses = (typeof sessionPdfEscala !== 'undefined' && sessionPdfEscala) ? sessionPdfEscala : null;
+  const fileName = String(opts.fileName || ses?.name || 'Escala_SMM.pdf');
+  let rawBytes = opts.rawBytes || ses?.rawBytes || null;
+
+  if (!rawBytes && ses?.url) {
+    try {
+      _atualizarStatusExtracaoEscalaUiSMM(`⏳ Carregando PDF "${fileName}" para extrair militares de serviço...`, 'info');
+      const r = await fetch(ses.url);
+      if (r.ok) {
+        const ab = await r.arrayBuffer();
+        rawBytes = new Uint8Array(ab);
+        if (ses) ses.rawBytes = rawBytes;
+      }
+    } catch (_) {}
+  }
+
+  if (!rawBytes || !rawBytes.length) {
+    const msg = '⚠️ Nenhum PDF da Escala carregado no momento — anexe o arquivo primeiro.';
+    _atualizarStatusExtracaoEscalaUiSMM(msg, 'warn');
+    if (opts.manual && typeof mostrarToast === 'function') mostrarToast(msg);
+    return null;
+  }
+
+  _atualizarStatusExtracaoEscalaUiSMM(`⏳ Lendo militares de serviço de "${fileName}" (Praças e Previsores)...`, 'info');
+  const fakeFileObj = {
+    id: `escala_painel_${Date.now()}`,
+    fileName,
+    originalName: fileName,
+    mimeType: 'application/pdf',
+    refDate: '',
+    text: ''
+  };
+  const parsed = await extrairDetalheServicoArquivoSMM(fakeFileObj, {
+    rawBytes,
+    forceReextract: true,
+    overwrite: true,
+    onProgress: m => _atualizarStatusExtracaoEscalaUiSMM(m, 'info')
+  });
+
+  const syncRes = sincronizarDetalheParaEscalaPainelSMM(parsed, {
+    fromUpload: true,
+    sourceFileName: fileName
+  });
+
+  if (syncRes.totalDays === 0) {
+    const msg = `⚠️ Não foi possível reconhecer datas/militares no PDF "${fileName}". Verifique se é o PDF do Detalhe Mensal CHM ou cole o texto em "Inserir Novas Escalas".`;
+    _atualizarStatusExtracaoEscalaUiSMM(msg, 'warn');
+    if (typeof mostrarToast === 'function') mostrarToast(msg);
+    return syncRes;
+  }
+
+  const perBr = syncRes.periodo ? syncRes.periodo.split('-').reverse().join('/') : 'escala';
+  if (syncRes.eqDays > 0 && syncRes.prevDays === 0) {
+    const msg = `⚠️ Praças preenchidos (${perBr}: ${syncRes.eqDays} dia(s)), mas a página de Previsores (imagem) não pôde ser lida — confira na sub-aba "Inserir Novas Escalas".`;
+    _atualizarStatusExtracaoEscalaUiSMM(msg, 'warn');
+    if (typeof mostrarToast === 'function') mostrarToast(msg);
+  } else {
+    const msg = `✅ Escala lida automaticamente (${perBr}): ${syncRes.totalDays} dia(s) • ${syncRes.eqDays} Praças • ${syncRes.prevDays} Previsores — Passagem, Checklist, Comparações e SITREP atualizados!`;
+    _atualizarStatusExtracaoEscalaUiSMM(msg, 'ok');
+    if (typeof mostrarToast === 'function') mostrarToast(msg);
+  }
+  return syncRes;
+}
+
+if (typeof globalThis !== 'undefined') {
+  globalThis.sincronizarDetalheParaEscalaPainelSMM = sincronizarDetalheParaEscalaPainelSMM;
+  globalThis.extrairEscalaDoPdfAnexadoAtualSMM = extrairEscalaDoPdfAnexadoAtualSMM;
 }
 
 async function salvarDetalheEditadoMesSMM() {
@@ -971,6 +1195,11 @@ async function salvarDetalheEditadoMesSMM() {
   };
 
   if (typeof salvarDadosSecaoNuvem === 'function') await salvarDadosSecaoNuvem({ skipMerge: true });
+  sincronizarDetalheParaEscalaPainelSMM(sectionData.detalhesParsedByPeriod[periodo], {
+    fromUpload: true,
+    skipSectionSave: true,
+    sourceFileName: prevObj.sourceFileName || `Detalhe ${periodo}`
+  });
   if (typeof fecharModal === 'function') fecharModal('detalheMesModalBackdrop');
   if (typeof renderizarPreflightComparacaoSMM === 'function') {
     renderizarPreflightComparacaoSMM('AVISOS');

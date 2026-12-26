@@ -9192,12 +9192,12 @@
       const d = imgData.data;
       for (let i = 0; i < d.length; i += 4) {
         let gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-        if (gray >= 235) {
+        if (gray >= 225) {
           gray = 255;
+        } else if (gray <= 80) {
+          gray = 0;
         } else {
-          gray = (gray - 155) * 1.25 + 155;
-          if (gray < 0) gray = 0;
-          if (gray > 255) gray = 255;
+          gray = Math.max(0, Math.min(255, Math.round((gray - 105) * 1.65 + 150)));
         }
         d[i] = d[i + 1] = d[i + 2] = gray;
       }
