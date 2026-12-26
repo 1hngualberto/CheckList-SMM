@@ -2553,8 +2553,16 @@ function baixarJson(){
 
       // Prefixos dinâmicos gerados por tabelas e formulários dinâmicos
       if (id.startsWith('aud_cls_')) return { title: 'Classificação Revisada', text: 'Reclassificação técnica do item na Auditoria SGQ (CORRETO, ACEITÁVEL, NÃO OBSERVADO ou INCORRETO) — recalcula automaticamente IAAMT e Gráficos SGQ.' };
-      if (id.startsWith('aud_jus_')) return { title: 'Justificativa Técnica', text: 'Motivo técnico objetivo que fundamenta a reclassificação deste item perante a auditoria do SGQ.' };
-      if (id.startsWith('aud_evi_')) return { title: 'Evidência / Fonte', text: 'Fonte comprobatória usada na revisão (ex.: ASCAT, Boia SiMCosta, Carta Sinótica, METAR/SPECI, Imagem de Satélite).' };
+      if (id.startsWith('aud_jus_')) {
+        const curVal = String(ctrl?.value || '').trim();
+        if (curVal) return { title: 'Justificativa Técnica (conteúdo completo)', text: curVal };
+        return { title: 'Justificativa Técnica', text: 'Motivo técnico objetivo que fundamenta a reclassificação deste item perante a auditoria do SGQ.' };
+      }
+      if (id.startsWith('aud_evi_')) {
+        const curVal = String(ctrl?.value || '').trim();
+        if (curVal) return { title: 'Evidência / Fonte (conteúdo completo)', text: curVal };
+        return { title: 'Evidência / Fonte', text: 'Fonte comprobatória usada na revisão (ex.: ASCAT, Boia SiMCosta, Carta Sinótica, METAR/SPECI, Imagem de Satélite).' };
+      }
       if (id.startsWith('aud_rev_')) return { title: 'Revisor CH-12.2', text: 'Identificação oficial do revisor CH-12.2 preenchida e travada automaticamente pela conta autenticada no sistema.' };
       if (/^sgq.*lbl|rotulo/i.test(id)) return { title: title || 'Rótulo do Gráfico SGQ', text: 'Personaliza o texto exibido no título ou legenda deste gráfico SGQ sem alterar os dados calculados.' };
       if (/^man_?sgq|manualSgq/i.test(id)) return { title: title || 'Valor Manual SGQ', text: 'Valor consolidado manual do trimestre SGQ para complementar períodos históricos.' };
@@ -2701,6 +2709,9 @@ function baixarJson(){
         if (!obterEstadoModoGuiaSMM()) return;
         const tgt = ev.target;
         if (!tgt || tgt.closest?.('#adestPublicHost')) return;
+        if (tgt.closest?.('.sgq-chart-info-btn')) return;
+        const audInp = tgt.closest?.('input[id^="aud_jus_"], input[id^="aud_evi_"]');
+        if (audInp && String(audInp.value || '').trim()) return;
 
         const helpDot = tgt.closest?.('.smm-field-help');
         if (helpDot) {

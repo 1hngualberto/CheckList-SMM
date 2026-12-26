@@ -7061,31 +7061,50 @@ tr.smm-drag-over-bottom td {
   display: grid;
   grid-template-columns: 256px minmax(0, 1fr);
   gap: 12px;
-  align-items: start;
+  align-items: stretch;
   min-height: 0;
 }
 .smm-files-explorer-v49.is-sidebar-collapsed {
   grid-template-columns: minmax(0, 1fr);
 }
-.smm-files-explorer-v49.is-sidebar-collapsed .smm-files-tree-col {
+.smm-files-explorer-v49.is-sidebar-collapsed .smm-files-tree-col,
+.smm-files-explorer-v49.is-sidebar-collapsed .smm-files-sidebar-v49 {
   display: none;
 }
 @media (max-width: 920px) {
   .smm-files-explorer-v49 {
     grid-template-columns: minmax(0, 1fr);
   }
+  .smm-files-explorer-v49 .smm-files-tree-col,
+  .smm-files-explorer-v49 .smm-files-sidebar-v49 {
+    min-height: 0;
+    max-height: 360px;
+    position: static;
+  }
 }
 
-.smm-files-tree-col {
+.smm-files-tree-col,
+.smm-files-sidebar-v49 {
   background: #111827;
   border: 1px solid rgba(148, 163, 184, 0.14);
   border-radius: 10px;
-  padding: 10px;
+  padding: 10px 10px 14px;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  max-height: calc(100vh - 210px);
-  overflow: auto;
+  min-height: calc(100vh - 118px);
+  max-height: calc(100vh - 118px);
+  position: sticky;
+  top: 8px;
+  overflow-y: auto;
+}
+#secFilesTreeCategoriesV49,
+#secAtendTreeCategoriesV49 {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
 }
 .smm-files-tree-head {
   display: flex;
@@ -7963,4 +7982,61 @@ tr.files-cat-subgroup-row-v49 td {
   flex-wrap: wrap;
   padding-top: 8px;
   border-top: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+/* ============================================================================
+   v49.4: BOTÃO DISCRETO DE EXPLICAÇÃO NOS GRÁFICOS (ⓘ) & SMART POPOVER
+   ============================================================================ */
+.sgq-chart-info-btn {
+  width: 24px;
+  height: 22px;
+  padding: 0 !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 0.78rem;
+  color: #0369a1 !important;
+  border-color: rgba(2, 132, 199, 0.35) !important;
+  background: rgba(224, 242, 254, 0.85) !important;
+}
+.sgq-chart-info-btn:hover,
+.sgq-chart-info-btn:focus-visible {
+  background: #0284c7 !important;
+  color: #ffffff !important;
+  border-color: #0284c7 !important;
+}
+
+#smmSmartPopoverV49 {
+  position: fixed;
+  z-index: 12080;
+  max-width: 440px;
+  min-width: 210px;
+  background: rgba(8, 23, 36, 0.98);
+  color: #f1f5f9;
+  border: 1.5px solid #38bdf8;
+  border-radius: 10px;
+  padding: 10px 13px;
+  font-size: 0.77rem;
+  line-height: 1.48;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.62);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.12s ease, transform 0.12s ease;
+}
+#smmSmartPopoverV49.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+#smmSmartPopoverV49 strong {
+  display: block;
+  color: #38bdf8;
+  font-size: 0.81rem;
+  margin-bottom: 4px;
+}
+#smmSmartPopoverV49 .smm-spop-body {
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: #e2e8f0;
 }

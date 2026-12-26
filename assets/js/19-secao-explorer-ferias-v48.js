@@ -843,6 +843,8 @@
   let secFilesTreeModeV49 = 'mes'; // 'mes' | 'tri'
   let secFilesShowModelsV49 = false;
   let secFilesSidebarCollapsedV49 = false;
+  let secFilesExpandedCatV49 = 'ALL';
+  let secFilesLastCatV49 = 'ALL';
 
   function ehArquivoModeloOuTesteV49(item) {
     if (!item || typeof item !== 'object') return false;
@@ -926,11 +928,21 @@
     if (typeof global.renderizarArquivosSecao === 'function') global.renderizarArquivosSecao();
   }
 
-  function selecionarItemArvoreArquivosV49(cat = 'ALL', subKey = 'ALL', mode = 'mes') {
+  function selecionarItemArvoreArquivosV49(cat = 'ALL', subKey = 'ALL', mode = 'mes', fromCatHeader = false) {
     const cSel = document.getElementById('secFilterCat');
     const mSel = document.getElementById('secFilterMonth');
     const tSel = document.getElementById('secFilterTri');
-    if (cSel) cSel.value = cat || 'ALL';
+    const catNorm = cat || 'ALL';
+    const curCat = cSel ? (cSel.value || 'ALL') : 'ALL';
+    if (fromCatHeader === true && catNorm === curCat && secFilesExpandedCatV49 === catNorm) {
+      // 2º clique na pasta já aberta: recolhe somente os subitens sem perder o filtro atual da tabela
+      secFilesExpandedCatV49 = null;
+      if (typeof global.renderizarArquivosSecao === 'function') global.renderizarArquivosSecao();
+      return;
+    }
+    secFilesExpandedCatV49 = catNorm;
+    secFilesLastCatV49 = catNorm;
+    if (cSel) cSel.value = catNorm;
     if (mode === 'tri') {
       if (tSel) tSel.value = subKey || 'ALL';
       if (mSel) mSel.value = 'ALL';
@@ -979,6 +991,10 @@
     const fCat = document.getElementById('secFilterCat')?.value || 'ALL';
     const fMes = document.getElementById('secFilterMonth')?.value || 'ALL';
     const fTri = document.getElementById('secFilterTri')?.value || 'ALL';
+    if (fCat !== secFilesLastCatV49) {
+      secFilesLastCatV49 = fCat;
+      secFilesExpandedCatV49 = fCat;
+    }
 
     const catsMeta = [
       ['ALL', '🗄️ Todos os arquivos'],
@@ -993,9 +1009,10 @@
     const html = catsMeta.map(([catKey, catLbl]) => {
       const catItems = catKey === 'ALL' ? byYear : byYear.filter(u => u.category === catKey);
       const isActiveCat = fCat === catKey;
+      const isExpandedCat = (secFilesExpandedCatV49 === catKey) && catItems.length > 0;
       let subHtml = '';
 
-      if (isActiveCat && catItems.length) {
+      if (isExpandedCat) {
         if (secFilesTreeModeV49 === 'tri') {
           const triList = ['1º TRI', '2º TRI', '3º TRI', '4º TRI'];
           const triCounts = { '1º TRI': 0, '2º TRI': 0, '3º TRI': 0, '4º TRI': 0 };
@@ -1058,9 +1075,10 @@
         }
       }
 
+      const caret = catItems.length > 0 ? (isExpandedCat ? '▾' : '▸') : '';
       return `<div class="smm-tree-cat-group">
-        <button type="button" class="smm-tree-cat-btn ${isActiveCat ? 'is-active' : ''}" onclick="selecionarItemArvoreArquivosV49('${esc(catKey)}','ALL','${esc(secFilesTreeModeV49)}')">
-          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(catLbl)}</span>
+        <button type="button" class="smm-tree-cat-btn ${isActiveCat ? 'is-active' : ''}" onclick="selecionarItemArvoreArquivosV49('${esc(catKey)}','ALL','${esc(secFilesTreeModeV49)}',true)">
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${caret ? `<span style="display:inline-block;width:11px;color:#64748b;">${caret}</span>` : ''}${esc(catLbl)}</span>
           <span class="smm-tree-count">${catItems.length}</span>
         </button>
         ${subHtml}
@@ -1177,6 +1195,8 @@
   let secAtendCatV49 = 'ALL';
   let secAtendMonthV49 = 'ALL';
   let secAtendSidebarCollapsedV49 = false;
+  let secAtendExpandedCatV49 = 'ALL';
+  let secAtendLastCatV49 = 'ALL';
 
   const ATEND_CAT_CHK_MAP_V49 = {
     avisos: 'secCliChkAvisos',
@@ -1215,8 +1235,16 @@
     else renderizarArvoreAtendimentoV49();
   }
 
-  function selecionarItemArvoreAtendimentoV49(catKey = 'ALL', monthKey = 'ALL') {
-    secAtendCatV49 = String(catKey || 'ALL');
+  function selecionarItemArvoreAtendimentoV49(catKey = 'ALL', monthKey = 'ALL', fromCatHeader = false) {
+    const nextCat = String(catKey || 'ALL');
+    if (fromCatHeader === true && nextCat === secAtendCatV49 && secAtendExpandedCatV49 === nextCat) {
+      secAtendExpandedCatV49 = null;
+      renderizarArvoreAtendimentoV49();
+      return;
+    }
+    secAtendExpandedCatV49 = nextCat;
+    secAtendLastCatV49 = nextCat;
+    secAtendCatV49 = nextCat;
     secAtendMonthV49 = String(monthKey || 'ALL');
     Object.entries(ATEND_CAT_CHK_MAP_V49).forEach(([ck, id]) => {
       const el = document.getElementById(id);
@@ -1295,11 +1323,16 @@
       ['carta_sinotica', '🗺️ Cartas Sinóticas'],
       ['cnpa', '🚨 Alertas CNPA']
     ];
+    if (secAtendCatV49 !== secAtendLastCatV49) {
+      secAtendLastCatV49 = secAtendCatV49;
+      secAtendExpandedCatV49 = secAtendCatV49;
+    }
     treeBox.innerHTML = catsMeta.map(([ck, cl]) => {
       const catItems = ck === 'ALL' ? byYear : byYear.filter(u => u.cat === ck);
       const isAct = secAtendCatV49 === ck;
+      const isExpandedCat = (secAtendExpandedCatV49 === ck) && catItems.length > 0;
       let subHtml = '';
-      if (isAct && catItems.length) {
+      if (isExpandedCat) {
         const mMap = {};
         catItems.forEach(u => { if (/^\d{4}-\d{2}$/.test(u.ym)) mMap[u.ym] = (mMap[u.ym] || 0) + 1; });
         const meses = Object.keys(mMap).sort().reverse();
@@ -1325,9 +1358,10 @@
           }).join('')}
         </div>`;
       }
+      const caret = catItems.length > 0 ? (isExpandedCat ? '▾' : '▸') : '';
       return `<div class="smm-tree-cat-group">
-        <button type="button" class="smm-tree-cat-btn ${isAct ? 'is-active' : ''}" onclick="selecionarItemArvoreAtendimentoV49('${esc(ck)}','ALL')">
-          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(cl)}</span>
+        <button type="button" class="smm-tree-cat-btn ${isAct ? 'is-active' : ''}" onclick="selecionarItemArvoreAtendimentoV49('${esc(ck)}','ALL',true)">
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${caret ? `<span style="display:inline-block;width:11px;color:#64748b;">${caret}</span>` : ''}${esc(cl)}</span>
           <span class="smm-tree-count">${catItems.length}</span>
         </button>
         ${subHtml}
@@ -2057,7 +2091,7 @@
     const showLoadingBox = canShowLoading;
     const pctShow = isLiveThis ? Math.round(liveMon.pct || st.pct || 0) : Math.round(st.pct || 0);
     const txtShow = (isLiveThis ? (liveMon.step || st.log) : st.log)
-      || `Pronto para comparar (${selMonths.length} pasta(s)) • Clique em ▶ Rodar Comparação ou 🖥️ Janela Colab`;
+      || `Pronto para comparar (${selMonths.length} pasta(s)) • Clique em ▶ Rodar Comparação ou 🖥️ OUTPUT LOGS`;
 
     host.innerHTML = `
       <div class="smm-comp-compact-bar-v49">
@@ -2067,7 +2101,7 @@
             ${st.running ? '⏳ Comparando...' : '▶ Rodar Comparação'}
           </button>
           ${st.running ? `<button type="button" class="btn btn-sm btn-danger" onclick="solicitarParadaComparacaoV50()">⏹ Parar</button>` : ''}
-          ${canShowLoading ? `<button type="button" class="btn btn-xs btn-info" onclick="abrirMonitorComparacaoFlutuanteV50()" title="Abrir janela flutuante arrastável estilo Google Colab">🖥️ Janela Colab</button>` : ''}
+          ${canShowLoading ? `<button type="button" class="btn btn-xs btn-info" onclick="abrirMonitorComparacaoFlutuanteV50()" title="Abrir janela flutuante arrastável OUTPUT LOGS (acompanhamento ao vivo)">🖥️ OUTPUT LOGS</button>` : ''}
           <span class="badge badge-info" style="font-weight:700;">${esc(pillsLabel)}</span>
           <span class="badge ${mainFiles.length ? 'badge-success' : 'badge-muted'}" title="${mainCat === 'avisos' ? 'Avisos de Mau Tempo' : 'Boletins Meteoromarinha'}">${mainCat === 'avisos' ? 'Avisos' : 'Boletins'}: ${mainFiles.length}</span>
           <span class="badge ${shipFiles.length ? 'badge-success' : 'badge-muted'}" title="Mensagens SHIP">SHIP: ${shipFiles.length}</span>

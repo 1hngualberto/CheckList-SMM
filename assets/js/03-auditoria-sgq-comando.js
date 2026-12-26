@@ -100,6 +100,10 @@
           <span style="font-size:0.72rem;color:var(--text-muted);">${escapeHtml(revAuth.motivo)}</span>`;
         return;
       }
+      const iaSt = typeof obterEstadoLoteIAAuditoria === 'function' ? obterEstadoLoteIAAuditoria() : { active: false, done: 0, total: 0 };
+      const iaBatchBtnHtml = iaSt.active
+        ? `<button id="btnStopAiAuditBatch" type="button" class="btn btn-sm btn-danger" style="font-weight:800;" onclick="pararAnaliseIAAuditoria()" title="Interromper a análise com IA imediatamente mantendo os rascunhos já gerados">⏹️ Parar IA (${iaSt.done}/${iaSt.total})</button>`
+        : `<button type="button" class="btn btn-sm btn-warn" style="font-weight:800;" onclick="sugerirLoteAuditoriaComIA()" title="Usa a IA Google Gemini para sugerir rascunhos técnicos nas primeiras linhas pendentes visíveis">✨ Sugerir Lote c/ IA</button>`;
       if (!auditReviewerSession.ativo) {
         bar.className = 'audit-reviewer-bar is-locked';
         bar.innerHTML = `
@@ -107,7 +111,7 @@
             <span style="font-size:0.80rem;font-weight:800;color:#fbbf24;">🛡️ Modo Consulta — Revisor CH-12.2 autenticado: <u style="color:var(--text);">${escapeHtml(revAuth.nome)}</u></span>
             <span class="badge badge-info">${escapeHtml(revAuth.email)}</span>
             <button class="btn btn-sm btn-primary" onclick="iniciarSessaoRevisaoAuditoria()">✍️ Iniciar Revisão Técnica</button>
-            <button type="button" class="btn btn-sm btn-warn" style="font-weight:800;" onclick="sugerirLoteAuditoriaComIA()" title="Usa a IA Google Gemini para sugerir rascunhos técnicos nas primeiras linhas pendentes visíveis">✨ Sugerir Lote c/ IA</button>
+            ${iaBatchBtnHtml}
           </div>
           <span style="font-size:0.72rem;color:var(--text-muted);">Identificação vinculada automaticamente à sua conta CH-12.2: a coluna <b>Revisor</b> ficará preenchida e travada com seu nome oficial e registrada na Trilha de Auditoria.</span>`;
       } else {
@@ -123,7 +127,7 @@
             <span class="badge ${nDrafts > 0 ? 'badge-warn' : 'badge-muted'}">${nDrafts} alteração(ões) pronta(s)</span>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-sm btn-warn" style="font-weight:800;" onclick="sugerirLoteAuditoriaComIA()" title="Usa a IA Google Gemini para sugerir rascunhos técnicos nas primeiras linhas pendentes visíveis">✨ Sugerir Lote c/ IA</button>
+            ${iaBatchBtnHtml}
             <button class="btn btn-sm btn-primary" onclick="aplicarLoteAuditoriaIncorretos(false)">✅ Aplicar e Verificar Incorretos${nDrafts > 0 ? ` (${nDrafts})` : ''}</button>
             <button class="btn btn-sm btn-success" onclick="aplicarLoteAuditoriaIncorretos(true)">✅ Aplicar e Fechar Sessão</button>
             <button class="btn btn-sm btn-danger" onclick="encerrarSessaoRevisaoAuditoria()">🔒 Fechar Sessão</button>
@@ -1051,15 +1055,240 @@
       return `<div class="sgq-legend">${series.map(s => `<span class="sgq-legend-item"><span class="sgq-dot" style="background:${s.color};"></span>${escapeHtml(s.name)}</span>`).join('')}</div>`;
     }
 
+    function obterExplicacaoGraficoSgq(origKey = '', title = '', subtitle = '') {
+      const raw = `${origKey || ''} ${title || ''}`.trim();
+      const norm = (typeof normTxtSemAcento === 'function'
+        ? normTxtSemAcento(raw)
+        : raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      ).toUpperCase();
+      const tit = String(title || origKey || 'Gráfico SGQ').trim();
+
+      if (norm.includes('EVOLUCAO PLURIANUAL') && norm.includes('IAAMT ANUAL')) {
+        return {
+          titulo: 'Evolução Plurianual — IAAMT vs TAE vs Score',
+          texto: '• Ciclos SGQ: Dezembro pertence ao 1º Trimestre do ciclo seguinte (ex.: Dez/2026 entra no Ciclo 2027).\n• IAAMT Anual (azul): (Correto + Aceitável) / Avaliados × 100% — meta FEID ≥ 85% (Não Observado e Cancelamento excluídos).\n• TAE Estrito (verde): Correto / Avaliados × 100% (acerto cravado, sem tolerância).\n• Score Ponderado (roxo): (Correto × 1,0 + Aceitável × 0,5) / Avaliados × 100%.'
+        };
+      }
+      if (norm.includes('COMPARATIVO TRIMESTRAL DO IAAMT POR ANO')) {
+        return {
+          titulo: 'Comparativo Trimestral do IAAMT por Ciclo',
+          texto: 'Compara lado a lado o IAAMT (Correto + Aceitável) dos 4 trimestres (1TRIM DEZ–FEV, 2TRIM MAR–MAI, 3TRIM JUN–AGO, 4TRIM SET–NOV) ao longo dos ciclos frente à meta de 85%.'
+        };
+      }
+      if (norm.includes('AVALIACAO QUANTITATIVA TRIMESTRAL')) {
+        return {
+          titulo: 'Avaliação Quantitativa Trimestral (FEID)',
+          texto: 'Quantidade absoluta de Avisos de Mau Tempo classificados como Correto, Aceitável, Incorreto e Não Observado em cada trimestre da janela.'
+        };
+      }
+      if (norm.includes('CORRETO + ACEITAVEL') && norm.includes('IAAMT')) {
+        return {
+          titulo: 'Conformidade Trimestral — IAAMT (%)',
+          texto: 'Percentual oficial de assertividade trimestral: Correto + Aceitável (%) comparado ao percentual de Incorreto (%) frente à meta FEID ≥ 85%.'
+        };
+      }
+      if (norm.includes('INDICES SGQ POR AREA')) {
+        return {
+          titulo: 'Índices SGQ por Área (METAREA V)',
+          texto: 'Compara IAAMT (C+A), TAE Estrito (somente Correto) e Score Ponderado (C×1,0 + A×0,5) por área marítima no período filtrado.'
+        };
+      }
+      if (norm.includes('DISTRIBUICAO DE AVISOS POR FENOMENO E AREA')) {
+        return {
+          titulo: 'Avisos por Fenômeno e Área',
+          texto: 'Distribuição empilhada dos avisos emitidos por tipo de fenômeno (Vento, Mar/Onda, Ressaca, Baixa Visibilidade e Subtropical) em cada área.'
+        };
+      }
+      if (norm.includes('AVALIACOES FEID POR AREA')) {
+        return {
+          titulo: 'Avaliações FEID por Área',
+          texto: 'Totais absolutos de Avisos Correto, Aceitável, Incorreto e Não Observado agrupados por área marítima.'
+        };
+      }
+      if (norm.startsWith('AVALIACAO -') || norm.includes('AVALIACAO - ')) {
+        return {
+          titulo: tit,
+          texto: 'Proporção percentual entre Correto, Aceitável, Incorreto e Não Observado neste recorte. Meta FEID para (Correto + Aceitável): ≥ 85%.'
+        };
+      }
+      if (norm.includes('INDICE DE ASSERTIVIDADE TRIMESTRAL SGQ')) {
+        return {
+          titulo: 'Assertividade Trimestral — Meteoromarinha (24H vs 48H)',
+          texto: 'Soma os parâmetros individuais avaliados (WW, Vdd, Vff, OndD, OndH, Vis) em 24H e 48H. Meta oficial SGQ: ≥ 95% de (C+A). Em 48H, Tempo Presente e Visibilidade são Não Observados (N).'
+        };
+      }
+      if (norm.includes('BOLETIM 24H POR TRIMESTRE') || norm.includes('BOLETIM 48H POR TRIMESTRE')) {
+        const prz = norm.includes('48H') ? '48H' : '24H';
+        return {
+          titulo: `Boletim ${prz} por Trimestre`,
+          texto: `Conformidade trimestral do prazo ${prz} no Meteoromarinha: (Correto + Aceitável) vs Incorreto sobre parâmetros observados. Meta oficial: ≥ 95%.`
+        };
+      }
+      if (norm.includes('INDICE SGQ LIQUIDO') && norm.includes('AREA MARITIMA')) {
+        return {
+          titulo: 'Índice SGQ Líquido por Área Marítima (24H vs 48H)',
+          texto: 'Desempenho (C+A) por área METAREA V (Alfa a Sul Oceânica) comparando boletins de 24H e 48H frente à meta de 95%.'
+        };
+      }
+      if (norm.includes('CONFORMIDADE (C+A) POR PARAMETRO METEOROLOGICO')) {
+        return {
+          titulo: 'Conformidade por Parâmetro Meteorológico',
+          texto: 'Mostra o percentual (C+A) em 24H e 48H de cada parâmetro: Tempo Presente (WW), Direção/Força do Vento (Vdd/Vff), Direção/Altura da Onda (OndD/OndH) e Visibilidade (Vis).'
+        };
+      }
+      if (norm.includes('COMPARATIVO DE PRECISAO POR PREVISOR')) {
+        return {
+          titulo: 'Precisão por Previsor — TAE vs Tolerância',
+          texto: 'Compara para cada previsor o Acerto Estrito (%C) versus Tolerância (%A), cuja soma forma o Índice SGQ (C+A), evidenciando quem mais depende da faixa de tolerância.'
+        };
+      }
+      if (norm.includes('EVOLUCAO HISTORICA PLURIANUAL DO INDICE SGQ')) {
+        return {
+          titulo: 'Evolução Histórica Plurianual — Meteoromarinha',
+          texto: 'Série anual comparando o Índice SGQ (C+A) de 24H e 48H ao longo dos anos frente à meta oficial de 95%.'
+        };
+      }
+      if (norm.includes('ESTATISTICA MENSAL') && norm.includes('ATENDIMENTO')) {
+        return {
+          titulo: 'Estatística Mensal — Central de Atendimento',
+          texto: 'Volume mensal de atendimentos realizados pela CH-12.2 e cumprimento do prazo de resposta aos solicitantes.'
+        };
+      }
+      if (norm.includes('ARQUIVOS FORNECIDOS POR PRODUTO')) {
+        return {
+          titulo: 'Arquivos Fornecidos por Produto',
+          texto: 'Quantitativo de documentos entregues ao público/navios por categoria (Avisos, Meteoromarinha, SHIP, Detalhes, Cartas e CNPA).'
+        };
+      }
+      if (norm.includes('ALERTAS CNPA')) {
+        return {
+          titulo: tit,
+          texto: 'Avalia os Alertas CNPA emitidos quanto ao desfecho observado (SIM, PARCIAL ou NÃO) por trimestre do SGQ ou por fenômeno.'
+        };
+      }
+      if (norm.includes('CONTROLE DE PESSOAL') || norm.includes('PRESENCA VS AUSENCIAS')) {
+        return {
+          titulo: tit,
+          texto: 'Consolidação anual em Homem-Dia a partir do SITREP diário da Seção CH-12.2, separando presença efetiva (A Bordo / Svc SMM) de férias, recesso e afastamentos.'
+        };
+      }
+      return {
+        titulo: tit,
+        texto: subtitle ? `${subtitle}. Compara os indicadores consolidados do período selecionado sem alterar os valores reais da tabela.` : 'Visualização consolidada dos indicadores calculados a partir dos registros do período selecionado.'
+      };
+    }
+
+    function garantirSmartPopoverDOMV49() {
+      if (typeof document === 'undefined' || !document.body) return null;
+      let pop = document.getElementById('smmSmartPopoverV49');
+      if (!pop) {
+        pop = document.createElement('div');
+        pop.id = 'smmSmartPopoverV49';
+        pop.setAttribute('role', 'tooltip');
+        pop.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(pop);
+      }
+      return pop;
+    }
+
+    function mostrarSmartPopoverV49(title, bodyText, anchorEl, opts = {}) {
+      if (!bodyText || !anchorEl || typeof document === 'undefined') return;
+      const pop = garantirSmartPopoverDOMV49();
+      if (!pop) return;
+      const icon = opts.icon || 'ⓘ';
+      pop.innerHTML = `<strong>${escapeHtml(icon)} ${escapeHtml(title || 'Informação')}</strong><div class="smm-spop-body">${escapeHtml(bodyText)}</div>`;
+      pop.classList.add('visible');
+      pop.setAttribute('aria-hidden', 'false');
+      const rect = anchorEl.getBoundingClientRect();
+      const pw = pop.offsetWidth || 340;
+      const ph = pop.offsetHeight || 96;
+      const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
+      const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
+      let left = Math.min(vw - pw - 12, Math.max(10, rect.right - pw));
+      if (opts.align === 'left' || rect.width > 120) {
+        left = Math.min(vw - pw - 12, Math.max(10, rect.left));
+      }
+      const preferAbove = opts.preferAbove !== false;
+      let top = preferAbove ? (rect.top - ph - 8) : (rect.bottom + 8);
+      if (preferAbove && top < 10) top = Math.min(vh - ph - 10, rect.bottom + 8);
+      if (!preferAbove && top + ph > vh - 10) top = Math.max(10, rect.top - ph - 8);
+      pop.style.left = `${Math.round(left)}px`;
+      pop.style.top = `${Math.round(Math.max(10, top))}px`;
+    }
+
+    function esconderSmartPopoverV49() {
+      if (typeof document === 'undefined') return;
+      const pop = document.getElementById('smmSmartPopoverV49');
+      if (!pop) return;
+      pop.classList.remove('visible');
+      pop.setAttribute('aria-hidden', 'true');
+    }
+
+    let smmSmartPopoverBoundV49 = false;
+    function instalarSmartPopoverListenersV49() {
+      if (smmSmartPopoverBoundV49 || typeof document === 'undefined') return;
+      smmSmartPopoverBoundV49 = true;
+
+      const handleOver = (ev) => {
+        const tgt = ev?.target;
+        if (!tgt) return;
+        const infoBtn = tgt.closest?.('.sgq-chart-info-btn');
+        if (infoBtn) {
+          if (typeof esconderTooltipGuiaSMM === 'function') esconderTooltipGuiaSMM();
+          mostrarSmartPopoverV49(
+            infoBtn.getAttribute('data-chart-info-title') || 'Sobre este gráfico',
+            infoBtn.getAttribute('data-chart-info-body') || '',
+            infoBtn,
+            { preferAbove: true, icon: 'ⓘ', align: 'right' }
+          );
+          return;
+        }
+        const audInp = tgt.closest?.('input[id^="aud_jus_"], input[id^="aud_evi_"]');
+        if (audInp) {
+          const val = String(audInp.value || '').trim();
+          if (val) {
+            if (typeof esconderTooltipGuiaSMM === 'function') esconderTooltipGuiaSMM();
+            const isJus = String(audInp.id || '').startsWith('aud_jus_');
+            mostrarSmartPopoverV49(
+              isJus ? 'Justificativa Técnica (conteúdo completo)' : 'Evidência / Fonte (conteúdo completo)',
+              val,
+              audInp,
+              { preferAbove: true, icon: '📝', align: 'left' }
+            );
+          }
+        }
+      };
+
+      const handleOut = (ev) => {
+        if (ev?.target?.closest?.('.sgq-chart-info-btn, input[id^="aud_jus_"], input[id^="aud_evi_"]')) {
+          esconderSmartPopoverV49();
+        }
+      };
+
+      document.addEventListener('mouseover', handleOver);
+      document.addEventListener('focusin', handleOver);
+      document.addEventListener('mouseout', handleOut);
+      document.addEventListener('focusout', handleOut);
+      document.addEventListener('scroll', esconderSmartPopoverV49, true);
+      document.addEventListener('keydown', ev => { if (ev?.key === 'Escape') esconderSmartPopoverV49(); }, true);
+    }
+
+    if (typeof document !== 'undefined') {
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', instalarSmartPopoverListenersV49);
+      else instalarSmartPopoverListenersV49();
+    }
+
     function renderSvgChartCardHeader(title, subtitle = '', origTitleKey = '') {
       const safeTitle = escapeHtml(title);
       const keyAttr = escapeHtml(origTitleKey || title);
+      const exp = obterExplicacaoGraficoSgq(origTitleKey || title, title, subtitle);
       return `<div class="sgq-chart-head" data-sgq-orig-key="${keyAttr}">
         <div class="sgq-chart-head-titles">
           <div class="sgq-chart-title">${safeTitle}</div>
           ${subtitle ? `<div class="sgq-chart-sub">${escapeHtml(subtitle)}</div>` : ''}
         </div>
         <div class="sgq-chart-actions sgq-no-export">
+          <button type="button" class="sgq-chart-btn sgq-chart-info-btn" aria-label="Explicação do gráfico" data-chart-info-title="${escapeHtml(exp.titulo)}" data-chart-info-body="${escapeHtml(exp.texto)}">ⓘ</button>
           <button type="button" class="sgq-chart-btn" onclick="abrirEditorRotulosGraficoSgq(this)" title="Editar título, subtítulo, legendas e rótulos deste gráfico">✏️ Rótulos</button>
           <button type="button" class="sgq-chart-btn" onclick="copiarGraficoPng(this)" title="Copiar gráfico em formato plano 2D (PNG alta resolução) pronto para colar no Word/documento">📋 Copiar</button>
           <button type="button" class="sgq-chart-btn" onclick="baixarGraficoPng(this)" title="Baixar gráfico em formato plano 2D (PNG alta resolução)">🖼️ PNG</button>
@@ -1551,6 +1780,7 @@
     }
 
     function renderSvgHorizontalBarChart({ title, subtitle = '', categories, series, isPercent = true, full = false }) {
+      const origTitle = title;
       const uid = 'sgq3d_' + (++svgChartUid);
       const W = full ? 1040 : 620;
       const rowH = 34;
@@ -1598,13 +1828,14 @@
       });
 
       return `<div class="sgq-chart-card${full ? ' full' : ''}">
-        ${renderSvgChartCardHeader(title, subtitle)}
+        ${renderSvgChartCardHeader(title, subtitle, origTitle)}
         <div class="sgq-chart-svg-wrap"><svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeHtml(title)}">${defs}${grid}${rows}<line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H - padB}" stroke="#64748b" stroke-width="1.2"/></svg></div>
         ${renderSvgLegend(series)}
       </div>`;
     }
 
     function renderSvgLineChart({ title, subtitle = '', categories, series, minVal = 0, maxVal = 100, metaLine = null, height = 270, full = false }) {
+      const origTitle = title;
       const W = full ? 1040 : 620;
       const H = height;
       const padL = 48, padR = 26, padT = 20, padB = 38;
@@ -1645,7 +1876,7 @@
       const xLabels = categories.map((c, i) => `<text x="${xAt(i).toFixed(1)}" y="${padT + plotH + 19}" text-anchor="middle" font-size="11.2" font-weight="700" fill="#1e293b">${escapeHtml(c)}</text>`).join('');
 
       return `<div class="sgq-chart-card${full ? ' full' : ''}">
-        ${renderSvgChartCardHeader(title, subtitle)}
+        ${renderSvgChartCardHeader(title, subtitle, origTitle)}
         <div class="sgq-chart-svg-wrap"><svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeHtml(title)}">${grid}${lines}${xLabels}<line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#64748b" stroke-width="1.2"/></svg></div>
         ${renderSvgLegend(series)}
       </div>`;

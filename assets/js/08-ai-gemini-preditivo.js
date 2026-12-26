@@ -18,8 +18,24 @@ const SMM_PRED_ACK_KEY = 'smm_predictive_alert_ack_v1';
 
 let smmAiEdgeUnavailable = false;
 let smmAiBatchBusy = false;
+let smmAiBatchAbortCtrl = null;
+let smmAiBatchCancelRequested = false;
+let smmAiBatchProgress = { active: false, done: 0, total: 0, ok: 0 };
 let smmAiModalContext = { mode: '', text: '' };
 let smmPredTimerId = null;
+
+function obterEstadoLoteIAAuditoria() {
+  return { ...smmAiBatchProgress, busy: smmAiBatchBusy, cancelRequested: smmAiBatchCancelRequested };
+}
+
+function pararAnaliseIAAuditoria() {
+  smmAiBatchCancelRequested = true;
+  try { if (smmAiBatchAbortCtrl) smmAiBatchAbortCtrl.abort(); } catch (_) {}
+  if (typeof renderizarBarraRevisorAuditoria === 'function') renderizarBarraRevisorAuditoria();
+  if (typeof mostrarToast === 'function') {
+    mostrarToast('⏹️ Interrompendo análise com IA (rascunhos já gerados serão mantidos)...');
+  }
+}
 
 // -----------------------------------------------------------------------------
 // 1) GESTÃO DA CHAVE GOOGLE GEMINI (EXCLUSIVA SUPERVISOR — ZERO localStorage)
@@ -150,16 +166,22 @@ function bytesParaBase64SeguroIA(bytes) {
   return btoa(bin);
 }
 
-async function executarInteracaoGeminiSMM({ action = 'geral', systemInstruction = '', input = '', jsonSchema = null, supervisorOnly = true } = {}) {
+async function executarInteracaoGeminiSMM({ action = 'geral', systemInstruction = '', input = '', jsonSchema = null, supervisorOnly = true, signal = null } = {}) {
+  if (signal?.aborted) {
+    return { ok: false, aborted: true, error: 'Análise interrompida pelo usuário.' };
+  }
   if (supervisorOnly && (!smmAuthSession?.access_token || !smmAuthSession?.isSupervisor)) {
     return { ok: false, error: 'Esta função de IA é exclusiva para Supervisores autenticados da Seção CH-12.2.' };
   }
   await (typeof renovarTokenSupabaseAuthSePreciso === 'function' ? renovarTokenSupabaseAuthSePreciso() : Promise.resolve());
+  if (signal?.aborted) {
+    return { ok: false, aborted: true, error: 'Análise interrompida pelo usuário.' };
+  }
 
   // 1) Tenta Edge Function smm-ai-meteo (se configurada no Supabase — funciona inclusive para Operadores na Passagem)
   if (!smmAiEdgeUnavailable && cloudSyncCfg?.url && cloudSyncCfg?.anonKey && smmAuthSession?.access_token) {
     try {
-      const rFn = await fetch(`${cloudSyncCfg.url.replace(/\/+$/, '')}/functions/v1/smm-ai-meteo`, {
+      const fetchOptsFn = {
         method: 'POST',
         headers: {
           'apikey': cloudSyncCfg.anonKey,
@@ -172,7 +194,9 @@ async function executarInteracaoGeminiSMM({ action = 'geral', systemInstruction 
           input,
           json_schema: jsonSchema
         })
-      });
+      };
+      if (signal) fetchOptsFn.signal = signal;
+      const rFn = await fetch(`${cloudSyncCfg.url.replace(/\/+$/, '')}/functions/v1/smm-ai-meteo`, fetchOptsFn);
       if (rFn.status === 404) {
         smmAiEdgeUnavailable = true;
       } else {
@@ -192,8 +216,14 @@ async function executarInteracaoGeminiSMM({ action = 'geral', systemInstruction 
         }
       }
     } catch (e) {
+      if (e?.name === 'AbortError' || signal?.aborted) {
+        return { ok: false, aborted: true, error: 'Análise interrompida pelo usuário.' };
+      }
       smmAiEdgeUnavailable = true;
     }
+  }
+  if (signal?.aborted) {
+    return { ok: false, aborted: true, error: 'Análise interrompida pelo usuário.' };
   }
 
   // 2) Fallback direto via Interactions API (10 segundos p/ começar: basta colar a chave gratuita em Admin & Sistema)
@@ -223,14 +253,16 @@ async function executarInteracaoGeminiSMM({ action = 'geral', systemInstruction 
   try {
     // No browser, o cabeçalho customizado Api-Revision causa erro 403 no preflight CORS;
     // a Edge Function smm-ai-meteo mantém Api-Revision no servidor com segurança.
-    const r = await fetch(SMM_GEMINI_INTERACTIONS_URL, {
+    const fetchOptsDirect = {
       method: 'POST',
       headers: {
         'x-goog-api-key': apiKey,
         'Content-Type': 'application/json'
       },
       body: JSON.stringify(payload)
-    });
+    };
+    if (signal) fetchOptsDirect.signal = signal;
+    const r = await fetch(SMM_GEMINI_INTERACTIONS_URL, fetchOptsDirect);
     const j = await r.json().catch(() => ({}));
     if (!r.ok) {
       return { ok: false, error: j?.error?.message || `Gemini API retornou HTTP ${r.status}` };
@@ -244,6 +276,9 @@ async function executarInteracaoGeminiSMM({ action = 'geral', systemInstruction 
       json: jsonSchema ? extrairJsonSeguroGemini(text) : null
     };
   } catch (e) {
+    if (e?.name === 'AbortError' || signal?.aborted) {
+      return { ok: false, aborted: true, error: 'Análise interrompida pelo usuário.' };
+    }
     return { ok: false, error: `Falha de conexão com a API Google Gemini: ${e?.message || e}` };
   }
 }
@@ -303,7 +338,7 @@ const SMM_AUDIT_IA_SCHEMA = {
   required: ['classificacao_sugerida', 'justificativa_tecnica', 'evidencia_recomendada']
 };
 
-async function gerarSugestaoItemAuditoriaIA(it) {
+async function gerarSugestaoItemAuditoriaIA(it, signal = null) {
   const sys = 'Você é meteorologista auditor sênior do Centro de Hidrografia da Marinha (CHM / Seção CH-12.2 / METAREA V). '
     + 'Analise itens marcados automaticamente como INCORRETO na verificação SGQ de Avisos de Mau Tempo (IAAMT) ou Meteoromarinha. '
     + 'Seja tecnicamente rigoroso e conservador: só sugira CORRETO ou ACEITÁVEL quando o diagnóstico indicar limitação observacional clara '
@@ -329,7 +364,8 @@ Gere o rascunho técnico de auditoria para conferência do Revisor da Seção CH
     systemInstruction: sys,
     input: prompt,
     jsonSchema: SMM_AUDIT_IA_SCHEMA,
-    supervisorOnly: true
+    supervisorOnly: true,
+    signal
   });
 }
 
@@ -348,8 +384,17 @@ async function sugerirLinhaAuditoriaComIA(itemId) {
 
   const btn = document.getElementById(`aud_ai_btn_${itemId}`);
   if (btn) { btn.disabled = true; btn.textContent = '⏳'; }
+  const ownCtrl = (!smmAiBatchBusy && typeof AbortController !== 'undefined') ? new AbortController() : null;
+  if (ownCtrl) {
+    smmAiBatchAbortCtrl = ownCtrl;
+    smmAiBatchCancelRequested = false;
+  }
   try {
-    const res = await gerarSugestaoItemAuditoriaIA(it);
+    const res = await gerarSugestaoItemAuditoriaIA(it, ownCtrl?.signal || null);
+    if (res.aborted) {
+      mostrarToast('⏹️ Análise individual com IA interrompida.');
+      return;
+    }
     if (!res.ok) {
       if (res.needsKey) orientarConfiguracaoGeminiSMM(res.error);
       else mostrarToast(`⚠️ IA Auditoria: ${res.error}`);
@@ -372,6 +417,7 @@ async function sugerirLinhaAuditoriaComIA(itemId) {
     }
     mostrarToast(`✨ Sugestão IA preenchida (${obj.classificacao_sugerida}) — confira os campos e clique em 💾 para aplicar!`);
   } finally {
+    if (ownCtrl && smmAiBatchAbortCtrl === ownCtrl) smmAiBatchAbortCtrl = null;
     if (btn) { btn.disabled = false; btn.textContent = '✨'; }
   }
 }
@@ -405,14 +451,22 @@ async function sugerirLoteAuditoriaComIA() {
   }
 
   smmAiBatchBusy = true;
+  smmAiBatchCancelRequested = false;
+  smmAiBatchProgress = { active: true, done: 0, total: targetIds.length, ok: 0 };
+  if (typeof renderizarBarraRevisorAuditoria === 'function') renderizarBarraRevisorAuditoria();
   mostrarToast(`✨ Gerando sugestões técnicas com IA Gemini para ${targetIds.length} linha(s) pendente(s)...`);
   let okCount = 0;
   try {
     for (let i = 0; i < targetIds.length; i++) {
+      if (smmAiBatchCancelRequested) break;
       const id = targetIds[i];
       const it = (sectionData?.auditoriaIncorretos || []).find(x => x.id === id);
       if (!it) continue;
-      const res = await gerarSugestaoItemAuditoriaIA(it);
+      smmAiBatchAbortCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const res = await gerarSugestaoItemAuditoriaIA(it, smmAiBatchAbortCtrl?.signal || null);
+      if (res.aborted || smmAiBatchCancelRequested) {
+        break;
+      }
       if (!res.ok) {
         if (res.needsKey) { orientarConfiguracaoGeminiSMM(res.error); break; }
         mostrarToast(`⚠️ Lote IA interrompido (${okCount} preenchida(s)): ${res.error}`);
@@ -429,12 +483,20 @@ async function sugerirLoteAuditoriaComIA() {
         if (typeof registrarRascunhoAuditoria === 'function') registrarRascunhoAuditoria(id);
         okCount++;
       }
+      smmAiBatchProgress.done = i + 1;
+      smmAiBatchProgress.ok = okCount;
+      if (typeof renderizarBarraRevisorAuditoria === 'function') renderizarBarraRevisorAuditoria();
     }
-    if (okCount > 0) {
+    if (smmAiBatchCancelRequested) {
+      mostrarToast(`⏹️ Análise com IA interrompida — ${okCount} rascunho(s) já preenchido(s) mantido(s).`);
+    } else if (okCount > 0) {
       mostrarToast(`✨ ${okCount} rascunho(s) sugerido(s) pela IA Gemini! Revise cada linha e clique em "✅ Aplicar".`);
     }
   } finally {
     smmAiBatchBusy = false;
+    smmAiBatchAbortCtrl = null;
+    smmAiBatchProgress = { active: false, done: 0, total: 0, ok: 0 };
+    if (typeof renderizarBarraRevisorAuditoria === 'function') renderizarBarraRevisorAuditoria();
   }
 }
 

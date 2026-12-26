@@ -320,7 +320,7 @@
       modal.className = 'smm-colab-float-modal';
       modal.style.display = 'none';
       modal.setAttribute('role', 'region');
-      modal.setAttribute('aria-label', 'Monitor de Comparação estilo Google Colab');
+      modal.setAttribute('aria-label', 'OUTPUT LOGS — Monitor de Comparação');
       modal.innerHTML = `
         <div id="smmColabFloatHeadV50" class="smm-colab-float-head">
           <div class="smm-colab-head-left">
@@ -348,7 +348,7 @@
           <div id="smmColabDiagLiveV50" class="smm-colab-diag-box"></div>
           <div class="smm-colab-console-wrap">
             <div class="smm-colab-console-hdr">
-              <span>▶ Console de Execução (estilo Google Colab)</span>
+              <span>▶ OUTPUT LOGS — Console de Execução</span>
               <span id="smmColabLogCountV50" class="mono">0 linhas</span>
             </div>
             <div id="smmColabConsoleV50" class="smm-colab-console"></div>
@@ -724,7 +724,7 @@
       }
       colabExtWin = w;
       w.document.open();
-      w.document.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Monitor Comparação — Seção CH-12.2</title>
+      w.document.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>OUTPUT LOGS — Seção CH-12.2</title>
         <style>
           body{margin:0;background:#09131c;color:#e2e8f0;font-family:Segoe UI,Arial,sans-serif;display:flex;flex-direction:column;height:100vh;}
           .hd{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#0f1f2e;border-bottom:1px solid #1e3a52;}
