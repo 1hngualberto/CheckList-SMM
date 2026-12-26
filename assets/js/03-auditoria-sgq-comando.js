@@ -30,7 +30,7 @@
       let nomeResolvido = '';
       if (email && people.length) {
         const match = people.find(p => {
-          const sp = p.sectionProfile || {};
+          const sp = p.secProfile || p.sectionProfile || {};
           const zRaw = normEmail(sp.emailZimbra);
           const zFull = zRaw && !zRaw.includes('@') ? `${zRaw}@marinha.mil.br` : zRaw;
           const pMail = normEmail(sp.emailPessoal);
@@ -767,6 +767,16 @@
             const siglaParam = MAPA_PARAM_METEORO_SIGLA[normTxtSemAcento(it.parametro)];
             const conc = MAPA_CLS_CONCEITO[cls] || 'C';
             if (siglaParam) {
+              if (Array.isArray(rw.paramDetalhes)) {
+                const pd = rw.paramDetalhes.find(x => String(x?.sigla || '').toUpperCase() === String(siglaParam).toUpperCase());
+                if (pd) {
+                  if (!pd.origClassificacao) pd.origClassificacao = pd.classificacao;
+                  pd.classificacao = cls;
+                  pd.revisadoManual = cls !== 'INCORRETO';
+                  pd.confirmadoManual = cls === 'INCORRETO';
+                  pd.revisaoResumo = `${rev}: ${jus} [${evi}]`;
+                }
+              }
               const pMap = parsearMapaParametrosMeteoro(rw.previsao);
               if (siglaParam in pMap) {
                 pMap[siglaParam] = conc;
@@ -915,12 +925,35 @@
             String(x.prazo || '').toUpperCase() === String(it.prazo || '').toUpperCase() &&
             normTxtSemAcento(x.area) === normTxtSemAcento(it.area)
           );
-          if (rw && rw.origVeredito) {
-            if (rw.origPrevisao) rw.previsao = rw.origPrevisao;
-            if (rw.origObsTexto) rw.obsTexto = rw.origObsTexto;
-            if (rw.origSgq) { rw.sgqC = rw.origSgq.c; rw.sgqA = rw.origSgq.a; rw.sgqI = rw.origSgq.i; rw.sgqN = rw.origSgq.n; }
-            rw.veredito = rw.origVeredito;
-            delete rw.notaRevisao;
+          if (rw) {
+            const siglaParam = MAPA_PARAM_METEORO_SIGLA[normTxtSemAcento(it.parametro)];
+            let restoredFromParam = false;
+            if (siglaParam && Array.isArray(rw.paramDetalhes)) {
+              const pd = rw.paramDetalhes.find(x => String(x?.sigla || '').toUpperCase() === String(siglaParam).toUpperCase());
+              if (pd) {
+                pd.classificacao = pd.origClassificacao || 'INCORRETO';
+                delete pd.origClassificacao;
+                delete pd.revisadoManual;
+                delete pd.confirmadoManual;
+                delete pd.revisaoResumo;
+                const pMap = parsearMapaParametrosMeteoro(rw.previsao);
+                if (siglaParam in pMap) {
+                  pMap[siglaParam] = MAPA_CLS_CONCEITO[String(pd.classificacao || '').toUpperCase()] || 'I';
+                  rw.previsao = serializarMapaParametrosMeteoro(pMap);
+                  recalcularResumoLinhaMeteoro(rw);
+                  restoredFromParam = true;
+                }
+              }
+            }
+            if (!restoredFromParam && rw.origVeredito) {
+              if (rw.origPrevisao) rw.previsao = rw.origPrevisao;
+              if (rw.origObsTexto) rw.obsTexto = rw.origObsTexto;
+              if (rw.origSgq) { rw.sgqC = rw.origSgq.c; rw.sgqA = rw.origSgq.a; rw.sgqI = rw.origSgq.i; rw.sgqN = rw.origSgq.n; }
+              rw.veredito = rw.origVeredito;
+            }
+            if (!Array.isArray(rw.paramDetalhes) || !rw.paramDetalhes.some(x => x?.revisadoManual || x?.confirmadoManual)) {
+              delete rw.notaRevisao;
+            }
             if (currentMeteoroRun?.id === run.id) renderizarResultadoMeteoro(run);
           }
         }
@@ -931,8 +964,10 @@
         registrarAuditLogSMM('AUDITORIA_SGQ', 'REVERTER_REVISAO', String(it.numAviso || it.data || id), `Reverteu revisão para INCORRETO original por ${revAuth.nome} (${revAuth.email})`);
       }
       renderizarAuditoriaIncorretos();
+      if (typeof renderizarSubAbaAuditoriaCompV50 === 'function') renderizarSubAbaAuditoriaCompV50(it.modulo);
       renderizarHistoricoRodadasSecao();
       if (document.getElementById('secSubGraficos')?.classList.contains('active')) renderizarGraficosSgq();
+      if (typeof sincronizarQuadroTrimestralDestacadoV50 === 'function') sincronizarQuadroTrimestralDestacadoV50();
       mostrarToast(`↩️ Revisão revertida para INCORRETO original por ${revAuth.nome}.`);
     }
 
@@ -1625,7 +1660,9 @@
 
     function coletarLinhasAvisosConsolidadas() {
       const seen = new Map();
-      (sectionData.runs || []).filter(r => r.tipo === 'AVISOS').forEach(r => {
+      const liveAv = typeof globalThis !== 'undefined' ? globalThis.smmLiveCompRun?.AVISOS : null;
+      const runsAv = [...(sectionData.runs || []).filter(r => r.tipo === 'AVISOS'), ...(liveAv ? [liveAv] : [])];
+      runsAv.forEach(r => {
         const fbPer = String(r.periodo || '');
         (r.rows || []).forEach(rw => {
           const per = typeof extrairPeriodoRealLinhaAvisoSMM === 'function'
@@ -1652,7 +1689,9 @@
 
     function coletarLinhasMeteoroConsolidadas() {
       const seen = new Map();
-      (sectionData.runs || []).filter(r => r.tipo === 'METEOROMARINHA').forEach(r => {
+      const liveMm = typeof globalThis !== 'undefined' ? globalThis.smmLiveCompRun?.METEOROMARINHA : null;
+      const runsMm = [...(sectionData.runs || []).filter(r => r.tipo === 'METEOROMARINHA'), ...(liveMm ? [liveMm] : [])];
+      runsMm.forEach(r => {
         const per = String(r.periodo || '');
         (r.rows || []).forEach(rw => {
           const dt = String(rw.data || (/^\d{4}-\d{2}$/.test(per) ? per + '-01' : '2026-01-01'));
@@ -1945,6 +1984,30 @@
       const fMonth = mSel?.value || 'ALL';
       if (secGrafModo === 'AVISOS') cont.innerHTML = montarHtmlGraficosAvisos(allBase, fYear, fTri, fMonth);
       else cont.innerHTML = montarHtmlGraficosMeteoro(allBase, fYear, fTri, fMonth);
+      if (typeof sincronizarQuadroTrimestralDestacadoV50 === 'function') sincronizarQuadroTrimestralDestacadoV50();
+    }
+
+    function gerarHtmlQuadroTrimestralSgqV50(modo) {
+      const m = modo === 'METEOROMARINHA' ? 'METEOROMARINHA' : 'AVISOS';
+      sectionData.manualSgq = normalizarManualSgqObj(sectionData.manualSgq);
+      const allBase = m === 'AVISOS' ? coletarLinhasAvisosConsolidadas() : coletarLinhasMeteoroConsolidadas();
+      const anoAtual = String(new Date().getFullYear());
+      const fYear = document.getElementById('secGrafYearFilter')?.value || secGrafSelectedYear || anoAtual;
+      const fTri = document.getElementById('secGrafTriFilter')?.value || 'ALL';
+      const fMonth = document.getElementById('secGrafMonthFilter')?.value || 'ALL';
+      const fullHtml = m === 'AVISOS'
+        ? montarHtmlGraficosAvisos(allBase, fYear, fTri, fMonth)
+        : montarHtmlGraficosMeteoro(allBase, fYear, fTri, fMonth);
+      const tblId = m === 'AVISOS' ? 'tblExcelIaamt' : 'tblExcelGrafSgq';
+      if (typeof document !== 'undefined') {
+        const tmp = document.createElement('div');
+        tmp.innerHTML = fullHtml;
+        const tbl = tmp.querySelector(`#${tblId}`);
+        if (tbl) return tbl.outerHTML;
+      }
+      const re = new RegExp(`<table[^>]*id=["']${tblId}["'][\\s\\S]*?<\\/table>`, 'i');
+      const match = fullHtml.match(re);
+      return match ? match[0] : '';
     }
 
     function pct1(num, den) {
@@ -2310,6 +2373,8 @@
             <h4>1. Quadro Oficial IAAMT — Periodicidade Trimestral (FEID 12-01/2024 • Meta ≥ 85%)</h4>
             <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
               <span class="badge badge-info">${badgeCountTxt} • ${iaamtBadgeVal != null ? 'IAAMT Geral: ' + iaamtBadgeVal.toFixed(1) + '%' : '—'}</span>
+              <button type="button" class="btn btn-xs btn-info" onclick="abrirQuadroTrimestralFlutuanteV50('AVISOS')">📌 Flutuante na Tela</button>
+              <button type="button" class="btn btn-xs btn-primary" onclick="abrirQuadroTrimestralNovaJanelaV50('AVISOS')">↗ Nova Janela</button>
               <button type="button" class="btn btn-xs btn-success" data-copy-target="tblExcelIaamt" onclick="copiarTabelaOficial(this)">📋 Copiar Tabela IAAMT (p/ Word)</button>
             </div>
           </div>
@@ -2990,6 +3055,8 @@
             <h4>1. Grafico_SGQ — Evolução Trimestral Meteoromarinha (24H e 48H • Meta ≥ ${META_SGQ_METEORO}%)${fMonthTag}</h4>
             <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
               <span class="badge badge-info">${rows.length} linha(s)${qtdManuaisMm ? ' (+manual)' : ''} • 24H: ${fmtPOpt(badgeSgq24)} | 48H: ${fmtPOpt(badgeSgq48)}</span>
+              <button type="button" class="btn btn-xs btn-info" onclick="abrirQuadroTrimestralFlutuanteV50('METEOROMARINHA')">📌 Flutuante na Tela</button>
+              <button type="button" class="btn btn-xs btn-primary" onclick="abrirQuadroTrimestralNovaJanelaV50('METEOROMARINHA')">↗ Nova Janela</button>
               <button type="button" class="btn btn-xs btn-success" data-copy-target="tblExcelGrafSgq" onclick="copiarTabelaOficial(this)">📋 Copiar Tabela (p/ Word)</button>
             </div>
           </div>

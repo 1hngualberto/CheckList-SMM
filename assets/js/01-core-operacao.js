@@ -2234,21 +2234,68 @@
 
     async function compararTodosPendentesCnpa() {
       const arch = carregarAcervoCnpa();
-      const pendIds = arch.items.filter(r => (r.fenomenos || []).some(f => f.ocorreu === 'PENDENTE')).map(r => r.id);
+      const pendItems = arch.items.filter(r => (r.fenomenos || []).some(f => f.ocorreu === 'PENDENTE'));
+      const pendIds = pendItems.map(r => r.id);
       if (!pendIds.length) { mostrarToast('✅ Não há alertas CNPA pendentes de comparação!'); return; }
       const btn = document.getElementById('btnCompareAllPendCnpa');
       const btnSec = document.getElementById('btnSecCompareAllPendCnpa');
       if (btn) { btn.disabled = true; btn.textContent = `⏳ Comparando ${pendIds.length}...`; }
       if (btnSec) { btnSec.disabled = true; btnSec.textContent = `⏳ Comparando ${pendIds.length}...`; }
-      for (const id of pendIds) {
-        await compararAlertaCnpaAuto(id, true);
+
+      const hasMon = typeof iniciarMonitorComparacaoV50 === 'function';
+      if (hasMon) {
+        iniciarMonitorComparacaoV50({
+          tipo: 'CNPA',
+          titulo: `🚨 Comparando Alertas CNPA (${pendIds.length} pendente(s))`,
+          step: 'Consultando METAR SBRJ, SiMCosta e Baía de Guanabara...',
+          totalFolders: pendIds.length,
+          totalItems: pendIds.length,
+          foldersList: pendItems.map(r => r.controle || r.id)
+        });
+      }
+
+      const processed = [], pending = [];
+      let cancelled = false;
+      for (let i = 0; i < pendItems.length; i++) {
+        const item = pendItems[i];
+        const cancelNow = (typeof smmCompCancelRequested !== 'undefined' && smmCompCancelRequested) || Boolean(globalThis.smmCompCancelRequested);
+        if (cancelNow) {
+          cancelled = true;
+          pending.push(`${item.controle || item.id} (interrompido)`);
+          break;
+        }
+        if (hasMon && typeof atualizarProgressoComparacaoV50 === 'function') {
+          atualizarProgressoComparacaoV50({
+            pct: Math.round((i / Math.max(1, pendIds.length)) * 90) + 5,
+            folderIdx: i + 1,
+            folderTotal: pendIds.length,
+            folderLabel: item.controle || item.id,
+            itemIdx: i + 1,
+            itemTotal: pendIds.length,
+            step: `Comparando Alerta CNPA ${item.controle || item.id} (${i + 1}/${pendIds.length})...`,
+            diagPatch: { currentFolder: `CNPA ${item.controle || item.id}` }
+          });
+        }
+        await compararAlertaCnpaAuto(item.id, true, { _fromBatchCnpa: true });
+        processed.push(`CNPA ${item.controle || item.id}`);
       }
       if (btn) { btn.disabled = false; btn.textContent = '🛰️ Comparar Pendentes'; }
       if (btnSec) { btnSec.disabled = false; btnSec.textContent = '🛰️ Comparar Pendentes'; }
-      mostrarToast(`🛰️ ${pendIds.length} alerta(s) CNPA cruzado(s) com METAR SBRJ/SBGL + Boias/Exterior da Baía!`);
+      if (hasMon && typeof finalizarMonitorComparacaoV50 === 'function') {
+        finalizarMonitorComparacaoV50({
+          status: cancelled ? 'cancelled' : 'done',
+          summary: cancelled
+            ? `⏹ Parado: ${processed.length}/${pendIds.length} alerta(s) CNPA comparados.`
+            : `✅ ${processed.length} alerta(s) CNPA comparados com SBRJ + Boias!`,
+          diag: { processed, skipped: [], pending }
+        });
+      }
+      mostrarToast(cancelled
+        ? `⏹ Comparação CNPA interrompida (${processed.length}/${pendIds.length} concluídos).`
+        : `🛰️ ${pendIds.length} alerta(s) CNPA cruzado(s) com METAR SBRJ/SBGL + Boias/Exterior da Baía!`);
     }
 
-    async function compararAlertaCnpaAuto(archId, silencioso = false) {
+    async function compararAlertaCnpaAuto(archId, silencioso = false, opts = {}) {
       const arch = carregarAcervoCnpa();
       const rec = arch.items.find(x => x.id === archId);
       if (!rec) return;
@@ -2256,6 +2303,19 @@
       const rowBtn = document.getElementById(`btnCompareRow_${archId}`);
       if (btn) { btn.disabled = true; btn.textContent = '⏳ Consultando SBRJ + SiMCosta...'; }
       if (rowBtn) { rowBtn.disabled = true; rowBtn.textContent = '⏳'; }
+      const ownMon = !opts?._fromBatchCnpa && !silencioso && typeof iniciarMonitorComparacaoV50 === 'function';
+      if (ownMon) {
+        iniciarMonitorComparacaoV50({
+          tipo: 'CNPA',
+          titulo: `🚨 Comparando Alerta CNPA ${rec.controle}`,
+          step: 'Consultando SBRJ (Santos Dumont) + SiMCosta...',
+          totalFolders: 1,
+          totalItems: Math.max(1, (rec.fenomenos || []).length),
+          folderLabel: rec.controle
+        });
+      } else if (opts?._fromBatchCnpa && typeof registrarLogComparacaoV50 === 'function') {
+        registrarLogComparacaoV50(`🛰️ CNPA ${rec.controle}: consultando SBRJ + SiMCosta + Baía...`, 'info');
+      }
 
       let metarResumo = '';
       let sbrjMaxGustKt = 0, sbrjMinVisKm = 99, sbrjHadRain = false, sbrjObsCount = 0;
@@ -2329,6 +2389,9 @@
         if (!silencioso) mostrarToast('⚠️ Sem conexão para buscar METAR SBRJ / SiMCosta / Open-Meteo agora — preencha manualmente.');
         if (btn) { btn.disabled = false; btn.textContent = '🛰️ Comparar SBRJ + Boias'; }
         if (rowBtn) { rowBtn.disabled = false; rowBtn.textContent = '🛰️'; }
+        if (ownMon && typeof finalizarMonitorComparacaoV50 === 'function') {
+          finalizarMonitorComparacaoV50({ status: 'error', summary: `⚠️ Sem conexão para comparar CNPA ${rec.controle}.`, diag: { processed: [], skipped: [], pending: [rec.controle] } });
+        }
         return;
       }
 
@@ -2366,6 +2429,17 @@
       registrarLog(`Comparação automática Alerta CNPA ${rec.controle} via METAR SBRJ/SBGL + ${tagBoia}.`);
       renderizarAcervoCnpa();
       atualizarBadgeAcervoCnpa();
+      if (typeof registrarLogComparacaoV50 === 'function' && (ownMon || opts?._fromBatchCnpa)) {
+        const fenResumo = (rec.fenomenos || []).map(f => `${f.label}: ${f.ocorreu}`).join(' | ');
+        registrarLogComparacaoV50(`✅ CNPA ${rec.controle}: ${fenResumo || 'atualizado'}`, 'ok');
+      }
+      if (ownMon && typeof finalizarMonitorComparacaoV50 === 'function') {
+        finalizarMonitorComparacaoV50({
+          status: 'done',
+          summary: `✅ Alerta CNPA ${rec.controle} comparado (SBRJ + ${tagBoia})`,
+          diag: { processed: [`CNPA ${rec.controle}`], skipped: [], pending: [] }
+        });
+      }
       if (!silencioso) mostrarToast(`🛰️ Comparação do Alerta ${rec.controle} atualizada (SBRJ + ${tagBoia})!`);
       if (btn) { btn.disabled = false; btn.textContent = '🛰️ Comparar SBRJ + Boias'; }
       if (rowBtn) { rowBtn.disabled = false; rowBtn.textContent = '🛰️'; }

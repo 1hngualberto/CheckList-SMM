@@ -43,8 +43,8 @@
   let secExplorerPathV48 = { year: '', month: '', category: '' };
   let activeReqFeriasCtxV48 = null;
   let activeCompStateV48 = {
-    AVISOS: { period: '', selectedIds: new Set(), shipIds: new Set(), detIds: new Set(), activeTab: 'tabela', running: false, pct: 0, log: '' },
-    METEOROMARINHA: { period: '', selectedIds: new Set(), shipIds: new Set(), detIds: new Set(), activeTab: 'tabela', running: false, pct: 0, log: '' }
+    AVISOS: { period: '', selectedIds: new Set(), shipIds: new Set(), detIds: new Set(), activeTab: 'tabela', running: false, pct: 0, log: '', auditScope: 'all' },
+    METEOROMARINHA: { period: '', selectedIds: new Set(), shipIds: new Set(), detIds: new Set(), activeTab: 'tabela', running: false, pct: 0, log: '', auditScope: 'all' }
   };
 
   function getEscV48() {
@@ -1544,32 +1544,93 @@
     const files = (getSecDataV48().files || []).filter(f => f && !ehArquivoModeloOuTesteV49(f));
     const mainCat = key === 'METEOROMARINHA' ? 'meteoromarinha' : 'avisos';
     const skipped = [], processed = [], pending = [];
-    st.running = true; st.pct = 8;
+    const monthsBr = months.map(m => m.split('-').reverse().join('/'));
+    st.running = true; st.pct = 5;
     st.log = `Preparando ${months.length} pasta(s) (${mst.fastMode && !mst.forceReprocess ? 'Modo Rápido Colab' : 'Reprocessamento Completo'})...`;
+    mst.lastDiag = { skipped: [], processed: [], pending: [], ranAt: 'em andamento...', currentFolder: monthsBr[0] || '' };
+
+    if (typeof global.iniciarLoteStatsKpiV50 === 'function') {
+      global.iniciarLoteStatsKpiV50(key, months.length);
+    }
+    if (typeof global.iniciarMonitorComparacaoV50 === 'function') {
+      global.iniciarMonitorComparacaoV50({
+        tipo: key,
+        titulo: key === 'METEOROMARINHA'
+          ? `🌊 Comparação Meteoromarinha (${months.length} pasta(s))`
+          : `⚠️ Comparação de Avisos (${months.length} pasta(s))`,
+        step: st.log,
+        pct: 5,
+        totalFolders: months.length,
+        folderLabel: monthsBr[0] || '',
+        foldersList: monthsBr
+      });
+    }
     renderizarSeletorArquivosCompV48(key);
 
+    let wasCancelled = false;
     for (let i = 0; i < months.length; i++) {
+      const cancelNow = (typeof smmCompCancelRequested !== 'undefined' && smmCompCancelRequested) || Boolean(global.smmCompCancelRequested);
+      if (cancelNow) {
+        wasCancelled = true;
+        months.slice(i).forEach(rem => pending.push(`${rem.split('-').reverse().join('/')} (não iniciada)`));
+        break;
+      }
+
       const ym = months[i];
-      const pctBase = Math.round(((i) / Math.max(1, months.length)) * 88) + 8;
+      const ymBr = ym.split('-').reverse().join('/');
+      const pctBase = Math.round((i / Math.max(1, months.length)) * 90) + 5;
       const cacheInfo = obterInfoCachePastaCompV49(key, ym, files);
       const mMain = files.filter(f => f.category === mainCat && String(f.refDate || '').startsWith(ym));
       const mShip = files.filter(f => f.category === 'ship' && String(f.refDate || '').startsWith(ym));
       const mDet = files.filter(f => f.category === 'detalhe' && String(f.refDate || '').startsWith(ym));
 
       if (!mMain.length) {
-        pending.push(`${ym.split('-').reverse().join('/')} (sem ${mainCat})`);
+        pending.push(`${ymBr} (sem ${mainCat})`);
+        mst.lastDiag = { skipped: [...skipped], processed: [...processed], pending: [...pending], ranAt: 'em andamento...', currentFolder: ymBr };
+        if (typeof global.registrarLogComparacaoV50 === 'function') {
+          global.registrarLogComparacaoV50(`⚠️ [${ymBr}] Pulada — sem arquivos de ${mainCat}.`, 'warn');
+        }
         continue;
       }
       if (mst.fastMode && !mst.forceReprocess && cacheInfo.cached) {
-        skipped.push(`${ym.split('-').reverse().join('/')} (cache v44)`);
+        skipped.push(`${ymBr} (cache v44)`);
+        mst.lastDiag = { skipped: [...skipped], processed: [...processed], pending: [...pending], ranAt: 'em andamento...', currentFolder: ymBr };
+        if (typeof global.registrarMesConcluidoLoteStatsV50 === 'function' && cacheInfo.savedRun?.rows) {
+          global.registrarMesConcluidoLoteStatsV50(key, cacheInfo.savedRun.rows);
+        }
+        if (typeof global.registrarLogComparacaoV50 === 'function') {
+          global.registrarLogComparacaoV50(`⚡ [${ymBr}] Em cache v44 — reaproveitada instantaneamente.`, 'ok');
+        }
+        if (typeof global.atualizarProgressoComparacaoV50 === 'function') {
+          global.atualizarProgressoComparacaoV50({
+            pct: Math.round(((i + 1) / Math.max(1, months.length)) * 95),
+            folderIdx: i + 1,
+            folderTotal: months.length,
+            folderLabel: ymBr,
+            step: `Pasta ${ymBr} em cache (${i + 1}/${months.length})`,
+            diagPatch: { skipped: [...skipped], processed: [...processed], pending: [...pending], currentFolder: '' }
+          });
+        }
         if (i === months.length - 1 && cacheInfo.savedRun) {
           if (key === 'AVISOS' && typeof global.renderizarResultadoAvisos === 'function') global.renderizarResultadoAvisos(cacheInfo.savedRun);
           if (key === 'METEOROMARINHA' && typeof global.renderizarResultadoMeteoro === 'function') global.renderizarResultadoMeteoro(cacheInfo.savedRun);
         }
         continue;
       }
+
       st.pct = pctBase;
-      st.log = `Processando ${ym.split('-').reverse().join('/')} (${i + 1}/${months.length}): ${mMain.length} ${mainCat}, ${mShip.length} SHIP, ${mDet.length} det...`;
+      st.log = `Processando ${ymBr} (${i + 1}/${months.length}): ${mMain.length} ${mainCat}, ${mShip.length} SHIP, ${mDet.length} det...`;
+      mst.lastDiag = { skipped: [...skipped], processed: [...processed], pending: [...pending], ranAt: 'em andamento...', currentFolder: `${ymBr} (${i + 1}/${months.length})` };
+      if (typeof global.atualizarProgressoComparacaoV50 === 'function') {
+        global.atualizarProgressoComparacaoV50({
+          pct: pctBase,
+          folderIdx: i + 1,
+          folderTotal: months.length,
+          folderLabel: ymBr,
+          step: st.log,
+          diagPatch: { skipped: [...skipped], processed: [...processed], pending: [...pending], currentFolder: `${ymBr} (${i + 1}/${months.length})` }
+        });
+      }
       renderizarSeletorArquivosCompV48(key);
 
       let contextMet = [];
@@ -1585,26 +1646,60 @@
         shipIds: mShip.map(f => f.id),
         detIds: mDet.map(f => f.id),
         confirmedPartial: true,
-        forceFull: true
+        forceFull: true,
+        _fromBatchV49: true,
+        folderIdx: i + 1,
+        folderTotal: months.length
       };
       try {
+        let resRun = null;
         if (key === 'AVISOS' && typeof global.executarComparacaoAvisosWeb === 'function') {
-          await global.executarComparacaoAvisosWeb(false, opts);
+          resRun = await global.executarComparacaoAvisosWeb(false, opts);
         } else if (key === 'METEOROMARINHA' && typeof global.executarComparacaoMeteoroWeb === 'function') {
-          await global.executarComparacaoMeteoroWeb(false, opts);
+          resRun = await global.executarComparacaoMeteoroWeb(false, opts);
+        }
+        if (resRun && resRun.cancelled) {
+          wasCancelled = true;
+          pending.push(`${ymBr} (interrompida)`);
+          months.slice(i + 1).forEach(rem => pending.push(`${rem.split('-').reverse().join('/')} (não iniciada)`));
+          break;
         }
         salvarHashPastaCompV49(key, ym, cacheInfo.curHash);
         const runRef = (getSecDataV48().runs || []).find(r => r && r.tipo === key && String(r.periodo || '').startsWith(ym));
         if (runRef) runRef.folderHashV49 = cacheInfo.curHash;
-        processed.push(`${ym.split('-').reverse().join('/')} (${mMain.length} arq.)`);
+        processed.push(`${ymBr} (${mMain.length} arq.)`);
+        if (typeof global.registrarLogComparacaoV50 === 'function') {
+          global.registrarLogComparacaoV50(`✅ [${ymBr}] Concluída (${mMain.length} arquivo(s)).`, 'ok');
+        }
       } catch (e) {
-        pending.push(`${ym.split('-').reverse().join('/')} (erro: ${e?.message || e})`);
+        pending.push(`${ymBr} (erro: ${e?.message || e})`);
+        if (typeof global.registrarLogComparacaoV50 === 'function') {
+          global.registrarLogComparacaoV50(`❌ [${ymBr}] Erro: ${e?.message || e}`, 'err');
+        }
       }
+      mst.lastDiag = { skipped: [...skipped], processed: [...processed], pending: [...pending], ranAt: 'em andamento...', currentFolder: '' };
     }
-    mst.lastDiag = { skipped, processed, pending, ranAt: new Date().toLocaleTimeString('pt-BR') };
-    st.pct = 100;
+
+    if (typeof global.finalizarLoteStatsKpiV50 === 'function') {
+      global.finalizarLoteStatsKpiV50(key);
+    }
+    mst.lastDiag = { skipped, processed, pending, ranAt: new Date().toLocaleTimeString('pt-BR'), currentFolder: '' };
+    st.pct = wasCancelled ? Math.round(((processed.length + skipped.length) / Math.max(1, months.length)) * 100) : 100;
     st.running = false;
-    st.log = `✅ Concluído: ${processed.length} processada(s) • ${skipped.length} pulada(s) em cache • ${pending.length} pendência(s).`;
+    st.log = wasCancelled
+      ? `⏹ Interrompido: ${processed.length} processada(s) • ${skipped.length} em cache • ${pending.length} restante(s).`
+      : `✅ Concluído: ${processed.length} processada(s) • ${skipped.length} pulada(s) em cache • ${pending.length} pendência(s).`;
+
+    if (typeof global.finalizarMonitorComparacaoV50 === 'function') {
+      global.finalizarMonitorComparacaoV50({
+        status: wasCancelled ? 'cancelled' : 'done',
+        summary: st.log,
+        diag: { processed, skipped, pending }
+      });
+    }
+    if (typeof global.agendarAtualizacaoGraficosSgqAoVivoV50 === 'function') {
+      global.agendarAtualizacaoGraficosSgqAoVivoV50(key, true);
+    }
     renderizarSeletorArquivosCompV48(key);
   }
 
@@ -1679,9 +1774,199 @@
     else targetSet.delete(fileId);
   }
 
+  function renderizarSubAbaGraficosCompV50(tipo, liveRunOverride = null) {
+    const key = tipo === 'METEOROMARINHA' ? 'METEOROMARINHA' : 'AVISOS';
+    const pref = key === 'METEOROMARINHA' ? 'meteoro' : 'avisos';
+    const graphEl = document.getElementById(`secCompGraphHost_${pref}_V48`);
+    if (!graphEl) return;
+    const esc = getEscV48();
+    const st = activeCompStateV48[key];
+    const sec = getSecDataV48();
+    const live = liveRunOverride || global.smmLiveCompRun?.[key] || null;
+    const curGlobal = key === 'AVISOS'
+      ? (typeof currentAvisosRun !== 'undefined' ? currentAvisosRun : global.currentAvisosRun)
+      : (typeof currentMeteoroRun !== 'undefined' ? currentMeteoroRun : global.currentMeteoroRun);
+    const savedRuns = (sec.runs || []).filter(r => r && r.tipo === key);
+    const targetRun = live || (curGlobal && curGlobal.tipo === key ? curGlobal : null)
+      || savedRuns.find(r => st.period && String(r.periodo || '').startsWith(st.period))
+      || savedRuns[0]
+      || null;
+
+    if (!targetRun || !Array.isArray(targetRun.rows) || !targetRun.rows.length) {
+      graphEl.innerHTML = `
+        <div style="background:var(--bg-subtle);border:1px solid var(--border);border-radius:10px;padding:16px;text-align:center;color:var(--text-muted);">
+          <div style="font-weight:700;margin-bottom:6px;">📊 Nenhum resultado carregado para ${esc(st.period || 'o período atual')}.</div>
+          <div style="font-size:0.76rem;margin-bottom:10px;">Rode a comparação ou abra os Gráficos SGQ consolidados.</div>
+          <button type="button" class="btn btn-xs btn-info" onclick="trocarSubAbaSecao('graficos');${key === 'METEOROMARINHA' ? "trocarModoGraficosSgq('METEOROMARINHA')" : "trocarModoGraficosSgq('AVISOS')"}">Ver Gráficos SGQ Completos</button>
+        </div>`;
+      return;
+    }
+
+    const rows = targetRun.rows;
+    const c = rows.filter(r => r.veredito === 'CORRETO').length;
+    const a = rows.filter(r => r.veredito === 'ACEITÁVEL').length;
+    const inc = rows.filter(r => r.veredito === 'INCORRETO').length;
+    const no = rows.filter(r => r.veredito === 'NÃO OBSERVADO').length;
+    const totAval = c + a + inc;
+    const totAll = Math.max(1, rows.length);
+    const meta = key === 'METEOROMARINHA' ? 95 : 85;
+    let pctMain = totAval ? Math.round(((c + a) / totAval) * 1000) / 10 : 0;
+    if (key === 'METEOROMARINHA' && rows.some(r => r.sgqC != null)) {
+      const sC = rows.reduce((acc, r) => acc + (r.sgqC || 0), 0);
+      const sA = rows.reduce((acc, r) => acc + (r.sgqA || 0), 0);
+      const sI = rows.reduce((acc, r) => acc + (r.sgqI || 0), 0);
+      const sTot = sC + sA + sI;
+      pctMain = sTot ? Math.round(((sC + sA) / sTot) * 1000) / 10 : 0;
+    }
+    const wC = Math.round((c / totAll) * 100);
+    const wA = Math.round((a / totAll) * 100);
+    const wI = Math.round((inc / totAll) * 100);
+    const wN = Math.max(0, 100 - wC - wA - wI);
+
+    let breakdownHtml = '';
+    if (key === 'AVISOS') {
+      const byArea = new Map();
+      rows.forEach(r => {
+        const ar = String(r.area || 'OUTRAS');
+        if (!byArea.has(ar)) byArea.set(ar, { c: 0, a: 0, i: 0, n: 0 });
+        const b = byArea.get(ar);
+        if (r.veredito === 'CORRETO') b.c++;
+        else if (r.veredito === 'ACEITÁVEL') b.a++;
+        else if (r.veredito === 'INCORRETO') b.i++;
+        else b.n++;
+      });
+      breakdownHtml = Array.from(byArea.entries()).map(([ar, b]) => {
+        const av = b.c + b.a + b.i;
+        const pct = av ? Math.round(((b.c + b.a) / av) * 100) : null;
+        const barColor = pct == null ? '#64748b' : (pct >= meta ? '#10b981' : '#f59e0b');
+        return `<div style="display:grid;grid-template-columns:130px 1fr 78px;gap:8px;align-items:center;font-size:0.74rem;">
+          <strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(ar)}</strong>
+          <div style="height:10px;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden;"><div style="height:100%;width:${pct ?? 0}%;background:${barColor};transition:width .25s;"></div></div>
+          <span class="mono" style="text-align:right;">${pct != null ? pct + '%' : '—'} (${b.c + b.a}/${av})</span>
+        </div>`;
+      }).join('');
+    } else {
+      const params = [['WW', 'Tempo Pres.'], ['Vdd', 'Dir. Vento'], ['Vff', 'Vento'], ['OndD', 'Dir. Onda'], ['OndH', 'Alt. Onda'], ['Vis', 'Visibilid.']];
+      breakdownHtml = params.map(([sg, lbl]) => {
+        let pc = 0, pa = 0, pi = 0;
+        rows.forEach(r => {
+          const pd = Array.isArray(r.paramDetalhes) ? r.paramDetalhes.find(x => x?.sigla === sg) : null;
+          let cls = pd?.classificacao;
+          if (!cls && typeof r.previsao === 'string') {
+            const m = r.previsao.match(new RegExp(`\\b${sg}\\s*:\\s*([CAIN])`, 'i'));
+            if (m) cls = m[1] === 'C' ? 'CORRETO' : (m[1] === 'A' ? 'ACEITÁVEL' : (m[1] === 'I' ? 'INCORRETO' : 'NÃO OBSERVADO'));
+          }
+          if (cls === 'CORRETO') pc++;
+          else if (cls === 'ACEITÁVEL') pa++;
+          else if (cls === 'INCORRETO') pi++;
+        });
+        const av = pc + pa + pi;
+        const pct = av ? Math.round(((pc + pa) / av) * 1000) / 10 : null;
+        const barColor = pct == null ? '#64748b' : (pct >= meta ? '#10b981' : (pct >= 80 ? '#f59e0b' : '#ef4444'));
+        return `<div style="display:grid;grid-template-columns:130px 1fr 78px;gap:8px;align-items:center;font-size:0.74rem;">
+          <strong>${esc(sg)} (${esc(lbl)})</strong>
+          <div style="height:10px;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden;"><div style="height:100%;width:${pct ?? 0}%;background:${barColor};transition:width .25s;"></div></div>
+          <span class="mono" style="text-align:right;">${pct != null ? pct.toFixed(1) + '%' : '—'} (${pi} err.)</span>
+        </div>`;
+      }).join('');
+    }
+
+    graphEl.innerHTML = `
+      <div style="background:var(--bg-subtle);border:1px solid var(--border);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <strong style="font-size:0.86rem;color:var(--accent);">📊 Desempenho da Comparação (${esc(targetRun.periodo || st.period || 'Atual')})</strong>
+            ${targetRun.isLive ? '<span class="smm-comp-live-badge">● Atualizando ao vivo</span>' : ''}
+            <span class="badge ${pctMain >= meta ? 'badge-success' : 'badge-warn'}">Meta ≥ ${meta}% • Atual: ${pctMain}%</span>
+          </div>
+          <button type="button" class="btn btn-xs btn-info" onclick="trocarSubAbaSecao('graficos');${key === 'METEOROMARINHA' ? "trocarModoGraficosSgq('METEOROMARINHA')" : "trocarModoGraficosSgq('AVISOS')"}">Ver Gráficos SGQ Completos</button>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;">
+          <div class="stat-pill"><strong>${pctMain}%</strong><span>${key === 'METEOROMARINHA' ? 'Índice SGQ (C+A)' : 'IAAMT (C+A)'}</span></div>
+          <div class="stat-pill"><strong style="color:#4ade80;">${c}</strong><span>Corretos</span></div>
+          <div class="stat-pill"><strong style="color:#38bdf8;">${a}</strong><span>Aceitáveis</span></div>
+          <div class="stat-pill"><strong style="color:#f87171;">${inc}</strong><span>Incorretos</span></div>
+          <div class="stat-pill"><strong>${no}</strong><span>Não Obs.</span></div>
+        </div>
+        <div style="height:18px;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden;display:flex;" title="Verde: Correto • Azul: Aceitável • Vermelho: Incorreto • Cinza: Não Obs.">
+          <div style="width:${wC}%;background:#10b981;"></div>
+          <div style="width:${wA}%;background:#0284c7;"></div>
+          <div style="width:${wI}%;background:#ef4444;"></div>
+          <div style="width:${wN}%;background:#475569;"></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;padding-top:4px;">
+          <div style="font-size:0.74rem;font-weight:800;color:#cbd5e1;">${key === 'AVISOS' ? 'Detalhamento por Área METAREA V' : 'Detalhamento por Parâmetro SGQ'}</div>
+          ${breakdownHtml}
+        </div>
+      </div>`;
+  }
+
+  function atualizarSubAbaGraficosSeAbertaV50(tipo, liveRunObj) {
+    const key = tipo === 'METEOROMARINHA' ? 'METEOROMARINHA' : 'AVISOS';
+    if (activeCompStateV48[key]?.activeTab === 'graficos') {
+      renderizarSubAbaGraficosCompV50(key, liveRunObj);
+    }
+  }
+
+  function renderizarSubAbaAuditoriaCompV50(tipo) {
+    const key = tipo === 'METEOROMARINHA' ? 'METEOROMARINHA' : 'AVISOS';
+    const pref = key === 'METEOROMARINHA' ? 'meteoro' : 'avisos';
+    const auditEl = document.getElementById(`secCompAuditHost_${pref}_V48`);
+    if (!auditEl) return;
+    if (typeof global.garantirListaAuditoriaIncorretos === 'function') {
+      try { global.garantirListaAuditoriaIncorretos(); } catch (_) {}
+    }
+    const esc = getEscV48();
+    const st = activeCompStateV48[key];
+    const allModRows = (getSecDataV48().auditoriaIncorretos || []).filter(it => it && it.modulo === key);
+    const periodRows = st.period ? allModRows.filter(it => String(it.periodo || '').startsWith(st.period)) : allModRows;
+    const scope = st.auditScope === 'month' && st.period ? 'month' : 'all';
+    const rows = scope === 'month' ? periodRows : allModRows;
+    const pendCnt = rows.filter(it => !String(it.statusAtual || '').startsWith('REVISADO')).length;
+
+    auditEl.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <strong style="font-size:0.84rem;color:var(--accent);">🔎 Auditoria Integrada (${key === 'METEOROMARINHA' ? 'Meteoromarinha' : 'Avisos'}) — ${rows.length} item(ns) (${pendCnt} pendente(s))</strong>
+          ${st.period ? `
+            <button type="button" class="pill-btn ${scope === 'month' ? 'active' : ''}" onclick="alternarEscopoAuditLocalCompV50('${key}','month')">Mês ${esc(st.period)} (${periodRows.length})</button>
+            <button type="button" class="pill-btn ${scope === 'all' ? 'active' : ''}" onclick="alternarEscopoAuditLocalCompV50('${key}','all')">Todos meses (${allModRows.length})</button>
+          ` : ''}
+        </div>
+        <button type="button" class="btn btn-xs btn-primary" onclick="const sel=document.getElementById('secAuditModuleFilter');if(sel)sel.value='${key}';trocarSubAbaSecao('auditoria')">Abrir Auditoria Completa</button>
+      </div>
+      <div style="max-height:48vh;overflow:auto;border:1px solid var(--border);border-radius:8px;">
+        <table class="sec-table">
+          <thead><tr><th>Data / Nº</th><th>Área / Prazo</th><th>Tipo / Parâmetro</th><th>Previsto → Observado</th><th>Diagnóstico</th><th>Status</th><th>Ação</th></tr></thead>
+          <tbody>${rows.slice(0, 150).map(r => {
+            const isRev = String(r.statusAtual || '').startsWith('REVISADO');
+            const refTxt = key === 'AVISOS' ? `${r.mes || r.periodo || ''} • ${r.numAviso || ''}` : `${r.dataBR || r.data || ''} • ${r.prazo || ''}`;
+            const tpTxt = key === 'AVISOS' ? (r.tipo || '—') : (r.parametro || '—');
+            return `<tr style="cursor:pointer;" onclick="abrirModalAuditoriaErroImediatoV50('${key}','${esc(r.runId || '')}',-1,null,'${esc(r.id)}')">
+              <td class="mono">${esc(refTxt)}</td>
+              <td>${esc(r.area || '—')}</td>
+              <td>${esc(tpTxt)}</td>
+              <td style="font-size:0.71rem;max-width:240px;"><b>${esc(r.previsto || '—')}</b> → ${esc(r.observado || '—')}</td>
+              <td style="font-size:0.71rem;max-width:210px;color:var(--text-muted);">${esc(r.diagnostico || '—')}</td>
+              <td><span class="badge ${isRev ? 'badge-success' : 'badge-danger'}">${esc(r.statusAtual || 'INCORRETO')}</span></td>
+              <td><button type="button" class="btn btn-xs btn-warn" onclick="event.stopPropagation();abrirModalAuditoriaErroImediatoV50('${key}','${esc(r.runId || '')}',-1,null,'${esc(r.id)}')">🔎 Auditar</button></td>
+            </tr>`;
+          }).join('') || '<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:16px;">Nenhum item de auditoria registrado neste filtro.</td></tr>'}</tbody>
+        </table>
+      </div>`;
+  }
+
+  function alternarEscopoAuditLocalCompV50(tipo, scope) {
+    const key = tipo === 'METEOROMARINHA' ? 'METEOROMARINHA' : 'AVISOS';
+    activeCompStateV48[key].auditScope = scope === 'month' ? 'month' : 'all';
+    renderizarSubAbaAuditoriaCompV50(key);
+  }
+
   function trocarSubAbaResultadoCompV48(tipo, subTab) {
     const key = tipo === 'METEOROMARINHA' ? 'METEOROMARINHA' : 'AVISOS';
     activeCompStateV48[key].activeTab = subTab;
+    renderizarSeletorArquivosCompV48(key);
+
     const pref = key === 'METEOROMARINHA' ? 'meteoro' : 'avisos';
     const wrapTbl = document.getElementById(key === 'METEOROMARINHA' ? 'secMeteoroTableWrap' : 'secAvisosTableWrap');
     const recEl = document.getElementById(key === 'METEOROMARINHA' ? 'secMeteoroReceipt' : 'secAvisosReceipt');
@@ -1697,47 +1982,10 @@
       const modSel = document.getElementById('secAuditModuleFilter');
       if (modSel) modSel.value = key;
       if (typeof global.renderizarAuditoriaIncorretos === 'function') global.renderizarAuditoriaIncorretos();
-      if (auditEl) {
-        const rows = (getSecDataV48().auditItems || []).filter(it => String(it.modulo || it.tipo || '').toUpperCase().includes(key === 'METEOROMARINHA' ? 'METEOR' : 'AVISO') || key === 'AVISOS' && !String(it.modulo || '').toUpperCase().includes('METEOR'));
-        const esc = getEscV48();
-        auditEl.innerHTML = `
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-            <strong style="font-size:0.84rem;color:var(--accent);">🔎 Auditoria Integrada (${key === 'METEOROMARINHA' ? 'Meteoromarinha' : 'Avisos'}) — ${rows.length} registro(s)</strong>
-            <button type="button" class="btn btn-xs btn-primary" onclick="trocarSubAbaSecao('auditoria')">Abrir Auditoria Completa</button>
-          </div>
-          <div style="max-height:46vh;overflow:auto;border:1px solid var(--border);border-radius:8px;">
-            <table class="data-table"><thead><tr><th>Data / Nº</th><th>Área / Prazo</th><th>Diagnóstico</th><th>Status</th></tr></thead>
-            <tbody>${rows.slice(0, 120).map(r => `<tr><td class="mono">${esc(r.data || r.numAviso || r.periodo || '—')}</td><td>${esc(r.area || r.prazo || '—')}</td><td>${esc(r.diagnostico || r.parametro || '—')}</td><td><span class="badge ${String(r.status || '').includes('INC') ? 'badge-danger' : 'badge-info'}">${esc(r.status || 'INCORRETO')}</span></td></tr>`).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--text-muted);padding:14px;">Nenhum item de auditoria pendente neste módulo.</td></tr>'}</tbody></table>
-          </div>`;
-      }
+      renderizarSubAbaAuditoriaCompV50(key);
+    } else if (subTab === 'graficos') {
+      renderizarSubAbaGraficosCompV50(key);
     }
-    if (subTab === 'graficos' && graphEl) {
-      const runs = (getSecDataV48().runs || []).filter(r => r.tipo === key && (!activeCompStateV48[key].period || r.periodo === activeCompStateV48[key].period));
-      const latest = runs[0] || {};
-      const stats = latest.stats || {};
-      const esc = getEscV48();
-      const tot = (stats.corretos || 0) + (stats.parciais || 0) + (stats.incorretos || 0);
-      const pctOk = tot ? Math.round(((stats.corretos || 0) * 100) / tot) : 0;
-      graphEl.innerHTML = `
-        <div style="background:var(--bg-subtle);border:1px solid var(--border);border-radius:10px;padding:12px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-            <strong style="font-size:0.86rem;color:var(--accent);">📊 Gráfico de Desempenho da Comparação (${esc(latest.periodo || activeCompStateV48[key].period || 'Atual')})</strong>
-            <button type="button" class="btn btn-xs btn-info" onclick="trocarSubAbaSecao('graficos')">Ver Gráficos SGQ Anuais</button>
-          </div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:10px;">
-            <div class="stat-pill"><strong>${pctOk}%</strong><span>Taxa de Acerto</span></div>
-            <div class="stat-pill"><strong>${stats.corretos || 0}</strong><span>Corretos</span></div>
-            <div class="stat-pill"><strong>${stats.parciais || 0}</strong><span>Parciais / Atraso</span></div>
-            <div class="stat-pill"><strong>${stats.incorretos || 0}</strong><span>Incorretos</span></div>
-          </div>
-          <div style="height:22px;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden;display:flex;">
-            <div style="width:${pctOk}%;background:#10b981;" title="Corretos ${pctOk}%"></div>
-            <div style="width:${tot ? Math.round(((stats.parciais || 0) * 100) / tot) : 0}%;background:#f59e0b;"></div>
-            <div style="width:${tot ? Math.round(((stats.incorretos || 0) * 100) / tot) : 0}%;background:#ef4444;"></div>
-          </div>
-        </div>`;
-    }
-    renderizarSeletorArquivosCompV48(key);
   }
 
   function renderizarSeletorArquivosCompV48(tipo) {
@@ -1768,16 +2016,24 @@
     const pillsLabel = selMonths.length
       ? `${selMonths.length} pasta${selMonths.length > 1 ? 's' : ''}: ${selMonths.slice(0, 4).map(m => m.split('-').reverse().join('/')).join(', ')}${selMonths.length > 4 ? ` +${selMonths.length - 4}` : ''}`
       : 'Nenhuma pasta selecionada';
-    const diag = mst.lastDiag;
+    const liveMon = typeof global.obterEstadoDiagnosticoVivoV50 === 'function' ? global.obterEstadoDiagnosticoVivoV50() : null;
+    const isLiveThis = Boolean(liveMon && liveMon.active && liveMon.tipo === key && liveMon.status === 'running');
+    const diag = (isLiveThis && liveMon?.diag) ? { ...liveMon.diag, ranAt: 'em andamento' } : mst.lastDiag;
     const diagHtml = diag ? `
       <details class="smm-comp-diag-panel-v49" open style="margin-top:6px;">
-        <summary style="cursor:pointer;font-weight:800;color:#e2e8f0;">📊 Diagnóstico da Rodada (${esc(diag.ranAt)}) — ${diag.processed.length} processada(s) • ${diag.skipped.length} em cache • ${diag.pending.length} pendência(s)</summary>
+        <summary style="cursor:pointer;font-weight:800;color:#e2e8f0;">📊 Diagnóstico da Rodada (${esc(diag.ranAt)}) — ${(diag.processed || []).length} processada(s) • ${(diag.skipped || []).length} em cache • ${(diag.pending || []).length} pendência(s)</summary>
+        ${diag.currentFolder ? `<div style="font-size:0.72rem;color:#7dd3fc;margin:4px 0;">⏳ Em processamento agora: <b>${esc(diag.currentFolder)}</b></div>` : ''}
         <div class="smm-comp-diag-grid-v49">
-          <div class="smm-comp-diag-col-v49"><strong style="color:#34d399;">⚡ Puladas (em cache)</strong><div>${diag.skipped.length ? diag.skipped.map(s => `<div>• ${esc(s)}</div>`).join('') : '<span style="color:#64748b;">Nenhuma</span>'}</div></div>
-          <div class="smm-comp-diag-col-v49"><strong style="color:#38bdf8;">▶ Processadas Agora</strong><div>${diag.processed.length ? diag.processed.map(s => `<div>• ${esc(s)}</div>`).join('') : '<span style="color:#64748b;">Nenhuma</span>'}</div></div>
-          <div class="smm-comp-diag-col-v49"><strong style="color:#fbbf24;">⚠️ Com Pendência</strong><div>${diag.pending.length ? diag.pending.map(s => `<div>• ${esc(s)}</div>`).join('') : '<span style="color:#64748b;">Nenhuma</span>'}</div></div>
+          <div class="smm-comp-diag-col-v49"><strong style="color:#34d399;">⚡ Puladas (em cache)</strong><div>${(diag.skipped || []).length ? diag.skipped.map(s => `<div>• ${esc(s)}</div>`).join('') : '<span style="color:#64748b;">Nenhuma</span>'}</div></div>
+          <div class="smm-comp-diag-col-v49"><strong style="color:#38bdf8;">▶ Processadas Agora</strong><div>${(diag.processed || []).length ? diag.processed.map(s => `<div>• ${esc(s)}</div>`).join('') : '<span style="color:#64748b;">Nenhuma</span>'}</div></div>
+          <div class="smm-comp-diag-col-v49"><strong style="color:#fbbf24;">⚠️ Com Pendência</strong><div>${(diag.pending || []).length ? diag.pending.map(s => `<div>• ${esc(s)}</div>`).join('') : '<span style="color:#64748b;">Nenhuma</span>'}</div></div>
         </div>
       </details>` : '';
+
+    const canShowLoading = typeof global.ehLoginMembroSecao122SMM === 'function' ? global.ehLoginMembroSecao122SMM() : true;
+    const showLoadingBox = canShowLoading && Boolean(st.running || st.log || isLiveThis);
+    const pctShow = isLiveThis ? Math.round(liveMon.pct || st.pct || 0) : Math.round(st.pct || 0);
+    const txtShow = (isLiveThis ? (liveMon.step || st.log) : st.log) || 'Processando...';
 
     host.innerHTML = `
       <div class="smm-comp-compact-bar-v49">
@@ -1786,6 +2042,8 @@
           <button type="button" class="btn btn-sm btn-primary" style="font-weight:800;" ${st.running ? 'disabled' : ''} onclick="executarLoteComparacaoColabV49('${key}')">
             ${st.running ? '⏳ Comparando...' : '▶ Rodar Comparação'}
           </button>
+          ${st.running ? `<button type="button" class="btn btn-sm btn-danger" onclick="solicitarParadaComparacaoV50()">⏹ Parar</button>` : ''}
+          ${canShowLoading ? `<button type="button" class="btn btn-xs btn-info" onclick="abrirMonitorComparacaoFlutuanteV50()" title="Abrir janela flutuante arrastável estilo Google Colab">🖥️ Janela Colab</button>` : ''}
           <span class="badge badge-info" style="font-weight:700;">${esc(pillsLabel)}</span>
           <span class="badge ${mainFiles.length ? 'badge-success' : 'badge-muted'}" title="${mainCat === 'avisos' ? 'Avisos de Mau Tempo' : 'Boletins Meteoromarinha'}">${mainCat === 'avisos' ? 'Avisos' : 'Boletins'}: ${mainFiles.length}</span>
           <span class="badge ${shipFiles.length ? 'badge-success' : 'badge-muted'}" title="Mensagens SHIP">SHIP: ${shipFiles.length}</span>
@@ -1815,9 +2073,12 @@
           </div>
         </div>
       </div>
-      <div id="sec${pref}CompLoadingV48" class="smm-comp-loading-bar" style="display:${st.running || st.log ? 'block' : 'none'};margin-top:6px;">
-        <div style="display:flex;justify-content:space-between;font-size:0.74rem;font-weight:700;margin-bottom:4px;"><span>${esc(st.log || 'Processando...')}</span><span>${st.pct}%</span></div>
-        <div style="height:6px;background:rgba(255,255,255,0.1);border-radius:999px;overflow:hidden;"><div style="height:100%;width:${st.pct}%;background:linear-gradient(90deg,#0284c7,#10b981);transition:width 0.25s;"></div></div>
+      <div id="sec${pref}CompLoadingV48" class="smm-comp-loading-bar" style="display:${showLoadingBox ? 'flex' : 'none'};margin-top:6px;">
+        <div class="smm-comp-loading-head">
+          <span class="smm-comp-loading-txt">${esc(txtShow)}</span>
+          <span class="smm-comp-loading-meta mono">${pctShow}%</span>
+        </div>
+        <div class="smm-comp-loading-track"><div class="smm-comp-loading-fill" style="width:${pctShow}%;"></div></div>
       </div>
       ${diagHtml}
       <div style="display:flex;gap:6px;margin-top:7px;">
@@ -1827,6 +2088,14 @@
       </div>
       <div id="secCompGraphHost_${pref}_V48" style="display:${st.activeTab === 'graficos' ? 'block' : 'none'};margin-top:8px;"></div>
       <div id="secCompAuditHost_${pref}_V48" style="display:${st.activeTab === 'auditoria' ? 'block' : 'none'};margin-top:8px;"></div>`;
+
+    const wrapTbl = document.getElementById(key === 'METEOROMARINHA' ? 'secMeteoroTableWrap' : 'secAvisosTableWrap');
+    const recEl = document.getElementById(key === 'METEOROMARINHA' ? 'secMeteoroReceipt' : 'secAvisosReceipt');
+    if (wrapTbl) wrapTbl.style.display = st.activeTab === 'tabela' ? '' : 'none';
+    if (recEl) recEl.style.display = st.activeTab === 'tabela' ? '' : 'none';
+
+    if (st.activeTab === 'graficos') renderizarSubAbaGraficosCompV50(key);
+    else if (st.activeTab === 'auditoria') renderizarSubAbaAuditoriaCompV50(key);
   }
 
   async function executarCompAvisosV48() {
@@ -2050,4 +2319,8 @@
   global.confirmarSelecaoLivreCompV49 = confirmarSelecaoLivreCompV49;
   global.alternarOpcaoFastModeCompV49 = alternarOpcaoFastModeCompV49;
   global.executarLoteComparacaoColabV49 = executarLoteComparacaoColabV49;
+  global.renderizarSubAbaGraficosCompV50 = renderizarSubAbaGraficosCompV50;
+  global.atualizarSubAbaGraficosSeAbertaV50 = atualizarSubAbaGraficosSeAbertaV50;
+  global.renderizarSubAbaAuditoriaCompV50 = renderizarSubAbaAuditoriaCompV50;
+  global.alternarEscopoAuditLocalCompV50 = alternarEscopoAuditLocalCompV50;
 })(typeof window !== 'undefined' ? window : globalThis);

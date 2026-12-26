@@ -2052,7 +2052,7 @@ function _v44ConsolidarRegistrosDiaPrazo(isoDate, prazo, registros, previsor, an
   return rows;
 }
 
-function auditarMesMeteoromarinhaColabV44(boletinsHidratados, periodo, ctx = {}) {
+async function auditarMesMeteoromarinhaColabV44(boletinsHidratados, periodo, ctx = {}) {
   // Mapeia boletins por data de emissão (isoDate)
   const porData = new Map();
   (boletinsHidratados || []).forEach(b => {
@@ -2080,8 +2080,15 @@ function auditarMesMeteoromarinhaColabV44(boletinsHidratados, periodo, ctx = {})
   const allRows = [];
   const usedFilesSet = new Set();
   const sensores = { ship: 0, metar: 0, plataforma: 0, simcosta: 0, contingencia: 0, naoObs: 0 };
+  const onDayProgress = typeof ctx.onDayProgress === 'function' ? ctx.onDayProgress : null;
+  let cancelled = false;
 
   for (let d = 1; d <= ultDia; d++) {
+    const cancelNow = (typeof smmCompCancelRequested !== 'undefined' && smmCompCancelRequested) || Boolean(globalThis.smmCompCancelRequested);
+    if (cancelNow) {
+      cancelled = true;
+      break;
+    }
     const dtAlvo = new Date(Date.UTC(yy, mm - 1, d, 0, 0, 0));
     const isoAlvo = _v44FmtIsoDateUTC(dtAlvo);
     const isoD1 = _v44FmtIsoDateUTC(new Date(dtAlvo.getTime() - 86400000));
@@ -2094,6 +2101,7 @@ function auditarMesMeteoromarinhaColabV44(boletinsHidratados, periodo, ctx = {})
     const stdPrev = s => (typeof padronizarNomePrevisorSMM === 'function' ? padronizarNomePrevisorSMM(s) : s) || '—';
     const stdAn = s => (typeof padronizarNomeAnalistaSMM === 'function' ? padronizarNomeAnalistaSMM(s) : s) || '—';
     const anAlvo = stdAn(detDays[isoAlvo]?.analistaDia || detDays[isoAlvo]?.analistaNoite || detDays[isoD1]?.analistaDia || '—');
+    const dayRows = [];
 
     // 24H (emitido D-1; fallback se boletim já tiver a data do próprio dia)
     let txt24 = bD1 ? _v44ObterBloco24h(bD1.text, dtAlvo) : null;
@@ -2104,7 +2112,9 @@ function auditarMesMeteoromarinhaColabV44(boletinsHidratados, periodo, ctx = {})
       const prev24 = stdPrev(detDays[isoD1]?.previsor1 || detDays[isoAlvo]?.previsor1 || '—');
       const regs24 = _v44AuditarBlocoMeteoro(txt24, '24H', isoAlvo, ctxFull);
       regs24.forEach(r => _v44ContarSensor(r, sensores));
-      allRows.push(..._v44ConsolidarRegistrosDiaPrazo(isoAlvo, '24H', regs24, prev24, anAlvo, src24.id || 'mm'));
+      const rows24 = _v44ConsolidarRegistrosDiaPrazo(isoAlvo, '24H', regs24, prev24, anAlvo, src24.id || 'mm');
+      dayRows.push(...rows24);
+      allRows.push(...rows24);
     }
 
     // 48H (emitido D-2)
@@ -2114,11 +2124,21 @@ function auditarMesMeteoromarinhaColabV44(boletinsHidratados, periodo, ctx = {})
       const prev48 = stdPrev(detDays[isoD2]?.previsor1 || detDays[isoD1]?.previsor1 || '—');
       const regs48 = _v44AuditarBlocoMeteoro(txt48, '48H', isoAlvo, ctxFull);
       regs48.forEach(r => _v44ContarSensor(r, sensores));
-      allRows.push(..._v44ConsolidarRegistrosDiaPrazo(isoAlvo, '48H', regs48, prev48, anAlvo, bD2.id || 'mm'));
+      const rows48 = _v44ConsolidarRegistrosDiaPrazo(isoAlvo, '48H', regs48, prev48, anAlvo, bD2.id || 'mm');
+      dayRows.push(...rows48);
+      allRows.push(...rows48);
     }
+
+    if (onDayProgress) {
+      try {
+        onDayProgress({ day: d, totalDays: ultDia, isoAlvo, newRows: dayRows, allRows, sensores });
+      } catch (_) {}
+    }
+    if (typeof smmYieldMainThread === 'function') await smmYieldMainThread();
+    else await new Promise(r => setTimeout(r, 0));
   }
 
-  return { rows: allRows, usedFiles: Array.from(usedFilesSet), sensoresResumo: sensores };
+  return { rows: allRows, usedFiles: Array.from(usedFilesSet), sensoresResumo: sensores, cancelled };
 }
 
 function _v44ContarSensor(reg, sensores) {
