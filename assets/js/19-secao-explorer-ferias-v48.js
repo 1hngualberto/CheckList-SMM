@@ -2018,22 +2018,46 @@
       : 'Nenhuma pasta selecionada';
     const liveMon = typeof global.obterEstadoDiagnosticoVivoV50 === 'function' ? global.obterEstadoDiagnosticoVivoV50() : null;
     const isLiveThis = Boolean(liveMon && liveMon.active && liveMon.tipo === key && liveMon.status === 'running');
-    const diag = (isLiveThis && liveMon?.diag) ? { ...liveMon.diag, ranAt: 'em andamento' } : mst.lastDiag;
-    const diagHtml = diag ? `
+    const canShowLoading = typeof global.ehLoginMembroSecao122SMM === 'function' ? global.ehLoginMembroSecao122SMM() : true;
+
+    let diag = (isLiveThis && liveMon?.diag) ? { ...liveMon.diag, ranAt: 'em andamento' } : mst.lastDiag;
+    if (!diag && canShowLoading) {
+      const prevSkip = [], prevProc = [], prevPend = [];
+      selMonths.forEach(ym => {
+        const ymBr = ym.split('-').reverse().join('/');
+        const mHas = files.some(f => f.category === mainCat && String(f.refDate || '').startsWith(ym));
+        if (!mHas) {
+          prevPend.push(`${ymBr} (sem ${mainCat})`);
+        } else {
+          const cInfo = obterInfoCachePastaCompV49(key, ym, files);
+          if (cInfo.cached && mst.fastMode && !mst.forceReprocess) prevSkip.push(`${ymBr} (cache v44)`);
+          else prevProc.push(`${ymBr} (pronta p/ rodar)`);
+        }
+      });
+      diag = {
+        ranAt: 'pré-visualização',
+        skipped: prevSkip,
+        processed: prevProc,
+        pending: prevPend,
+        currentFolder: ''
+      };
+    }
+
+    const diagHtml = (canShowLoading && diag) ? `
       <details class="smm-comp-diag-panel-v49" open style="margin-top:6px;">
-        <summary style="cursor:pointer;font-weight:800;color:#e2e8f0;">📊 Diagnóstico da Rodada (${esc(diag.ranAt)}) — ${(diag.processed || []).length} processada(s) • ${(diag.skipped || []).length} em cache • ${(diag.pending || []).length} pendência(s)</summary>
+        <summary style="cursor:pointer;font-weight:800;color:#e2e8f0;">📊 Diagnóstico da Rodada (${esc(diag.ranAt)}) — ${(diag.processed || []).length} ${diag.ranAt === 'pré-visualização' ? 'a processar' : 'processada(s)'} • ${(diag.skipped || []).length} em cache • ${(diag.pending || []).length} pendência(s)</summary>
         ${diag.currentFolder ? `<div style="font-size:0.72rem;color:#7dd3fc;margin:4px 0;">⏳ Em processamento agora: <b>${esc(diag.currentFolder)}</b></div>` : ''}
         <div class="smm-comp-diag-grid-v49">
           <div class="smm-comp-diag-col-v49"><strong style="color:#34d399;">⚡ Puladas (em cache)</strong><div>${(diag.skipped || []).length ? diag.skipped.map(s => `<div>• ${esc(s)}</div>`).join('') : '<span style="color:#64748b;">Nenhuma</span>'}</div></div>
-          <div class="smm-comp-diag-col-v49"><strong style="color:#38bdf8;">▶ Processadas Agora</strong><div>${(diag.processed || []).length ? diag.processed.map(s => `<div>• ${esc(s)}</div>`).join('') : '<span style="color:#64748b;">Nenhuma</span>'}</div></div>
+          <div class="smm-comp-diag-col-v49"><strong style="color:#38bdf8;">▶ ${diag.ranAt === 'pré-visualização' ? 'Prontas p/ Processar' : 'Processadas Agora'}</strong><div>${(diag.processed || []).length ? diag.processed.map(s => `<div>• ${esc(s)}</div>`).join('') : '<span style="color:#64748b;">Nenhuma</span>'}</div></div>
           <div class="smm-comp-diag-col-v49"><strong style="color:#fbbf24;">⚠️ Com Pendência</strong><div>${(diag.pending || []).length ? diag.pending.map(s => `<div>• ${esc(s)}</div>`).join('') : '<span style="color:#64748b;">Nenhuma</span>'}</div></div>
         </div>
       </details>` : '';
 
-    const canShowLoading = typeof global.ehLoginMembroSecao122SMM === 'function' ? global.ehLoginMembroSecao122SMM() : true;
-    const showLoadingBox = canShowLoading && Boolean(st.running || st.log || isLiveThis);
+    const showLoadingBox = canShowLoading;
     const pctShow = isLiveThis ? Math.round(liveMon.pct || st.pct || 0) : Math.round(st.pct || 0);
-    const txtShow = (isLiveThis ? (liveMon.step || st.log) : st.log) || 'Processando...';
+    const txtShow = (isLiveThis ? (liveMon.step || st.log) : st.log)
+      || `Pronto para comparar (${selMonths.length} pasta(s)) • Clique em ▶ Rodar Comparação ou 🖥️ Janela Colab`;
 
     host.innerHTML = `
       <div class="smm-comp-compact-bar-v49">

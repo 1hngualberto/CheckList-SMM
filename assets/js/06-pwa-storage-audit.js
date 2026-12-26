@@ -169,7 +169,9 @@ function iniciarPwaSMM() {
 
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
+        try { reg.update(); } catch (_) {}
+      }).catch(() => {});
     });
   }
 

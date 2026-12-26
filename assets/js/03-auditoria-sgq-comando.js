@@ -7137,6 +7137,9 @@
         salvarAdestLocal();
         adestLoadedFromCloud = true;
         atualizarBadgesAdestramento();
+        if (typeof atualizarVisibilidadeMonitorPorSessaoV50 === 'function') {
+          atualizarVisibilidadeMonitorPorSessaoV50();
+        }
         if (document.getElementById('secSubAdestramento')?.classList.contains('active')) {
           renderizarPainelAdestramento();
         }

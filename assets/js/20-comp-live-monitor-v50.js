@@ -94,6 +94,10 @@
     return divNorm === 'CH122' && p.isSectionMember !== false;
   }
 
+  function normCompact(s) {
+    return normTxt(s).replace(/[º°.\-_\s]+/g, '');
+  }
+
   function gerarSlugGuerra(p) {
     const base = normTxt(p?.nomeGuerra || p?.nomeCompleto || p?.fullName || '');
     return base.replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '');
@@ -128,7 +132,15 @@
 
     const ad = getAdestData();
     const people = Array.isArray(ad?.people) ? ad.people.filter(ehPessoaSecao122) : [];
-    const sessFullNorm = normTxt(sess.fullName || '');
+    let presName = '';
+    if (typeof global.obterIdentidadePresencaSMM === 'function') {
+      try {
+        const pn = String(global.obterIdentidadePresencaSMM()?.name || '').trim();
+        if (pn && !/usu[aá]rio conectado|supervisor|operador/i.test(pn)) presName = pn;
+      } catch (_) {}
+    }
+    const compactFull = normCompact(sess.fullName || presName || '');
+    const compactLocal = normCompact(localPart);
 
     const matched = people.find(p => {
       const profiles = [p.secProfile, p.sectionProfile].filter(Boolean);
@@ -142,21 +154,18 @@
       });
 
       if (emails.includes(email)) return true;
+      const guerraCompact = normCompact(p.nomeGuerra || '');
       if (localPart.length >= 3) {
         if (emails.some(em => (em.split('@')[0] || '') === localPart)) return true;
         const slug = gerarSlugGuerra(p);
-        if (slug && (slug === localPart || slug.replace(/\./g, '') === localPart.replace(/\./g, ''))) return true;
+        if (slug && (slug === localPart || normCompact(slug) === compactLocal)) return true;
+        if (guerraCompact.length >= 4 && compactLocal.includes(guerraCompact)) return true;
       }
 
-      // Fallback seguro quando o cofre de Oficiais está bloqueado (secProfile === null)
-      if (sessFullNorm) {
-        const guerraNorm = normTxt(p.nomeGuerra || '');
-        const fullNorm = normTxt(p.nomeCompleto || p.fullName || '');
-        const rankNorm = normTxt(p.rank || '');
-        if (fullNorm && fullNorm === sessFullNorm) return true;
-        if (guerraNorm && guerraNorm.length >= 3 && sessFullNorm.includes(guerraNorm) && (!rankNorm || sessFullNorm.includes(rankNorm))) {
-          return true;
-        }
+      if (compactFull) {
+        const fullCompact = normCompact(p.nomeCompleto || p.fullName || '');
+        if (fullCompact && fullCompact === compactFull) return true;
+        if (guerraCompact.length >= 4 && compactFull.includes(guerraCompact)) return true;
       }
       return false;
     }) || null;
@@ -757,6 +766,14 @@
     renderizarMonitorDOM();
     atualizarBarraInlineCompV50('AVISOS');
     atualizarBarraInlineCompV50('METEOROMARINHA');
+    if (typeof document !== 'undefined' && monitorState.status !== 'running' && typeof global.renderizarSeletorArquivosCompV48 === 'function') {
+      if (document.getElementById('secSubAvisos')?.classList.contains('active')) {
+        global.renderizarSeletorArquivosCompV48('AVISOS');
+      }
+      if (document.getElementById('secSubMeteoro')?.classList.contains('active')) {
+        global.renderizarSeletorArquivosCompV48('METEOROMARINHA');
+      }
+    }
   }
 
   /* --------------------------------------------------------------------------
