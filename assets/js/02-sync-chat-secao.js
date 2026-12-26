@@ -3139,7 +3139,9 @@
       }
       renderizarListaUploadsServico();
       if (sectionUnlocked) renderizarWorkspaceSecao();
-      if (typeof buscarArquivosAtendimentoCliente === 'function' && document.getElementById('secSubAtendimento')?.classList.contains('active')) {
+      if ((okCount > 0 || substituicoes > 0) && typeof propagarAlteracaoSistemaSMM === 'function') {
+        propagarAlteracaoSistemaSMM('arquivos');
+      } else if (typeof buscarArquivosAtendimentoCliente === 'function' && document.getElementById('secSubAtendimento')?.classList.contains('active')) {
         buscarArquivosAtendimentoCliente();
       }
 
@@ -3905,8 +3907,12 @@
           enviarParaLixeiraSMM({ tipo: 'ARQUIVO_SECAO', titulo: f.fileName, detalhe: `${formatarCategoriaAnexo(f.category)} • ${f.refDate || '—'}`, payload: f });
         }
         sectionData.files = sectionData.files.filter(x => x.id !== id);
+        if (typeof invalidarHashPastaCompV49 === 'function') {
+          invalidarHashPastaCompV49(f.category, String(f.refDate || '').slice(0, 7));
+        }
         await salvarDadosSecaoNuvem();
         renderizarWorkspaceSecao();
+        if (typeof propagarAlteracaoSistemaSMM === 'function') propagarAlteracaoSistemaSMM('arquivos');
         mostrarToast('🗑️ Arquivo movido para a Lixeira (recuperável).');
       }, 'Mover p/ Lixeira', true);
     }
@@ -4838,6 +4844,8 @@
           engineVersion: useV44 ? SMM_V44_ENGINE_VERSION : undefined,
           modo: receipt.modo,
           createdAt: nowIso,
+          executadoEm: nowIso,
+          executadoPor: executor,
           shipCount: shipObs.length,
           rows: linhasProcessadas,
           bundleSig: curBundleSigAv,
@@ -5036,15 +5044,49 @@
       }).join('');
     }
 
+    function definirRunAtualComparacaoSMM(tipo, run) {
+      const key = tipo === 'METEOROMARINHA' ? 'METEOROMARINHA' : 'AVISOS';
+      if (key === 'METEOROMARINHA') {
+        currentMeteoroRun = run || null;
+        renderizarResultadoMeteoro(currentMeteoroRun);
+        if (typeof renderizarReciboRodadaComparacaoSMM === 'function') renderizarReciboRodadaComparacaoSMM('METEOROMARINHA', currentMeteoroRun);
+      } else {
+        currentAvisosRun = run || null;
+        renderizarResultadoAvisos(currentAvisosRun);
+        if (typeof renderizarReciboRodadaComparacaoSMM === 'function') renderizarReciboRodadaComparacaoSMM('AVISOS', currentAvisosRun);
+      }
+      return run || null;
+    }
+    if (typeof globalThis !== 'undefined') globalThis.definirRunAtualComparacaoSMM = definirRunAtualComparacaoSMM;
+    if (typeof window !== 'undefined') window.definirRunAtualComparacaoSMM = definirRunAtualComparacaoSMM;
+
+    function sincronizarRunsAtuaisCompSMM(tipoAlvo) {
+      const runs = Array.isArray(sectionData?.runs) ? sectionData.runs : [];
+      if ((!tipoAlvo || tipoAlvo === 'AVISOS') && currentAvisosRun) {
+        const refAv = runs.find(r => r && r.tipo === 'AVISOS' && (r.id === currentAvisosRun.id || String(r.periodo || '') === String(currentAvisosRun.periodo || '')));
+        definirRunAtualComparacaoSMM('AVISOS', refAv || null);
+      }
+      if ((!tipoAlvo || tipoAlvo === 'METEOROMARINHA') && currentMeteoroRun) {
+        const refMm = runs.find(r => r && r.tipo === 'METEOROMARINHA' && (r.id === currentMeteoroRun.id || String(r.periodo || '') === String(currentMeteoroRun.periodo || '')));
+        definirRunAtualComparacaoSMM('METEOROMARINHA', refMm || null);
+      }
+    }
+    if (typeof globalThis !== 'undefined') globalThis.sincronizarRunsAtuaisCompSMM = sincronizarRunsAtuaisCompSMM;
+    if (typeof window !== 'undefined') window.sincronizarRunsAtuaisCompSMM = sincronizarRunsAtuaisCompSMM;
+
     async function atualizarVereditoRunAvisos(runId, idx, val) {
       const run = sectionData.runs.find(x => x.id === runId);
       if (!run?.rows?.[idx]) return;
-      run.rows[idx].veredito = val;
-      run.rows[idx].manualEdited = true;
+      const rw = run.rows[idx];
+      if (!rw.origVeredito) rw.origVeredito = rw.veredito;
+      rw.veredito = val;
+      rw.manualEdited = true;
       currentAvisosRun = run;
+      if (typeof garantirListaAuditoriaIncorretos === 'function') garantirListaAuditoriaIncorretos();
       await salvarDadosSecaoNuvem();
       renderizarResultadoAvisos(run);
-      if (typeof atualizarGraficosEFichasSgqPosComparacaoSMM === 'function') atualizarGraficosEFichasSgqPosComparacaoSMM();
+      if (typeof propagarAlteracaoSistemaSMM === 'function') propagarAlteracaoSistemaSMM('comp_sgq', { tipo: 'AVISOS' });
+      else if (typeof atualizarGraficosEFichasSgqPosComparacaoSMM === 'function') atualizarGraficosEFichasSgqPosComparacaoSMM();
       else {
         renderizarHistoricoRodadasSecao();
         if (document.getElementById('secSubGraficos')?.classList.contains('active') && typeof renderizarGraficosSgq === 'function') renderizarGraficosSgq();
@@ -5407,6 +5449,8 @@
           engineVersion: useV44 ? SMM_V44_ENGINE_VERSION : undefined,
           modo: receipt.modo,
           createdAt: nowIso,
+          executadoEm: nowIso,
+          executadoPor: executor,
           shipCount: shipObs.length,
           rows: linhasProcessadas,
           bundleSig: curBundleSigMm,
@@ -5647,12 +5691,16 @@
     async function atualizarVereditoRunMeteoro(runId, idx, val) {
       const run = sectionData.runs.find(x => x.id === runId);
       if (!run?.rows?.[idx]) return;
-      run.rows[idx].veredito = val;
-      run.rows[idx].manualEdited = true;
+      const rw = run.rows[idx];
+      if (!rw.origVeredito) rw.origVeredito = rw.veredito;
+      rw.veredito = val;
+      rw.manualEdited = true;
       currentMeteoroRun = run;
+      if (typeof garantirListaAuditoriaIncorretos === 'function') garantirListaAuditoriaIncorretos();
       await salvarDadosSecaoNuvem();
       renderizarResultadoMeteoro(run);
-      if (typeof atualizarGraficosEFichasSgqPosComparacaoSMM === 'function') atualizarGraficosEFichasSgqPosComparacaoSMM();
+      if (typeof propagarAlteracaoSistemaSMM === 'function') propagarAlteracaoSistemaSMM('comp_sgq', { tipo: 'METEOROMARINHA' });
+      else if (typeof atualizarGraficosEFichasSgqPosComparacaoSMM === 'function') atualizarGraficosEFichasSgqPosComparacaoSMM();
       else {
         renderizarHistoricoRodadasSecao();
         if (document.getElementById('secSubGraficos')?.classList.contains('active') && typeof renderizarGraficosSgq === 'function') renderizarGraficosSgq();
@@ -5784,6 +5832,9 @@
       abrirConfirmacao('🗑️ Excluir Rodada', 'Remover esta rodada salva do histórico permanente da Seção? Itens pendentes não revisados dessa rodada serão removidos da Auditoria (revisões já salvas permanecem preservadas).', async () => {
         const alvo = (sectionData.runs || []).find(x => x.id === id);
         sectionData.runs = (sectionData.runs || []).filter(x => x.id !== id);
+        if (alvo && typeof invalidarHashPastaCompV49 === 'function') {
+          invalidarHashPastaCompV49(alvo.tipo, String(alvo.periodo || '').slice(0, 7));
+        }
         if (alvo && typeof currentAvisosRun !== 'undefined' && currentAvisosRun?.id === id) currentAvisosRun = null;
         if (alvo && typeof currentMeteoroRun !== 'undefined' && currentMeteoroRun?.id === id) currentMeteoroRun = null;
         if (typeof garantirListaAuditoriaIncorretos === 'function') garantirListaAuditoriaIncorretos();
@@ -5791,7 +5842,8 @@
         if (alvo && typeof selecionarMesComparacaoSMM === 'function' && /^\d{4}-\d{2}$/.test(String(alvo.periodo || ''))) {
           selecionarMesComparacaoSMM(alvo.tipo, alvo.periodo);
         }
-        if (typeof atualizarGraficosEFichasSgqPosComparacaoSMM === 'function') atualizarGraficosEFichasSgqPosComparacaoSMM();
+        if (typeof propagarAlteracaoSistemaSMM === 'function') propagarAlteracaoSistemaSMM('comp_sgq', { tipo: alvo?.tipo });
+        else if (typeof atualizarGraficosEFichasSgqPosComparacaoSMM === 'function') atualizarGraficosEFichasSgqPosComparacaoSMM();
         else renderizarHistoricoRodadasSecao();
         if (typeof renderizarBannersRodadasLegadasSMM === 'function') renderizarBannersRodadasLegadasSMM();
       }, 'Excluir', true);

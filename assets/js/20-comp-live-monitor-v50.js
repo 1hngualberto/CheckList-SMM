@@ -1466,18 +1466,20 @@
       global.registrarAuditLogSMM('AUDITORIA_SGQ', 'AUDITORIA_IMEDIATA', String(it.numAviso || it.data || it.id), `${cls} por ${revAuth.nome}: ${jus}`);
     }
 
-    if (typeof global.atualizarGraficosEFichasSgqPosComparacaoSMM === 'function') {
+    if (typeof global.propagarAlteracaoSistemaSMM === 'function') {
+      global.propagarAlteracaoSistemaSMM('auditoria', { tipo: quickAuditCtx.modulo, skipAuditRebuild: true });
+    } else if (typeof global.atualizarGraficosEFichasSgqPosComparacaoSMM === 'function') {
       global.atualizarGraficosEFichasSgqPosComparacaoSMM();
     } else {
       if (typeof global.atualizarBadgeAuditoriaIncorretos === 'function') global.atualizarBadgeAuditoriaIncorretos();
       if (typeof global.renderizarGraficosSgq === 'function' && document.getElementById('secSubGraficos')?.classList.contains('active')) {
         global.renderizarGraficosSgq();
       }
+      if (typeof global.renderizarSubAbaAuditoriaCompV50 === 'function') {
+        global.renderizarSubAbaAuditoriaCompV50(quickAuditCtx.modulo);
+      }
+      sincronizarQuadroTrimestralDestacadoV50();
     }
-    if (typeof global.renderizarSubAbaAuditoriaCompV50 === 'function') {
-      global.renderizarSubAbaAuditoriaCompV50(quickAuditCtx.modulo);
-    }
-    sincronizarQuadroTrimestralDestacadoV50();
     fecharModalAuditoriaErroImediatoV50();
     toast(`✅ Auditoria salva (${cls}) por ${revAuth.nome}${res.runAtualizada ? ' — SGQ recalculado!' : '!'}`);
   }

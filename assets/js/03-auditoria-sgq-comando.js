@@ -824,7 +824,8 @@
       delete auditReviewerSession.drafts[id];
       await salvarDadosSecaoNuvem();
       renderizarAuditoriaIncorretos();
-      if (typeof atualizarGraficosEFichasSgqPosComparacaoSMM === 'function') atualizarGraficosEFichasSgqPosComparacaoSMM();
+      if (typeof propagarAlteracaoSistemaSMM === 'function') propagarAlteracaoSistemaSMM('auditoria', { tipo: it.modulo, skipAuditRender: true, skipAuditRebuild: true });
+      else if (typeof atualizarGraficosEFichasSgqPosComparacaoSMM === 'function') atualizarGraficosEFichasSgqPosComparacaoSMM();
       else {
         renderizarHistoricoRodadasSecao();
         if (document.getElementById('secSubGraficos')?.classList.contains('active')) renderizarGraficosSgq();
@@ -870,7 +871,8 @@
         if (typeof registrarAuditLogSMM === 'function') {
           registrarAuditLogSMM('AUDITORIA_SGQ', 'APLICAR_LOTE', `${aplicados} item(ns)`, `Aplicou ${aplicados} revisão(ões) em lote por ${revAuth.nome} (${revAuth.email})`);
         }
-        if (typeof atualizarGraficosEFichasSgqPosComparacaoSMM === 'function') atualizarGraficosEFichasSgqPosComparacaoSMM();
+        if (typeof propagarAlteracaoSistemaSMM === 'function') propagarAlteracaoSistemaSMM('auditoria', { skipAuditRender: true, skipAuditRebuild: true });
+        else if (typeof atualizarGraficosEFichasSgqPosComparacaoSMM === 'function') atualizarGraficosEFichasSgqPosComparacaoSMM();
         else {
           renderizarHistoricoRodadasSecao();
           if (document.getElementById('secSubGraficos')?.classList.contains('active')) renderizarGraficosSgq();
@@ -967,11 +969,14 @@
       if (typeof registrarAuditLogSMM === 'function') {
         registrarAuditLogSMM('AUDITORIA_SGQ', 'REVERTER_REVISAO', String(it.numAviso || it.data || id), `Reverteu revisão para INCORRETO original por ${revAuth.nome} (${revAuth.email})`);
       }
-      renderizarAuditoriaIncorretos();
-      if (typeof renderizarSubAbaAuditoriaCompV50 === 'function') renderizarSubAbaAuditoriaCompV50(it.modulo);
-      renderizarHistoricoRodadasSecao();
-      if (document.getElementById('secSubGraficos')?.classList.contains('active')) renderizarGraficosSgq();
-      if (typeof sincronizarQuadroTrimestralDestacadoV50 === 'function') sincronizarQuadroTrimestralDestacadoV50();
+      if (typeof propagarAlteracaoSistemaSMM === 'function') propagarAlteracaoSistemaSMM('auditoria', { tipo: it.modulo, skipAuditRender: true, skipAuditRebuild: true });
+      else {
+        renderizarAuditoriaIncorretos();
+        if (typeof renderizarSubAbaAuditoriaCompV50 === 'function') renderizarSubAbaAuditoriaCompV50(it.modulo);
+        renderizarHistoricoRodadasSecao();
+        if (document.getElementById('secSubGraficos')?.classList.contains('active')) renderizarGraficosSgq();
+        if (typeof sincronizarQuadroTrimestralDestacadoV50 === 'function') sincronizarQuadroTrimestralDestacadoV50();
+      }
       mostrarToast(`↩️ Revisão revertida para INCORRETO original por ${revAuth.nome}.`);
     }
 
@@ -1353,9 +1358,115 @@
       document.addEventListener('keydown', ev => { if (ev?.key === 'Escape') esconderSmartPopoverV49(); }, true);
     }
 
+    let smmMetaDragInitDoneV496 = false;
+    function instalarDragMetaGraficosSgqV496() {
+      if (smmMetaDragInitDoneV496 || typeof document === 'undefined') return;
+      smmMetaDragInitDoneV496 = true;
+
+      let dragCtx = null;
+
+      const calcSvgViewBoxX = (svg, clientX) => {
+        const vb = String(svg.getAttribute('viewBox') || '0 0 620 270').trim().split(/\s+/).map(Number);
+        const vbX = Number.isFinite(vb[0]) ? vb[0] : 0;
+        const vbW = Number.isFinite(vb[2]) && vb[2] > 0 ? vb[2] : 620;
+        const rect = svg.getBoundingClientRect();
+        const rw = rect.width || 1;
+        return vbX + ((clientX - rect.left) / rw) * vbW;
+      };
+
+      document.addEventListener('pointerdown', ev => {
+        const lbl = ev?.target?.closest?.('.sgq-meta-drag-lbl');
+        if (!lbl) return;
+        const svg = lbl.closest?.('svg');
+        if (!svg) return;
+        ev.preventDefault();
+        const chartKey = lbl.getAttribute('data-chart-key') || '';
+        const my = parseFloat(lbl.getAttribute('data-meta-y') || '0') || 0;
+        const minX = parseFloat(lbl.getAttribute('data-min-x') || '50') || 50;
+        const maxX = parseFloat(lbl.getAttribute('data-max-x') || '580') || 580;
+        const curM = String(lbl.getAttribute('transform') || '').match(/translate\(\s*([-\d.]+)/);
+        const startPosX = curM ? parseFloat(curM[1]) : parseFloat(lbl.getAttribute('data-default-x') || String(maxX));
+        const pointerStartX = calcSvgViewBoxX(svg, ev.clientX);
+        lbl.classList.add('is-dragging');
+        if (typeof esconderSmartPopoverV49 === 'function') esconderSmartPopoverV49();
+        dragCtx = {
+          g: lbl,
+          svg,
+          chartKey,
+          my,
+          minX,
+          maxX,
+          startPosX,
+          pointerStartX,
+          curX: startPosX,
+          moved: false
+        };
+      });
+
+      document.addEventListener('pointermove', ev => {
+        if (!dragCtx) return;
+        const pointerNowX = calcSvgViewBoxX(dragCtx.svg, ev.clientX);
+        const nextX = Math.max(dragCtx.minX, Math.min(dragCtx.maxX, dragCtx.startPosX + (pointerNowX - dragCtx.pointerStartX)));
+        if (Math.abs(nextX - dragCtx.startPosX) > 1.2) dragCtx.moved = true;
+        dragCtx.curX = nextX;
+        dragCtx.g.setAttribute('transform', `translate(${nextX.toFixed(1)}, ${dragCtx.my.toFixed(1)})`);
+      });
+
+      const endDrag = () => {
+        if (!dragCtx) return;
+        const ctx = dragCtx;
+        dragCtx = null;
+        ctx.g.classList.remove('is-dragging');
+        if (!ctx.moved || !ctx.chartKey || typeof sectionData === 'undefined' || !sectionData) return;
+        if (!sectionData.sgqLabelOverrides || typeof sectionData.sgqLabelOverrides !== 'object') {
+          sectionData.sgqLabelOverrides = {};
+        }
+        const prevOv = sectionData.sgqLabelOverrides[ctx.chartKey] && typeof sectionData.sgqLabelOverrides[ctx.chartKey] === 'object'
+          ? { ...sectionData.sgqLabelOverrides[ctx.chartKey] }
+          : {};
+        prevOv.metaLabelX = Number(ctx.curX.toFixed(1));
+        sectionData.sgqLabelOverrides[ctx.chartKey] = prevOv;
+        if (typeof salvarDadosSecaoNuvem === 'function') {
+          salvarDadosSecaoNuvem({ silent: true }).catch(() => {});
+        }
+      };
+
+      document.addEventListener('pointerup', endDrag);
+      document.addEventListener('pointercancel', endDrag);
+
+      document.addEventListener('dblclick', ev => {
+        const lbl = ev?.target?.closest?.('.sgq-meta-drag-lbl');
+        if (!lbl) return;
+        ev.preventDefault();
+        const chartKey = lbl.getAttribute('data-chart-key') || '';
+        const my = parseFloat(lbl.getAttribute('data-meta-y') || '0') || 0;
+        const defX = parseFloat(lbl.getAttribute('data-default-x') || '580') || 580;
+        lbl.setAttribute('transform', `translate(${defX.toFixed(1)}, ${my.toFixed(1)})`);
+        if (chartKey && typeof sectionData !== 'undefined' && sectionData?.sgqLabelOverrides?.[chartKey]) {
+          delete sectionData.sgqLabelOverrides[chartKey].metaLabelX;
+          if (!Object.keys(sectionData.sgqLabelOverrides[chartKey]).length) {
+            delete sectionData.sgqLabelOverrides[chartKey];
+          }
+          if (typeof salvarDadosSecaoNuvem === 'function') {
+            salvarDadosSecaoNuvem({ silent: true }).catch(() => {});
+          }
+        }
+        if (typeof mostrarToast === 'function') mostrarToast('↺ Posição da etiqueta da meta restaurada.');
+      });
+    }
+    if (typeof globalThis !== 'undefined') globalThis.instalarDragMetaGraficosSgqV496 = instalarDragMetaGraficosSgqV496;
+    if (typeof window !== 'undefined') window.instalarDragMetaGraficosSgqV496 = instalarDragMetaGraficosSgqV496;
+
     if (typeof document !== 'undefined') {
-      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', instalarSmartPopoverListenersV49);
-      else instalarSmartPopoverListenersV49();
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => {
+          instalarSmartPopoverListenersV49();
+          instalarDragMetaGraficosSgqV496();
+        });
+      } else {
+        instalarSmartPopoverListenersV49();
+        instalarDragMetaGraficosSgqV496();
+      }
     }
 
     function renderSvgChartCardHeader(title, subtitle = '', origTitleKey = '') {
@@ -1663,6 +1774,27 @@
       </div>`;
     }
 
+    function renderSvgMetaLineOverlay({ origTitle, metaLine, my, padL, W, padR }) {
+      if (metaLine == null) return '';
+      const pillW = 66;
+      const pillH = 19;
+      const minX = padL + pillW / 2 + 2;
+      const maxX = W - pillW / 2 - 2;
+      const defX = Math.min(maxX, W - padR + pillW / 2 + 6);
+      const ov = obterOverridesRotuloSgq(origTitle);
+      const savedX = ov && ov.metaLabelX != null && !isNaN(Number(ov.metaLabelX)) ? Number(ov.metaLabelX) : null;
+      const curX = savedX != null ? Math.max(minX, Math.min(maxX, savedX)) : defX;
+      return `<g class="sgq-meta-overlay">
+        <line x1="${padL}" y1="${my.toFixed(1)}" x2="${W - padR}" y2="${my.toFixed(1)}" stroke="rgba(255,255,255,0.88)" stroke-width="3.8"/>
+        <line x1="${padL}" y1="${my.toFixed(1)}" x2="${W - padR}" y2="${my.toFixed(1)}" stroke="#d97706" stroke-width="2.2" stroke-dasharray="6,4"/>
+        <g class="sgq-meta-drag-lbl" data-chart-key="${escapeHtml(origTitle)}" data-meta-y="${my.toFixed(1)}" data-min-x="${minX.toFixed(1)}" data-max-x="${maxX.toFixed(1)}" data-default-x="${defX.toFixed(1)}" transform="translate(${curX.toFixed(1)}, ${my.toFixed(1)})" style="cursor:ew-resize;">
+          <rect x="${(-pillW / 2).toFixed(1)}" y="${(-pillH / 2).toFixed(1)}" width="${pillW}" height="${pillH}" rx="4" fill="#fffbeb" fill-opacity="0.96" stroke="#d97706" stroke-width="1.3"/>
+          <text x="0" y="3.8" text-anchor="middle" font-size="10.5" font-weight="700" fill="#b45309">Meta ${metaLine}%</text>
+          <title>Meta ${metaLine}% — arraste horizontalmente ao longo da linha (duplo clique restaura posição padrão)</title>
+        </g>
+      </g>`;
+    }
+
     function renderSvgGroupedBarChart({ title, subtitle = '', categories, series, maxVal = null, isPercent = false, metaLine = null, height = 270, full = false }) {
       const origTitle = title;
       const ov = obterOverridesRotuloSgq(origTitle);
@@ -1676,7 +1808,7 @@
       const W = full ? 1060 : 620;
       const H = height;
       const nSerCfg = Math.max(1, series.length);
-      const padL = 52, padR = 24, padT = nSerCfg >= 3 ? 40 : 34, padB = categories.some(c => String(c).length > 9) ? 66 : 44;
+      const padL = 52, padR = metaLine != null ? 78 : 24, padT = nSerCfg >= 3 ? 40 : 34, padB = categories.some(c => String(c).length > 9) ? 66 : 44;
       const plotW = W - padL - padR;
       const plotH = H - padT - padB;
       const allVals = series.flatMap(s => s.values.map(v => (v == null || isNaN(v)) ? 0 : Number(v)));
@@ -1693,11 +1825,9 @@
         grid += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#cbd5e1" stroke-width="1"/>`;
         grid += `<text x="${padL - 7}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="11" font-weight="600" fill="#334155">${isPercent ? Math.round(val) + '%' : Math.round(val)}</text>`;
       }
-      if (metaLine != null) {
-        const my = yToPx(metaLine);
-        grid += `<line x1="${padL}" y1="${my.toFixed(1)}" x2="${W - padR}" y2="${my.toFixed(1)}" stroke="#d97706" stroke-width="2" stroke-dasharray="6,4"/>`;
-        grid += `<text x="${W - padR - 4}" y="${(my - 5).toFixed(1)}" text-anchor="end" font-size="11" font-weight="800" fill="#b45309">Meta ${metaLine}%</text>`;
-      }
+      const metaOverlay = metaLine != null
+        ? renderSvgMetaLineOverlay({ origTitle, metaLine, my: yToPx(metaLine), padL, W, padR })
+        : '';
 
       const nCat = Math.max(1, categories.length);
       const nSer = Math.max(1, series.length);
@@ -1775,7 +1905,7 @@
 
       return `<div class="sgq-chart-card${full ? ' full' : ''}" data-sgq-meta="${escapeHtml(JSON.stringify({ origKey: origTitle, title, subtitle, seriesNames: series.map(s => s.name), categories }))}">
         ${renderSvgChartCardHeader(title, subtitle, origTitle)}
-        <div class="sgq-chart-svg-wrap"><svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeHtml(title)}">${defs}${floor3d}${grid}${bars}${xLabels}<line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#64748b" stroke-width="1.2"/></svg></div>
+        <div class="sgq-chart-svg-wrap"><svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeHtml(title)}">${defs}${floor3d}${grid}${bars}${metaOverlay}${xLabels}<line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#64748b" stroke-width="1.2"/></svg></div>
         ${renderSvgLegend(series)}
       </div>`;
     }
@@ -1940,7 +2070,7 @@
       const origTitle = title;
       const W = full ? 1040 : 620;
       const H = height;
-      const padL = 48, padR = 26, padT = 20, padB = 38;
+      const padL = 48, padR = metaLine != null ? 78 : 26, padT = 20, padB = 38;
       const plotW = W - padL - padR, plotH = H - padT - padB;
       const span = (maxVal - minVal) || 1;
       const nCat = Math.max(1, categories.length);
@@ -1954,11 +2084,9 @@
         grid += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#cbd5e1"/>`;
         grid += `<text x="${padL - 7}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="11" font-weight="600" fill="#334155">${Math.round(val)}%</text>`;
       }
-      if (metaLine != null) {
-        const my = yAt(metaLine);
-        grid += `<line x1="${padL}" y1="${my.toFixed(1)}" x2="${W - padR}" y2="${my.toFixed(1)}" stroke="#d97706" stroke-width="1.8" stroke-dasharray="6,4"/>`;
-        grid += `<text x="${W - padR}" y="${(my - 5).toFixed(1)}" text-anchor="end" font-size="11" font-weight="800" fill="#b45309">Meta ${metaLine}%</text>`;
-      }
+      const metaOverlay = metaLine != null
+        ? renderSvgMetaLineOverlay({ origTitle, metaLine, my: yAt(metaLine), padL, W, padR })
+        : '';
       let lines = '';
       series.forEach((ser, si) => {
         const pts = [];
@@ -1979,7 +2107,7 @@
 
       return `<div class="sgq-chart-card${full ? ' full' : ''}">
         ${renderSvgChartCardHeader(title, subtitle, origTitle)}
-        <div class="sgq-chart-svg-wrap"><svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeHtml(title)}">${grid}${lines}${xLabels}<line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#64748b" stroke-width="1.2"/></svg></div>
+        <div class="sgq-chart-svg-wrap"><svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeHtml(title)}">${grid}${lines}${metaOverlay}${xLabels}<line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#64748b" stroke-width="1.2"/></svg></div>
         ${renderSvgLegend(series)}
       </div>`;
     }
@@ -2102,6 +2230,7 @@
       }
       salvarDadosSecaoNuvem();
       rerenderSgqPreservandoScroll();
+      if (typeof propagarAlteracaoSistemaSMM === 'function') propagarAlteracaoSistemaSMM('comp_sgq', { skipAuditRebuild: true, tipo: 'AVISOS' });
       mostrarToast(`✏️ ${tri} (${ciclo}) atualizado e salvo na nuvem.`, 2200);
     }
 
@@ -2150,6 +2279,7 @@
       }
       salvarDadosSecaoNuvem();
       rerenderSgqPreservandoScroll();
+      if (typeof propagarAlteracaoSistemaSMM === 'function') propagarAlteracaoSistemaSMM('comp_sgq', { skipAuditRebuild: true, tipo: 'METEOROMARINHA' });
       mostrarToast(`✏️ ${tri} (${ciclo}) atualizado — barras recalculadas e salvas na nuvem.`, 2400);
     }
 
@@ -2162,6 +2292,7 @@
       }
       salvarDadosSecaoNuvem();
       rerenderSgqPreservandoScroll();
+      if (typeof propagarAlteracaoSistemaSMM === 'function') propagarAlteracaoSistemaSMM('comp_sgq', { skipAuditRebuild: true });
       mostrarToast(`↺ ${tri} (${ciclo}) voltou ao cálculo automático do script.`, 2300);
     }
 
@@ -2173,6 +2304,7 @@
       });
       salvarDadosSecaoNuvem();
       rerenderSgqPreservandoScroll();
+      if (typeof propagarAlteracaoSistemaSMM === 'function') propagarAlteracaoSistemaSMM('comp_sgq', { skipAuditRebuild: true });
       mostrarToast(`↺ Valores manuais do ciclo ${ciclo} removidos.`, 2300);
     }
 

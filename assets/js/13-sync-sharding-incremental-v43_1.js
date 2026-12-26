@@ -675,6 +675,9 @@ function consolidarRodadasSecaoSMM(runsArr, auditoriaArr = [], existingLog = [])
           tipo,
           periodo: per,
           createdAt: run.createdAt || new Date().toISOString(),
+          executadoEm: run.executadoEm || run.receipt?.executadoEm || run.createdAt || '',
+          executadoPor: run.executadoPor || run.receipt?.executor || '',
+          folderHashV49: run.folderHashV49 || '',
           engineVersion: run.engineVersion || '',
           receipt: run.receipt || null,
           driveCount: 0,
@@ -686,9 +689,15 @@ function consolidarRodadasSecaoSMM(runsArr, auditoriaArr = [], existingLog = [])
       const b = buckets.get(bucketKey);
       if (run.createdAt && run.createdAt >= b.createdAt) {
         b.createdAt = run.createdAt;
+        if (run.executadoEm || run.receipt?.executadoEm) b.executadoEm = run.executadoEm || run.receipt?.executadoEm;
+        if (run.executadoPor || run.receipt?.executor) b.executadoPor = run.executadoPor || run.receipt?.executor;
+        if (run.folderHashV49) b.folderHashV49 = run.folderHashV49;
         if (run.engineVersion) b.engineVersion = run.engineVersion;
         if (run.receipt) b.receipt = run.receipt;
       } else {
+        if (!b.executadoEm && (run.executadoEm || run.receipt?.executadoEm)) b.executadoEm = run.executadoEm || run.receipt?.executadoEm;
+        if (!b.executadoPor && (run.executadoPor || run.receipt?.executor)) b.executadoPor = run.executadoPor || run.receipt?.executor;
+        if (!b.folderHashV49 && run.folderHashV49) b.folderHashV49 = run.folderHashV49;
         if (!b.engineVersion && run.engineVersion) b.engineVersion = run.engineVersion;
         if (!b.receipt && run.receipt) b.receipt = run.receipt;
       }
@@ -737,6 +746,9 @@ function consolidarRodadasSecaoSMM(runsArr, auditoriaArr = [], existingLog = [])
       origem: (b.driveCount > 0 && b.webCount === 0) ? 'DRIVE_COLAB' : 'CONSOLIDADA',
       ...(b.engineVersion ? { engineVersion: b.engineVersion } : {}),
       createdAt: b.createdAt,
+      ...(b.executadoEm ? { executadoEm: b.executadoEm } : {}),
+      ...(b.executadoPor ? { executadoPor: b.executadoPor } : {}),
+      ...(b.folderHashV49 ? { folderHashV49: b.folderHashV49 } : {}),
       shipCount: b.shipCount,
       rows: cleanRows,
       ...(b.receipt ? { receipt: b.receipt } : {})
@@ -821,6 +833,9 @@ function substituirMesNaRodadaPreservandoRevisoesSMM(runsArr, novoRun, auditoria
     origem: novoRun?.origem || 'CONSOLIDADA',
     ...(novoRun?.engineVersion ? { engineVersion: novoRun.engineVersion } : {}),
     createdAt: novoRun?.createdAt || new Date().toISOString(),
+    executadoEm: novoRun?.executadoEm || novoRun?.receipt?.executadoEm || novoRun?.createdAt || new Date().toISOString(),
+    ...(novoRun?.executadoPor || novoRun?.receipt?.executor ? { executadoPor: novoRun.executadoPor || novoRun.receipt?.executor } : {}),
+    ...(novoRun?.folderHashV49 ? { folderHashV49: novoRun.folderHashV49 } : {}),
     shipCount: Number(novoRun?.shipCount || 0),
     rows: Array.from(newRowsMap.values()),
     ...(receiptOut ? { receipt: receiptOut } : {})
@@ -1072,20 +1087,103 @@ function renderizarBannerAutoComparacaoSMM() {
   fillEl('secMeteoroAutoStatus', runningMm);
 }
 
-function atualizarGraficosEFichasSgqPosComparacaoSMM() {
-  if (typeof renderizarBannerAutoComparacaoSMM === 'function') renderizarBannerAutoComparacaoSMM();
-  if (typeof atualizarBadgeAuditoriaIncorretos === 'function') atualizarBadgeAuditoriaIncorretos();
-  if (typeof renderizarHistoricoRodadasSecao === 'function') renderizarHistoricoRodadasSecao();
-  if (typeof document === 'undefined') return;
-  if (document.getElementById('secSubGraficos')?.classList.contains('active') && typeof renderizarGraficosSgq === 'function') {
-    renderizarGraficosSgq();
-  }
-  if (document.getElementById('secSubComando')?.classList.contains('active') && typeof renderizarCentralApresentacaoSgqSubMoura === 'function') {
-    if (typeof secCmdInnerTab !== 'undefined' && secCmdInnerTab === 'apresentacao') {
-      renderizarCentralApresentacaoSgqSubMoura();
+const _smmPropagacaoAtivaSetV496 = new Set();
+
+function propagarAlteracaoSistemaSMM(dominio = 'all', opts = {}) {
+  const domKey = String(dominio || 'all');
+  if (_smmPropagacaoAtivaSetV496.has(domKey)) return false;
+  _smmPropagacaoAtivaSetV496.add(domKey);
+  try {
+    const isAll = domKey === 'all';
+    const isCompSgq = isAll || domKey === 'comp_sgq' || domKey === 'auditoria';
+    const isArquivos = isAll || domKey === 'arquivos';
+    const isMilitar = isAll || domKey === 'militar';
+    const hasDom = typeof document !== 'undefined';
+
+    if (isCompSgq) {
+      if (typeof garantirListaAuditoriaIncorretos === 'function' && !opts.skipAuditRebuild) {
+        try { garantirListaAuditoriaIncorretos(); } catch (_) {}
+      }
+      if (typeof renderizarBannerAutoComparacaoSMM === 'function') renderizarBannerAutoComparacaoSMM();
+      if (typeof atualizarBadgeAuditoriaIncorretos === 'function') atualizarBadgeAuditoriaIncorretos();
+      if (typeof renderizarHistoricoRodadasSecao === 'function') renderizarHistoricoRodadasSecao();
+      if (typeof sincronizarRunsAtuaisCompSMM === 'function') sincronizarRunsAtuaisCompSMM(opts.tipo);
+      if (typeof renderizarSeletorArquivosCompV48 === 'function') {
+        renderizarSeletorArquivosCompV48('AVISOS');
+        renderizarSeletorArquivosCompV48('METEOROMARINHA');
+      }
+      if (typeof renderizarSubAbaAuditoriaCompV50 === 'function') {
+        renderizarSubAbaAuditoriaCompV50('AVISOS');
+        renderizarSubAbaAuditoriaCompV50('METEOROMARINHA');
+      }
+      if (typeof atualizarSubAbaGraficosSeAbertaV50 === 'function') {
+        atualizarSubAbaGraficosSeAbertaV50('AVISOS');
+        atualizarSubAbaGraficosSeAbertaV50('METEOROMARINHA');
+      }
+      if (hasDom && !opts.skipAuditRender && document.getElementById('secSubAuditoria')?.classList.contains('active') && typeof renderizarAuditoriaIncorretos === 'function') {
+        renderizarAuditoriaIncorretos();
+      }
+      if (hasDom && document.getElementById('secSubGraficos')?.classList.contains('active')) {
+        if (typeof rerenderSgqPreservandoScroll === 'function') rerenderSgqPreservandoScroll();
+        else if (typeof renderizarGraficosSgq === 'function') renderizarGraficosSgq();
+      }
+      if (typeof sincronizarQuadroTrimestralDestacadoV50 === 'function') sincronizarQuadroTrimestralDestacadoV50();
+      if (hasDom && document.getElementById('secSubArquivos')?.classList.contains('active') && typeof renderizarTabelaArquivosSecao === 'function') {
+        renderizarTabelaArquivosSecao();
+      }
     }
+
+    if (isArquivos) {
+      if (typeof renderizarListaUploadsServico === 'function') renderizarListaUploadsServico();
+      if (hasDom && document.getElementById('secSubArquivos')?.classList.contains('active') && typeof renderizarTabelaArquivosSecao === 'function') {
+        renderizarTabelaArquivosSecao();
+      }
+      if (typeof renderizarSeletorArquivosCompV48 === 'function') {
+        renderizarSeletorArquivosCompV48('AVISOS');
+        renderizarSeletorArquivosCompV48('METEOROMARINHA');
+      }
+      if (typeof renderizarPreflightComparacaoSMM === 'function') {
+        renderizarPreflightComparacaoSMM('AVISOS');
+        renderizarPreflightComparacaoSMM('METEOROMARINHA');
+      }
+      if (hasDom && document.getElementById('secSubAtendimento')?.classList.contains('active')) {
+        if (typeof renderizarArvoreAtendimentoV49 === 'function') renderizarArvoreAtendimentoV49();
+        if (typeof buscarArquivosAtendimentoCliente === 'function') buscarArquivosAtendimentoCliente();
+      }
+    }
+
+    if (isMilitar) {
+      if (typeof renderizarPainelAdestSecao === 'function') renderizarPainelAdestSecao();
+      if (typeof renderizarPainelSitrepSecao === 'function') renderizarPainelSitrepSecao();
+      if (typeof renderizarPainelAdestramento === 'function') renderizarPainelAdestramento();
+      if (typeof renderizarOsPreview === 'function') renderizarOsPreview();
+      if (hasDom && document.getElementById('reqFeriasModalBackdropV48')?.classList.contains('open') && typeof atualizarPreviaReqFeriasV48 === 'function') {
+        atualizarPreviaReqFeriasV48();
+      }
+      if (hasDom && document.getElementById('secSubAgenda')?.classList.contains('active') && typeof renderizarPainelAgendaSecaoV46 === 'function') {
+        renderizarPainelAgendaSecaoV46();
+      }
+      if (hasDom && document.getElementById('secSubGraficos')?.classList.contains('active') && typeof secGrafModo !== 'undefined' && secGrafModo === 'SITREP' && typeof renderizarGraficosSgq === 'function') {
+        renderizarGraficosSgq();
+      }
+    }
+
+    if (typeof atualizarBadgesGovernanca === 'function') atualizarBadgesGovernanca();
+    if (hasDom && document.getElementById('secSubComando')?.classList.contains('active')) {
+      if (typeof renderizarPainelComandoAtivo === 'function') renderizarPainelComandoAtivo();
+      else if (typeof secCmdInnerTab !== 'undefined' && secCmdInnerTab === 'apresentacao' && typeof renderizarCentralApresentacaoSgqSubMoura === 'function') {
+        renderizarCentralApresentacaoSgqSubMoura();
+      }
+    }
+    return true;
+  } finally {
+    _smmPropagacaoAtivaSetV496.delete(domKey);
   }
-  if (document.getElementById('sgqIdPreviewBackdrop')?.classList.contains('open') && typeof renderizarGraficoIdCanvasDataUrlSMM === 'function') {
-    // Prévia aberta atualiza junto se usuário clicar novamente; se quisermos manter estável sem flicker, apenas atualizamos painéis ativos
-  }
+}
+
+if (typeof globalThis !== 'undefined') globalThis.propagarAlteracaoSistemaSMM = propagarAlteracaoSistemaSMM;
+if (typeof window !== 'undefined') window.propagarAlteracaoSistemaSMM = propagarAlteracaoSistemaSMM;
+
+function atualizarGraficosEFichasSgqPosComparacaoSMM(opts = {}) {
+  return propagarAlteracaoSistemaSMM('comp_sgq', opts);
 }

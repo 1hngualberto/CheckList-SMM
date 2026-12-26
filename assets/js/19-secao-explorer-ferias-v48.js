@@ -759,6 +759,9 @@
       });
     }
     sec.files = (sec.files || []).filter(f => !idsSet.has(f.id));
+    list.forEach(f => {
+      invalidarHashPastaCompV49(f.category, String(f.refDate || '').slice(0, 7));
+    });
     [global.__secSelectedFileIds, global.secFilesSelectedIdsV45].forEach(selSet => {
       if (selSet instanceof Set) idsSet.forEach(id => selSet.delete(id));
     });
@@ -769,6 +772,7 @@
     }
     if (typeof global.salvarDadosSecaoNuvem === 'function') await global.salvarDadosSecaoNuvem().catch(() => {});
     if (typeof global.renderizarWorkspaceSecao === 'function') global.renderizarWorkspaceSecao();
+    if (typeof global.propagarAlteracaoSistemaSMM === 'function') global.propagarAlteracaoSistemaSMM('arquivos');
     if (typeof global.mostrarToast === 'function') global.mostrarToast(`🗑️ ${list.length} arquivo(s) excluído(s) do acervo!`);
     return list.length;
   }
@@ -2107,6 +2111,139 @@
     }
   }
 
+  const compChipsExpandedV496 = { AVISOS: false, METEOROMARINHA: false };
+
+  function obterResumoUltimaComparacaoV496(tipo, filesOverride = null) {
+    const key = tipo === 'METEOROMARINHA' ? 'METEOROMARINHA' : 'AVISOS';
+    const sec = getSecDataV48();
+    const runs = (Array.isArray(sec.runs) ? sec.runs : []).filter(r =>
+      r && r.tipo === key && /^\d{4}-\d{2}/.test(String(r.periodo || ''))
+    );
+
+    const byMonth = new Map();
+    let lastRun = null;
+    let lastRunMs = -1;
+
+    runs.forEach(r => {
+      const ym = String(r.periodo || '').slice(0, 7);
+      const tsStr = r.executadoEm || r.receipt?.executadoEm || r.createdAt || '';
+      const tsMs = Date.parse(tsStr) || 0;
+      const prevM = byMonth.get(ym);
+      if (!prevM || tsMs >= prevM.tsMs) {
+        byMonth.set(ym, { run: r, tsMs, tsStr });
+      }
+      if (tsMs >= lastRunMs) {
+        lastRunMs = tsMs;
+        lastRun = r;
+      }
+    });
+
+    const histLogs = (Array.isArray(sec.runsHistoryLog) ? sec.runsHistoryLog : []).filter(h => h && h.tipo === key);
+    let lastLog = null;
+    let lastLogMs = -1;
+    histLogs.forEach(h => {
+      const hMs = Date.parse(h.createdAt || '') || 0;
+      if (hMs >= lastLogMs) {
+        lastLogMs = hMs;
+        lastLog = h;
+      }
+    });
+
+    const calcRateLabel = (runObj) => {
+      if (!runObj) return '';
+      const rows = Array.isArray(runObj.rows) ? runObj.rows : [];
+      if (key === 'AVISOS') {
+        const c = rows.filter(x => x.veredito === 'CORRETO').length;
+        const a = rows.filter(x => x.veredito === 'ACEITÁVEL').length;
+        const inc = rows.filter(x => x.veredito === 'INCORRETO').length;
+        const av = c + a + inc;
+        return av ? `IAAMT ${((c + a) * 100 / av).toFixed(1)}%` : '';
+      }
+      let c = 0, a = 0, inc = 0;
+      rows.forEach(rw => {
+        if (rw.sgqC != null || rw.sgqA != null || rw.sgqI != null) {
+          c += Number(rw.sgqC || 0);
+          a += Number(rw.sgqA || 0);
+          inc += Number(rw.sgqI || 0);
+        } else if (rw.veredito === 'CORRETO') c++;
+        else if (rw.veredito === 'ACEITÁVEL') a++;
+        else if (rw.veredito === 'INCORRETO') inc++;
+      });
+      const av = c + a + inc;
+      return av ? `SGQ ${((c + a) * 100 / av).toFixed(1)}%` : '';
+    };
+
+    const fmtDateTime = iso => {
+      const d = iso ? new Date(iso) : null;
+      if (!d || isNaN(d.getTime())) return '';
+      return d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    };
+
+    const comparedMonths = Array.from(byMonth.entries())
+      .sort((a, b) => b[0].localeCompare(a[0]))
+      .map(([ym, info]) => {
+        const cacheInfo = obterInfoCachePastaCompV49(key, ym, filesOverride);
+        const ymBr = ym.split('-').reverse().join('/');
+        return {
+          ym,
+          ymBr,
+          runId: info.run?.id || '',
+          totalLinhas: Array.isArray(info.run?.rows) ? info.run.rows.length : 0,
+          cached: Boolean(cacheInfo?.cached),
+          updatedAtBr: fmtDateTime(info.tsStr)
+        };
+      });
+
+    let lastInfo = null;
+    if (lastRun) {
+      const ym = String(lastRun.periodo || '').slice(0, 7);
+      const ymBr = ym.split('-').reverse().join('/');
+      const tsStr = lastRun.executadoEm || lastRun.receipt?.executadoEm || lastRun.createdAt || lastLog?.createdAt || '';
+      lastInfo = {
+        periodo: ym,
+        periodoBr: ymBr,
+        dataHoraBr: fmtDateTime(tsStr),
+        totalLinhas: Array.isArray(lastRun.rows) ? lastRun.rows.length : (lastLog?.totalLinhas || 0),
+        executadoPor: lastRun.executadoPor || lastRun.receipt?.executor || '',
+        taxaLabel: calcRateLabel(lastRun)
+      };
+    } else if (lastLog) {
+      const ym = String(lastLog.periodo || '').slice(0, 7);
+      lastInfo = {
+        periodo: ym,
+        periodoBr: ym ? ym.split('-').reverse().join('/') : '—',
+        dataHoraBr: fmtDateTime(lastLog.createdAt || ''),
+        totalLinhas: Number(lastLog.totalLinhas || 0),
+        executadoPor: '',
+        taxaLabel: lastLog.taxaPct != null ? `${key === 'AVISOS' ? 'IAAMT' : 'SGQ'} ${Number(lastLog.taxaPct).toFixed(1)}%` : ''
+      };
+    }
+
+    return { lastInfo, comparedMonths };
+  }
+
+  function abrirMesComparadoDiretoV496(tipo, ym) {
+    const key = tipo === 'METEOROMARINHA' ? 'METEOROMARINHA' : 'AVISOS';
+    const per = String(ym || '').slice(0, 7);
+    if (!/^\d{4}-\d{2}$/.test(per)) return;
+    compMultiStateV49[key].selectedMonths = new Set([per]);
+    selecionarPeriodoCompV48(key, per);
+    const run = (getSecDataV48().runs || []).find(r => r && r.tipo === key && String(r.periodo || '').startsWith(per)) || null;
+    if (typeof global.definirRunAtualComparacaoSMM === 'function') {
+      global.definirRunAtualComparacaoSMM(key, run);
+    } else if (run) {
+      if (key === 'METEOROMARINHA' && typeof global.renderizarResultadoMeteoro === 'function') global.renderizarResultadoMeteoro(run);
+      if (key === 'AVISOS' && typeof global.renderizarResultadoAvisos === 'function') global.renderizarResultadoAvisos(run);
+    }
+    renderizarSeletorArquivosCompV48(key);
+  }
+
+  function alternarChipsComparadosV496(tipo) {
+    const key = tipo === 'METEOROMARINHA' ? 'METEOROMARINHA' : 'AVISOS';
+    compChipsExpandedV496[key] = !compChipsExpandedV496[key];
+    renderizarSeletorArquivosCompV48(key);
+  }
+
   function renderizarSeletorArquivosCompV48(tipo) {
     const key = tipo === 'METEOROMARINHA' ? 'METEOROMARINHA' : 'AVISOS';
     const hostId = key === 'METEOROMARINHA' ? 'secMeteoroCompWorkspaceV48' : 'secAvisosCompWorkspaceV48';
@@ -2178,6 +2315,31 @@
     const txtShow = (isLiveThis ? (liveMon.step || st.log) : st.log)
       || `Pronto para comparar (${selMonths.length} pasta(s)) • Clique em ▶ Rodar Comparação ou 🖥️ OUTPUT LOGS`;
 
+    const resumoUlt = obterResumoUltimaComparacaoV496(key, files);
+    const showChipsMax = compChipsExpandedV496[key] ? resumoUlt.comparedMonths.length : 12;
+    const chipsVisiveis = resumoUlt.comparedMonths.slice(0, showChipsMax);
+    const chipsRestantes = Math.max(0, resumoUlt.comparedMonths.length - chipsVisiveis.length);
+    const ultimaCompHtml = `
+      <div class="smm-comp-last-bar-v496">
+        <div class="smm-comp-last-meta-v496">
+          <span>${resumoUlt.lastInfo
+            ? `🕒 Última comparação: <strong>${esc(resumoUlt.lastInfo.periodoBr)}</strong>${resumoUlt.lastInfo.dataHoraBr ? ` em <strong>${esc(resumoUlt.lastInfo.dataHoraBr)}</strong>` : ''}${resumoUlt.lastInfo.totalLinhas ? ` • ${resumoUlt.lastInfo.totalLinhas} linha(s)` : ''}${resumoUlt.lastInfo.taxaLabel ? ` • <strong>${esc(resumoUlt.lastInfo.taxaLabel)}</strong>` : ''}${resumoUlt.lastInfo.executadoPor ? ` • por ${esc(resumoUlt.lastInfo.executadoPor)}` : ''}`
+            : '🕒 Nenhuma comparação registrada ainda para este módulo.'}</span>
+          <span style="font-size:0.69rem;color:#94a3b8;">🟢 atualizado &nbsp;|&nbsp; 🟡 recebeu arquivo novo/alterado</span>
+        </div>
+        ${resumoUlt.comparedMonths.length ? `
+          <div class="smm-comp-chips-row-v496">
+            <span>Já comparados (${resumoUlt.comparedMonths.length}):</span>
+            ${chipsVisiveis.map(m => {
+              const isAct = selMonths.includes(m.ym) || st.period === m.ym;
+              const cls = `smm-comp-month-chip-v496 ${m.cached ? 'is-ok' : 'is-stale'} ${isAct ? 'is-active' : ''}`;
+              const tip = `${m.ymBr}: ${m.totalLinhas} linha(s)${m.updatedAtBr ? ' • ' + m.updatedAtBr : ''} — ${m.cached ? 'Atualizado (clique para visualizar)' : 'Recebeu arquivo novo/alterado após a comparação (clique para abrir ou recomparar)'}`;
+              return `<button type="button" class="${cls}" onclick="abrirMesComparadoDiretoV496('${key}','${esc(m.ym)}')" title="${esc(tip)}">${m.cached ? '🟢' : '🟡'} ${esc(m.ymBr)}</button>`;
+            }).join('')}
+            ${chipsRestantes > 0 ? `<button type="button" class="btn btn-xs btn-ghost" onclick="alternarChipsComparadosV496('${key}')">+${chipsRestantes} meses</button>` : (compChipsExpandedV496[key] && resumoUlt.comparedMonths.length > 12 ? `<button type="button" class="btn btn-xs btn-ghost" onclick="alternarChipsComparadosV496('${key}')">Recolher</button>` : '')}
+          </div>` : ''}
+      </div>`;
+
     host.innerHTML = `
       <div class="smm-comp-compact-bar-v49">
         <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0;">
@@ -2223,6 +2385,7 @@
         </div>
         <div class="smm-comp-loading-track"><div class="smm-comp-loading-fill" style="width:${pctShow}%;"></div></div>
       </div>
+      ${ultimaCompHtml}
       ${diagHtml}
       <div style="display:flex;gap:6px;margin-top:7px;">
         <button type="button" class="pill-btn ${st.activeTab === 'tabela' ? 'active' : ''}" onclick="trocarSubAbaResultadoCompV48('${key}','tabela')">📋 Tabela &amp; KPIs</button>
@@ -2378,10 +2541,14 @@
       p.secProfile.updatedByEmail = global.smmAuthSession?.email || p.secProfile.updatedByEmail || '';
       p.secProfile.source = 'pc_logado';
     }
-    if (typeof global.renderizarPainelAdestSecao === 'function') global.renderizarPainelAdestSecao();
-    if (typeof global.renderizarPainelSitrepSecao === 'function') global.renderizarPainelSitrepSecao();
-    if (typeof global.renderizarPainelAdestramento === 'function') global.renderizarPainelAdestramento();
-    if (typeof global.renderizarOsPreview === 'function') global.renderizarOsPreview();
+    if (typeof global.propagarAlteracaoSistemaSMM === 'function') {
+      global.propagarAlteracaoSistemaSMM('militar', { personId });
+    } else {
+      if (typeof global.renderizarPainelAdestSecao === 'function') global.renderizarPainelAdestSecao();
+      if (typeof global.renderizarPainelSitrepSecao === 'function') global.renderizarPainelSitrepSecao();
+      if (typeof global.renderizarPainelAdestramento === 'function') global.renderizarPainelAdestramento();
+      if (typeof global.renderizarOsPreview === 'function') global.renderizarOsPreview();
+    }
     return true;
   }
 
@@ -2465,6 +2632,9 @@
   global.confirmarSelecaoLivreCompV49 = confirmarSelecaoLivreCompV49;
   global.alternarOpcaoFastModeCompV49 = alternarOpcaoFastModeCompV49;
   global.executarLoteComparacaoColabV49 = executarLoteComparacaoColabV49;
+  global.obterResumoUltimaComparacaoV496 = obterResumoUltimaComparacaoV496;
+  global.abrirMesComparadoDiretoV496 = abrirMesComparadoDiretoV496;
+  global.alternarChipsComparadosV496 = alternarChipsComparadosV496;
   global.renderizarSubAbaGraficosCompV50 = renderizarSubAbaGraficosCompV50;
   global.atualizarSubAbaGraficosSeAbertaV50 = atualizarSubAbaGraficosSeAbertaV50;
   global.renderizarSubAbaAuditoriaCompV50 = renderizarSubAbaAuditoriaCompV50;
