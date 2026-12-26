@@ -4087,7 +4087,94 @@
        21. PAINEL EXECUTIVO & CONFORMIDADE PREDITIVA (PAINEL COMANDO — CH-12.2)
        ========================================================================= */
     let secCmdSelectedYear = null;
-    let secCmdSim = { produto: 'AVISOS', qtd: 30, taxa: 95 };
+    let secCmdSim = { produto: 'AVISOS', trimestre: 'AUTO', qtd: 30, taxa: 95 };
+    let secCmdShowVerifiedAlerts = false;
+    const SMM_CMD_VERIFIED_ALERTS_KEY = 'smm_verified_alerts_v50';
+
+    function obterMapaAlertasVerificadosV50() {
+      const out = {};
+      try {
+        const raw = localStorage.getItem(SMM_CMD_VERIFIED_ALERTS_KEY);
+        if (raw) Object.assign(out, JSON.parse(raw) || {});
+      } catch (_) {}
+      if (typeof sectionData !== 'undefined' && sectionData?.verifiedAlertsV50 && typeof sectionData.verifiedAlertsV50 === 'object') {
+        Object.assign(out, sectionData.verifiedAlertsV50);
+      }
+      return out;
+    }
+
+    function alertaComandoFoiVerificadoV50(sigKey) {
+      if (!sigKey) return false;
+      return Boolean(obterMapaAlertasVerificadosV50()[String(sigKey)]);
+    }
+
+    function persistirMapaAlertasVerificadosV50(map) {
+      try { localStorage.setItem(SMM_CMD_VERIFIED_ALERTS_KEY, JSON.stringify(map)); } catch (_) {}
+      if (typeof sectionData !== 'undefined' && sectionData) {
+        sectionData.verifiedAlertsV50 = { ...map };
+        if (typeof agendarSalvarDadosSecaoNuvemV50 === 'function') {
+          agendarSalvarDadosSecaoNuvemV50({ silent: true, skipConsolidate: true });
+        } else if (typeof salvarDadosSecaoNuvem === 'function') {
+          salvarDadosSecaoNuvem({ silent: true, skipConsolidate: true }).catch(() => {});
+        }
+      }
+    }
+
+    function marcarAlertaComandoVerificadoV50(sigKey, silencioso = false) {
+      if (sigKey) {
+        const map = obterMapaAlertasVerificadosV50();
+        map[String(sigKey)] = {
+          at: new Date().toISOString(),
+          by: (typeof smmAuthSession !== 'undefined' && (smmAuthSession?.fullName || smmAuthSession?.email)) || 'CH-12.2'
+        };
+        persistirMapaAlertasVerificadosV50(map);
+      }
+      renderizarPainelComando();
+      atualizarBadgeAlertasComando();
+      if (!silencioso && typeof mostrarToast === 'function') {
+        mostrarToast('✓ Alerta verificado e removido da lista.');
+      }
+    }
+
+    function restaurarAlertaComandoV50(sigKey) {
+      if (!sigKey) return;
+      const map = obterMapaAlertasVerificadosV50();
+      delete map[String(sigKey)];
+      persistirMapaAlertasVerificadosV50(map);
+      renderizarPainelComando();
+      atualizarBadgeAlertasComando();
+      if (typeof mostrarToast === 'function') mostrarToast('↺ Alerta restaurado para pendentes.');
+    }
+
+    function restaurarTodosAlertasComandoV50() {
+      persistirMapaAlertasVerificadosV50({});
+      secCmdShowVerifiedAlerts = false;
+      renderizarPainelComando();
+      atualizarBadgeAlertasComando();
+      if (typeof mostrarToast === 'function') mostrarToast('↺ Todos os alertas verificados foram restaurados.');
+    }
+
+    function alternarVerAlertasVerificadosV50() {
+      secCmdShowVerifiedAlerts = !secCmdShowVerifiedAlerts;
+      renderizarPainelComando();
+    }
+
+    if (typeof globalThis !== 'undefined') {
+      globalThis.obterMapaAlertasVerificadosV50 = obterMapaAlertasVerificadosV50;
+      globalThis.alertaComandoFoiVerificadoV50 = alertaComandoFoiVerificadoV50;
+      globalThis.marcarAlertaComandoVerificadoV50 = marcarAlertaComandoVerificadoV50;
+      globalThis.restaurarAlertaComandoV50 = restaurarAlertaComandoV50;
+      globalThis.restaurarTodosAlertasComandoV50 = restaurarTodosAlertasComandoV50;
+      globalThis.alternarVerAlertasVerificadosV50 = alternarVerAlertasVerificadosV50;
+    }
+    if (typeof window !== 'undefined') {
+      window.obterMapaAlertasVerificadosV50 = obterMapaAlertasVerificadosV50;
+      window.alertaComandoFoiVerificadoV50 = alertaComandoFoiVerificadoV50;
+      window.marcarAlertaComandoVerificadoV50 = marcarAlertaComandoVerificadoV50;
+      window.restaurarAlertaComandoV50 = restaurarAlertaComandoV50;
+      window.restaurarTodosAlertasComandoV50 = restaurarTodosAlertasComandoV50;
+      window.alternarVerAlertasVerificadosV50 = alternarVerAlertasVerificadosV50;
+    }
 
     function listarCiclosDisponiveisComando() {
       const anoAtual = String(new Date().getFullYear());
@@ -4183,12 +4270,28 @@
       const avAval = avC + avA + avI;
       const avOk = avC + avA;
       const avProj = calcularProjecaoPreditivaMeta(avOk, avAval, 85);
+      const fmtMesesTriCmd = t => {
+        if (fYear === 'ALL') {
+          if (t === '1º TRI') return 'DEZ–FEV';
+          if (t === '2º TRI') return 'MAR–MAI';
+          if (t === '3º TRI') return 'JUN–AGO';
+          return 'SET–NOV';
+        }
+        const cy = Number(fYear);
+        if (t === '1º TRI') return `DEZ/${cy - 1}–FEV/${cy}`;
+        if (t === '2º TRI') return `MAR–MAI/${cy}`;
+        if (t === '3º TRI') return `JUN–AGO/${cy}`;
+        return `SET–NOV/${cy}`;
+      };
+
       const avTris = tris.map(t => {
         const sub = rowsAv.filter(r => r.tri === t);
         const c = sub.filter(r => r.veredito === 'CORRETO').length;
         const a = sub.filter(r => r.veredito === 'ACEITÁVEL').length;
         const i = sub.filter(r => r.veredito === 'INCORRETO').length;
-        return { tri: t, aval: c + a + i, pct: (c + a + i) > 0 ? pct1(c + a, c + a + i) : null };
+        const ok = c + a;
+        const aval = c + a + i;
+        return { tri: t, label: fYear === 'ALL' ? `${t} (Todos)` : `${t} ${fYear}`, meses: fmtMesesTriCmd(t), c, a, i, ok, aval, pct: aval > 0 ? pct1(ok, aval) : null };
       });
       const avTrend = calcularTendenciaTrimestral(avTris);
 
@@ -4199,11 +4302,11 @@
       const mm48Proj = calcularProjecaoPreditivaMeta(s48.c + s48.a, s48.aval, 95);
       const mm24Tris = tris.map(t => {
         const st = somarContadoresSgq(rowsMm.filter(r => r.prazo === '24H' && r.tri === t));
-        return { tri: t, aval: st.aval, pct: st.sgq };
+        return { tri: t, label: fYear === 'ALL' ? `${t} (Todos)` : `${t} ${fYear}`, meses: fmtMesesTriCmd(t), c: st.c, a: st.a, i: st.i, ok: st.c + st.a, aval: st.aval, pct: st.sgq };
       });
       const mm48Tris = tris.map(t => {
         const st = somarContadoresSgq(rowsMm.filter(r => r.prazo === '48H' && r.tri === t));
-        return { tri: t, aval: st.aval, pct: st.sgq };
+        return { tri: t, label: fYear === 'ALL' ? `${t} (Todos)` : `${t} ${fYear}`, meses: fmtMesesTriCmd(t), c: st.c, a: st.a, i: st.i, ok: st.c + st.a, aval: st.aval, pct: st.sgq };
       });
       const mm24Trend = calcularTendenciaTrimestral(mm24Tris);
       const mm48Trend = calcularTendenciaTrimestral(mm48Tris);
@@ -4270,10 +4373,11 @@
       const trisVaziosAv = fYear !== 'ALL' ? avTris.filter(t => t.aval === 0).map(t => t.tri) : [];
       const trisVaziosMm = fYear !== 'ALL' ? mm24Tris.filter(t => t.aval === 0).map(t => t.tri) : [];
 
-      // Alertas automatizados priorizados
-      const alertas = [];
+      // Alertas automatizados priorizados (com sigKey para sumir após verificados)
+      const alertasBrutos = [];
       if (auditPend > 0) {
-        alertas.push({
+        alertasBrutos.push({
+          sigKey: `cmd_audit|${auditPend}|${auditRevAv}|${auditRevMm}`,
           nivel: 'critico',
           titulo: `${auditPend} item(ns) pendente(s) na Auditoria de Incorretos`,
           detalhe: `Avisos: ${auditRevAv} • Meteoromarinha: ${auditRevMm} • Já revisados: ${auditRev.length}/${auditList.length}.`,
@@ -4282,7 +4386,8 @@
         });
       }
       if (avProj.status === 'bad') {
-        alertas.push({
+        alertasBrutos.push({
+          sigKey: `cmd_iaamt|${fYear}|bad|${avProj.pct.toFixed(1)}`,
           nivel: 'critico',
           titulo: `Avisos IAAMT (${fYear}) abaixo da meta: ${avProj.pct.toFixed(1)}% (meta ≥ 85%)`,
           detalhe: avProj.texto,
@@ -4290,7 +4395,8 @@
           acaoJs: "trocarSubAbaSecao('graficos')"
         });
       } else if (avProj.status === 'atencao') {
-        alertas.push({
+        alertasBrutos.push({
+          sigKey: `cmd_iaamt|${fYear}|atencao|${avProj.pct.toFixed(1)}`,
           nivel: 'atencao',
           titulo: `Avisos IAAMT (${fYear}) com margem curta: ${avProj.pct.toFixed(1)}% (meta ≥ 85%)`,
           detalhe: avProj.texto,
@@ -4299,7 +4405,8 @@
         });
       }
       if (mm24Proj.status === 'bad' || mm24Proj.status === 'atencao') {
-        alertas.push({
+        alertasBrutos.push({
+          sigKey: `cmd_mm24|${fYear}|${mm24Proj.status}|${mm24Proj.pct.toFixed(1)}`,
           nivel: mm24Proj.status === 'bad' ? 'critico' : 'atencao',
           titulo: `Meteoromarinha 24H (${fYear}): ${mm24Proj.pct.toFixed(1)}% (meta ≥ 95%)`,
           detalhe: mm24Proj.texto,
@@ -4308,7 +4415,8 @@
         });
       }
       if (mm48Proj.status === 'bad' || mm48Proj.status === 'atencao') {
-        alertas.push({
+        alertasBrutos.push({
+          sigKey: `cmd_mm48|${fYear}|${mm48Proj.status}|${mm48Proj.pct.toFixed(1)}`,
           nivel: mm48Proj.status === 'bad' ? 'critico' : 'atencao',
           titulo: `Meteoromarinha 48H (${fYear}): ${mm48Proj.pct.toFixed(1)}% (meta ≥ 95%)`,
           detalhe: mm48Proj.texto,
@@ -4320,7 +4428,8 @@
         const parts = [];
         if (trisVaziosAv.length) parts.push(`Avisos: ${trisVaziosAv.join(', ')}`);
         if (trisVaziosMm.length) parts.push(`Meteoromarinha: ${trisVaziosMm.join(', ')}`);
-        alertas.push({
+        alertasBrutos.push({
+          sigKey: `cmd_lacunas|${fYear}|${trisVaziosAv.join(',')}|${trisVaziosMm.join(',')}`,
           nivel: 'atencao',
           titulo: `Lacunas trimestrais sem rodadas no Ciclo SGQ ${fYear}`,
           detalhe: `${parts.join(' • ')}. Anexe os arquivos ou preencha os valores históricos manuais em Gráficos SGQ.`,
@@ -4333,7 +4442,8 @@
         if (areasAvCrit.length) desc.push(`Avisos < 85%: ${areasAvCrit.slice(0, 3).map(a => `${a.area} (${a.pct.toFixed(1)}%)`).join(', ')}`);
         if (areasMmCrit.length) desc.push(`Meteoro < 95%: ${areasMmCrit.slice(0, 3).map(a => `${a.area} (${a.pct.toFixed(1)}%)`).join(', ')}`);
         if (paramRank.length && (paramRank[0].pct ?? 100) < 95) desc.push(`Principal ofensor: ${paramRank[0].label} (${paramRank[0].pct.toFixed(1)}%)`);
-        alertas.push({
+        alertasBrutos.push({
+          sigKey: `cmd_areas|${fYear}|${areasAvCrit.map(a => a.area).join(',')}|${areasMmCrit.map(a => a.area).join(',')}|${paramRank[0]?.key || ''}`,
           nivel: 'atencao',
           titulo: `Pontos de atenção operacional identificados (${areasAvCrit.length + areasMmCrit.length} área(s) abaixo da meta)`,
           detalhe: desc.join(' • '),
@@ -4342,7 +4452,8 @@
         });
       }
       if (cnpaPend > 0) {
-        alertas.push({
+        alertasBrutos.push({
+          sigKey: `cmd_cnpa|${cnpaPend}`,
           nivel: 'atencao',
           titulo: `${cnpaPend} fenômeno(s) CNPA aguardando verificação`,
           detalhe: `Total no acervo: ${cnpaItems.length} alerta(s). Verifique contra METAR SBRJ / boias SiMCosta.`,
@@ -4354,7 +4465,8 @@
         const d = [];
         if (bpmeVenc48.length) d.push(`Vencendo/vencida (≤48h): ${bpmeVenc48.map(b => b.sol).join(', ')}`);
         if (bpmeAguard.length) d.push(`Aguardando início: ${bpmeAguard.map(b => b.sol).join(', ')}`);
-        alertas.push({
+        alertasBrutos.push({
+          sigKey: `cmd_bpme|${bpmeVenc48.map(b => b.sol).join(',')}|${bpmeAguard.map(b => b.sol).join(',')}`,
           nivel: bpmeVenc48.length ? 'atencao' : 'info',
           titulo: `Monitoramento de BPMEs (${bpmeVenc48.length} próxima(s) do vencimento • ${bpmeAguard.length} aguardando)`,
           detalhe: d.join(' • '),
@@ -4365,7 +4477,8 @@
       const valOps = typeof coletarAlertasValidadeSistema === 'function' ? coletarAlertasValidadeSistema() : [];
       const escSemPrev = valOps.filter(v => v.tipo === 'escala');
       if (escSemPrev.length) {
-        alertas.push({
+        alertasBrutos.push({
+          sigKey: `cmd_escala|${escSemPrev.map(x => x.msg).join('|')}`,
           nivel: 'atencao',
           titulo: `Atenção na cobertura de Escala / Previsores (${escSemPrev.length} aviso(s))`,
           detalhe: escSemPrev.map(x => x.msg).join(' • '),
@@ -4374,7 +4487,8 @@
         });
       }
       if (tasks.length > 0) {
-        alertas.push({
+        alertasBrutos.push({
+          sigKey: `cmd_tasks|${tasks.length}`,
           nivel: 'info',
           titulo: `${tasks.length} tarefa(s) / rotina(s) registrada(s) na Seção`,
           detalhe: tasks.slice(0, 3).map(t => t.title).join(' • '),
@@ -4382,18 +4496,19 @@
           acaoJs: "trocarSubAbaSecao('tarefas')"
         });
       }
-      if (!alertas.length) {
-        alertas.push({
-          nivel: 'ok',
-          titulo: 'Todas as metas e verificações estão em conformidade!',
-          detalhe: 'Nenhuma pendência crítica detectada neste ciclo.',
-          acaoLabel: '📊 Gráficos SGQ',
-          acaoJs: "trocarSubAbaSecao('graficos')"
-        });
-      }
+
+      const verifiedMap = obterMapaAlertasVerificadosV50();
+      const alertas = [];
+      const alertasVerificados = [];
+      alertasBrutos.forEach(a => {
+        const ver = verifiedMap[a.sigKey];
+        if (ver) alertasVerificados.push({ ...a, verificadoMeta: ver });
+        else alertas.push(a);
+      });
 
       const ordNivel = { critico: 0, atencao: 1, info: 2, ok: 3 };
       alertas.sort((a, b) => (ordNivel[a.nivel] ?? 9) - (ordNivel[b.nivel] ?? 9));
+      alertasVerificados.sort((a, b) => (ordNivel[a.nivel] ?? 9) - (ordNivel[b.nivel] ?? 9));
 
       return {
         fYear, ciclos,
@@ -4411,7 +4526,8 @@
           manualKeys,
           updatedAt: sectionData?.updatedAt || ''
         },
-        alertas
+        alertas,
+        alertasVerificados
       };
     }
 
@@ -4431,14 +4547,71 @@
       } catch (e) {}
     }
 
-    function montarHtmlResultadoSimuladorComando(d) {
+    function resolverTrimestreSimuladorComando(d) {
       const prod = secCmdSim.produto;
+      let meta = 85, nomeProd = 'Avisos de Mau Tempo (IAAMT)';
+      let trisArr = d.av.tris || [];
+      let cicloOk = d.av.ok || 0, cicloAval = d.av.aval || 0;
+      if (prod === 'METEORO_24H') {
+        meta = 95; nomeProd = 'Meteoromarinha 24H (SGQ)';
+        trisArr = d.mm24.tris || [];
+        cicloOk = (d.mm24.st.c || 0) + (d.mm24.st.a || 0);
+        cicloAval = d.mm24.st.aval || 0;
+      } else if (prod === 'METEORO_48H') {
+        meta = 95; nomeProd = 'Meteoromarinha 48H (SGQ)';
+        trisArr = d.mm48.tris || [];
+        cicloOk = (d.mm48.st.c || 0) + (d.mm48.st.a || 0);
+        cicloAval = d.mm48.st.aval || 0;
+      }
+
+      const mode = String(secCmdSim.trimestre || 'AUTO');
+      let chosenTri = null;
+      if (mode !== 'CICLO' && d.fYear !== 'ALL') {
+        if (mode === 'AUTO') {
+          const comDados = trisArr.filter(t => (t.aval || 0) > 0);
+          if (comDados.length) {
+            chosenTri = comDados[comDados.length - 1];
+          } else {
+            const triAtual = typeof obterTrimestreSgq === 'function' ? obterTrimestreSgq(new Date().getMonth() + 1) : '1º TRI';
+            chosenTri = trisArr.find(t => t.tri === triAtual) || trisArr[0] || null;
+          }
+        } else {
+          chosenTri = trisArr.find(t => t.tri === mode) || null;
+        }
+      }
+
+      if (chosenTri) {
+        return {
+          triKey: chosenTri.tri,
+          badgeTxt: `${chosenTri.label} • ${chosenTri.meses}`,
+          periodoDesc: `${chosenTri.label} (${chosenTri.meses})`,
+          baseOk: chosenTri.ok || 0,
+          baseAval: chosenTri.aval || 0,
+          meta,
+          nomeProd
+        };
+      }
+
+      const cicloDesc = d.fYear === 'ALL'
+        ? 'Todos os Ciclos'
+        : `Ciclo Completo ${d.fYear} (Dez/${Number(d.fYear) - 1}–Nov/${d.fYear})`;
+      return {
+        triKey: 'CICLO',
+        badgeTxt: d.fYear === 'ALL' ? 'Todos os Ciclos' : `Ciclo ${d.fYear}`,
+        periodoDesc: cicloDesc,
+        baseOk: cicloOk,
+        baseAval: cicloAval,
+        meta,
+        nomeProd
+      };
+    }
+    if (typeof globalThis !== 'undefined') globalThis.resolverTrimestreSimuladorComando = resolverTrimestreSimuladorComando;
+
+    function montarHtmlResultadoSimuladorComando(d) {
       const qtd = Math.max(1, Math.min(5000, parseInt(secCmdSim.qtd, 10) || 1));
       const taxa = Math.max(0, Math.min(100, Number(secCmdSim.taxa) || 0));
-      let baseOk = 0, baseAval = 0, meta = 85, nomeProd = 'Avisos de Mau Tempo (IAAMT)';
-      if (prod === 'AVISOS') { baseOk = d.av.ok; baseAval = d.av.aval; meta = 85; nomeProd = 'Avisos de Mau Tempo (IAAMT)'; }
-      else if (prod === 'METEORO_24H') { baseOk = d.mm24.st.c + d.mm24.st.a; baseAval = d.mm24.st.aval; meta = 95; nomeProd = 'Meteoromarinha 24H (SGQ)'; }
-      else { baseOk = d.mm48.st.c + d.mm48.st.a; baseAval = d.mm48.st.aval; meta = 95; nomeProd = 'Meteoromarinha 48H (SGQ)'; }
+      const ctx = resolverTrimestreSimuladorComando(d);
+      const { baseOk, baseAval, meta, nomeProd, periodoDesc } = ctx;
 
       const novosOk = Math.round((qtd * taxa) / 100);
       const novoTotal = baseAval + qtd;
@@ -4449,12 +4622,12 @@
       const delta = pctAtual != null ? (pctProj - pctAtual) : null;
       return `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:${atinge ? 'rgba(22,163,74,0.12)' : 'rgba(220,38,38,0.12)'};border:1.5px solid ${atinge ? '#16a34a' : '#dc2626'};border-radius:8px;padding:9px 12px;">
         <div>
-          <div style="font-size:0.72rem;font-weight:700;color:var(--text-muted);">PROJEÇÃO PARA ${escapeHtml(nomeProd)} (Ciclo ${escapeHtml(d.fYear)})</div>
+          <div style="font-size:0.72rem;font-weight:700;color:var(--text-muted);">PROJEÇÃO PARA ${escapeHtml(nomeProd)} — <span style="color:var(--accent);">${escapeHtml(periodoDesc)}</span></div>
           <div style="font-size:1.25rem;font-weight:900;color:${atinge ? '#15803d' : '#b91c1c'};">
             ${pctAtual != null ? pctAtual.toFixed(1) + '%' : '—'} → ${pctProj.toFixed(1)}%
             ${delta != null ? `<span style="font-size:0.78rem;margin-left:6px;">(${delta >= 0 ? '+' : ''}${delta.toFixed(1)} p.p.)</span>` : ''}
           </div>
-          <div style="font-size:0.72rem;color:var(--text);">Com +${qtd} avaliação(ões) a ${taxa.toFixed(0)}% de acerto (${novosOk} C/A), total acumulado irá para <b>${novoOkTotal}/${novoTotal}</b>.</div>
+          <div style="font-size:0.72rem;color:var(--text);">Base atual no período: <b>${baseOk}/${baseAval}</b> • Com +${qtd} avaliação(ões) a ${taxa.toFixed(0)}% de acerto (${novosOk} C/A), acumulado irá para <b>${novoOkTotal}/${novoTotal}</b>.</div>
         </div>
         <span class="badge ${atinge ? 'badge-success' : 'badge-danger'}" style="font-size:0.78rem;padding:5px 10px;">${atinge ? `✅ ATINGE META ≥ ${meta}%` : `⚠️ ABAIXO DA META (${meta}%)`}</span>
       </div>`;
@@ -4462,10 +4635,14 @@
 
     function atualizarSimuladorComando(campo, valor) {
       if (campo === 'produto') secCmdSim.produto = valor;
+      else if (campo === 'trimestre') secCmdSim.trimestre = valor || 'AUTO';
       else if (campo === 'qtd') secCmdSim.qtd = Math.max(1, Math.min(5000, parseInt(valor, 10) || 1));
       else if (campo === 'taxa') secCmdSim.taxa = Math.max(0, Math.min(100, Number(valor) || 0));
+      const d = coletarDadosExecutivosComando(secCmdSelectedYear);
+      const badgeEl = document.getElementById('secCmdSimTriBadge');
+      if (badgeEl) badgeEl.textContent = resolverTrimestreSimuladorComando(d).badgeTxt;
       const el = document.getElementById('secCmdSimResult');
-      if (el) el.innerHTML = montarHtmlResultadoSimuladorComando(coletarDadosExecutivosComando(secCmdSelectedYear));
+      if (el) el.innerHTML = montarHtmlResultadoSimuladorComando(d);
     }
 
     function renderizarPainelComando() {
@@ -4533,20 +4710,46 @@
       </div>`;
 
       const iconNivel = { critico: '🔴', atencao: '🟡', info: '🔵', ok: '🟢' };
+      const escSigAttr = s => escapeHtml(String(s || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
+      const verCount = (d.alertasVerificados || []).length;
+      const verHtml = (secCmdShowVerifiedAlerts && verCount > 0)
+        ? `<div class="cmd-alert-verified-wrap" style="margin-top:8px;padding-top:8px;border-top:1px dashed rgba(148,163,184,0.22);display:flex;flex-direction:column;gap:5px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:0.72rem;color:var(--text-muted);">
+              <span>✅ Verificados nesta sessão/nuvem (${verCount})</span>
+              <button type="button" class="btn btn-xs btn-ghost" onclick="restaurarTodosAlertasComandoV50()">↺ Restaurar todos</button>
+            </div>
+            ${d.alertasVerificados.map(a => `<div class="cmd-alert-item is-verified" style="opacity:0.78;">
+              <div style="min-width:0;flex:1 1 300px;">
+                <strong>✓ ${escapeHtml(a.titulo)}</strong>
+                <div style="font-size:0.70rem;color:var(--text-muted);margin-top:2px;">${escapeHtml(a.detalhe)}</div>
+              </div>
+              <button type="button" class="btn btn-xs btn-ghost" onclick="restaurarAlertaComandoV50('${escSigAttr(a.sigKey)}')">↺ Restaurar</button>
+            </div>`).join('')}
+          </div>`
+        : '';
       const alertasHtml = `<div class="cmd-card">
         <div class="cmd-card-head">
           <h5>🔔 Central de Alertas Automatizados &amp; Ações Pendentes</h5>
-          <span class="badge badge-info">${d.alertas.length} item(ns) monitorado(s)</span>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span class="badge ${d.alertas.length ? 'badge-info' : 'badge-success'}">${d.alertas.length} pendente(s)</span>
+            ${verCount > 0 ? `<button type="button" class="btn btn-xs btn-ghost" onclick="alternarVerAlertasVerificadosV50()">👁️ Verificados (${verCount})</button>` : ''}
+          </div>
         </div>
         <div class="cmd-alert-list">
-          ${d.alertas.map(a => `<div class="cmd-alert-item is-${a.nivel}">
-            <div style="min-width:0;flex:1 1 320px;">
-              <strong>${iconNivel[a.nivel] || '•'} ${escapeHtml(a.titulo)}</strong>
-              <div style="font-size:0.72rem;color:var(--text-muted);margin-top:2px;">${escapeHtml(a.detalhe)}</div>
-            </div>
-            <button type="button" class="btn btn-xs btn-primary" onclick="${escapeHtml(a.acaoJs)}">${escapeHtml(a.acaoLabel)}</button>
-          </div>`).join('')}
+          ${d.alertas.length
+            ? d.alertas.map(a => `<div class="cmd-alert-item is-${a.nivel}">
+              <div style="min-width:0;flex:1 1 320px;">
+                <strong>${iconNivel[a.nivel] || '•'} ${escapeHtml(a.titulo)}</strong>
+                <div style="font-size:0.72rem;color:var(--text-muted);margin-top:2px;">${escapeHtml(a.detalhe)}</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+                <button type="button" class="btn btn-xs btn-primary" onclick="marcarAlertaComandoVerificadoV50('${escSigAttr(a.sigKey)}', true); ${escapeHtml(a.acaoJs)}">${escapeHtml(a.acaoLabel)}</button>
+                <button type="button" class="btn btn-xs btn-ghost" title="Marcar alerta como verificado e remover da lista" onclick="marcarAlertaComandoVerificadoV50('${escSigAttr(a.sigKey)}')">✓ Verificado</button>
+              </div>
+            </div>`).join('')
+            : `<div class="cmd-alert-item is-ok"><div><strong>🟢 Todos os alertas deste ciclo foram verificados!</strong><div style="font-size:0.72rem;color:var(--text-muted);margin-top:2px;">Qualquer nova pendência ou alteração de índice volta a aparecer automaticamente aqui.</div></div></div>`}
         </div>
+        ${verHtml}
       </div>`;
 
       const critAll = [...d.areasAvCrit, ...d.areasMmCrit];
@@ -4587,17 +4790,27 @@
         </div>
         <div class="cmd-card">
           <div class="cmd-card-head">
-            <h5>🧮 Simulador Preditivo — Cenário de Fechamento do Ciclo</h5>
-            <span class="badge badge-info">Interativo</span>
+            <h5>🧮 Simulador Preditivo — Cenário de Fechamento</h5>
+            <span id="secCmdSimTriBadge" class="badge badge-info">${escapeHtml(resolverTrimestreSimuladorComando(d).badgeTxt)}</span>
           </div>
           <div class="cmd-sim-box">
-            <div style="font-size:0.73rem;color:var(--text-muted);">Simule o impacto de novas avaliações no índice oficial antes do encerramento do trimestre/ciclo:</div>
+            <div style="font-size:0.73rem;color:var(--text-muted);">Simule o impacto de novas avaliações no índice oficial antes do encerramento do trimestre ou ciclo:</div>
             <div class="cmd-sim-controls">
               <label>Produto
                 <select class="inline-input" onchange="atualizarSimuladorComando('produto', this.value)">
                   <option value="AVISOS" ${secCmdSim.produto === 'AVISOS' ? 'selected' : ''}>⚠️ Avisos (IAAMT ≥ 85%)</option>
                   <option value="METEORO_24H" ${secCmdSim.produto === 'METEORO_24H' ? 'selected' : ''}>🌊 Meteoro 24H (≥ 95%)</option>
                   <option value="METEORO_48H" ${secCmdSim.produto === 'METEORO_48H' ? 'selected' : ''}>🌊 Meteoro 48H (≥ 95%)</option>
+                </select>
+              </label>
+              <label>Trimestre / Período
+                <select id="secCmdSimTriSel" class="inline-input" onchange="atualizarSimuladorComando('trimestre', this.value)">
+                  <option value="AUTO" ${secCmdSim.trimestre === 'AUTO' ? 'selected' : ''}>🎯 Trimestre atual c/ dados (Auto)</option>
+                  <option value="1º TRI" ${secCmdSim.trimestre === '1º TRI' ? 'selected' : ''}>1º TRI (DEZ–FEV)</option>
+                  <option value="2º TRI" ${secCmdSim.trimestre === '2º TRI' ? 'selected' : ''}>2º TRI (MAR–MAI)</option>
+                  <option value="3º TRI" ${secCmdSim.trimestre === '3º TRI' ? 'selected' : ''}>3º TRI (JUN–AGO)</option>
+                  <option value="4º TRI" ${secCmdSim.trimestre === '4º TRI' ? 'selected' : ''}>4º TRI (SET–NOV)</option>
+                  <option value="CICLO" ${secCmdSim.trimestre === 'CICLO' ? 'selected' : ''}>📅 Ciclo Completo</option>
                 </select>
               </label>
               <label>Novas avaliações (+qtd)

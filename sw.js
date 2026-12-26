@@ -1,7 +1,7 @@
 // Service Worker — Sistema de Gestão Operacional SMM (CH-12.2 / CHM)
 // Estratégia segura: Network-First para HTML/CSS/JS (sempre busca atualizações quando online)
 // e fallback automático do cache se a internet oscilar; NUNCA intercepta APIs externas nem Supabase.
-const SMM_SW_CACHE = 'smm-ch122-shell-v49.6';
+const SMM_SW_CACHE = 'smm-ch122-shell-v50.0';
 const SMM_SHELL_ASSETS = [
   './',
   './index.html',
@@ -9,28 +9,30 @@ const SMM_SHELL_ASSETS = [
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
   './assets/icons/apple-touch-icon.png',
-  './assets/css/smm-styles.css?v=49.6',
-  './assets/js/00-assets-b64.js?v=49.6',
-  './assets/js/01-core-operacao.js?v=49.6',
-  './assets/js/02-sync-chat-secao.js?v=49.6',
-  './assets/js/03-auditoria-sgq-comando.js?v=49.6',
-  './assets/js/04-secao122-sitrep.js?v=49.6',
-  './assets/js/05-usuarios-nav.js?v=49.6',
-  './assets/js/06-pwa-storage-audit.js?v=49.6',
-  './assets/js/07-collab-merge.js?v=49.6',
-  './assets/js/08-ai-gemini-preditivo.js?v=49.6',
-  './assets/js/09-ux-progresso-busca-ajuda.js?v=49.6',
-  './assets/js/10-submoura-seed-2026.js?v=49.6',
-  './assets/js/11-submoura-sgq-docs.js?v=49.6',
-  './assets/js/12-perf-odt-v43.js?v=49.6',
-  './assets/js/13-sync-sharding-incremental-v43_1.js?v=49.6',
-  './assets/js/14-comp-preflight-detalhe-v43_2.js?v=49.6',
-  './assets/js/15-comp-motor-colab-v44.js?v=49.6',
-  './assets/js/16-ux-operacional-admin-v45.js?v=49.6',
-  './assets/js/17-agenda-rh-supervisor-v46.js?v=49.6',
-  './assets/js/18-ux-clean-v47.js?v=49.6',
-  './assets/js/19-secao-explorer-ferias-v48.js?v=49.6',
-  './assets/js/20-comp-live-monitor-v50.js?v=49.6'
+  './assets/css/smm-styles.css?v=50.0',
+  './assets/js/00-assets-b64.js?v=50.0',
+  './assets/js/01-core-operacao.js?v=50.0',
+  './assets/js/02-sync-chat-secao.js?v=50.0',
+  './assets/js/03-auditoria-sgq-comando.js?v=50.0',
+  './assets/js/04-secao122-sitrep.js?v=50.0',
+  './assets/js/05-usuarios-nav.js?v=50.0',
+  './assets/js/06-pwa-storage-audit.js?v=50.0',
+  './assets/js/07-collab-merge.js?v=50.0',
+  './assets/js/08-ai-gemini-preditivo.js?v=50.0',
+  './assets/js/09-ux-progresso-busca-ajuda.js?v=50.0',
+  './assets/js/10-submoura-seed-2026.js?v=50.0',
+  './assets/js/11-submoura-sgq-docs.js?v=50.0',
+  './assets/js/12-perf-odt-v43.js?v=50.0',
+  './assets/js/13-sync-sharding-incremental-v43_1.js?v=50.0',
+  './assets/js/14-comp-preflight-detalhe-v43_2.js?v=50.0',
+  './assets/js/15-comp-motor-colab-v44.js?v=50.0',
+  './assets/js/16-ux-operacional-admin-v45.js?v=50.0',
+  './assets/js/17-agenda-rh-supervisor-v46.js?v=50.0',
+  './assets/js/18-ux-clean-v47.js?v=50.0',
+  './assets/js/19-secao-explorer-ferias-v48.js?v=50.0',
+  './assets/js/20-comp-live-monitor-v50.js?v=50.0'
+,
+  './assets/js/21-storage-perf-v50.js?v=50.0'
 ];
 
 self.addEventListener('install', (event) => {

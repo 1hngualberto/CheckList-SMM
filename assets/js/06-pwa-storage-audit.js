@@ -246,7 +246,30 @@ async function uploadArquivoStorageOuLegadoSMM(folder, docKey, abOrBytes, fileNa
   const mime = mimeType || 'application/octet-stream';
   const storagePath = sanitizarPathStorageSMM(folder, docKey);
 
-  // 1) Tenta gravar diretamente no Supabase Storage privado (evita Base64 no Postgres)
+  // 1) Tenta gravar diretamente no Cloudflare R2 Gateway (10 GB grátis, egress zero)
+  if (smmAuthSession?.access_token && typeof verificarR2GatewayV50 === 'function') {
+    try {
+      const r2UpOk = await verificarR2GatewayV50();
+      if (r2UpOk) {
+        const r2Url = `${SMM_R2_GATEWAY_URL_V50}/objects/${encodeStorageObjectPath(storagePath)}`;
+        const rUpR2 = await fetch(r2Url, {
+          method: 'PUT',
+          headers: {
+            'Authorization': `Bearer ${smmAuthSession.access_token}`,
+            'Content-Type': mime,
+            'X-File-Name': encodeURIComponent(String(fileName || docKey).slice(0, 180)),
+            'X-Uploaded-By': encodeURIComponent(String(uploadedBy || smmAuthSession?.email || 'SMM').slice(0, 120))
+          },
+          body: bytes
+        });
+        if (rUpR2.ok) {
+          return { ok: true, storagePath, storageMode: 'r2' };
+        }
+      }
+    } catch (_) {}
+  }
+
+  // 2) Tenta gravar diretamente no Supabase Storage privado (evita Base64 no Postgres)
   if (smmAuthSession?.access_token && smmStorageBucketReady !== false) {
     try {
       const storageUrl = `${cloudSyncCfg.url.replace(/\/+$/, '')}/storage/v1/object/${SMM_STORAGE_BUCKET}/${encodeStorageObjectPath(storagePath)}`;
@@ -301,9 +324,30 @@ async function uploadArquivoStorageOuLegadoSMM(folder, docKey, abOrBytes, fileNa
   }
 }
 
-async function baixarArquivoStorageOuLegadoSMM(docKey, storagePath = '') {
+async function baixarArquivoStorageOuLegadoSMM(docKey, storagePath = '', storageProvider = '') {
   if (!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey) return null;
   await renovarTokenSupabaseAuthSePreciso();
+
+  // 0) Se o arquivo estiver no Cloudflare R2 Gateway (ou storageProvider === 'r2'), baixa em streaming do R2
+  const r2UrlBase = typeof SMM_R2_GATEWAY_URL_V50 === 'string' ? SMM_R2_GATEWAY_URL_V50 : '';
+  const wantR2 = Boolean(r2UrlBase && storagePath && (storageProvider === 'r2' || String(storagePath).startsWith('r2:')));
+  const cleanR2Path = String(storagePath || '').replace(/^r2:/, '');
+  if (wantR2 && smmAuthSession?.access_token) {
+    try {
+      const dlR2 = await fetch(`${r2UrlBase}/objects/${encodeStorageObjectPath(cleanR2Path)}`, {
+        headers: { 'Authorization': `Bearer ${smmAuthSession.access_token}` }
+      });
+      if (dlR2.ok) {
+        const ab = await dlR2.arrayBuffer();
+        return {
+          bytes: new Uint8Array(ab),
+          mimeType: dlR2.headers.get('content-type') || 'application/octet-stream',
+          fileName: cleanR2Path.split('/').pop() || docKey,
+          source: 'r2'
+        };
+      }
+    } catch (_) {}
+  }
 
   // 1) Se tiver storagePath e bucket existir, baixa binário nativo do bucket privado smm-arquivos
   if (storagePath && smmStorageBucketReady !== false && smmAuthSession?.access_token) {
@@ -361,9 +405,20 @@ async function baixarArquivoStorageOuLegadoSMM(docKey, storagePath = '') {
   return null;
 }
 
-async function excluirArquivoStorageOuLegadoSMM(docKey, storagePath = '') {
+async function excluirArquivoStorageOuLegadoSMM(docKey, storagePath = '', storageProvider = '') {
   if (!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey) return;
   await renovarTokenSupabaseAuthSePreciso();
+  const r2UrlBase = typeof SMM_R2_GATEWAY_URL_V50 === 'string' ? SMM_R2_GATEWAY_URL_V50 : '';
+  if (r2UrlBase && storagePath && smmAuthSession?.access_token && (storageProvider === 'r2' || storageProvider === '' || String(storagePath).startsWith('r2:'))) {
+    const cleanR2Path = String(storagePath).replace(/^r2:/, '');
+    const r2Ok = typeof verificarR2GatewayV50 === 'function' ? await verificarR2GatewayV50() : false;
+    if (r2Ok || storageProvider === 'r2') {
+      fetch(`${r2UrlBase}/objects/${encodeStorageObjectPath(cleanR2Path)}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${smmAuthSession.access_token}` }
+      }).catch(() => {});
+    }
+  }
   if (storagePath && smmAuthSession?.access_token) {
     fetch(`${cloudSyncCfg.url.replace(/\/+$/, '')}/storage/v1/object/${SMM_STORAGE_BUCKET}`, {
       method: 'DELETE',

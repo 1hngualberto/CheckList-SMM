@@ -74,6 +74,10 @@
     if (ad?.dismissedAlertsV48 && typeof ad.dismissedAlertsV48 === 'object') {
       Object.assign(out, ad.dismissedAlertsV48);
     }
+    const sec = getSecDataV48();
+    if (sec?.verifiedAlertsV50 && typeof sec.verifiedAlertsV50 === 'object') {
+      Object.assign(out, sec.verifiedAlertsV50);
+    }
     return out;
   }
 
@@ -82,7 +86,6 @@
     const map = obterChaveDismissedAlertV48();
     const val = map[String(alertSig)];
     if (!val) return false;
-    // Se gravado com timestamp e houver atualização posterior explicitada, ou boolean true:
     return Boolean(val);
   }
 
@@ -98,6 +101,18 @@
       ad.dismissedAlertsV48[sig] = map[sig];
       if (!skipSync && typeof global.salvarAdestNuvem === 'function') {
         global.salvarAdestNuvem().catch(() => {});
+      }
+    }
+    const sec = getSecDataV48();
+    if (sec) {
+      if (!sec.verifiedAlertsV50 || typeof sec.verifiedAlertsV50 !== 'object') sec.verifiedAlertsV50 = {};
+      sec.verifiedAlertsV50[sig] = map[sig];
+      if (!skipSync) {
+        if (typeof global.agendarSalvarDadosSecaoNuvemV50 === 'function') {
+          global.agendarSalvarDadosSecaoNuvemV50({ silent: true, skipConsolidate: true });
+        } else if (typeof global.salvarDadosSecaoNuvem === 'function') {
+          global.salvarDadosSecaoNuvem({ silent: true, skipConsolidate: true }).catch(() => {});
+        }
       }
     }
     if (typeof global.renderizarPainelAdestSecao === 'function') global.renderizarPainelAdestSecao();
@@ -767,7 +782,7 @@
     });
     for (const f of list) {
       if ((f.docKey || f.storagePath) && typeof global.excluirArquivoStorageOuLegadoSMM === 'function') {
-        await global.excluirArquivoStorageOuLegadoSMM(f.docKey, f.storagePath || '').catch(() => {});
+        await global.excluirArquivoStorageOuLegadoSMM(f.docKey, f.storagePath || '', f.storageProvider || '').catch(() => {});
       }
     }
     if (typeof global.salvarDadosSecaoNuvem === 'function') await global.salvarDadosSecaoNuvem().catch(() => {});
