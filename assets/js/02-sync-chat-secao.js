@@ -2825,6 +2825,41 @@
       renderizarTabelaConfirmUpload();
     }
 
+    function calcularHashConteudoArquivoSMM(abOrBytes, textoFallback = '') {
+      let bytes = null;
+      if (abOrBytes instanceof ArrayBuffer && abOrBytes.byteLength > 0) {
+        bytes = new Uint8Array(abOrBytes);
+      } else if (ArrayBuffer.isView(abOrBytes) && abOrBytes.byteLength > 0) {
+        bytes = new Uint8Array(abOrBytes.buffer, abOrBytes.byteOffset, abOrBytes.byteLength);
+      }
+      if (bytes && bytes.length > 0) {
+        let h1 = 0x811c9dc5;
+        let h2 = 0x9e3779b1;
+        for (let i = 0; i < bytes.length; i++) {
+          const b = bytes[i];
+          h1 ^= b;
+          h1 = Math.imul(h1, 16777619);
+          h2 ^= (b + ((i * 13) & 255));
+          h2 = Math.imul(h2, 2246822519);
+        }
+        return `fnv_${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}_${bytes.length}`;
+      }
+      const txt = String(textoFallback || '').trim();
+      if (!txt) return '';
+      let h1 = 0x811c9dc5;
+      let h2 = 0x9e3779b1;
+      for (let i = 0; i < txt.length; i++) {
+        const c = txt.charCodeAt(i);
+        h1 ^= c;
+        h1 = Math.imul(h1, 16777619);
+        h2 ^= (c + ((i * 13) & 255));
+        h2 = Math.imul(h2, 2246822519);
+      }
+      return `txt_${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}_${txt.length}`;
+    }
+    if (typeof globalThis !== 'undefined') globalThis.calcularHashConteudoArquivoSMM = calcularHashConteudoArquivoSMM;
+    if (typeof window !== 'undefined') window.calcularHashConteudoArquivoSMM = calcularHashConteudoArquivoSMM;
+
     function renderizarTabelaConfirmUpload() {
       const tb = document.getElementById('confirmUploadDestBody');
       const cnt = document.getElementById('confirmUploadDestCount');
@@ -2847,7 +2882,7 @@
           <td style="max-width:290px;">
             <div style="font-size:0.70rem;color:var(--text-muted);word-break:break-all;">Orig.: ${escapeHtml(info.originalName)}</div>
             <div style="font-weight:800;color:var(--accent);word-break:break-all;margin-top:2px;">→ ${escapeHtml(info.fileName)}</div>
-            ${dup ? `<span class="badge badge-warn" style="margin-top:2px;">♻️ Substitui arquivo existente</span>` : ''}
+            ${dup ? `<span class="badge badge-warn" style="margin-top:2px;">♻️ Já existe (idêntico descarta / alterado substitui)</span>` : ''}
           </td>
           <td>
             <select class="inline-input" style="width:152px;font-size:0.73rem;" onchange="atualizarCampoConfirmUpload(${idx},'category',this.value)">
@@ -2894,6 +2929,8 @@
       let okCount = 0;
       let cloudFailCount = 0;
       let substituicoes = 0;
+      let descartadosIdenticos = 0;
+      let backfilledHashCount = 0;
       const resumoNomes = [];
       const pastasDestinoSet = new Set();
       const novosAvisosInfo = [];
@@ -2936,27 +2973,64 @@
                 step: info.sourceSubfolder ? `${info.sourceSubfolder}/${info.fileName}` : info.fileName
               });
             }
+          const ab = (file && typeof file.arrayBuffer === 'function' && (file.size || 0) <= 15 * 1024 * 1024)
+            ? await file.arrayBuffer()
+            : null;
+          const normTextoNovo = sanitizarTextoJsonb(texto || '', info.category === 'carta_sinotica' ? 600 : 16000);
+          const contentHash = calcularHashConteudoArquivoSMM(ab, normTextoNovo);
+          const ymNovo = String(info.refDate || '').slice(0, 7);
+
+          const candKey = typeof chaveDedupArquivoV49 === 'function'
+            ? chaveDedupArquivoV49({ category: info.category, refDate: info.refDate, fileName: info.fileName, originalName: info.originalName })
+            : '';
+          const dupIdx = (sectionData.files || []).findIndex(ex =>
+            ex && ex.category === info.category && (
+              ex.fileName === info.fileName ||
+              (ex.originalName && ex.originalName === info.originalName && ex.refDate === info.refDate) ||
+              (candKey && typeof chaveDedupArquivoV49 === 'function' && chaveDedupArquivoV49(ex) === candKey) ||
+              (contentHash && ex.contentHash && ex.contentHash === contentHash && String(ex.refDate || '').slice(0, 7) === ymNovo)
+            )
+          );
+
+          if (dupIdx >= 0) {
+            const ex = sectionData.files[dupIdx];
+            let ehIdentico = false;
+            if (ex.contentHash && contentHash) {
+              ehIdentico = (ex.contentHash === contentHash);
+            } else if (ex.text && normTextoNovo) {
+              ehIdentico = (ex.text === normTextoNovo) && (!ex.size || Number(ex.size) === Number(file.size || 0));
+            } else {
+              ehIdentico = (Number(ex.size || 0) > 0 && Number(ex.size) === Number(file.size || 0));
+            }
+            if (ehIdentico) {
+              if (!ex.contentHash && contentHash) {
+                ex.contentHash = contentHash;
+                backfilledHashCount++;
+                if (typeof sincronizarHashBackfillPastaCompV49 === 'function') {
+                  sincronizarHashBackfillPastaCompV49(info.category, String(ex.refDate || info.refDate || '').slice(0, 7));
+                }
+              }
+              descartadosIdenticos++;
+              if (folderProgV45[kP]) {
+                folderProgV45[kP].done++;
+                folderProgV45[kP].active = folderProgV45[kP].done < folderProgV45[kP].total;
+                if (typeof atualizarProgressoPastasUploadV45 === 'function') atualizarProgressoPastasUploadV45(folderProgV45);
+              }
+              continue;
+            }
+          }
+
           const ts = Date.now() + Math.floor(Math.random() * 999);
           const slug = info.fileName.replace(/[^\w.\-]/g, '_').slice(0, 60);
           const docKey = `sec-${info.category}-${info.refDate}-${slug}-${ts}`;
 
           if (info.category === 'avisos') {
             dispararAvisos = true;
-            novosAvisosInfo.push({ numAviso: info.numAviso || '', periodo: String(info.refDate || '').slice(0, 7) });
+            novosAvisosInfo.push({ numAviso: info.numAviso || '', periodo: ymNovo });
           }
           if (info.category === 'ship') { dispararAvisos = true; dispararMeteoro = true; }
           if (info.category === 'meteoromarinha') dispararMeteoro = true;
 
-          const candKey = typeof chaveDedupArquivoV49 === 'function'
-            ? chaveDedupArquivoV49({ category: info.category, refDate: info.refDate, fileName: info.fileName, originalName: info.originalName })
-            : '';
-          const dupIdx = (sectionData.files || []).findIndex(ex =>
-            ex.category === info.category && (
-              ex.fileName === info.fileName ||
-              (ex.originalName && ex.originalName === info.originalName && ex.refDate === info.refDate) ||
-              (candKey && typeof chaveDedupArquivoV49 === 'function' && chaveDedupArquivoV49(ex) === candKey)
-            )
-          );
           const oldDocKey = dupIdx >= 0 ? sectionData.files[dupIdx].docKey : null;
           const oldStoragePath = dupIdx >= 0 ? (sectionData.files[dupIdx].storagePath || '') : '';
 
@@ -2964,33 +3038,35 @@
           let storagePath = '';
           if (cloudSyncCfg?.url && cloudSyncCfg?.anonKey && file.size <= 15 * 1024 * 1024) {
             try {
-              const ab = await file.arrayBuffer();
-              if (typeof uploadArquivoStorageOuLegadoSMM === 'function') {
-                const up = await uploadArquivoStorageOuLegadoSMM('secao', docKey, ab, info.fileName, file.type || 'application/octet-stream', SECTION_ROOM_ID, autor);
-                cloudSaved = up.ok;
-                storagePath = up.storagePath || '';
-                if (cloudSaved && oldDocKey && oldDocKey !== docKey && typeof excluirArquivoStorageOuLegadoSMM === 'function') {
-                  excluirArquivoStorageOuLegadoSMM(oldDocKey, oldStoragePath).catch(() => {});
+              const abUpload = ab || (typeof file.arrayBuffer === 'function' ? await file.arrayBuffer() : null);
+              if (abUpload) {
+                if (typeof uploadArquivoStorageOuLegadoSMM === 'function') {
+                  const up = await uploadArquivoStorageOuLegadoSMM('secao', docKey, abUpload, info.fileName, file.type || 'application/octet-stream', SECTION_ROOM_ID, autor);
+                  cloudSaved = up.ok;
+                  storagePath = up.storagePath || '';
+                  if (cloudSaved && oldDocKey && oldDocKey !== docKey && typeof excluirArquivoStorageOuLegadoSMM === 'function') {
+                    excluirArquivoStorageOuLegadoSMM(oldDocKey, oldStoragePath).catch(() => {});
+                  }
+                } else {
+                  const b64 = arrayBufferParaBase64(abUpload);
+                  const rDoc = await fetch(`${cloudSyncCfg.url}/rest/v1/smm_shared_docs?on_conflict=doc_key`, {
+                    method: 'POST',
+                    headers: montarHeadersSupabase(cloudSyncCfg.anonKey, {
+                      'Content-Type': 'application/json',
+                      'Prefer': 'resolution=merge-duplicates,return=minimal'
+                    }),
+                    body: JSON.stringify({
+                      doc_key: docKey,
+                      room_id: SECTION_ROOM_ID,
+                      file_name: info.fileName,
+                      mime_type: file.type || 'application/octet-stream',
+                      data_base64: b64,
+                      uploaded_by: autor,
+                      uploaded_at: new Date().toISOString()
+                    })
+                  });
+                  cloudSaved = rDoc.ok;
                 }
-              } else {
-                const b64 = arrayBufferParaBase64(ab);
-                const rDoc = await fetch(`${cloudSyncCfg.url}/rest/v1/smm_shared_docs?on_conflict=doc_key`, {
-                  method: 'POST',
-                  headers: montarHeadersSupabase(cloudSyncCfg.anonKey, {
-                    'Content-Type': 'application/json',
-                    'Prefer': 'resolution=merge-duplicates,return=minimal'
-                  }),
-                  body: JSON.stringify({
-                    doc_key: docKey,
-                    room_id: SECTION_ROOM_ID,
-                    file_name: info.fileName,
-                    mime_type: file.type || 'application/octet-stream',
-                    data_base64: b64,
-                    uploaded_by: autor,
-                    uploaded_at: new Date().toISOString()
-                  })
-                });
-                cloudSaved = rDoc.ok;
               }
             } catch (e) {}
           }
@@ -3000,6 +3076,7 @@
             id: 'sf_' + ts,
             docKey,
             storagePath,
+            contentHash,
             refDate: info.refDate,
             category: info.category,
             fileName: info.fileName,
@@ -3013,7 +3090,7 @@
             isTemplate: Boolean(info.isTemplate),
             mimeType: file.type || 'application/octet-stream',
             size: file.size || 0,
-            text: sanitizarTextoJsonb(texto || '', info.category === 'carta_sinotica' ? 600 : 16000),
+            text: normTextoNovo,
             cloudSaved,
             uploadedBy: autor,
             uploadedAt: new Date().toISOString()
@@ -3023,6 +3100,9 @@
             substituicoes++;
           } else {
             sectionData.files.unshift(novoObj);
+          }
+          if (typeof invalidarHashPastaCompV49 === 'function' && ymNovo) {
+            invalidarHashPastaCompV49(info.category, ymNovo);
           }
             resumoNomes.push(info.fileName);
             const anoP = String(info.refDate || '').slice(0, 4);
@@ -3050,7 +3130,9 @@
           }
         }
 
-        okIndiceFinal = await salvarDadosSecaoNuvem();
+        okIndiceFinal = (okCount > 0 || substituicoes > 0 || backfilledHashCount > 0)
+          ? await salvarDadosSecaoNuvem()
+          : true;
       } finally {
         if (typeof finalizarHudProgressoSMM === 'function') finalizarHudProgressoSMM('upload_nuvem');
         if (btn) { btn.disabled = false; btn.textContent = '✅ Confirmar e Salvar'; }
@@ -3097,7 +3179,8 @@
       const pastasTxt = pastasList.length
         ? `${pastasList.slice(0, 3).join(', ')}${pastasList.length > 3 ? ` (+${pastasList.length - 3})` : ''}`
         : 'pasta oficial';
-      const msgDup = substituicoes ? ` (${substituicoes} atualizado(s) sem duplicar)` : '';
+      const msgDup = substituicoes ? ` (${substituicoes} atualizado(s) por divergência)` : '';
+      const msgIdent = descartadosIdenticos ? ` • ${descartadosIdenticos} idêntico(s) descartado(s) sem duplicar` : '';
       const msgDrive = !modoAcervo && avisosJaNoDrive && !autoStatus.includes('Avisos')
         ? ` • ℹ️ Todos já constam na rodada oficial do Drive (${mesesJaNoDrive.map(m => m.split('-').reverse().join('/')).join(', ')}); clique em "▶️ Rodar Comparação" se quiser reprocessar.`
         : '';
@@ -3106,18 +3189,27 @@
       const avisoFalha = !okIndiceFinal
         ? '⚠️ Arquivos lidos localmente, mas FALHA ao gravar índice no Supabase (clique em 🔄 Sincronizar ou confira se está logado como Supervisor).'
         : (cloudFailCount > 0 ? `⚠️ ${cloudFailCount} arquivo(s) não subiram para a nuvem — o índice foi salvo, mas revise a conexão.` : '');
+      const somenteDescartados = okCount === 0 && substituicoes === 0 && descartadosIdenticos > 0;
       if (prog && !chamadoDeDentroDaSecao) {
-        prog.textContent = temFalhaNuvem
-          ? avisoFalha
-          : `✅ ${okCount} arquivo(s) arquivado(s) em ${pastasTxt}${msgDup}: ${resumoNomes.join(', ')}${autoStatus.length ? ` • 🤖 Auto-comparação incremental agendada: ${autoStatus.join(' + ')}!` : ''}${msgDrive}${msgAcervo}`;
+        if (temFalhaNuvem) {
+          prog.textContent = avisoFalha;
+        } else if (somenteDescartados) {
+          prog.textContent = `ℹ️ ${descartadosIdenticos} arquivo(s) já existia(m) com conteúdo idêntico e foi(foram) descartado(s) — mantida cópia única sem alterar comparações.`;
+        } else {
+          prog.textContent = `✅ ${okCount} arquivo(s) arquivado(s) em ${pastasTxt}${msgDup}${msgIdent}: ${resumoNomes.join(', ')}${autoStatus.length ? ` • 🤖 Auto-comparação incremental agendada: ${autoStatus.join(' + ')}!` : ''}${msgDrive}${msgAcervo}`;
+        }
       }
-      registrarLog(`${okCount} anexo(s) ${autoSaved ? 'arquivado(s)' : 'confirmado(s)'} em ${pastasTxt}${msgDup}${temFalhaNuvem ? ' (COM ALERTA DE NUVEM)' : ''}.`);
+      registrarLog(somenteDescartados
+        ? `${descartadosIdenticos} arquivo(s) idêntico(s) descartado(s) sem duplicar.`
+        : `${okCount} anexo(s) ${autoSaved ? 'arquivado(s)' : 'confirmado(s)'} em ${pastasTxt}${msgDup}${msgIdent}${temFalhaNuvem ? ' (COM ALERTA DE NUVEM)' : ''}.`);
       if (temFalhaNuvem) {
         mostrarToast(avisoFalha);
+      } else if (somenteDescartados) {
+        mostrarToast(`ℹ️ ${descartadosIdenticos} arquivo(s) idêntico(s) descartado(s) — mantida cópia única sem alterar comparações.`);
       } else {
         mostrarToast(autoSaved
-          ? `📁 ${okCount} arquivo(s) salvo(s) na nuvem em ${pastasTxt}${msgDup}!`
-          : `✅ ${okCount} arquivo(s) salvo(s) na nuvem em ${pastasTxt}${msgDup}!`);
+          ? `📁 ${okCount} arquivo(s) salvo(s) na nuvem em ${pastasTxt}${msgDup}${msgIdent}!`
+          : `✅ ${okCount} arquivo(s) salvo(s) na nuvem em ${pastasTxt}${msgDup}${msgIdent}!`);
       }
     }
 
@@ -4373,6 +4465,23 @@
         return;
       }
 
+      if (!opts.forceFull && !opts._fromBatchV49 && typeof obterInfoCachePastaCompV49 === 'function') {
+        const cacheAv = obterInfoCachePastaCompV49('AVISOS', per);
+        if (cacheAv?.cached && cacheAv.savedRun) {
+          currentAvisosRun = cacheAv.savedRun;
+          renderizarResultadoAvisos(currentAvisosRun);
+          const progAvCache = document.getElementById('secAvisosProgress');
+          if (progAvCache) {
+            progAvCache.classList.add('visible');
+            progAvCache.textContent = `⚡ Avisos de ${perBr} já foram comparados e não houve alteração nos arquivos — resultado mantido.`;
+          }
+          if (!silencioso) {
+            mostrarToast(`⚡ Avisos de ${perBr} já comparados e sem divergência — resultado preservado. Marque "Forçar" para reprocessar.`);
+          }
+          return currentAvisosRun;
+        }
+      }
+
       // Inclui SHIP do mês escolhido (+ último dia do mês anterior / dia 01 do mês seguinte se houver virada de aviso)
       const [yyP, mmP] = per.split('-').map(n => parseInt(n, 10));
       const dtPrevEnd = new Date(Date.UTC(yyP, mmP - 1, 0)).toISOString().slice(0, 10);
@@ -4776,6 +4885,11 @@
         if (typeof globalThis !== 'undefined' && globalThis.smmLiveCompRun) {
           globalThis.smmLiveCompRun.AVISOS = null;
         }
+        if ((!smmCompCancelRequested || avalCount === linhas.length) && typeof calcularHashPastaCompV49 === 'function') {
+          const hashAvV49 = calcularHashPastaCompV49('AVISOS', per);
+          if (currentAvisosRun) currentAvisosRun.folderHashV49 = hashAvV49;
+          if (typeof salvarHashPastaCompV49 === 'function') salvarHashPastaCompV49('AVISOS', per, hashAvV49);
+        }
         if (typeof garantirListaAuditoriaIncorretos === 'function') garantirListaAuditoriaIncorretos();
         await salvarDadosSecaoNuvem();
         renderizarResultadoAvisos(currentAvisosRun);
@@ -5039,6 +5153,23 @@
       if (!metFiles.length) {
         if (!silencioso) mostrarToast(`⚠️ Nenhum boletim Meteoromarinha válido encontrado em ${perBr}.`);
         return;
+      }
+
+      if (!opts.forceFull && !opts._fromBatchV49 && typeof obterInfoCachePastaCompV49 === 'function') {
+        const cacheMm = obterInfoCachePastaCompV49('METEOROMARINHA', per);
+        if (cacheMm?.cached && cacheMm.savedRun) {
+          currentMeteoroRun = cacheMm.savedRun;
+          renderizarResultadoMeteoro(currentMeteoroRun);
+          const progMmCache = document.getElementById('secMeteoroProgress');
+          if (progMmCache) {
+            progMmCache.classList.add('visible');
+            progMmCache.textContent = `⚡ Meteoromarinha de ${perBr} já foi comparado e não houve alteração nos arquivos — resultado mantido.`;
+          }
+          if (!silencioso) {
+            mostrarToast(`⚡ Meteoromarinha de ${perBr} já comparado e sem divergência — resultado preservado. Marque "Forçar" para reprocessar.`);
+          }
+          return currentMeteoroRun;
+        }
       }
       // Inclui últimos 2 dias do mês anterior para montar pares 24H (D-1) e 48H (D-2) nos dias 01 e 02
       const [yyM, mmM] = per.split('-').map(n => parseInt(n, 10));
@@ -5319,6 +5450,11 @@
         }
         if (typeof globalThis !== 'undefined' && globalThis.smmLiveCompRun) {
           globalThis.smmLiveCompRun.METEOROMARINHA = null;
+        }
+        if (!smmCompCancelRequested && !wasCancelledMm && typeof calcularHashPastaCompV49 === 'function') {
+          const hashMmV49 = calcularHashPastaCompV49('METEOROMARINHA', per);
+          if (currentMeteoroRun) currentMeteoroRun.folderHashV49 = hashMmV49;
+          if (typeof salvarHashPastaCompV49 === 'function') salvarHashPastaCompV49('METEOROMARINHA', per, hashMmV49);
         }
         if (typeof garantirListaAuditoriaIncorretos === 'function') garantirListaAuditoriaIncorretos();
         await salvarDadosSecaoNuvem();

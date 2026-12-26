@@ -1051,8 +1051,68 @@
       return 'VENTO';
     }
 
+    function obterSignificadoSiglaSgq(texto = '') {
+      const norm = (typeof normTxtSemAcento === 'function'
+        ? normTxtSemAcento(texto)
+        : String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      ).toUpperCase().trim();
+      if (!norm) return null;
+
+      if (/\bIAAMT\b/.test(norm)) {
+        return {
+          sigla: 'IAAMT',
+          titulo: 'IAAMT — Índice de Assertividade dos Avisos de Mau Tempo',
+          texto: 'Fórmula: (Correto + Aceitável) / Avaliados × 100%.\nExclui Não Observado e Cancelamento.\nMeta oficial FEID 12-01/2024: ≥ 85%.'
+        };
+      }
+      if (/SCORE\s*PONDERADO|MEDIA\s*PONDERADA/.test(norm)) {
+        return {
+          sigla: 'SCORE PONDERADO',
+          titulo: 'Score Ponderado (Média Ponderada)',
+          texto: 'Fórmula: (Correto × 1,0 + Aceitável × 0,7) / Avaliados × 100%.\nAtribui peso 1,0 para acerto exato (Correto) e peso 0,7 para acerto na faixa de tolerância (Aceitável).'
+        };
+      }
+      if (/\bTAE\b/.test(norm)) {
+        return {
+          sigla: 'TAE',
+          titulo: 'TAE — Taxa de Acerto Estrito',
+          texto: 'Fórmula: Correto / Avaliados × 100%.\nMede somente acertos exatos (sem contar a faixa Aceitável de tolerância).'
+        };
+      }
+      if (/\bIDT\b/.test(norm)) {
+        return {
+          sigla: 'IDT',
+          titulo: 'IDT — Índice de Dependência de Tolerância',
+          texto: 'Fórmula: Aceitável / (Correto + Aceitável) × 100%.\nIndica o quanto da assertividade do previsor depende de margem de tolerância (quanto menor, maior a precisão estrita).'
+        };
+      }
+      if (/INDICE\s*SGQ|\bSGQ\b/.test(norm)) {
+        return {
+          sigla: 'SGQ',
+          titulo: 'Índice SGQ — Sistema de Gestão da Qualidade',
+          texto: 'Fórmula: (Correto + Aceitável) / Parâmetros Avaliados × 100% nos boletins Meteoromarinha (24H e 48H).\nMeta oficial SGQ: ≥ 95%.'
+        };
+      }
+      if (/\bFEID\b/.test(norm)) {
+        return {
+          sigla: 'FEID',
+          titulo: 'FEID — Ficha de Especificação de Indicador de Desempenho',
+          texto: 'Documento normativo oficial (FEID 12-01/2024) que estabelece metas, fórmulas e regras de validação meteorológica da Marinha do Brasil.'
+        };
+      }
+      return null;
+    }
+    if (typeof globalThis !== 'undefined') globalThis.obterSignificadoSiglaSgq = obterSignificadoSiglaSgq;
+    if (typeof window !== 'undefined') window.obterSignificadoSiglaSgq = obterSignificadoSiglaSgq;
+
     function renderSvgLegend(series) {
-      return `<div class="sgq-legend">${series.map(s => `<span class="sgq-legend-item"><span class="sgq-dot" style="background:${s.color};"></span>${escapeHtml(s.name)}</span>`).join('')}</div>`;
+      return `<div class="sgq-legend">${series.map(s => {
+        const sig = obterSignificadoSiglaSgq(s.name);
+        if (sig) {
+          return `<span class="sgq-legend-item has-sigla-help" tabindex="0" data-sigla-title="${escapeHtml(sig.titulo)}" data-sigla-body="${escapeHtml(sig.texto)}"><span class="sgq-dot" style="background:${s.color};"></span>${escapeHtml(s.name)}</span>`;
+        }
+        return `<span class="sgq-legend-item"><span class="sgq-dot" style="background:${s.color};"></span>${escapeHtml(s.name)}</span>`;
+      }).join('')}</div>`;
     }
 
     function obterExplicacaoGraficoSgq(origKey = '', title = '', subtitle = '') {
@@ -1066,7 +1126,7 @@
       if (norm.includes('EVOLUCAO PLURIANUAL') && norm.includes('IAAMT ANUAL')) {
         return {
           titulo: 'Evolução Plurianual — IAAMT vs TAE vs Score',
-          texto: '• Ciclos SGQ: Dezembro pertence ao 1º Trimestre do ciclo seguinte (ex.: Dez/2026 entra no Ciclo 2027).\n• IAAMT Anual (azul): (Correto + Aceitável) / Avaliados × 100% — meta FEID ≥ 85% (Não Observado e Cancelamento excluídos).\n• TAE Estrito (verde): Correto / Avaliados × 100% (acerto cravado, sem tolerância).\n• Score Ponderado (roxo): (Correto × 1,0 + Aceitável × 0,5) / Avaliados × 100%.'
+          texto: '• Ciclos SGQ: Dezembro pertence ao 1º Trimestre do ciclo seguinte (ex.: Dez/2026 entra no Ciclo 2027).\n• IAAMT Anual (azul): (Correto + Aceitável) / Avaliados × 100% — meta FEID ≥ 85% (Não Observado e Cancelamento excluídos).\n• TAE Estrito (verde): Correto / Avaliados × 100% (acerto cravado, sem tolerância).\n• Score Ponderado (roxo): (Correto × 1,0 + Aceitável × 0,7) / Avaliados × 100%.'
         };
       }
       if (norm.includes('COMPARATIVO TRIMESTRAL DO IAAMT POR ANO')) {
@@ -1090,7 +1150,7 @@
       if (norm.includes('INDICES SGQ POR AREA')) {
         return {
           titulo: 'Índices SGQ por Área (METAREA V)',
-          texto: 'Compara IAAMT (C+A), TAE Estrito (somente Correto) e Score Ponderado (C×1,0 + A×0,5) por área marítima no período filtrado.'
+          texto: 'Compara IAAMT (C+A), TAE Estrito (somente Correto) e Score Ponderado (C×1,0 + A×0,7) por área marítima no período filtrado.'
         };
       }
       if (norm.includes('DISTRIBUICAO DE AVISOS POR FENOMENO E AREA')) {
@@ -1243,6 +1303,26 @@
           );
           return;
         }
+        const legSigla = tgt.closest?.('.sgq-legend-item[data-sigla-body]');
+        if (legSigla) {
+          if (typeof esconderTooltipGuiaSMM === 'function') esconderTooltipGuiaSMM();
+          mostrarSmartPopoverV49(
+            legSigla.getAttribute('data-sigla-title') || 'Legenda SGQ',
+            legSigla.getAttribute('data-sigla-body') || '',
+            legSigla,
+            { preferAbove: true, icon: '📖', align: 'left' }
+          );
+          return;
+        }
+        const thEl = tgt.closest?.('table.excel-doc-table th, .sec-table th');
+        if (thEl && Number(thEl.getAttribute('colspan') || 1) === 1) {
+          const sigTh = obterSignificadoSiglaSgq(thEl.textContent || '');
+          if (sigTh) {
+            if (typeof esconderTooltipGuiaSMM === 'function') esconderTooltipGuiaSMM();
+            mostrarSmartPopoverV49(sigTh.titulo, sigTh.texto, thEl, { preferAbove: true, icon: '📖', align: 'left' });
+            return;
+          }
+        }
         const audInp = tgt.closest?.('input[id^="aud_jus_"], input[id^="aud_evi_"]');
         if (audInp) {
           const val = String(audInp.value || '').trim();
@@ -1260,7 +1340,7 @@
       };
 
       const handleOut = (ev) => {
-        if (ev?.target?.closest?.('.sgq-chart-info-btn, input[id^="aud_jus_"], input[id^="aud_evi_"]')) {
+        if (ev?.target?.closest?.('.sgq-chart-info-btn, .sgq-legend-item[data-sigla-body], table.excel-doc-table th, .sec-table th, input[id^="aud_jus_"], input[id^="aud_evi_"]')) {
           esconderSmartPopoverV49();
         }
       };
@@ -1595,7 +1675,8 @@
       const uid = 'sgq3d_' + (++svgChartUid);
       const W = full ? 1060 : 620;
       const H = height;
-      const padL = 52, padR = 24, padT = 34, padB = categories.some(c => String(c).length > 9) ? 66 : 44;
+      const nSerCfg = Math.max(1, series.length);
+      const padL = 52, padR = 24, padT = nSerCfg >= 3 ? 40 : 34, padB = categories.some(c => String(c).length > 9) ? 66 : 44;
       const plotW = W - padL - padR;
       const plotH = H - padT - padB;
       const allVals = series.flatMap(s => s.values.map(v => (v == null || isNaN(v)) ? 0 : Number(v)));
@@ -1628,7 +1709,10 @@
       const barW = Math.max(3, stepW - gap);
       const dx = nSer > 1 ? Math.min(8, Math.max(2.2, gap * 0.82)) : Math.min(9, Math.max(3.5, barW * 0.18));
       const dy = Math.min(6, Math.max(1.8, dx * 0.72));
-      const barValFontSize = nSer <= 2 ? (barW >= 24 ? 13.5 : 11.5) : (nSer === 3 ? 10.5 : (nSer === 4 ? 10 : 9.2));
+      const barValFontSize = barW < 18 ? 7.6
+        : (barW < 25 ? 8.4
+          : (barW < 33 ? 9.2
+            : (barW < 42 ? 10.0 : (nSer <= 2 ? 12.0 : 10.4))));
 
       const floor3d = `<polygon class="svg-3d-only" points="${padL},${(padT + plotH).toFixed(1)} ${(padL + dx).toFixed(1)},${(padT + plotH - dy).toFixed(1)} ${(W - padR + dx).toFixed(1)},${(padT + plotH - dy).toFixed(1)} ${(W - padR).toFixed(1)},${(padT + plotH).toFixed(1)}" fill="#e2e8f0" opacity="0.65"/>`;
 
@@ -1636,6 +1720,7 @@
       let xLabels = '';
       categories.forEach((cat, ci) => {
         const xGrp = padL + ci * grpW + barPad / 2;
+        const grpValLabels = [];
         series.forEach((ser, si) => {
           const rawV = ser.values[ci];
           const hasV = rawV != null && !isNaN(rawV);
@@ -1654,12 +1739,29 @@
             bars += `<line class="svg-3d-only" x1="${(x + 0.8).toFixed(1)}" y1="${(y + 0.8).toFixed(1)}" x2="${(x + barW - 0.8).toFixed(1)}" y2="${(y + 0.8).toFixed(1)}" stroke="rgba(255,255,255,0.55)" stroke-width="1.1"/>`;
           }
           if (hasV && v > 0 && barW >= 8.5) {
-            const tx3d = (x + barW / 2 + dx * 0.35).toFixed(1);
-            const ty3d = Math.max(13, y - dy - 4).toFixed(1);
-            const txFlat = (x + barW / 2).toFixed(1);
-            const tyFlat = Math.max(13, y - 5).toFixed(1);
-            bars += `<text x="${tx3d}" y="${ty3d}" data-flat-x="${txFlat}" data-flat-y="${tyFlat}" text-anchor="middle" font-size="${barValFontSize}" font-weight="800" fill="#0f172a">${lbl}</text>`;
+            const tx3d = x + barW / 2 + dx * 0.35;
+            const ty3d = Math.max(12, y - dy - 4);
+            const txFlat = x + barW / 2;
+            const tyFlat = Math.max(12, y - 5);
+            grpValLabels.push({ tx3d, ty3d, txFlat, tyFlat, lbl });
           }
+        });
+        const placedLbls = [];
+        grpValLabels.forEach(item => {
+          const estW = Math.max(16, item.lbl.length * barValFontSize * 0.72 + 4);
+          let curY3d = item.ty3d;
+          let curYFlat = item.tyFlat;
+          for (let step = 0; step < 3; step++) {
+            const hit = placedLbls.some(p =>
+              Math.abs(item.tx3d - p.tx3d) < ((estW + p.estW) / 2) &&
+              Math.abs(curY3d - p.ty3d) < (barValFontSize + 2.2)
+            );
+            if (!hit) break;
+            curY3d = Math.max(10.5, curY3d - (barValFontSize + 2.6));
+            curYFlat = Math.max(10.5, curYFlat - (barValFontSize + 2.6));
+          }
+          placedLbls.push({ tx3d: item.tx3d, ty3d: curY3d, estW });
+          bars += `<text x="${item.tx3d.toFixed(1)}" y="${curY3d.toFixed(1)}" data-flat-x="${item.txFlat.toFixed(1)}" data-flat-y="${curYFlat.toFixed(1)}" text-anchor="middle" font-size="${barValFontSize}" font-weight="500" fill="#0f172a" paint-order="stroke" stroke="#ffffff" stroke-width="2.2" stroke-linejoin="round">${item.lbl}</text>`;
         });
         const cx = padL + ci * grpW + grpW / 2;
         const longLbl = String(cat).length > 10;
@@ -1762,7 +1864,7 @@
           const ty3d = Math.max(13, lastYTop - dy - 4).toFixed(1);
           const txFlat = (x + barW / 2).toFixed(1);
           const tyFlat = Math.max(13, lastYTop - 5).toFixed(1);
-          bars += `<text x="${tx3d}" y="${ty3d}" data-flat-x="${txFlat}" data-flat-y="${tyFlat}" text-anchor="middle" font-size="12" font-weight="800" fill="#0f172a">${acc}</text>`;
+          bars += `<text x="${tx3d}" y="${ty3d}" data-flat-x="${txFlat}" data-flat-y="${tyFlat}" text-anchor="middle" font-size="12" font-weight="500" fill="#0f172a">${acc}</text>`;
         }
         const cx = padL + ci * grpW + grpW / 2;
         const shortCat = String(cat).length > 16 ? String(cat).slice(0, 15) + '…' : String(cat);
@@ -1823,7 +1925,7 @@
           }
           const lx3d = (padL + bw + (bw > 0.5 ? dx : 0) + 5).toFixed(1);
           const lxFlat = (padL + bw + 5).toFixed(1);
-          rows += `<text x="${lx3d}" data-flat-x="${lxFlat}" y="${(y + barH / 2 + 3.8).toFixed(1)}" font-size="10.2" font-weight="800" fill="#0f172a">${lbl}</text>`;
+          rows += `<text x="${lx3d}" data-flat-x="${lxFlat}" y="${(y + barH / 2 + 3.8).toFixed(1)}" font-size="10.2" font-weight="500" fill="#0f172a">${lbl}</text>`;
         });
       });
 
@@ -2258,6 +2360,7 @@
       }
       const fMonthTag = fMonth === 'ALL' ? '' : ` • Mês ${fMonth}`;
       const META_IAAMT = 85;
+      const PESO_SCORE_ACEITAVEL = 0.7;
       const tris = ['1º TRI', '2º TRI', '3º TRI', '4º TRI'];
       const triShort = ['1TRIM', '2TRIM', '3TRIM', '4TRIM'];
       const triLabels = ['1º TRI (DEZ–FEV)', '2º TRI (MAR–MAI)', '3º TRI (JUN–AGO)', '4º TRI (SET–NOV)'];
@@ -2282,7 +2385,7 @@
             iaamt = pct1(c + a, aval);
             tae = pct1(c, aval);
             incPct = pct1(i, aval);
-            score = pct1(c + a * 0.5, aval);
+            score = pct1(c + a * PESO_SCORE_ACEITAVEL, aval);
           } else if (mObj.iaamtManual != null) {
             iaamt = Number(mObj.iaamtManual);
             incPct = Number((100 - iaamt).toFixed(1));
@@ -2306,7 +2409,7 @@
         iaamt = pct1(c + a, aval);
         tae = pct1(c, aval);
         incPct = pct1(i, aval);
-        score = pct1(c + a * 0.5, aval);
+        score = pct1(c + a * PESO_SCORE_ACEITAVEL, aval);
         return { cicloRef: String(cicloRef), tri: t, c, a, i, n, aval, iaamt, tae, incPct, score, isManual, fromSeed };
       };
 
@@ -2392,7 +2495,7 @@
         const i = sub.filter(r => r.veredito === 'INCORRETO').length;
         const n = sub.filter(r => r.veredito === 'NÃO OBSERVADO').length;
         const aval = c + a + i;
-        return { area, tot: sub.length, vnt, mar, res, vis, stp, c, a, i, n, aval, iaamt: pct1(c + a, aval), tae: pct1(c, aval), score: pct1(c + a * 0.5, aval) };
+        return { area, tot: sub.length, vnt, mar, res, vis, stp, c, a, i, n, aval, iaamt: pct1(c + a, aval), tae: pct1(c, aval), score: pct1(c + a * PESO_SCORE_ACEITAVEL, aval) };
       });
       const totAv = {
         tot: areaStats.reduce((s, x) => s + x.tot, 0),
@@ -2409,7 +2512,7 @@
       };
       totAv.iaamt = pct1(totAv.c + totAv.a, totAv.aval);
       totAv.tae = pct1(totAv.c, totAv.aval);
-      totAv.score = pct1(totAv.c + totAv.a * 0.5, totAv.aval);
+      totAv.score = pct1(totAv.c + totAv.a * PESO_SCORE_ACEITAVEL, totAv.aval);
 
       const chAreaSgq = renderSvgGroupedBarChart({
         title: `ÍNDICES SGQ POR ÁREA (${fYear === 'ALL' ? 'CONSOLIDADO' : fYear}) — IAAMT (C+A), TAE E SCORE PONDERADO`,
@@ -2539,7 +2642,7 @@
           t3: ts[2].iaamt,
           t4: ts[3].iaamt,
           tot: aval + n, c, a, i, n,
-          iaamt: iaamtAnual, tae: pct1(c, aval), score: pct1(c + a * 0.5, aval)
+          iaamt: iaamtAnual, tae: pct1(c, aval), score: pct1(c + a * PESO_SCORE_ACEITAVEL, aval)
         };
       });
       const chPluriAnual = renderSvgGroupedBarChart({
@@ -2627,7 +2730,7 @@
             <strong>Definições FEID 12-01/2024 / SGQ:</strong><br/>
             • <strong>IAAMT (C+A):</strong> (Correto + Aceitável) / Avaliados (exclui Não Observado e Cancelamento). Meta oficial FEID 12-01/2024: <strong>≥ ${META_IAAMT}%</strong>.<br/>
             • <strong>TAE (Taxa de Acerto Estrito):</strong> Correto / Avaliados (mede acerto exato sem margem de tolerância).<br/>
-            • <strong>Score Ponderado:</strong> (Correto × 1,0 + Aceitável × 0,5) / Avaliados.
+            • <strong>Score Ponderado:</strong> (Correto × 1,0 + Aceitável × 0,7) / Avaliados.
           </div>
         </div>
         <div class="sgq-section-card">
@@ -2997,7 +3100,7 @@
         const st = somarContadoresSgq(sub);
         const st24 = somarContadoresSgq(sub.filter(r => r.prazo === '24H'));
         const idt = (st.c + st.a) ? (st.a / (st.c + st.a)) * 100 : 0;
-        const score = st.aval ? ((st.c * 1.0 + st.a * 0.6) / st.aval) * 100 : 0;
+        const score = st.aval ? ((st.c * 1.0 + st.a * 0.7) / st.aval) * 100 : 0;
         const diag = st.aval === 0 ? 'SEM DADOS' : (idt <= 3.5 ? 'ALTA PRECISÃO ESTRITA (C)' : (idt <= 6.5 ? 'CONSISTENTE (USO MODERADO DE A)' : 'DEPENDENTE DE TOLERÂNCIA (A)'));
         return { nome, st, st24, idt, score, diag };
       }).sort((a, b) => (b.st.sgq || 0) - (a.st.sgq || 0));
@@ -3125,15 +3228,15 @@
         const sub = dashBase.filter(r => r.previsor === nome);
         const st = somarContadoresSgqParam(sub, secDashMm.param);
         const idt = (st.c + st.a) ? (st.a / (st.c + st.a)) * 100 : 0;
-        const score = st.aval ? ((st.c * 1.0 + st.a * 0.6) / st.aval) * 100 : 0;
+        const score = st.aval ? ((st.c * 1.0 + st.a * 0.7) / st.aval) * 100 : 0;
         return { nome, st, idt, score, diag: calcDashDiag(st) };
       }).sort((a, b) => (b.st.sgq || 0) - (a.st.sgq || 0));
       const dashTeamTot = somarContadoresSgqParam(dashBase, secDashMm.param);
       const dashTeamIdt = (dashTeamTot.c + dashTeamTot.a) ? (dashTeamTot.a / (dashTeamTot.c + dashTeamTot.a)) * 100 : 0;
-      const dashTeamScore = dashTeamTot.aval ? ((dashTeamTot.c * 1.0 + dashTeamTot.a * 0.6) / dashTeamTot.aval) * 100 : 0;
+      const dashTeamScore = dashTeamTot.aval ? ((dashTeamTot.c * 1.0 + dashTeamTot.a * 0.7) / dashTeamTot.aval) * 100 : 0;
       const dashKpiSt = somarContadoresSgqParam(dashBasePrev, secDashMm.param);
       const dashKpiIdt = (dashKpiSt.c + dashKpiSt.a) ? (dashKpiSt.a / (dashKpiSt.c + dashKpiSt.a)) * 100 : 0;
-      const dashKpiScore = dashKpiSt.aval ? ((dashKpiSt.c * 1.0 + dashKpiSt.a * 0.6) / dashKpiSt.aval) * 100 : 0;
+      const dashKpiScore = dashKpiSt.aval ? ((dashKpiSt.c * 1.0 + dashKpiSt.a * 0.7) / dashKpiSt.aval) * 100 : 0;
 
       const dashAreasBase = rows.filter(r =>
         (secDashMm.hz === 'ALL' || r.prazo === secDashMm.hz)
@@ -4162,7 +4265,7 @@
 
       return {
         fYear, ciclos,
-        av: { c: avC, a: avA, i: avI, n: avN, ok: avOk, aval: avAval, tae: pct1(avC, avAval), score: pct1(avC + avA * 0.5, avAval), proj: avProj, trend: avTrend, tris: avTris },
+        av: { c: avC, a: avA, i: avI, n: avN, ok: avOk, aval: avAval, tae: pct1(avC, avAval), score: pct1(avC + avA * 0.7, avAval), proj: avProj, trend: avTrend, tris: avTris },
         mm24: { st: s24, proj: mm24Proj, trend: mm24Trend, tris: mm24Tris },
         mm48: { st: s48, proj: mm48Proj, trend: mm48Trend, tris: mm48Tris },
         cnpa: { total: cnpaItems.length, fens: cnpaFens.length, pend: cnpaPend, conf: cnpaConf, aval: cnpaAval, taxa: cnpaTaxa },
@@ -6170,6 +6273,49 @@
         adicionarLogPastasPC(`Bloqueado localmente (classificado como "${info.category}", fora dos 5 tipos oficiais): ${relPath}`, 'warn');
         return { ok: false, skipped: true, reason: 'categoria fora dos 5 tipos oficiais', cloudSaved: false, errMsg: '' };
       }
+      const ab = (file && typeof file.arrayBuffer === 'function') ? await file.arrayBuffer() : null;
+      const normTextoNovo = sanitizarTextoJsonb(texto || '', info.category === 'carta_sinotica' ? 600 : 16000);
+      const contentHash = (typeof calcularHashConteudoArquivoSMM === 'function')
+        ? calcularHashConteudoArquivoSMM(ab, normTextoNovo)
+        : '';
+      const ymNovo = String(info.refDate || '').slice(0, 7);
+      const candKey = (typeof chaveDedupArquivoV49 === 'function')
+        ? chaveDedupArquivoV49({ category: info.category, refDate: info.refDate, fileName: info.fileName, originalName: info.originalName })
+        : '';
+      const dupIdx = (sectionData.files || []).findIndex(ex =>
+        ex && ex.category === info.category && (
+          (ex.fileName === info.fileName && ex.refDate === info.refDate) ||
+          ex.fileName === info.fileName ||
+          (candKey && typeof chaveDedupArquivoV49 === 'function' && chaveDedupArquivoV49(ex) === candKey) ||
+          (contentHash && ex.contentHash && ex.contentHash === contentHash && String(ex.refDate || '').slice(0, 7) === ymNovo)
+        )
+      );
+
+      if (dupIdx >= 0) {
+        const ex = sectionData.files[dupIdx];
+        let ehIdentico = false;
+        if (ex.contentHash && contentHash) {
+          ehIdentico = (ex.contentHash === contentHash);
+        } else if (ex.text && normTextoNovo) {
+          ehIdentico = (ex.text === normTextoNovo) && (!ex.size || Number(ex.size) === Number(file.size || 0));
+        } else {
+          ehIdentico = (Number(ex.size || 0) > 0 && Number(ex.size) === Number(file.size || 0));
+        }
+        if (ehIdentico) {
+          if (!ex.contentHash && contentHash) {
+            ex.contentHash = contentHash;
+            if (typeof sincronizarHashBackfillPastaCompV49 === 'function') {
+              sincronizarHashBackfillPastaCompV49(info.category, String(ex.refDate || info.refDate || '').slice(0, 7));
+            }
+          }
+          cfg.seenFiles[sk] = ex.fileName || info.fileName;
+          adicionarLogPastasPC(`Descartado (arquivo idêntico já existe no acervo): ${info.fileName}`, 'info');
+          return { ok: true, skipped: false, duplicateDiscarded: true, cloudSaved: true, errMsg: '', category: info.category, fileName: ex.fileName || info.fileName };
+        }
+      }
+
+      const oldDocKey = dupIdx >= 0 ? sectionData.files[dupIdx].docKey : null;
+      const oldStoragePath = dupIdx >= 0 ? (sectionData.files[dupIdx].storagePath || '') : '';
       const ts = Date.now() + Math.floor(Math.random() * 999);
       const slug = info.fileName.replace(/[^\w.\-]/g, '_').slice(0, 60);
       const docKey = `sec-${info.category}-${info.refDate}-${slug}-${ts}`;
@@ -6179,43 +6325,45 @@
       let errMsg = '';
       if (cloudSyncCfg?.url && cloudSyncCfg?.anonKey) {
         try {
-          const ab = await file.arrayBuffer();
-          if (typeof uploadArquivoStorageOuLegadoSMM === 'function') {
-            const up = await uploadArquivoStorageOuLegadoSMM('secao', docKey, ab, info.fileName, file.type || 'application/octet-stream', SECTION_ROOM_ID, autor);
-            cloudSaved = up.ok;
-            storagePath = up.storagePath || '';
-            if (!up.ok) errMsg = up.error || `Falha ao enviar ${info.fileName}`;
-          } else {
-            const b64 = arrayBufferParaBase64(ab);
-            const rDoc = await fetch(`${cloudSyncCfg.url}/rest/v1/smm_shared_docs?on_conflict=doc_key`, {
-              method: 'POST',
-              headers: montarHeadersSupabase(cloudSyncCfg.anonKey, {
-                'Content-Type': 'application/json',
-                'Prefer': 'resolution=merge-duplicates,return=minimal'
-              }),
-              body: JSON.stringify({
-                doc_key: docKey,
-                room_id: SECTION_ROOM_ID,
-                file_name: info.fileName,
-                mime_type: file.type || 'application/octet-stream',
-                data_base64: b64,
-                uploaded_by: autor,
-                uploaded_at: new Date().toISOString()
-              })
-            });
-            cloudSaved = rDoc.ok;
-            if (!rDoc.ok) errMsg = `HTTP ${rDoc.status} ao enviar ${info.fileName}`;
+          const abUpload = ab || (typeof file.arrayBuffer === 'function' ? await file.arrayBuffer() : null);
+          if (abUpload) {
+            if (typeof uploadArquivoStorageOuLegadoSMM === 'function') {
+              const up = await uploadArquivoStorageOuLegadoSMM('secao', docKey, abUpload, info.fileName, file.type || 'application/octet-stream', SECTION_ROOM_ID, autor);
+              cloudSaved = up.ok;
+              storagePath = up.storagePath || '';
+              if (!up.ok) errMsg = up.error || `Falha ao enviar ${info.fileName}`;
+              if (cloudSaved && oldDocKey && oldDocKey !== docKey && typeof excluirArquivoStorageOuLegadoSMM === 'function') {
+                excluirArquivoStorageOuLegadoSMM(oldDocKey, oldStoragePath).catch(() => {});
+              }
+            } else {
+              const b64 = arrayBufferParaBase64(abUpload);
+              const rDoc = await fetch(`${cloudSyncCfg.url}/rest/v1/smm_shared_docs?on_conflict=doc_key`, {
+                method: 'POST',
+                headers: montarHeadersSupabase(cloudSyncCfg.anonKey, {
+                  'Content-Type': 'application/json',
+                  'Prefer': 'resolution=merge-duplicates,return=minimal'
+                }),
+                body: JSON.stringify({
+                  doc_key: docKey,
+                  room_id: SECTION_ROOM_ID,
+                  file_name: info.fileName,
+                  mime_type: file.type || 'application/octet-stream',
+                  data_base64: b64,
+                  uploaded_by: autor,
+                  uploaded_at: new Date().toISOString()
+                })
+              });
+              cloudSaved = rDoc.ok;
+              if (!rDoc.ok) errMsg = `HTTP ${rDoc.status} ao enviar ${info.fileName}`;
+            }
           }
         } catch (e) {
           errMsg = `Erro de rede ao enviar ${info.fileName}: ${e?.message || e}`;
         }
       }
 
-      const dupIdx = (sectionData.files || []).findIndex(ex =>
-        ex.category === info.category && ex.fileName === info.fileName && ex.refDate === info.refDate
-      );
       const novoObj = {
-        id: 'sf_' + ts, docKey, storagePath,
+        id: 'sf_' + ts, docKey, storagePath, contentHash,
         refDate: info.refDate, category: info.category, fileName: info.fileName,
         originalName: info.originalName, targetFolder: info.targetFolder,
         sourceSubfolder: info.sourceSubfolder || '',
@@ -6224,14 +6372,17 @@
         areasDetectadas: info.areasDetectadas || [],
         isTemplate: Boolean(info.isTemplate),
         mimeType: file.type || 'application/octet-stream',
-        size: file.size || 0, text: sanitizarTextoJsonb(texto || '', info.category === 'carta_sinotica' ? 600 : 16000),
+        size: file.size || 0, text: normTextoNovo,
         cloudSaved, uploadedBy: `${autor} (${opts.modoRede ? 'Rede' : 'Pasta PC'})`, uploadedAt: new Date().toISOString()
       };
       if (dupIdx >= 0) sectionData.files.splice(dupIdx, 1, novoObj);
       else sectionData.files.unshift(novoObj);
 
+      if (typeof invalidarHashPastaCompV49 === 'function' && ymNovo) {
+        invalidarHashPastaCompV49(info.category, ymNovo);
+      }
       cfg.seenFiles[sk] = info.fileName;
-      return { ok: true, skipped: false, cloudSaved, errMsg, category: info.category, fileName: info.fileName };
+      return { ok: true, skipped: false, duplicateDiscarded: false, cloudSaved, errMsg, category: info.category, fileName: info.fileName };
     }
 
     async function importarPastaFallbackSlot(inputEl) {
@@ -6301,6 +6452,7 @@
           try {
             const res = await importarArquivoParaBancoSecao(f, rel, slotKey, cfg, refBase, autor, { modoRede: true });
             if (res.skipped) { bloqueadosPos++; continue; }
+            if (res.duplicateDiscarded) { pulados++; continue; }
             imp++;
             if (!res.cloudSaved && res.errMsg) { erros++; adicionarLogPastasPC(res.errMsg, 'warn'); }
             if (res.category === 'avisos') dispararAv = true;
@@ -6506,6 +6658,7 @@
               try {
                 const res = await importarArquivoParaBancoSecao(it.file, it.relPath, slot.key, cfg, refBase, autor, { modoRede: false });
                 if (res.skipped) { bloqueadosTotal++; continue; }
+                if (res.duplicateDiscarded) continue;
                 cntSlot++;
                 importadosTotal++;
                 if (!res.cloudSaved && res.errMsg) { errosTotal++; adicionarLogPastasPC(res.errMsg, 'warn'); }

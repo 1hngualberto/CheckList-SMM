@@ -1406,32 +1406,117 @@
     } catch (_) {}
   }
 
-  function calcularHashPastaCompV49(tipo, ym, filesOverride = null) {
+  function filtrarArquivosPastaCompV49(tipo, ym, filesOverride = null) {
     const files = Array.isArray(filesOverride) ? filesOverride : (getSecDataV48().files || []);
     const mainCat = tipo === 'METEOROMARINHA' ? 'meteoromarinha' : 'avisos';
-    const rel = files.filter(f => {
+    let dtPrev1 = '';
+    let dtPrev2 = '';
+    if (tipo === 'METEOROMARINHA' && /^\d{4}-\d{2}$/.test(String(ym || ''))) {
+      const [yy, mm] = String(ym).split('-').map(n => parseInt(n, 10));
+      dtPrev1 = new Date(Date.UTC(yy, mm - 1, 0)).toISOString().slice(0, 10);
+      dtPrev2 = new Date(Date.UTC(yy, mm - 1, -1)).toISOString().slice(0, 10);
+    }
+    return files.filter(f => {
       if (!f || ehArquivoModeloOuTesteV49(f)) return false;
-      const fym = String(f.refDate || '').slice(0, 7);
-      if (fym !== ym) return false;
-      return f.category === mainCat || f.category === 'ship' || f.category === 'detalhe';
+      const rd = String(f.refDate || '');
+      const fym = rd.slice(0, 7);
+      if (fym === ym) {
+        return f.category === mainCat || f.category === 'ship' || f.category === 'detalhe';
+      }
+      if (tipo === 'METEOROMARINHA' && f.category === 'meteoromarinha' && (rd === dtPrev1 || rd === dtPrev2)) {
+        return true;
+      }
+      return false;
     });
-    const sig = rel.map(f => `${f.category}|${f.fileName || ''}|${f.size || 0}|${f.uploadedAt || ''}`).sort().join('||') + '||v44';
+  }
+
+  function calcularHashPastaCompV49(tipo, ym, filesOverride = null) {
+    const rel = filtrarArquivosPastaCompV49(tipo, ym, filesOverride);
+    const sig = rel
+      .map(f => `${f.category}|${String(f.fileName || '').trim().toUpperCase()}|${Number(f.size || 0)}|${f.contentHash || ''}`)
+      .sort()
+      .join('||') + '||v44c';
     let h = 2166136261;
     for (let i = 0; i < sig.length; i++) {
       h ^= sig.charCodeAt(i);
       h = Math.imul(h, 16777619);
     }
-    return `v44_${(h >>> 0).toString(16).padStart(8, '0')}_${rel.length}`;
+    return `v44c_${(h >>> 0).toString(16).padStart(8, '0')}_${rel.length}`;
+  }
+
+  function invalidarHashPastaCompV49(tipoOuCat, ym) {
+    if (!ym) return;
+    const raw = String(tipoOuCat || '').trim();
+    const low = raw.toLowerCase();
+    let tipos = [];
+    if (low === 'avisos') tipos = ['AVISOS'];
+    else if (low === 'meteoromarinha') tipos = ['METEOROMARINHA'];
+    else if (low === 'ship' || low === 'detalhe') tipos = ['AVISOS', 'METEOROMARINHA'];
+    else if (raw.toUpperCase() === 'AVISOS' || raw.toUpperCase() === 'METEOROMARINHA') tipos = [raw.toUpperCase()];
+    if (!tipos.length) return;
+
+    const map = lerHashesPastasCompV49();
+    let changed = false;
+    const sec = getSecDataV48();
+    tipos.forEach(t => {
+      if (map[`${t}|${ym}`]) {
+        delete map[`${t}|${ym}`];
+        changed = true;
+      }
+      (sec.runs || []).forEach(r => {
+        if (r && r.tipo === t && String(r.periodo || '').startsWith(ym) && r.folderHashV49) {
+          delete r.folderHashV49;
+        }
+      });
+    });
+    if (changed) {
+      try { localStorage.setItem(SMM_COMP_HASHES_KEY_V49, JSON.stringify(map)); } catch (_) {}
+    }
+  }
+
+  function sincronizarHashBackfillPastaCompV49(cat, ym) {
+    if (!ym) return;
+    const low = String(cat || '').toLowerCase();
+    const tipos = low === 'avisos'
+      ? ['AVISOS']
+      : (low === 'meteoromarinha' ? ['METEOROMARINHA'] : ((low === 'ship' || low === 'detalhe') ? ['AVISOS', 'METEOROMARINHA'] : []));
+    if (!tipos.length) return;
+    const sec = getSecDataV48();
+    tipos.forEach(t => {
+      const savedRun = (sec.runs || []).find(r => r && r.tipo === t && String(r.periodo || '').startsWith(ym) && (parseFloat(String(r.engineVersion || '0')) >= 44 || r.origem === 'DRIVE_COLAB'));
+      if (!savedRun) return;
+      const runMs = Date.parse(savedRun.executadoEm || savedRun.createdAt || '') || 0;
+      const rel = filtrarArquivosPastaCompV49(t, ym);
+      const temMaisNovo = runMs > 0 && rel.some(f => (Date.parse(f.uploadedAt || '') || 0) > (runMs + 5000));
+      if (savedRun.folderHashV49 || !temMaisNovo) {
+        const curHash = calcularHashPastaCompV49(t, ym);
+        savedRun.folderHashV49 = curHash;
+        salvarHashPastaCompV49(t, ym, curHash);
+      }
+    });
   }
 
   function obterInfoCachePastaCompV49(tipo, ym, filesOverride = null) {
     const sec = getSecDataV48();
+    const rel = filtrarArquivosPastaCompV49(tipo, ym, filesOverride);
     const curHash = calcularHashPastaCompV49(tipo, ym, filesOverride);
     const savedRun = (sec.runs || []).find(r => r && r.tipo === tipo && String(r.periodo || '').startsWith(ym) && (parseFloat(String(r.engineVersion || '0')) >= 44 || r.origem === 'DRIVE_COLAB'));
     const hashMap = lerHashesPastasCompV49();
     const storedHash = savedRun?.folderHashV49 || hashMap[`${tipo}|${ym}`] || '';
-    const cached = Boolean(savedRun && storedHash && storedHash === curHash);
-    return { curHash, storedHash, savedRun: savedRun || null, cached };
+    if (!savedRun) {
+      return { curHash, storedHash, savedRun: null, cached: false, reason: 'nunca_comparado' };
+    }
+    if (storedHash.startsWith('v44c_')) {
+      const ok = storedHash === curHash;
+      return { curHash, storedHash, savedRun, cached: ok, reason: ok ? 'sem_divergencia' : 'divergente' };
+    }
+    const runMs = Date.parse(savedRun.executadoEm || savedRun.createdAt || '') || 0;
+    const temMaisNovo = rel.some(f => (Date.parse(f.uploadedAt || '') || 0) > (runMs + 5000));
+    if (runMs > 0 && rel.length > 0 && !temMaisNovo) {
+      salvarHashPastaCompV49(tipo, ym, curHash);
+      return { curHash, storedHash: curHash, savedRun, cached: true, reason: 'sem_divergencia' };
+    }
+    return { curHash, storedHash, savedRun, cached: false, reason: 'divergente' };
   }
 
   function abrirModalSelecaoLivreCompV49(tipo) {
@@ -1626,14 +1711,14 @@
         }
         continue;
       }
-      if (mst.fastMode && !mst.forceReprocess && cacheInfo.cached) {
-        skipped.push(`${ymBr} (cache v44)`);
+      if (!mst.forceReprocess && cacheInfo.cached) {
+        skipped.push(`${ymBr} (sem divergência)`);
         mst.lastDiag = { skipped: [...skipped], processed: [...processed], pending: [...pending], ranAt: 'em andamento...', currentFolder: ymBr };
         if (typeof global.registrarMesConcluidoLoteStatsV50 === 'function' && cacheInfo.savedRun?.rows) {
           global.registrarMesConcluidoLoteStatsV50(key, cacheInfo.savedRun.rows);
         }
         if (typeof global.registrarLogComparacaoV50 === 'function') {
-          global.registrarLogComparacaoV50(`⚡ [${ymBr}] Em cache v44 — reaproveitada instantaneamente.`, 'ok');
+          global.registrarLogComparacaoV50(`⚡ [${ymBr}] Já comparada e sem divergência nos arquivos — mantida em cache.`, 'ok');
         }
         if (typeof global.atualizarProgressoComparacaoV50 === 'function') {
           global.atualizarProgressoComparacaoV50({
@@ -2368,6 +2453,9 @@
   global.selecionarItemArvoreAtendimentoV49 = selecionarItemArvoreAtendimentoV49;
   global.renderizarArvoreAtendimentoV49 = renderizarArvoreAtendimentoV49;
   global.calcularHashPastaCompV49 = calcularHashPastaCompV49;
+  global.invalidarHashPastaCompV49 = invalidarHashPastaCompV49;
+  global.sincronizarHashBackfillPastaCompV49 = sincronizarHashBackfillPastaCompV49;
+  global.salvarHashPastaCompV49 = salvarHashPastaCompV49;
   global.obterInfoCachePastaCompV49 = obterInfoCachePastaCompV49;
   global.abrirModalSelecaoLivreCompV49 = abrirModalSelecaoLivreCompV49;
   global.alternarAnoModalCompV49 = alternarAnoModalCompV49;

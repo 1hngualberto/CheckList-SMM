@@ -2710,6 +2710,9 @@ function baixarJson(){
         const tgt = ev.target;
         if (!tgt || tgt.closest?.('#adestPublicHost')) return;
         if (tgt.closest?.('.sgq-chart-info-btn')) return;
+        if (tgt.closest?.('.sgq-legend-item[data-sigla-body]')) return;
+        const _thSigla = tgt.closest?.('table.excel-doc-table th, .sec-table th');
+        if (_thSigla && Number(_thSigla.getAttribute('colspan') || 1) === 1 && typeof obterSignificadoSiglaSgq === 'function' && obterSignificadoSiglaSgq(_thSigla.textContent || '')) return;
         const audInp = tgt.closest?.('input[id^="aud_jus_"], input[id^="aud_evi_"]');
         if (audInp && String(audInp.value || '').trim()) return;
 

@@ -8040,3 +8040,15 @@ tr.files-cat-subgroup-row-v49 td {
   word-break: break-word;
   color: #e2e8f0;
 }
+
+.sgq-legend-item.has-sigla-help {
+  cursor: help;
+  border-bottom: 1px dotted rgba(100, 116, 139, 0.72);
+  padding-bottom: 1px;
+}
+.sgq-legend-item.has-sigla-help:hover,
+.sgq-legend-item.has-sigla-help:focus-visible {
+  color: #0369a1;
+  border-bottom-color: #0284c7;
+  outline: none;
+}
