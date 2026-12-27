@@ -797,12 +797,10 @@
       state.settings.theme = next.id;
       try { localStorage.setItem(SMM_THEME_STORAGE_KEY, next.id); } catch (_) {}
       aplicarTemaUI(); salvarEstado();
-      mostrarToast(`🎨 Tema: ${next.label}`);
     }
     function alternarModoTV() {
       state.settings.scale = state.settings.scale === 'tv' ? 'normal' : 'tv';
       salvarEstado(); aplicarTemaUI();
-      mostrarToast(state.settings.scale === 'tv' ? '🖥️ Modo TV ativado' : '💻 Modo padrão ativado');
     }
     function aplicarTemaUI() {
       const theme = normalizarTemaSmmV52(state.settings.theme), scale = state.settings.scale || 'normal';
@@ -871,8 +869,8 @@
       atualizarStatusAudioUI();
     }
     function ativarOuAlternarAudio() {
-      if (!audioUnlocked) { garantirAudioContext(); tocarSomConfirmacao(); mostrarToast('🔊 Alertas sonoros ativados!'); }
-      else { audioUnlocked = false; pararRepeticaoSonora(); atualizarStatusAudioUI(); mostrarToast('🔇 Som silenciado.'); }
+      if (!audioUnlocked) { garantirAudioContext(); tocarSomConfirmacao(); }
+      else { audioUnlocked = false; pararRepeticaoSonora(); atualizarStatusAudioUI(); }
     }
     function atualizarStatusAudioUI() {
       const btn = document.getElementById('btnAudioToggle');
@@ -1171,15 +1169,15 @@
       b.style.display = alertQueue.length > 0 ? 'inline-flex' : 'none';
       if (alertQueue.length > 0) b.textContent = `+${alertQueue.length} na fila`;
     }
-    function silenciarToqueAtual() { pararRepeticaoSonora(); mostrarToast('🔇 Silenciado.'); }
+    function silenciarToqueAtual() { pararRepeticaoSonora(); }
     function dispararAlertaTeste() { if (!audioUnlocked) garantirAudioContext(); enfileirarAlerta('__TEST__'); }
     function confirmarAlertaAtual() {
       const note = document.getElementById('alertNoteInput').value.trim();
-      if (activeAlertId === '__TEST__') { tocarSomConfirmacao(); mostrarToast('✅ Teste OK!'); exibirProximoAlerta(); return; }
+      if (activeAlertId === '__TEST__') { tocarSomConfirmacao(); exibirProximoAlerta(); return; }
       if (String(activeAlertId).startsWith('__CUSTOM__:')) {
         const customId = String(activeAlertId).slice('__CUSTOM__:'.length);
         if (state.customPopupSnooze && state.customPopupSnooze[customId]) { delete state.customPopupSnooze[customId]; salvarEstado(); }
-        tocarSomConfirmacao(); mostrarToast('✅ Alerta confirmado.'); exibirProximoAlerta(); return;
+        tocarSomConfirmacao(); exibirProximoAlerta(); return;
       }
       if (String(activeAlertId).startsWith('__LDM__:') || String(activeAlertId).startsWith('__PORT__:')) { tocarSomConfirmacao(); exibirProximoAlerta(); return; }
       marcarTarefaAgendada(activeAlertId, 'done', note); exibirProximoAlerta();
@@ -1190,11 +1188,10 @@
         if (!state.customPopupSnooze) state.customPopupSnooze = {};
         state.customPopupSnooze[customId] = Date.now() + (Number(m) || 10) * 60000;
         salvarEstado();
-        mostrarToast(`⏰ Alerta adiado por ${Number(m) || 10} min.`);
         exibirProximoAlerta();
         return;
       }
-      if (activeAlertId === '__TEST__' || String(activeAlertId).startsWith('__LDM__:') || String(activeAlertId).startsWith('__PORT__:')) { mostrarToast(`⏰ Aviso dispensado.`); exibirProximoAlerta(); return; }
+      if (activeAlertId === '__TEST__' || String(activeAlertId).startsWith('__LDM__:') || String(activeAlertId).startsWith('__PORT__:')) { exibirProximoAlerta(); return; }
       adiarTarefa(activeAlertId, m); exibirProximoAlerta();
     }
     function marcarNAAlertaAtual() {
@@ -2755,6 +2752,9 @@
       aplicarModoVisaoCnpaUI();
       renderizarAcervoCnpa();
       document.getElementById('cnpaArchiveBackdrop').classList.add('open');
+      if (typeof executarComparacaoAutomaticaCnpaVencidosV53 === 'function') {
+        setTimeout(() => executarComparacaoAutomaticaCnpaVencidosV53({ trigger: 'modal' }), 150);
+      }
     }
 
     function abrirArteCnpaNaGaleria(archId) {
@@ -2845,46 +2845,147 @@
       return `${anoPadrao || new Date().getFullYear()}-${mm}-${dd}`;
     }
 
-    // Consulta opcional às Boias do SiMCosta (FURG) se x-api-key e IDs configurados
-    async function consultarBoiasSiMCosta(horasAtras = 36) {
+    const SMM_SIMCOSTA_DEFAULT_RJ_BUOYS = '6,7,10,11';
+    const SMM_SIMCOSTA_PROXY_BASE = 'https://smm-r2-gateway.antunes-synop.workers.dev/proxy/simcosta';
+    let _cnpaAutoCompRunningV53 = false;
+    const _cnpaAutoCompCooldownMapV53 = new Map();
+    let _cnpaAutoCompTimerV53 = null;
+
+    function _parseMesCurtoOuNumCnpaV53(tok) {
+      const meses = { jan: 1, fev: 2, mar: 3, abr: 4, mai: 5, jun: 6, jul: 7, ago: 8, set: 9, out: 10, nov: 11, dez: 12 };
+      const clean = String(tok || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+      if (meses[clean]) return meses[clean];
+      const n = parseInt(clean, 10);
+      return (n >= 1 && n <= 12) ? n : 0;
+    }
+
+    function parsearDataHoraFenomenoCnpaV53(dataStr, horaStr, anoBaseOpt = null, emitidoIsoOpt = '') {
+      const rawD = String(dataStr || '').trim();
+      if (!rawD) return null;
+      const emitIso = String(emitidoIsoOpt || '');
+      const emitMatch = emitIso.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      const emitAno = emitMatch ? parseInt(emitMatch[1], 10) : (parseInt(anoBaseOpt, 10) || new Date().getFullYear());
+      const emitMes = emitMatch ? parseInt(emitMatch[2], 10) : 0;
+
+      let yyyy = emitAno, mm = 0, dd = 0;
+      const mIso = rawD.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      const mFull = rawD.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+      const mCurto = rawD.match(/(\d{1,2})\s*\/\s*([a-zA-ZçÇ]{3}|\d{1,2})/);
+      if (mIso) {
+        yyyy = parseInt(mIso[1], 10); mm = parseInt(mIso[2], 10); dd = parseInt(mIso[3], 10);
+      } else if (mFull) {
+        dd = parseInt(mFull[1], 10); mm = parseInt(mFull[2], 10);
+        yyyy = mFull[3].length === 2 ? (2000 + parseInt(mFull[3], 10)) : parseInt(mFull[3], 10);
+      } else if (mCurto) {
+        dd = parseInt(mCurto[1], 10);
+        mm = _parseMesCurtoOuNumCnpaV53(mCurto[2]);
+        if (emitMes === 12 && mm === 1) yyyy = emitAno + 1;
+        else if (emitMes === 1 && mm === 12) yyyy = emitAno - 1;
+      }
+      if (!mm || !dd) return null;
+      const mHora = String(horaStr || '00:00').match(/(\d{1,2}):(\d{2})/);
+      const hh = mHora ? Math.min(23, Math.max(0, parseInt(mHora[1], 10))) : 0;
+      const min = mHora ? Math.min(59, Math.max(0, parseInt(mHora[2], 10))) : 0;
+      const dt = new Date(yyyy, mm - 1, dd, hh, min, 0, 0);
+      return !isNaN(dt.getTime()) ? dt : null;
+    }
+
+    function obterJanelaFenomenoCnpaV53(f, rec = {}) {
+      if (!f || typeof f !== 'object') return { iniDate: null, fimDate: null };
+      const emitIso = rec.emitidoISO || parseDataBRParaISO(rec.emitidoEm) || '';
+      const anoBase = rec.ano || (emitIso ? parseInt(emitIso.slice(0, 4), 10) : new Date().getFullYear());
+      let di = f.di, hi = f.hi, df = f.df, hf = f.hf;
+      if (!di && f.inicio) {
+        const pts = String(f.inicio).split(/\s*-\s*/);
+        di = pts[0] || ''; hi = pts[1] || hi || '00:00';
+      }
+      if (!df && f.fim) {
+        const pts = String(f.fim).split(/\s*-\s*/);
+        df = pts[0] || ''; hf = pts[1] || hf || '23:59';
+      }
+      const iniDate = parsearDataHoraFenomenoCnpaV53(di, hi, anoBase, emitIso);
+      const fimDate = parsearDataHoraFenomenoCnpaV53(df, hf, iniDate ? iniDate.getFullYear() : anoBase, emitIso);
+      if (iniDate && fimDate && fimDate.getTime() < iniDate.getTime()) {
+        // Caso raro de fim sem indicação de virada
+        fimDate.setFullYear(fimDate.getFullYear() + 1);
+      }
+      return { iniDate, fimDate };
+    }
+
+    function fenomenoCnpaJaEncerrouV53(f, rec = {}, nowInput = new Date()) {
+      const refNow = (nowInput && typeof nowInput.getTime === 'function' && !isNaN(nowInput.getTime())) ? nowInput : new Date();
+      const { fimDate } = obterJanelaFenomenoCnpaV53(f, rec);
+      if (!fimDate) return false;
+      return refNow.getTime() >= fimDate.getTime();
+    }
+
+    // Consulta às Boias do SiMCosta (FURG) via API pública oficial (proxy CORS no Worker + fallback direto)
+    async function consultarBoiasSiMCosta(horasAtras = 36, opts = {}) {
       const apiKey = (state.settings?.simcostaApiKey || '').trim();
-      const rawIds = (state.settings?.simcostaBuoyIds || '').trim();
-      if (!apiKey || !rawIds) return { ok: false, configured: false, resumo: '', maxGustKt: 0, maxWaveM: 0, lastObs: '' };
-      const ids = rawIds.split(/[\s,;]+/).map(x => x.trim()).filter(Boolean).slice(0, 4);
-      const t2 = Math.floor(Date.now() / 1000);
-      const t1 = t2 - horasAtras * 3600;
+      const rawIds = (state.settings?.simcostaBuoyIds || '').trim() || SMM_SIMCOSTA_DEFAULT_RJ_BUOYS;
+      const ids = rawIds.split(/[\s,;]+/).map(x => x.trim()).filter(Boolean).slice(0, 6);
+      if (!ids.length) return { ok: false, configured: false, publicApi: true, resumo: '', maxGustKt: 0, maxWaveM: 0, totalObs: 0, lastObs: '' };
+      const t2 = (opts && Number.isFinite(Number(opts.time2)) && Number(opts.time2) > 0)
+        ? Math.floor(Number(opts.time2))
+        : Math.floor(Date.now() / 1000);
+      const t1 = (opts && Number.isFinite(Number(opts.time1)) && Number(opts.time1) > 0)
+        ? Math.floor(Number(opts.time1))
+        : (t2 - Math.max(1, Number(horasAtras) || 36) * 3600);
+      const params = 'Hsig,Avg_W_Sp,Gust_Sp,Avg_W_Dir,Mean_Dir';
       let maxGustKt = 0, maxWaveM = 0, totalObs = 0;
       const detalhes = [];
       for (const id of ids) {
+        let data = null;
         try {
-          const url = `https://simcosta.furg.br/api/intrans_data?boiaID=${encodeURIComponent(id)}&type=json&time1=${t1}&time2=${t2}&params=Avg_Wnd_Spd,Gst_Wnd_Spd,Wspd,Hsig,Hm0,Tmp`;
-          const resp = await fetch(url, { headers: { 'x-api-key': apiKey, 'Accept': 'application/json' } });
-          if (!resp.ok) continue;
-          const data = await resp.json();
-          const arr = Array.isArray(data) ? data : (data?.data || []);
-          if (!arr.length) continue;
-          totalObs += arr.length;
-          let bGust = 0, bWave = 0;
-          arr.forEach(o => {
-            const wMs = Number(o.Gst_Wnd_Spd ?? o.Avg_Wnd_Spd ?? o.Wspd ?? 0) || 0;
-            const wKt = wMs > 0 ? wMs * 1.94384 : 0;
-            const hM = Number(o.Hsig ?? o.Hm0 ?? 0) || 0;
-            if (wKt > bGust) bGust = wKt;
-            if (hM > bWave) bWave = hM;
-          });
-          if (bGust > maxGustKt) maxGustKt = bGust;
-          if (bWave > maxWaveM) maxWaveM = bWave;
-          detalhes.push(`Boia #${id}: rajada ${Math.round(bGust)} kt, onda ${bWave.toFixed(1)} m`);
+          const proxyUrl = `${SMM_SIMCOSTA_PROXY_BASE}?boiaID=${encodeURIComponent(id)}&time1=${t1}&time2=${t2}&params=${encodeURIComponent(params)}`;
+          const pHeaders = { 'Accept': 'application/json' };
+          if (apiKey) pHeaders['X-Simcosta-Key'] = apiKey;
+          const rProxy = await fetch(proxyUrl, { headers: pHeaders });
+          if (rProxy.ok) {
+            const parsed = await rProxy.json().catch(() => null);
+            if (Array.isArray(parsed) || Array.isArray(parsed?.data)) data = parsed;
+          }
         } catch (e) {}
+        if (!data) {
+          try {
+            const directUrl = `https://simcosta.furg.br/api/intrans_data?boiaID=${encodeURIComponent(id)}&type=json&time1=${t1}&time2=${t2}&params=${encodeURIComponent(params)}`;
+            const dHeaders = { 'Accept': 'application/json' };
+            if (apiKey) dHeaders['x-api-key'] = apiKey;
+            const resp = await fetch(directUrl, { headers: dHeaders });
+            if (resp.ok) {
+              const parsed = await resp.json().catch(() => null);
+              if (Array.isArray(parsed) || Array.isArray(parsed?.data)) data = parsed;
+            }
+          } catch (e) {}
+        }
+        const arr = Array.isArray(data) ? data : (data?.data || []);
+        if (!arr.length) continue;
+        totalObs += arr.length;
+        let bGust = 0, bWave = 0;
+        arr.forEach(o => {
+          const rawG = Number(o?.Gust_Sp ?? o?.Gst_Wnd_Spd ?? o?.Avg_W_Sp ?? o?.Avg_Wnd_Spd ?? o?.Wspd);
+          const wMs = (Number.isFinite(rawG) && rawG > 0 && rawG < 80) ? rawG : 0;
+          const wKt = wMs > 0 ? wMs * 1.94384 : 0;
+          const rawH = Number(o?.Hsig ?? o?.hsig ?? o?.Hm0);
+          const hM = (Number.isFinite(rawH) && rawH > 0 && rawH < 25) ? rawH : 0;
+          if (wKt > bGust) bGust = wKt;
+          if (hM > bWave) bWave = hM;
+        });
+        if (bGust > maxGustKt) maxGustKt = bGust;
+        if (bWave > maxWaveM) maxWaveM = bWave;
+        detalhes.push(`Boia #${id}: rajada ${Math.round(bGust)} kt, onda ${bWave.toFixed(1)} m`);
       }
       return {
         ok: totalObs > 0,
         configured: true,
+        publicApi: true,
         maxGustKt,
         maxWaveM,
+        totalObs,
+        detalhes,
         resumo: totalObs > 0
           ? `Boias SiMCosta (${totalObs} leituras): ${detalhes.join(' | ')}`
-          : 'SiMCosta sem retorno direto (bloqueio CORS/chave — usado ponto exterior RJ-3/RJ-4 Open-Meteo Marine).'
+          : 'SiMCosta sem leituras na janela — utilizado ponto exterior RJ-3/RJ-4 Open-Meteo Marine.'
       };
     }
 
@@ -2954,9 +3055,26 @@
     async function compararAlertaCnpaAuto(archId, silencioso = false, opts = {}) {
       const arch = carregarAcervoCnpa();
       const rec = arch.items.find(x => x.id === archId);
-      if (!rec) return;
-      const btn = document.getElementById('btnCompareSbrjNow');
-      const rowBtn = document.getElementById(`btnCompareRow_${archId}`);
+      if (!rec) return false;
+      const nowRef = (opts?.now && typeof opts.now.getTime === 'function' && !isNaN(opts.now.getTime())) ? opts.now : new Date();
+      const onlyExpired = Boolean(opts?.onlyExpired);
+      const targetIndices = [];
+      let minIniMs = Infinity, maxFimMs = -Infinity;
+      (rec.fenomenos || []).forEach((f, idx) => {
+        if (onlyExpired && (f.ocorreu !== 'PENDENTE' || !fenomenoCnpaJaEncerrouV53(f, rec, nowRef))) return;
+        targetIndices.push(idx);
+        const { iniDate, fimDate } = obterJanelaFenomenoCnpaV53(f, rec);
+        if (iniDate && iniDate.getTime() < minIniMs) minIniMs = iniDate.getTime();
+        if (fimDate && fimDate.getTime() > maxFimMs) maxFimMs = fimDate.getTime();
+      });
+      if (!targetIndices.length) return false;
+      if (!Number.isFinite(minIniMs) || !Number.isFinite(maxFimMs)) {
+        maxFimMs = nowRef.getTime();
+        minIniMs = maxFimMs - 48 * 3600 * 1000;
+      }
+
+      const btn = !silencioso ? document.getElementById('btnCompareSbrjNow') : null;
+      const rowBtn = !silencioso ? document.getElementById(`btnCompareRow_${archId}`) : null;
       if (btn) { btn.disabled = true; btn.textContent = '⏳ Consultando SBRJ + SiMCosta...'; }
       if (rowBtn) { rowBtn.disabled = true; rowBtn.textContent = '⏳'; }
       const ownMon = !opts?._fromBatchCnpa && !silencioso && typeof iniciarMonitorComparacaoV50 === 'function';
@@ -2966,27 +3084,80 @@
           titulo: `🚨 Comparando Alerta CNPA ${rec.controle}`,
           step: 'Consultando SBRJ (Santos Dumont) + SiMCosta...',
           totalFolders: 1,
-          totalItems: Math.max(1, (rec.fenomenos || []).length),
+          totalItems: Math.max(1, targetIndices.length),
           folderLabel: rec.controle
         });
       } else if (opts?._fromBatchCnpa && typeof registrarLogComparacaoV50 === 'function') {
         registrarLogComparacaoV50(`🛰️ CNPA ${rec.controle}: consultando SBRJ + SiMCosta + Baía...`, 'info');
       }
 
-      let metarResumo = '';
-      let sbrjMaxGustKt = 0, sbrjMinVisKm = 99, sbrjHadRain = false, sbrjObsCount = 0;
-      let omMaxRain = 0, omMaxGustKt = 0, omMinVisKm = 99, omMaxWaveM = 0, omMaxTideM = -99, omExtGustKt = 0;
-      let satMaxCloud = 0, satMaxCape = 0, satStormFlag = false;
+      const sDateIso = formatDateISO(new Date(minIniMs - 6 * 3600 * 1000));
+      const eDateIso = formatDateISO(new Date(Math.min(Date.now(), maxFimMs + 6 * 3600 * 1000)));
+      const useArchiveOm = (Date.now() - minIniMs) > (4 * 86400000);
+      const omBaseAtmos = useArchiveOm ? 'https://archive-api.open-meteo.com/v1/archive' : 'https://api.open-meteo.com/v1/forecast';
+      const omRangeQuery = useArchiveOm
+        ? `start_date=${sDateIso}&end_date=${eDateIso}`
+        : 'past_days=5&forecast_days=1';
 
-      // 1. FONTE PRIMÁRIA: Aeroporto Santos Dumont (SBRJ: -22.9105, -43.1631) — vento, rajada, visibilidade, chuva e nebulosidade/convecção
+      const parseOmSeries = (times = []) => times.map(t => {
+        const m = String(t || '').match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+        return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]).getTime() : 0;
+      });
+      const sliceIdxWindow = (tsArr, wIni, wFim) => {
+        const out = [];
+        for (let i = 0; i < tsArr.length; i++) {
+          if (tsArr[i] && tsArr[i] >= wIni && tsArr[i] <= wFim) out.push(i);
+        }
+        return out.length ? out : tsArr.map((_, i) => i);
+      };
+
+      let sbrjHourly = null, baiaHourly = null, extHourly = null, marHourly = null;
+      let sbrjObsCount = 0;
+
+      // 1. FONTE PRIMÁRIA: Aeroporto Santos Dumont (SBRJ: -22.9105, -43.1631)
       try {
-        const rSbrj = await fetch('https://api.open-meteo.com/v1/forecast?latitude=-22.9105&longitude=-43.1631&hourly=precipitation,wind_speed_10m,wind_gusts_10m,visibility,weather_code,cloud_cover,cape&wind_speed_unit=kn&timezone=America%2FSao_Paulo&past_days=2&forecast_days=1');
+        const rSbrj = await fetch(`${omBaseAtmos}?latitude=-22.9105&longitude=-43.1631&hourly=precipitation,wind_speed_10m,wind_gusts_10m,visibility,weather_code,cloud_cover,cape&wind_speed_unit=kn&timezone=America%2FSao_Paulo&${omRangeQuery}`);
         if (rSbrj.ok) {
           const sj = await rSbrj.json();
-          const h = sj.hourly || {};
-          const times = h.time || [];
-          sbrjObsCount = times.length;
-          times.forEach((_, i) => {
+          sbrjHourly = { h: sj.hourly || {}, ts: parseOmSeries(sj.hourly?.time || []) };
+          sbrjObsCount = sbrjHourly.ts.length;
+        }
+      } catch (e) {}
+
+      // 2. Boias SiMCosta RJ (API Pública FURG) na janela exata do alerta
+      const simRes = await consultarBoiasSiMCosta(36, {
+        time1: Math.floor((minIniMs - 7200000) / 1000),
+        time2: Math.floor((maxFimMs + 7200000) / 1000)
+      });
+
+      // 3. Dados horários Baía de Guanabara (Atmos) + Exterior/Maré (Open-Meteo Marine)
+      try {
+        const [rOm, rExt, rMar] = await Promise.all([
+          fetch(`${omBaseAtmos}?latitude=-22.8833&longitude=-43.1333&hourly=precipitation,wind_speed_10m,wind_gusts_10m,visibility&wind_speed_unit=kn&timezone=America%2FSao_Paulo&${omRangeQuery}`).catch(() => null),
+          fetch(`${omBaseAtmos}?latitude=-22.98&longitude=-43.13&hourly=wind_gusts_10m&wind_speed_unit=kn&timezone=America%2FSao_Paulo&${omRangeQuery}`).catch(() => null),
+          fetch(`https://marine-api.open-meteo.com/v1/marine?latitude=-22.98&longitude=-43.13&hourly=wave_height,sea_level_height_msl&timezone=America%2FSao_Paulo&${useArchiveOm ? `start_date=${sDateIso}&end_date=${eDateIso}` : 'past_days=5&forecast_days=1'}`).catch(() => null)
+        ]);
+        if (rOm && rOm.ok) {
+          const om = await rOm.json();
+          baiaHourly = { h: om.hourly || {}, ts: parseOmSeries(om.hourly?.time || []) };
+        }
+        if (rExt && rExt.ok) {
+          const ext = await rExt.json();
+          extHourly = { h: ext.hourly || {}, ts: parseOmSeries(ext.hourly?.time || []) };
+        }
+        if (rMar && rMar.ok) {
+          const mar = await rMar.json();
+          marHourly = { h: mar.hourly || {}, ts: parseOmSeries(mar.hourly?.time || []) };
+        }
+      } catch (e) {}
+
+      const calcMetricsWindow = (wIni, wFim) => {
+        let sbrjMaxGustKt = 0, sbrjMinVisKm = 99, sbrjHadRain = false;
+        let omMaxRain = 0, omMaxGustKt = 0, omMinVisKm = 99, omMaxWaveM = 0, omMaxTideM = -99, omExtGustKt = 0;
+        let satMaxCloud = 0, satMaxCape = 0, satStormFlag = false;
+        if (sbrjHourly) {
+          const h = sbrjHourly.h;
+          sliceIdxWindow(sbrjHourly.ts, wIni, wFim).forEach(i => {
             const pr = Number(h.precipitation?.[i]) || 0;
             const wg = Number(h.wind_gusts_10m?.[i]) || Number(h.wind_speed_10m?.[i]) || 0;
             const visKm = (Number(h.visibility?.[i]) || 24000) / 1000;
@@ -3000,24 +3171,10 @@
             if (cp > satMaxCape) satMaxCape = cp;
             if (wc >= 95 || cp >= 900) satStormFlag = true;
           });
-          metarResumo = `[PRIMÁRIA] SBRJ — Santos Dumont (48h): rajada máx ${Math.round(sbrjMaxGustKt)} kt | visib. mín ${sbrjMinVisKm < 90 ? sbrjMinVisKm.toFixed(1) + ' km' : '>10 km'} | chuva: ${sbrjHadRain ? 'SIM' : 'NÃO'}`;
         }
-      } catch (e) {}
-
-      // 2. Boias SiMCosta RJ (se API key configurada) + Ponto Exterior da Baía (Zona Boias RJ-3 / RJ-4: -22.98, -43.13)
-      const simRes = await consultarBoiasSiMCosta(36);
-
-      // 3. Dados horários Baía de Guanabara (Open-Meteo Atmos) + Exterior/Maré (Open-Meteo Marine)
-      try {
-        const [rOm, rExt, rMar] = await Promise.all([
-          fetch('https://api.open-meteo.com/v1/forecast?latitude=-22.8833&longitude=-43.1333&hourly=precipitation,wind_speed_10m,wind_gusts_10m,visibility&wind_speed_unit=kn&timezone=America%2FSao_Paulo&past_days=2&forecast_days=1').catch(() => null),
-          fetch('https://api.open-meteo.com/v1/forecast?latitude=-22.98&longitude=-43.13&hourly=wind_gusts_10m&wind_speed_unit=kn&timezone=America%2FSao_Paulo&past_days=2&forecast_days=1').catch(() => null),
-          fetch('https://marine-api.open-meteo.com/v1/marine?latitude=-22.98&longitude=-43.13&hourly=wave_height,sea_level_height_msl&timezone=America%2FSao_Paulo&past_days=2&forecast_days=1').catch(() => null)
-        ]);
-        if (rOm && rOm.ok) {
-          const om = await rOm.json();
-          const h = om.hourly || {};
-          (h.time || []).forEach((_, i) => {
+        if (baiaHourly) {
+          const h = baiaHourly.h;
+          sliceIdxWindow(baiaHourly.ts, wIni, wFim).forEach(i => {
             const pr = Number(h.precipitation?.[i]) || 0;
             const wg = Number(h.wind_gusts_10m?.[i]) || Number(h.wind_speed_10m?.[i]) || 0;
             const visKm = (Number(h.visibility?.[i]) || 24000) / 1000;
@@ -3026,64 +3183,87 @@
             if (visKm < omMinVisKm) omMinVisKm = visKm;
           });
         }
-        if (rExt && rExt.ok) {
-          const ext = await rExt.json();
-          (ext.hourly?.wind_gusts_10m || []).forEach(v => { if (Number(v) > omExtGustKt) omExtGustKt = Number(v); });
+        if (extHourly) {
+          sliceIdxWindow(extHourly.ts, wIni, wFim).forEach(i => {
+            const v = Number(extHourly.h.wind_gusts_10m?.[i]) || 0;
+            if (v > omExtGustKt) omExtGustKt = v;
+          });
         }
-        if (rMar && rMar.ok) {
-          const mar = await rMar.json();
-          (mar.hourly?.wave_height || []).forEach(v => { if (Number(v) > omMaxWaveM) omMaxWaveM = Number(v); });
-          (mar.hourly?.sea_level_height_msl || []).forEach(v => { if (v !== null && Number(v) > omMaxTideM) omMaxTideM = Number(v); });
+        if (marHourly) {
+          sliceIdxWindow(marHourly.ts, wIni, wFim).forEach(i => {
+            const wv = Number(marHourly.h.wave_height?.[i]) || 0;
+            const td = marHourly.h.sea_level_height_msl?.[i];
+            if (wv > omMaxWaveM) omMaxWaveM = wv;
+            if (td !== null && td !== undefined && Number(td) > omMaxTideM) omMaxTideM = Number(td);
+          });
         }
-      } catch (e) {}
+        return {
+          sbrjMaxGustKt, sbrjMinVisKm, sbrjHadRain,
+          omMaxRain, omMaxGustKt, omMinVisKm, omMaxWaveM, omMaxTideM, omExtGustKt,
+          satMaxCloud, satMaxCape, satStormFlag,
+          maxGust: Math.max(sbrjMaxGustKt, omMaxGustKt, omExtGustKt, simRes.maxGustKt || 0),
+          maxWave: Math.max(omMaxWaveM, simRes.maxWaveM || 0),
+          minVis: Math.min(sbrjMinVisKm, omMinVisKm)
+        };
+      };
 
-      const maxGust = Math.max(sbrjMaxGustKt, omMaxGustKt, omExtGustKt, simRes.maxGustKt || 0);
-      const maxWave = Math.max(omMaxWaveM, simRes.maxWaveM || 0);
-      const minVis = Math.min(sbrjMinVisKm, omMinVisKm);
-
-      if (!sbrjObsCount && !simRes.ok && omMaxGustKt === 0 && omMaxRain === 0 && maxWave === 0) {
+      const globM = calcMetricsWindow(minIniMs - 3600000, maxFimMs + 3600000);
+      if (!sbrjObsCount && !simRes.ok && globM.omMaxGustKt === 0 && globM.omMaxRain === 0 && globM.maxWave === 0) {
         if (!silencioso) mostrarToast('⚠️ Sem conexão para buscar METAR SBRJ / SiMCosta / Open-Meteo agora — preencha manualmente.');
         if (btn) { btn.disabled = false; btn.textContent = '🛰️ Comparar SBRJ + Boias'; }
         if (rowBtn) { rowBtn.disabled = false; rowBtn.textContent = '🛰️'; }
         if (ownMon && typeof finalizarMonitorComparacaoV50 === 'function') {
           finalizarMonitorComparacaoV50({ status: 'error', summary: `⚠️ Sem conexão para comparar CNPA ${rec.controle}.`, diag: { processed: [], skipped: [], pending: [rec.controle] } });
         }
-        return;
+        return false;
       }
 
       const tagBoia = simRes.ok ? 'SiMCosta' : 'Zona RJ-3/4';
-      const tagSat = satStormFlag ? ' • Sat/CAPE convectivo' : (satMaxCloud >= 80 ? ` • Nublado ${Math.round(satMaxCloud)}%` : '');
-      rec.fenomenos.forEach(f => {
+      targetIndices.forEach(idx => {
+        const f = rec.fenomenos[idx];
+        const { iniDate, fimDate } = obterJanelaFenomenoCnpaV53(f, rec);
+        const wIni = iniDate ? (iniDate.getTime() - 3600000) : (minIniMs - 3600000);
+        const wFim = fimDate ? (fimDate.getTime() + 3600000) : (maxFimMs + 3600000);
+        const m = calcMetricsWindow(wIni, wFim);
+        const tagSat = m.satStormFlag ? ' • Sat/CAPE convectivo' : (m.satMaxCloud >= 80 ? ` • Nublado ${Math.round(m.satMaxCloud)}%` : '');
         const alvo = parseFloat(String(f.valor || '0').replace(',', '.')) || 0;
         if (f.tipo === 'CHUVA') {
-          const confirmou = sbrjHadRain || omMaxRain >= Math.max(5, alvo * 0.5);
+          const confirmou = m.sbrjHadRain || m.omMaxRain >= Math.max(5, alvo * 0.5);
           f.ocorreu = confirmou ? 'SIM' : 'NÃO';
-          f.evidencia = `SBRJ: ${sbrjHadRain ? 'CHUVA' : 'SEM RA'} • Baía ${omMaxRain.toFixed(1)} mm/h${tagSat}`;
+          f.evidencia = `SBRJ: ${m.sbrjHadRain ? 'CHUVA' : 'SEM RA'} • Baía ${m.omMaxRain.toFixed(1)} mm/h${tagSat}`;
         } else if (f.tipo === 'VISIBILIDADE') {
-          const confirmou = minVis <= Math.max(3, alvo * 1.5);
+          const confirmou = m.minVis <= Math.max(3, alvo * 1.5);
           f.ocorreu = confirmou ? 'SIM' : 'NÃO';
-          f.evidencia = `SBRJ/Baía visib. mín: ${minVis < 90 ? minVis.toFixed(1) + ' km' : '>10 km'}${tagSat}`;
+          f.evidencia = `SBRJ/Baía visib. mín: ${m.minVis < 90 ? m.minVis.toFixed(1) + ' km' : '>10 km'}${tagSat}`;
         } else if (f.tipo === 'VENTO') {
-          const confirmou = maxGust >= Math.max(20, alvo * 0.8);
+          const confirmou = m.maxGust >= Math.max(20, alvo * 0.8);
           f.ocorreu = confirmou ? 'SIM' : 'NÃO';
-          f.evidencia = `SBRJ ${Math.round(sbrjMaxGustKt)} kt • ${tagBoia} ${Math.round(Math.max(omExtGustKt, simRes.maxGustKt || 0))} kt (alerta ${f.valor} kt)`;
+          f.evidencia = `SBRJ ${Math.round(m.sbrjMaxGustKt)} kt • ${tagBoia} ${Math.round(Math.max(m.omExtGustKt, simRes.maxGustKt || 0))} kt (alerta ${f.valor} kt)`;
         } else if (f.tipo === 'RESSACA') {
-          const confirmou = maxWave >= Math.max(2.0, alvo * 0.75);
+          const confirmou = m.maxWave >= Math.max(2.0, alvo * 0.75);
           f.ocorreu = confirmou ? 'SIM' : 'NÃO';
-          f.evidencia = `Onda (${tagBoia}): ${maxWave.toFixed(1)} m${omMaxTideM > -50 ? ` • Maré +${omMaxTideM.toFixed(2)}m` : ''} (alerta ${f.valor} m)`;
+          f.evidencia = `Onda (${tagBoia}): ${m.maxWave.toFixed(1)} m${m.omMaxTideM > -50 ? ` • Maré +${m.omMaxTideM.toFixed(2)}m` : ''} (alerta ${f.valor} m)`;
         }
       });
 
+      const metarResumo = sbrjObsCount
+        ? `[PRIMÁRIA] SBRJ — Santos Dumont (${sDateIso}..${eDateIso}): rajada máx ${Math.round(globM.sbrjMaxGustKt)} kt | visib. mín ${globM.sbrjMinVisKm < 90 ? globM.sbrjMinVisKm.toFixed(1) + ' km' : '>10 km'} | chuva: ${globM.sbrjHadRain ? 'SIM' : 'NÃO'}`
+        : '[PRIMÁRIA] SBRJ indisponível por rede — confira em REDEMET';
+
       rec.resumoMetar = [
-        metarResumo || '[PRIMÁRIA] SBRJ indisponível por rede — confira em REDEMET',
-        simRes.ok ? `[APOIO BOIAS] ${simRes.resumo}` : `[APOIO BOIAS] Exterior da Baía (Zona SiMCosta RJ-3/RJ-4): rajada ${Math.round(omExtGustKt)} kt | onda máx ${omMaxWaveM.toFixed(1)} m${omMaxTideM > -50 ? ` | maré MSL ${omMaxTideM.toFixed(2)} m` : ''}`,
-        `[APOIO SATÉLITE/BAÍA] Cobertura nuvens máx ${Math.round(satMaxCloud)}% | CAPE máx ${Math.round(satMaxCape)} J/kg | chuva máx Baía ${omMaxRain.toFixed(1)} mm/h`,
-        `Verificado em ${formatDateBR(formatDateISO(new Date()))} às ${formatTimeHM(new Date())}`
+        metarResumo,
+        simRes.ok ? `[APOIO BOIAS] ${simRes.resumo}` : `[APOIO BOIAS] Exterior da Baía (Zona SiMCosta RJ-3/RJ-4): rajada ${Math.round(globM.omExtGustKt)} kt | onda máx ${globM.omMaxWaveM.toFixed(1)} m${globM.omMaxTideM > -50 ? ` | maré MSL ${globM.omMaxTideM.toFixed(2)} m` : ''}`,
+        `[APOIO SATÉLITE/BAÍA] Cobertura nuvens máx ${Math.round(globM.satMaxCloud)}% | CAPE máx ${Math.round(globM.satMaxCape)} J/kg | chuva máx Baía ${globM.omMaxRain.toFixed(1)} mm/h`,
+        `Verificado ${opts?._autoBg ? 'automaticamente ' : ''}em ${formatDateBR(formatDateISO(new Date()))} às ${formatTimeHM(new Date())}`
       ].join('\n');
 
       salvarAcervoCnpa(arch);
       registrarLog(`Comparação automática Alerta CNPA ${rec.controle} via METAR SBRJ/SBGL + ${tagBoia}.`);
       renderizarAcervoCnpa();
+      if (typeof renderizarCnpaSecao === 'function') renderizarCnpaSecao();
+      if (typeof renderizarEstatisticasCnpa === 'function' && document.getElementById('secSubCnpa')?.classList.contains('active') && cnpaArchiveMode === 'stats') {
+        renderizarEstatisticasCnpa();
+      }
       atualizarBadgeAcervoCnpa();
       if (typeof registrarLogComparacaoV50 === 'function' && (ownMon || opts?._fromBatchCnpa)) {
         const fenResumo = (rec.fenomenos || []).map(f => `${f.label}: ${f.ocorreu}`).join(' | ');
@@ -3099,6 +3279,37 @@
       if (!silencioso) mostrarToast(`🛰️ Comparação do Alerta ${rec.controle} atualizada (SBRJ + ${tagBoia})!`);
       if (btn) { btn.disabled = false; btn.textContent = '🛰️ Comparar SBRJ + Boias'; }
       if (rowBtn) { rowBtn.disabled = false; rowBtn.textContent = '🛰️'; }
+      return true;
+    }
+
+    async function executarComparacaoAutomaticaCnpaVencidosV53(opts = {}) {
+      if (_cnpaAutoCompRunningV53) return 0;
+      const nowRef = (opts?.now && typeof opts.now.getTime === 'function' && !isNaN(opts.now.getTime())) ? opts.now : new Date();
+      const force = Boolean(opts?.force);
+      const arch = carregarAcervoCnpa();
+      const eligiveis = (arch.items || []).filter(rec => {
+        const hasExpiredPend = (rec.fenomenos || []).some(f => f.ocorreu === 'PENDENTE' && fenomenoCnpaJaEncerrouV53(f, rec, nowRef));
+        if (!hasExpiredPend) return false;
+        if (!force) {
+          const lastTry = _cnpaAutoCompCooldownMapV53.get(rec.id) || 0;
+          if (Date.now() - lastTry < 15 * 60 * 1000) return false;
+        }
+        return true;
+      }).slice(0, 8);
+      if (!eligiveis.length) return 0;
+
+      _cnpaAutoCompRunningV53 = true;
+      let count = 0;
+      try {
+        for (const rec of eligiveis) {
+          _cnpaAutoCompCooldownMapV53.set(rec.id, Date.now());
+          const ok = await compararAlertaCnpaAuto(rec.id, true, { onlyExpired: true, _autoBg: true, now: nowRef });
+          if (ok) count++;
+        }
+      } finally {
+        _cnpaAutoCompRunningV53 = false;
+      }
+      return count;
     }
 
     function montarBotoesStatusCnpa(archId, fenIdx, atual) {
@@ -3396,6 +3607,10 @@
       `;
       if (typeof renderizarCnpaSecao === 'function' && sectionUnlocked && document.getElementById('secSubCnpa')?.classList.contains('active')) {
         renderizarCnpaSecao();
+      }
+      if (typeof executarComparacaoAutomaticaCnpaVencidosV53 === 'function') {
+        if (_cnpaAutoCompTimerV53) clearTimeout(_cnpaAutoCompTimerV53);
+        _cnpaAutoCompTimerV53 = setTimeout(() => executarComparacaoAutomaticaCnpaVencidosV53({ trigger: 'secCnpa' }), 350);
       }
     }
 
@@ -3719,17 +3934,13 @@
         const simBadge = document.getElementById('meteoSimcostaBadge');
         const simMsg = document.getElementById('meteoSimcostaStatus');
         if (simRes.ok) {
-          simBadge.textContent = '🛟 SiMCosta Conectado';
+          simBadge.textContent = '🛟 SiMCosta RJ (API Pública)';
           simBadge.className = 'badge badge-success';
           simMsg.innerHTML = `<strong style="color:var(--success);">✅ ${escapeHtml(simRes.resumo)}</strong>`;
-        } else if (simRes.configured) {
-          simBadge.textContent = '🛟 Fallback Exterior';
-          simBadge.className = 'badge badge-warn';
-          simMsg.innerHTML = `⚠️ ${escapeHtml(simRes.resumo)}`;
         } else {
-          simBadge.textContent = '🛟 Zona RJ-3/RJ-4 (Auto)';
+          simBadge.textContent = '🛟 Zona RJ-3/RJ-4 (Fallback)';
           simBadge.className = 'badge badge-info';
-          simMsg.innerHTML = `Exibindo ponto exterior das boias <b>SiMCosta RJ-3/RJ-4 (-22.98, -43.13)</b>. Para puxar telemetria direta das boias, insira sua chave gratuita <code>x-api-key</code> em <b>⚙️ API SiMCosta</b>.`;
+          simMsg.innerHTML = `API pública do SiMCosta consultada automaticamente (boias <b>6, 7, 10, 11</b>). Sem retorno na janela — exibindo ponto exterior <b>RJ-3/RJ-4 (-22.98, -43.13)</b>.`;
         }
 
         // Condições em tempo real SBRJ (Santos Dumont) e SBGL (Galeão) — CORS 100% aberto, sem erros de console!
@@ -3769,7 +3980,6 @@
 
         document.getElementById('meteoUpdatedSubtitle').textContent = `Baía de Guanabara / Entrada da Barra (Zona Boias RJ-3 & RJ-4) • Atualizado às ${formatTimeHM(new Date())}`;
         lastMeteoCache = { ts: Date.now() };
-        if (avisar) mostrarToast('🛰️ Dados de Marés, Exterior da Baía e METAR atualizados!');
       } catch (e) {
         if (avisar) mostrarToast('⚠️ Não foi possível atualizar agora — verifique a conexão.');
       }
@@ -4368,7 +4578,6 @@
             : `${pref} - ${z}`;
         }
         state.passagem.systems['PORT'] = 'ENVIADO';
-        mostrarToast(`📡 PORT sincronizado nas Transmissões (${z})`);
         if (keyPort) setTimeout(() => agendarVerificacaoAtrasoTx(keyPort, sendHHMM, true), 120);
       } else if (stepId === 'port18_sigad') {
         state.txMeta.met18SendZ = sendHHMM;
@@ -4376,7 +4585,6 @@
           ? comporTextoPortOficialSMM('18', sendHHMM, state.txMeta.met18RadioDhg)
           : `18 - ${z}`;
         state.passagem.systems['PORT'] = 'ENVIADO';
-        mostrarToast(`📡 PORT 18 (sem SafetyNET/SafetyCAST) sincronizado (${z})`);
         setTimeout(() => agendarVerificacaoAtrasoTx('met18', sendHHMM, true), 120);
       } else if (stepId === 'safetynet') {
         const slot = is12z ? '1930' : '0730';
@@ -4384,7 +4592,6 @@
         d.snHora = z.replace('Z', '');
         state.txMeta['safety' + slot] = formatarTextoSafetyIridium(slot, d);
         state.passagem.systems['SAFETYNET'] = 'ENVIADO';
-        mostrarToast(`🛰️ SafetyNET ${slot === '1930' ? '19:30' : '07:30'} sincronizado (${d.snHora}Z)`);
         setTimeout(() => agendarVerificacaoAtrasoTx(`sn${slot}`, d.snHora, true), 120);
       } else if (stepId === 'iridium') {
         const slot = is12z ? '1930' : '0730';
@@ -4392,7 +4599,6 @@
         d.irHora = z.replace('Z', '');
         state.txMeta['safety' + slot] = formatarTextoSafetyIridium(slot, d);
         state.passagem.systems['IRIDIUM'] = 'ENVIADO';
-        mostrarToast(`🛰️ Iridium ${slot === '1930' ? '19:30' : '07:30'} sincronizado (${d.irHora}Z)`);
         setTimeout(() => agendarVerificacaoAtrasoTx(`ir${slot}`, d.irHora, true), 120);
       } else if (stepId === 'rioradio') {
         const tag = is12z ? `12Z:${z}` : is00z ? `00Z:${z}` : z;
@@ -6421,10 +6627,10 @@
     function obterTituloPeriodoLimpeza(cfg) {
       const map = {
         NEXT12: 'Próximas 12 Semanas',
-        Q1: `1º Trimestre / ${cfg.year} (Jan–Mar)`,
-        Q2: `2º Trimestre / ${cfg.year} (Abr–Jun)`,
-        Q3: `3º Trimestre / ${cfg.year} (Jul–Set)`,
-        Q4: `4º Trimestre / ${cfg.year} (Out–Dez)`,
+        Q1: `1º Trimestre / ${cfg.year} (Dez–Fev)`,
+        Q2: `2º Trimestre / ${cfg.year} (Mar–Mai)`,
+        Q3: `3º Trimestre / ${cfg.year} (Jun–Ago)`,
+        Q4: `4º Trimestre / ${cfg.year} (Set–Nov)`,
         S1: `1º Semestre / ${cfg.year} (Jan–Jun)`,
         S2: `2º Semestre / ${cfg.year} (Jul–Dez)`,
         YEAR: `Ano Completo — ${cfg.year}`
@@ -6439,13 +6645,19 @@
         for (let i = 0; i < 12; i++) mondays.push(somarDiasISO(curMonday, i * 7));
       } else {
         const y = Number(cfg.year) || 2027;
-        const ranges = {
-          Q1: [0, 2], Q2: [3, 5], Q3: [6, 8], Q4: [9, 11],
-          S1: [0, 5], S2: [6, 11], YEAR: [0, 11]
-        };
-        const [mIni, mFim] = ranges[cfg.period] || [0, 11];
-        const dtIni = new Date(y, mIni, 1, 12, 0, 0);
-        const dtFim = new Date(y, mFim + 1, 0, 12, 0, 0);
+        let dtIni = null, dtFim = null;
+        if (cfg.period === 'Q1') {
+          dtIni = new Date(y - 1, 11, 1, 12, 0, 0);
+          dtFim = new Date(y, 2, 0, 12, 0, 0);
+        } else {
+          const ranges = {
+            Q2: [2, 4], Q3: [5, 7], Q4: [8, 10],
+            S1: [0, 5], S2: [6, 11], YEAR: [0, 11]
+          };
+          const [mIni, mFim] = ranges[cfg.period] || [0, 11];
+          dtIni = new Date(y, mIni, 1, 12, 0, 0);
+          dtFim = new Date(y, mFim + 1, 0, 12, 0, 0);
+        }
         let mCursor = obterSegundaFeiraISO(dtIni);
         const endIso = formatDateISO(dtFim);
         let guard = 0;
@@ -7420,10 +7632,55 @@
         return false;
       }
     }
-    function mostrarToast(msg) { const w = document.getElementById('toastWrap'), el = document.createElement('div'); el.className = 'toast'; el.textContent = msg; w.appendChild(el); setTimeout(() => el.remove(), 3400); }
+    function ehToastRotinaSilenciavelV53(msg) {
+      const txt = String(msg || '').trim();
+      if (!txt) return true;
+      if (/(?:⚠️|❌|🚫|🚨)|erro|falha|inválid|obrigat|selecione|preencha|nenhum|sem conexão|bloquead|não foi possível/i.test(txt)) {
+        return false;
+      }
+      if (/copiad|link|e-mail|lixeira|excluíd|restaurad|backup|baixad|exportad|importad|enviad|aprovad|devolvid|modelo|pesquisa|salv[oa]|chave|configuraç/i.test(txt)) {
+        return false;
+      }
+      return /sincronizad[oa]|modo tv|modo padrão|tema:|silenciado|alertas sonoros|atualizados!|marcad[oa]|concluíd[oa] no checklist|adiado por|aviso dispensado/i.test(txt);
+    }
+
+    function mostrarToast(msg, opts = {}) {
+      if (!opts?.force && ehToastRotinaSilenciavelV53(msg)) return;
+      const w = document.getElementById('toastWrap');
+      if (!w) return;
+      const el = document.createElement('div');
+      el.className = 'toast';
+      el.textContent = msg;
+      w.appendChild(el);
+      setTimeout(() => el.remove(), 3400);
+    }
     function atualizarRelogios() {
       const now = new Date();
       document.getElementById('clockLocal').textContent = formatTimeHMS(now);
       document.getElementById('clockZulu').textContent = `${pad2(now.getUTCHours())}:${pad2(now.getUTCMinutes())}`;
     }
+
+    if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+      document.addEventListener('DOMContentLoaded', () => {
+        setTimeout(() => {
+          if (typeof executarComparacaoAutomaticaCnpaVencidosV53 === 'function') {
+            executarComparacaoAutomaticaCnpaVencidosV53({ trigger: 'boot' }).catch(() => {});
+          }
+        }, 8000);
+        if (!window._smmCnpaAutoCompIntervalV53) {
+          window._smmCnpaAutoCompIntervalV53 = setInterval(() => {
+            if (typeof executarComparacaoAutomaticaCnpaVencidosV53 === 'function') {
+              executarComparacaoAutomaticaCnpaVencidosV53({ trigger: 'interval30m' }).catch(() => {});
+            }
+          }, 30 * 60 * 1000);
+        }
+      });
+    }
+    Object.assign(globalThis, {
+      ehToastRotinaSilenciavelV53,
+      parsearDataHoraFenomenoCnpaV53,
+      obterJanelaFenomenoCnpaV53,
+      fenomenoCnpaJaEncerrouV53,
+      executarComparacaoAutomaticaCnpaVencidosV53
+    });
 

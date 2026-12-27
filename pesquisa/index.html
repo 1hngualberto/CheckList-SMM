@@ -31,7 +31,8 @@
     (function(){
       var qs = new URLSearchParams(window.location.search || '');
       var tok = qs.get('t') || qs.get('token') || '';
-      var dest = '../?pesquisa=1' + (tok ? '&t=' + encodeURIComponent(tok) : '') + (window.location.hash || '');
+      var lnk = qs.get('link') || qs.get('nome') || qs.get('slug') || '';
+      var dest = '../?pesquisa=1' + (lnk ? '&link=' + encodeURIComponent(lnk) : '') + (tok ? '&t=' + encodeURIComponent(tok) : '') + (window.location.hash || '');
       var el = document.getElementById('fallbackLink');
       if (el) el.href = dest;
       window.location.replace(dest);

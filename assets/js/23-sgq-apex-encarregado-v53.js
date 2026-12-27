@@ -29,6 +29,29 @@
   ];
 
   const PESQ_PREFIX = 'smm-ficha-pesq-';
+  const PESQ_CFG_ROOM = 'smm-ficha-pesq-cfg';
+  const PESQ_INBOX_ROOM = 'smm-ficha-pesq-inbox';
+  const PESQ_CFG_LS_KEY = 'smm_ch122_survey_cfg_v53';
+  const DEFAULT_SURVEY_CFG_V53 = {
+    slug: 'avaliacao-ch122',
+    linkLabel: 'Pesquisa de Satisfação — Atendimento CH-12.2',
+    title: 'Pesquisa de Satisfação — Seção CH-12.2',
+    subtitle: 'Avalie a qualidade e o prazo dos produtos meteorológicos fornecidos pelo Serviço Meteorológico Marinho (CHM).',
+    thankYouTitle: 'Avaliação registrada com sucesso!',
+    thankYouMsg: 'A Seção de Previsão CH-12.2 (CHM) agradece sua contribuição para a melhoria contínua do SMM.',
+    accentColor: '#0284c7',
+    askRequesterOnGeneral: true,
+    askProductsOnGeneral: true,
+    askPeriodOnGeneral: true,
+    indexQuestionId: 'q_geral',
+    questions: [
+      { id: 'q_geral', label: 'Como você avalia o atendimento prestado pela Seção CH-12.2?', type: 'stars', required: true, countsForIndex: true, options: [] },
+      { id: 'q_prazo', label: 'O atendimento ocorreu dentro do prazo esperado?', type: 'simnao', required: true, countsForIndex: false, options: [] },
+      { id: 'q_qualidade', label: 'Como você avalia a clareza e qualidade técnica dos produtos enviados?', type: 'escala', required: false, countsForIndex: false, options: [] },
+      { id: 'q_obs', label: 'Comentário, elogio ou sugestão de melhoria (opcional)', type: 'texto', required: false, countsForIndex: false, options: [] }
+    ]
+  };
+  let _pesqBuilderDraftQuestionsV53 = null;
   const _apexInstancesV53 = new Map();
   let _apexUidSeq = 0;
   let _parallaxBound = false;
@@ -54,7 +77,9 @@
 
   /** Calcula ciclo SGQ atual (Dezembro inicia 1º TRI do ciclo ano+1) e trimestre corrente (1..4). */
   function obterCicloETriAtualSGQV53(nowInput) {
-    const d = nowInput instanceof Date ? nowInput : new Date(nowInput || Date.now());
+    const d = (nowInput && typeof nowInput.getFullYear === 'function' && typeof nowInput.getTime === 'function' && !isNaN(nowInput.getTime()))
+      ? nowInput
+      : new Date(nowInput || Date.now());
     const ano = d.getFullYear();
     const mes = d.getMonth() + 1;
     const cicloAtual = mes === 12 ? ano + 1 : ano;
@@ -673,11 +698,348 @@
     };
   }
 
-  function montarUrlPesquisaPublicaV53(token) {
-    if (typeof window === 'undefined') return `./pesquisa/?t=${encodeURIComponent(token)}`;
+  function sanitizarSlugPesquisaV53(raw) {
+    const clean = String(raw || '')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 60);
+    return clean || 'avaliacao-ch122';
+  }
+
+  function normalizarConfigPesquisaV53(raw) {
+    const r = (raw && typeof raw === 'object') ? raw : {};
+    const validTypes = new Set(['stars', 'escala', 'simnao', 'opcoes', 'texto']);
+    const qsSrc = Array.isArray(r.questions) && r.questions.length ? r.questions : DEFAULT_SURVEY_CFG_V53.questions;
+    const questions = qsSrc.map((q, idx) => ({
+      id: String(q?.id || `q_${idx + 1}`).replace(/[^a-zA-Z0-9_-]/g, '_'),
+      label: String(q?.label || `Pergunta ${idx + 1}`).trim(),
+      type: validTypes.has(q?.type) ? q.type : 'stars',
+      required: q?.required !== false && q?.type !== 'texto' ? Boolean(q?.required) : Boolean(q?.required),
+      countsForIndex: Boolean(q?.countsForIndex),
+      options: Array.isArray(q?.options) ? q.options.map(o => String(o || '').trim()).filter(Boolean) : []
+    }));
+    let idxQId = String(r.indexQuestionId || '').trim();
+    if (!questions.some(q => q.id === idxQId)) {
+      const flagged = questions.find(q => q.countsForIndex) || questions.find(q => q.type === 'stars' || q.type === 'escala') || questions[0];
+      idxQId = flagged ? flagged.id : 'q_geral';
+    }
+    questions.forEach(q => { q.countsForIndex = (q.id === idxQId); });
+    return {
+      slug: sanitizarSlugPesquisaV53(r.slug || DEFAULT_SURVEY_CFG_V53.slug),
+      linkLabel: String(r.linkLabel || DEFAULT_SURVEY_CFG_V53.linkLabel).trim(),
+      title: String(r.title || DEFAULT_SURVEY_CFG_V53.title).trim(),
+      subtitle: String(r.subtitle || DEFAULT_SURVEY_CFG_V53.subtitle).trim(),
+      thankYouTitle: String(r.thankYouTitle || DEFAULT_SURVEY_CFG_V53.thankYouTitle).trim(),
+      thankYouMsg: String(r.thankYouMsg || DEFAULT_SURVEY_CFG_V53.thankYouMsg).trim(),
+      accentColor: /^#[0-9a-fA-F]{6}$/.test(String(r.accentColor || '')) ? String(r.accentColor) : DEFAULT_SURVEY_CFG_V53.accentColor,
+      askRequesterOnGeneral: r.askRequesterOnGeneral !== false,
+      askProductsOnGeneral: r.askProductsOnGeneral !== false,
+      askPeriodOnGeneral: r.askPeriodOnGeneral !== false,
+      indexQuestionId: idxQId,
+      questions,
+      updatedAt: r.updatedAt || ''
+    };
+  }
+
+  function obterConfigPesquisaV53() {
+    const sec = getSecData();
+    let cfg = sec?.surveyConfig && typeof sec.surveyConfig === 'object' ? sec.surveyConfig : null;
+    if (!cfg && typeof localStorage !== 'undefined') {
+      try {
+        const raw = localStorage.getItem(PESQ_CFG_LS_KEY);
+        if (raw) cfg = JSON.parse(raw);
+      } catch (_) {}
+    }
+    return normalizarConfigPesquisaV53(cfg);
+  }
+
+  async function salvarConfigPesquisaV53(cfgInput) {
+    const cfg = normalizarConfigPesquisaV53({ ...(cfgInput || {}), updatedAt: new Date().toISOString() });
+    const sec = getSecData();
+    if (sec) sec.surveyConfig = cfg;
+    try { if (typeof localStorage !== 'undefined') localStorage.setItem(PESQ_CFG_LS_KEY, JSON.stringify(cfg)); } catch (_) {}
+    if (typeof global.salvarDadosSecaoNuvem === 'function') await global.salvarDadosSecaoNuvem();
+    if (typeof global.chamarRpcSupabase === 'function') {
+      // Nunca envia status APROVADA/REVOGADA para manter smm-ficha-pesq-cfg sempre editável
+      const pubPayload = { ...cfg, kind: 'PESQUISA_CFG' };
+      delete pubPayload.status;
+      await global.chamarRpcSupabase('smm_save_public_sheet', { p_room_id: PESQ_CFG_ROOM, p_state_json: pubPayload }).catch(() => {});
+    }
+    return cfg;
+  }
+
+  function montarUrlPesquisaPublicaV53(token = '', cfgOpt = null) {
+    const cfg = cfgOpt ? normalizarConfigPesquisaV53(cfgOpt) : obterConfigPesquisaV53();
+    const slug = sanitizarSlugPesquisaV53(cfg.slug);
+    const qs = `link=${encodeURIComponent(slug)}` + (token ? `&t=${encodeURIComponent(token)}` : '');
+    if (typeof window === 'undefined') return `./pesquisa/?${qs}`;
     const base = window.location.href.split('?')[0].split('#')[0].replace(/\/index\.html$/i, '/');
     const cleanBase = base.endsWith('/') ? base : (base + '/');
-    return `${cleanBase}pesquisa/?t=${encodeURIComponent(token)}`;
+    return `${cleanBase}pesquisa/?${qs}`;
+  }
+
+  function extrairNotaIndiceRespostaPesquisaV53(answers = {}, cfgOpt = null) {
+    const cfg = cfgOpt ? normalizarConfigPesquisaV53(cfgOpt) : obterConfigPesquisaV53();
+    const q = (cfg.questions || []).find(x => x.id === cfg.indexQuestionId)
+      || (cfg.questions || []).find(x => x.countsForIndex)
+      || (cfg.questions || []).find(x => x.type === 'stars' || x.type === 'escala');
+    if (!q) return null;
+    const raw = answers?.[q.id];
+    if (raw === undefined || raw === null || raw === '') return null;
+    if (q.type === 'stars') {
+      const n = Number(raw);
+      return Number.isFinite(n) && n >= 1 && n <= 5 ? Math.round(n) : null;
+    }
+    if (q.type === 'escala') {
+      const s = String(raw).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      if (s.includes('otimo') || s.includes('excelente') || s === '5') return 5;
+      if (s.includes('bom') || s === '4') return 4;
+      if (s.includes('regular') || s === '3') return 3;
+      if (s.includes('ruim') || s.includes('pessimo') || s === '1' || s === '2') return 1;
+    }
+    if (q.type === 'simnao') {
+      const s = String(raw).toUpperCase();
+      if (s === 'SIM') return 5;
+      if (s === 'NAO' || s === 'NÃO') return 2;
+    }
+    const num = Number(raw);
+    return Number.isFinite(num) && num >= 1 && num <= 5 ? Math.round(num) : null;
+  }
+
+  function copiarLinkGeralPesquisaV53() {
+    const cfg = obterConfigPesquisaV53();
+    const url = montarUrlPesquisaPublicaV53('', cfg);
+    if (typeof global.copiarTexto === 'function') {
+      global.copiarTexto(url, `🔗 Link "${cfg.slug}" copiado para enviar aos clientes!`);
+    } else if (navigator?.clipboard?.writeText) {
+      navigator.clipboard.writeText(url).then(() => toast(`🔗 Link "${cfg.slug}" copiado!`)).catch(() => {});
+    }
+    return url;
+  }
+
+  function _sincronizarDraftPerguntasDoModalV53() {
+    if (!Array.isArray(_pesqBuilderDraftQuestionsV53)) return [];
+    const listEl = document.getElementById('pesqBuilderQListV53');
+    if (!listEl) return _pesqBuilderDraftQuestionsV53;
+    const rows = Array.from(listEl.querySelectorAll('[data-pq-idx]'));
+    rows.forEach(row => {
+      const i = Number(row.getAttribute('data-pq-idx'));
+      const q = _pesqBuilderDraftQuestionsV53[i];
+      if (!q) return;
+      q.label = String(row.querySelector('.pq-label')?.value || '').trim() || `Pergunta ${i + 1}`;
+      q.type = String(row.querySelector('.pq-type')?.value || 'stars');
+      q.required = Boolean(row.querySelector('.pq-req')?.checked);
+      const optRaw = String(row.querySelector('.pq-opts')?.value || '');
+      q.options = optRaw.split(',').map(s => s.trim()).filter(Boolean);
+      q.countsForIndex = Boolean(row.querySelector('.pq-idx-radio')?.checked);
+    });
+    return _pesqBuilderDraftQuestionsV53;
+  }
+
+  function renderizarListaPerguntasBuilderV53() {
+    const listEl = document.getElementById('pesqBuilderQListV53');
+    if (!listEl || !Array.isArray(_pesqBuilderDraftQuestionsV53)) return;
+    listEl.innerHTML = _pesqBuilderDraftQuestionsV53.map((q, idx) => `
+      <div data-pq-idx="${idx}" style="border:1px solid var(--border);background:var(--bg-subtle);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;">
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <span class="badge badge-muted mono">#${idx + 1}</span>
+          <input class="inline-input pq-label" type="text" style="flex:1;min-width:220px;" value="${esc(q.label)}" placeholder="Texto da pergunta..." />
+          <select class="inline-input pq-type" style="width:155px;" onchange="_sincronizarDraftPerguntasDoModalV53();renderizarListaPerguntasBuilderV53()">
+            <option value="stars" ${q.type === 'stars' ? 'selected' : ''}>⭐ Estrelas (1–5)</option>
+            <option value="escala" ${q.type === 'escala' ? 'selected' : ''}>📊 Ótimo/Bom/Regular/Ruim</option>
+            <option value="simnao" ${q.type === 'simnao' ? 'selected' : ''}>✅ Sim / Não</option>
+            <option value="opcoes" ${q.type === 'opcoes' ? 'selected' : ''}>🔘 Múltipla escolha</option>
+            <option value="texto" ${q.type === 'texto' ? 'selected' : ''}>📝 Texto livre</option>
+          </select>
+          <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.74rem;cursor:pointer;" title="Campo obrigatório">
+            <input type="checkbox" class="pq-req" ${q.required ? 'checked' : ''} /> Obrig.
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.74rem;cursor:pointer;color:#fbbf24;font-weight:700;" title="Usa esta pergunta para calcular o Índice de Satisfação SGQ">
+            <input type="radio" name="pesqIdxQuestionV53" class="pq-idx-radio" ${q.countsForIndex ? 'checked' : ''} /> ⭐ Índice SGQ
+          </label>
+          <button type="button" class="btn btn-xs" onclick="moverPerguntaPesquisaBuilderV53(${idx},-1)" ${idx === 0 ? 'disabled' : ''}>↑</button>
+          <button type="button" class="btn btn-xs" onclick="moverPerguntaPesquisaBuilderV53(${idx},1)" ${idx === _pesqBuilderDraftQuestionsV53.length - 1 ? 'disabled' : ''}>↓</button>
+          <button type="button" class="btn btn-xs btn-danger" onclick="removerPerguntaPesquisaBuilderV53(${idx})" ${_pesqBuilderDraftQuestionsV53.length <= 1 ? 'disabled' : ''}>🗑️</button>
+        </div>
+        ${q.type === 'opcoes' ? `<input class="inline-input pq-opts" type="text" value="${esc((q.options || []).join(', '))}" placeholder="Opções separadas por vírgula (ex.: Excelente, Bom, Regular, Ruim)" />` : ''}
+      </div>`).join('');
+  }
+
+  function atualizarPreviaUrlBuilderV53() {
+    const slugEl = document.getElementById('pesqCfgSlugInV53');
+    const urlPrev = document.getElementById('pesqCfgUrlPreviewV53');
+    if (!urlPrev) return;
+    const slug = sanitizarSlugPesquisaV53(slugEl?.value || DEFAULT_SURVEY_CFG_V53.slug);
+    urlPrev.textContent = montarUrlPesquisaPublicaV53('', { slug });
+  }
+
+  function adicionarPerguntaPesquisaBuilderV53() {
+    _sincronizarDraftPerguntasDoModalV53();
+    _pesqBuilderDraftQuestionsV53.push({
+      id: 'q_' + Date.now().toString(36) + '_' + Math.floor(Math.random() * 99),
+      label: 'Nova pergunta de avaliação',
+      type: 'stars',
+      required: false,
+      countsForIndex: false,
+      options: []
+    });
+    renderizarListaPerguntasBuilderV53();
+  }
+
+  function removerPerguntaPesquisaBuilderV53(idx) {
+    _sincronizarDraftPerguntasDoModalV53();
+    if (_pesqBuilderDraftQuestionsV53.length <= 1) return;
+    const removed = _pesqBuilderDraftQuestionsV53.splice(idx, 1)[0];
+    if (removed?.countsForIndex && _pesqBuilderDraftQuestionsV53[0]) {
+      _pesqBuilderDraftQuestionsV53[0].countsForIndex = true;
+    }
+    renderizarListaPerguntasBuilderV53();
+  }
+
+  function moverPerguntaPesquisaBuilderV53(idx, dir) {
+    _sincronizarDraftPerguntasDoModalV53();
+    const target = idx + dir;
+    if (target < 0 || target >= _pesqBuilderDraftQuestionsV53.length) return;
+    const tmp = _pesqBuilderDraftQuestionsV53[idx];
+    _pesqBuilderDraftQuestionsV53[idx] = _pesqBuilderDraftQuestionsV53[target];
+    _pesqBuilderDraftQuestionsV53[target] = tmp;
+    renderizarListaPerguntasBuilderV53();
+  }
+
+  function garantirModalConfigPesquisaDOM() {
+    if (typeof document === 'undefined') return null;
+    let bd = document.getElementById('smmPesqBuilderBackdropV53');
+    if (bd) return bd;
+    bd = document.createElement('div');
+    bd.id = 'smmPesqBuilderBackdropV53';
+    bd.className = 'modal-backdrop';
+    bd.style.zIndex = '10145';
+    bd.setAttribute('role', 'dialog');
+    bd.setAttribute('aria-modal', 'true');
+    bd.addEventListener('click', ev => { if (ev.target === bd && typeof global.fecharModal === 'function') global.fecharModal('smmPesqBuilderBackdropV53'); });
+    bd.innerHTML = `
+      <div class="std-modal" style="max-width:860px;width:96vw;max-height:92vh;display:flex;flex-direction:column;">
+        <div class="std-modal-head">
+          <h3>⚙️ Personalizar Link &amp; Formulário da Pesquisa de Satisfação</h3>
+          <button type="button" class="btn btn-xs" onclick="fecharModal('smmPesqBuilderBackdropV53')">✕</button>
+        </div>
+        <div class="std-modal-body" style="display:flex;flex-direction:column;gap:10px;overflow:auto;">
+          <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;">
+            <div class="field">
+              <label for="pesqCfgSlugInV53">Nome personalizado do link (slug na URL)</label>
+              <input id="pesqCfgSlugInV53" class="inline-input mono" type="text" placeholder="Ex.: avaliacao-smm-ch122" oninput="atualizarPreviaUrlBuilderV53()" />
+            </div>
+            <div class="field">
+              <label for="pesqCfgLabelInV53">Texto / Rótulo amigável do link</label>
+              <input id="pesqCfgLabelInV53" class="inline-input" type="text" placeholder="Ex.: Pesquisa de Satisfação — Atendimento CH-12.2" />
+            </div>
+            <div class="field">
+              <label for="pesqCfgColorInV53">Cor destaque</label>
+              <input id="pesqCfgColorInV53" type="color" value="#0284c7" style="height:34px;width:54px;border-radius:6px;border:1px solid var(--border);background:transparent;cursor:pointer;" />
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;background:var(--bg-subtle);border:1px solid var(--border-strong);border-radius:8px;padding:7px 10px;flex-wrap:wrap;">
+            <span style="font-size:0.74rem;font-weight:800;color:var(--accent);">🔗 Link Geral Ativo:</span>
+            <code id="pesqCfgUrlPreviewV53" style="font-size:0.76rem;flex:1;word-break:break-all;"></code>
+            <button type="button" class="btn btn-xs btn-info" onclick="copiarLinkGeralPesquisaV53()">📋 Copiar Link Geral</button>
+            <button type="button" class="btn btn-xs" onclick="window.open(montarUrlPesquisaPublicaV53('', { slug: document.getElementById('pesqCfgSlugInV53')?.value }), '_blank')">🌐 Abrir Prévia</button>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:8px;">
+            <div class="field"><label for="pesqCfgTitleInV53">Título da Página</label><input id="pesqCfgTitleInV53" class="inline-input" type="text" /></div>
+            <div class="field"><label for="pesqCfgSubInV53">Texto de Abertura</label><input id="pesqCfgSubInV53" class="inline-input" type="text" /></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:8px;">
+            <div class="field"><label for="pesqCfgThankTitleInV53">Título após envio</label><input id="pesqCfgThankTitleInV53" class="inline-input" type="text" /></div>
+            <div class="field"><label for="pesqCfgThankMsgInV53">Mensagem de agradecimento</label><input id="pesqCfgThankMsgInV53" class="inline-input" type="text" /></div>
+          </div>
+          <div style="display:flex;gap:12px;flex-wrap:wrap;font-size:0.77rem;">
+            <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input id="pesqCfgAskReqChkV53" type="checkbox" checked /> Pedir Nome / OM no link geral</label>
+            <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input id="pesqCfgAskProdChkV53" type="checkbox" checked /> Pedir Produto(s) no link geral</label>
+            <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input id="pesqCfgAskPerChkV53" type="checkbox" checked /> Pedir Período Solicitado no link geral</label>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:2px;">
+            <strong style="font-size:0.82rem;color:var(--accent);">📋 Perguntas da Pesquisa (escolha 1 pergunta ⭐ para compor o Índice SGQ automaticamente)</strong>
+            <button type="button" class="btn btn-xs btn-success" onclick="adicionarPerguntaPesquisaBuilderV53()">＋ Adicionar Pergunta</button>
+          </div>
+          <div id="pesqBuilderQListV53" style="display:flex;flex-direction:column;gap:7px;"></div>
+        </div>
+        <div class="std-modal-foot" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          <button type="button" class="btn btn-xs btn-warn" onclick="restaurarConfigPesquisaPadraoV53()">↺ Restaurar Padrão</button>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn btn-sm" onclick="fecharModal('smmPesqBuilderBackdropV53')">Fechar</button>
+            <button type="button" class="btn btn-sm btn-primary" style="font-weight:800;" onclick="salvarConfigPesquisaModalV53()">💾 Salvar &amp; Publicar Link</button>
+          </div>
+        </div>
+      </div>`;
+    document.body.appendChild(bd);
+    return bd;
+  }
+
+  function abrirModalConfigPesquisaV53() {
+    const bd = garantirModalConfigPesquisaDOM();
+    if (!bd) return;
+    const cfg = obterConfigPesquisaV53();
+    _pesqBuilderDraftQuestionsV53 = JSON.parse(JSON.stringify(cfg.questions || []));
+    const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    const setC = (id, v) => { const el = document.getElementById(id); if (el) el.checked = Boolean(v); };
+    setV('pesqCfgSlugInV53', cfg.slug);
+    setV('pesqCfgLabelInV53', cfg.linkLabel);
+    setV('pesqCfgColorInV53', cfg.accentColor);
+    setV('pesqCfgTitleInV53', cfg.title);
+    setV('pesqCfgSubInV53', cfg.subtitle);
+    setV('pesqCfgThankTitleInV53', cfg.thankYouTitle);
+    setV('pesqCfgThankMsgInV53', cfg.thankYouMsg);
+    setC('pesqCfgAskReqChkV53', cfg.askRequesterOnGeneral);
+    setC('pesqCfgAskProdChkV53', cfg.askProductsOnGeneral);
+    setC('pesqCfgAskPerChkV53', cfg.askPeriodOnGeneral);
+    renderizarListaPerguntasBuilderV53();
+    atualizarPreviaUrlBuilderV53();
+    bd.classList.add('open');
+    decorarModaisExpansiveisV53(bd);
+  }
+
+  async function salvarConfigPesquisaModalV53() {
+    const qs = _sincronizarDraftPerguntasDoModalV53();
+    const idxQ = qs.find(q => q.countsForIndex) || qs[0];
+    const saved = await salvarConfigPesquisaV53({
+      slug: document.getElementById('pesqCfgSlugInV53')?.value || DEFAULT_SURVEY_CFG_V53.slug,
+      linkLabel: document.getElementById('pesqCfgLabelInV53')?.value || DEFAULT_SURVEY_CFG_V53.linkLabel,
+      accentColor: document.getElementById('pesqCfgColorInV53')?.value || DEFAULT_SURVEY_CFG_V53.accentColor,
+      title: document.getElementById('pesqCfgTitleInV53')?.value || DEFAULT_SURVEY_CFG_V53.title,
+      subtitle: document.getElementById('pesqCfgSubInV53')?.value || DEFAULT_SURVEY_CFG_V53.subtitle,
+      thankYouTitle: document.getElementById('pesqCfgThankTitleInV53')?.value || DEFAULT_SURVEY_CFG_V53.thankYouTitle,
+      thankYouMsg: document.getElementById('pesqCfgThankMsgInV53')?.value || DEFAULT_SURVEY_CFG_V53.thankYouMsg,
+      askRequesterOnGeneral: Boolean(document.getElementById('pesqCfgAskReqChkV53')?.checked),
+      askProductsOnGeneral: Boolean(document.getElementById('pesqCfgAskProdChkV53')?.checked),
+      askPeriodOnGeneral: Boolean(document.getElementById('pesqCfgAskPerChkV53')?.checked),
+      indexQuestionId: idxQ ? idxQ.id : 'q_geral',
+      questions: qs
+    });
+    if (typeof global.fecharModal === 'function') global.fecharModal('smmPesqBuilderBackdropV53');
+    else document.getElementById('smmPesqBuilderBackdropV53')?.classList.remove('open');
+    toast(`✅ Pesquisa salva e publicada no link "?link=${saved.slug}"!`);
+  }
+
+  function restaurarConfigPesquisaPadraoV53() {
+    _pesqBuilderDraftQuestionsV53 = JSON.parse(JSON.stringify(DEFAULT_SURVEY_CFG_V53.questions));
+    const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    const setC = (id, v) => { const el = document.getElementById(id); if (el) el.checked = Boolean(v); };
+    setV('pesqCfgSlugInV53', DEFAULT_SURVEY_CFG_V53.slug);
+    setV('pesqCfgLabelInV53', DEFAULT_SURVEY_CFG_V53.linkLabel);
+    setV('pesqCfgColorInV53', DEFAULT_SURVEY_CFG_V53.accentColor);
+    setV('pesqCfgTitleInV53', DEFAULT_SURVEY_CFG_V53.title);
+    setV('pesqCfgSubInV53', DEFAULT_SURVEY_CFG_V53.subtitle);
+    setV('pesqCfgThankTitleInV53', DEFAULT_SURVEY_CFG_V53.thankYouTitle);
+    setV('pesqCfgThankMsgInV53', DEFAULT_SURVEY_CFG_V53.thankYouMsg);
+    setC('pesqCfgAskReqChkV53', true);
+    setC('pesqCfgAskProdChkV53', true);
+    setC('pesqCfgAskPerChkV53', true);
+    renderizarListaPerguntasBuilderV53();
+    atualizarPreviaUrlBuilderV53();
+    toast('↺ Formulário restaurado ao padrão (clique em Salvar & Publicar Link para aplicar).');
   }
 
   async function gerarLinkPesquisaAtendimentoV53(attId) {
@@ -689,6 +1051,7 @@
     }
     if (!it.surveyStatus || it.surveyStatus === 'NAO_ENVIADA') it.surveyStatus = 'AGUARDANDO';
 
+    const cfg = obterConfigPesquisaV53();
     const envelope = {
       kind: 'PESQUISA_ATENDIMENTO',
       status: 'ABERTA',
@@ -697,7 +1060,9 @@
       requestDate: it.requestDate || it.date || '',
       sentDate: it.sentDate || it.date || '',
       period: it.period || '',
+      products: Object.keys(it.types || {}),
       slaDias: obterSlaDiasUteisAtendV53(),
+      surveyConfig: cfg,
       respondedAt: it.surveyRespondedAt || '',
       rating: it.avaliacaoCliente || null,
       prazoOk: it.surveyPrazoPercebido || null,
@@ -713,7 +1078,7 @@
     if (typeof global.salvarDadosSecaoNuvem === 'function') await global.salvarDadosSecaoNuvem();
     if (typeof global.renderizarEstatisticasAtendimento === 'function') global.renderizarEstatisticasAtendimento();
 
-    const url = montarUrlPesquisaPublicaV53(it.surveyToken);
+    const url = montarUrlPesquisaPublicaV53(it.surveyToken, cfg);
     if (navigator?.clipboard?.writeText) {
       try { await navigator.clipboard.writeText(url); toast('🔗 Link da Pesquisa de Satisfação copiado para enviar ao cliente!'); } catch (_) {}
     } else {
@@ -724,20 +1089,28 @@
 
   async function sincronizarRespostasPesquisaAtendimentoV53(silencioso = false) {
     const sec = getSecData();
-    const list = Array.isArray(sec?.clientStats) ? sec.clientStats : [];
-    const pendentes = list.filter(x => x && String(x.surveyToken || '').startsWith(PESQ_PREFIX) && x.surveyStatus === 'AGUARDANDO');
-    if (!pendentes.length || typeof global.chamarRpcSupabase !== 'function') {
-      if (!silencioso) toast('ℹ️ Nenhuma pesquisa pendente aguardando resposta do cliente.');
+    if (!sec) return 0;
+    const list = Array.isArray(sec.clientStats) ? sec.clientStats : [];
+    if (!Array.isArray(sec.surveyImportedIds)) sec.surveyImportedIds = [];
+    if (typeof global.chamarRpcSupabase !== 'function') {
+      if (!silencioso) toast('ℹ️ Conecte à nuvem para sincronizar respostas das pesquisas.');
       return 0;
     }
+
+    const cfg = obterConfigPesquisaV53();
     let updated = 0;
+
+    // 1. Tokens individuais em AGUARDANDO
+    const pendentes = list.filter(x => x && String(x.surveyToken || '').startsWith(PESQ_PREFIX) && x.surveyStatus === 'AGUARDANDO');
     for (const it of pendentes) {
       try {
         const rpc = await global.chamarRpcSupabase('smm_get_public_sheet', { p_room_id: it.surveyToken });
         const st = rpc?.ok && rpc.data ? rpc.data : null;
-        if (st && st.respondedAt && Number.isFinite(Number(st.rating))) {
-          it.avaliacaoCliente = Math.min(5, Math.max(1, Number(st.rating)));
+        if (st && st.respondedAt) {
+          const nota = Number.isFinite(Number(st.rating)) ? Number(st.rating) : extrairNotaIndiceRespostaPesquisaV53(st.answers || {}, cfg);
+          if (Number.isFinite(nota)) it.avaliacaoCliente = Math.min(5, Math.max(1, Math.round(nota)));
           if (st.comment) it.avaliacaoObs = String(st.comment).trim();
+          if (st.answers) it.surveyAnswers = st.answers;
           it.surveyPrazoPercebido = st.prazoOk || null;
           it.surveyRespondedAt = st.respondedAt;
           it.surveyStatus = 'RESPONDIDA';
@@ -749,22 +1122,110 @@
         }
       } catch (_) {}
     }
+
+    // 2. Respostas enviadas pelo Link Geral Personalizável (smm-ficha-pesq-inbox)
+    try {
+      const rpcInbox = await global.chamarRpcSupabase('smm_get_public_sheet', { p_room_id: PESQ_INBOX_ROOM });
+      const inboxData = rpcInbox?.ok && rpcInbox.data ? rpcInbox.data : null;
+      const entries = Array.isArray(inboxData?.items) ? inboxData.items : [];
+      const seenSet = new Set(sec.surveyImportedIds);
+      const normKey = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
+      const nowMs = Date.now();
+
+      for (const entry of entries) {
+        const rid = String(entry?.respId || '').trim();
+        if (!rid || seenSet.has(rid)) continue;
+        let full = entry;
+        try {
+          const rFull = await global.chamarRpcSupabase('smm_get_public_sheet', { p_room_id: rid });
+          if (rFull?.ok && rFull.data) full = { ...entry, ...rFull.data };
+        } catch (_) {}
+        const notaRaw = Number.isFinite(Number(full.rating)) ? Number(full.rating) : extrairNotaIndiceRespostaPesquisaV53(full.answers || {}, cfg);
+        const nota = Number.isFinite(notaRaw) ? Math.min(5, Math.max(1, Math.round(notaRaw))) : null;
+        const reqNorm = normKey(full.requester);
+        const match = reqNorm
+          ? list.find(x => {
+              if (!x || x.surveyStatus === 'RESPONDIDA' || Number.isFinite(Number(x.avaliacaoCliente))) return false;
+              if (normKey(x.requester) !== reqNorm) return false;
+              const dtMs = x.sentDate ? new Date(x.sentDate + 'T12:00:00').getTime() : 0;
+              return !dtMs || Math.abs(nowMs - dtMs) <= 35 * 86400000;
+            })
+          : null;
+
+        if (match) {
+          if (nota !== null) match.avaliacaoCliente = nota;
+          if (full.comment) match.avaliacaoObs = String(full.comment).trim();
+          if (full.answers) match.surveyAnswers = full.answers;
+          match.surveyPrazoPercebido = full.prazoOk || null;
+          match.surveyRespondedAt = full.respondedAt || new Date().toISOString();
+          match.surveyRespId = rid;
+          match.surveyStatus = 'RESPONDIDA';
+        } else {
+          const dtIso = String(full.respondedAt || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
+          const typesMap = {};
+          (Array.isArray(full.products) ? full.products : []).forEach(p => { typesMap[p] = (typesMap[p] || 0) + 1; });
+          if (!Object.keys(typesMap).length) typesMap.outro = 1;
+          const reqFrom = String(full.periodFrom || '').slice(0, 10);
+          const reqTo = String(full.periodTo || '').slice(0, 10);
+          const perStr = full.period || ((reqFrom || reqTo) ? `${reqFrom || '...'} a ${reqTo || '...'}` : '');
+          list.unshift({
+            id: 'att_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+            date: dtIso,
+            requestDate: reqTo || reqFrom || dtIso,
+            sentDate: dtIso,
+            businessDays: 0,
+            slaLimitDays: obterSlaDiasUteisAtendV53(),
+            at: full.respondedAt || new Date().toISOString(),
+            requester: String(full.requester || 'Cliente via Link Pesquisa').trim(),
+            period: perStr,
+            periodFrom: reqFrom,
+            periodTo: reqTo,
+            filesCount: 1,
+            sizeKb: 0,
+            types: typesMap,
+            requestedProducts: Object.keys(typesMap),
+            zipName: '',
+            mode: 'PESQUISA_LINK',
+            notes: `Link: ${full.linkSlug || cfg.slug}`,
+            prazoStatus: full.prazoOk === 'NAO' ? 'ATRASADO' : 'NO_PRAZO',
+            tempoRespostaHoras: null,
+            avaliacaoCliente: nota,
+            avaliacaoObs: String(full.comment || '').trim(),
+            surveyAnswers: full.answers || {},
+            surveyPrazoPercebido: full.prazoOk || null,
+            surveyRespondedAt: full.respondedAt || new Date().toISOString(),
+            surveyRespId: rid,
+            surveyToken: rid,
+            surveyStatus: 'RESPONDIDA'
+          });
+        }
+        sec.surveyImportedIds.push(rid);
+        seenSet.add(rid);
+        updated++;
+      }
+      if (sec.surveyImportedIds.length > 800) sec.surveyImportedIds = sec.surveyImportedIds.slice(-800);
+    } catch (_) {}
+
     if (updated > 0) {
       if (typeof global.salvarDadosSecaoNuvem === 'function') await global.salvarDadosSecaoNuvem();
       if (typeof global.renderizarEstatisticasAtendimento === 'function') global.renderizarEstatisticasAtendimento();
-      toast(`⭐ ${updated} pesquisa(s) de satisfação recebida(s) e registrada(s) no SGQ!`);
+      if (typeof global.renderizarPainelComando === 'function' && document.getElementById('secSubComando')?.classList.contains('active')) {
+        global.renderizarPainelComando();
+      }
+      toast(`⭐ ${updated} pesquisa(s) de satisfação recebida(s) e atualizada(s) automaticamente no Índice SGQ!`);
     } else if (!silencioso) {
       toast('ℹ️ Nenhuma nova resposta de cliente registrada ainda.');
     }
     return updated;
   }
 
-  async function iniciarModoPesquisaPublicaV53(tokenRaw) {
+  async function iniciarModoPesquisaPublicaV53(tokenRaw, linkSlugRaw = '') {
     const token = String(tokenRaw || '').trim();
+    const linkSlug = sanitizarSlugPesquisaV53(linkSlugRaw || '');
+    const isIndividual = Boolean(token && token.startsWith(PESQ_PREFIX) && !token.startsWith(PESQ_PREFIX + 'r-'));
     if (typeof global.cloudSyncCfg === 'undefined' || !global.cloudSyncCfg?.url) {
       if (typeof global.carregarConfigCloudSync === 'function') global.cloudSyncCfg = global.carregarConfigCloudSync();
     }
-    document.title = 'Pesquisa de Satisfação — Seção CH-12.2 | CHM';
     ['smmIntroOverlay', 'pinLockOverlay', 'pinLockBackdrop', 'btnSectionLogin'].forEach(id => {
       const el = document.getElementById(id); if (el) el.style.display = 'none';
     });
@@ -773,25 +1234,31 @@
     if (!host) return;
     host.classList.add('active');
 
+    let remoteCfg = null;
+    if (typeof global.chamarRpcSupabase === 'function') {
+      try {
+        const rpcCfg = await global.chamarRpcSupabase('smm_get_public_sheet', { p_room_id: PESQ_CFG_ROOM });
+        if (rpcCfg?.ok && rpcCfg.data) remoteCfg = rpcCfg.data;
+      } catch (_) {}
+    }
+
     let env = null;
-    if (token.startsWith(PESQ_PREFIX) && typeof global.chamarRpcSupabase === 'function') {
+    if (isIndividual && typeof global.chamarRpcSupabase === 'function') {
       const rpc = await global.chamarRpcSupabase('smm_get_public_sheet', { p_room_id: token });
       if (rpc?.ok && rpc.data) env = rpc.data;
+      if (!env) {
+        host.innerHTML = `<div class="adest-pub-shell"><div class="adest-pub-card" style="text-align:center;padding:28px 18px;">
+          <h2 style="margin:0 0 8px;">Link de Pesquisa Inválido ou Expirado</h2>
+          <p style="color:#cbd5e1;font-size:0.9rem;">Solicite um novo link de avaliação à Seção CH-12.2 (CHM / SMM).</p>
+        </div></div>`;
+        return;
+      }
     }
 
-    if (!env && token !== 'demo') {
-      host.innerHTML = `<div class="adest-pub-shell"><div class="adest-pub-card" style="text-align:center;padding:28px 18px;">
-        <h2 style="margin:0 0 8px;">Link de Pesquisa Inválido ou Expirado</h2>
-        <p style="color:#cbd5e1;font-size:0.9rem;">Solicite um novo link de avaliação à Seção CH-12.2 (CHM / SMM).</p>
-      </div></div>`;
-      return;
-    }
+    const cfg = normalizarConfigPesquisaV53(remoteCfg || env?.surveyConfig || obterConfigPesquisaV53());
+    document.title = `${cfg.title} | CHM / SMM`;
 
-    if (!env) {
-      env = { requester: 'Solicitante Demonstração', requestDate: new Date().toISOString().slice(0, 10), sentDate: new Date().toISOString().slice(0, 10), status: 'ABERTA' };
-    }
-
-    if (env.respondedAt || String(env.status || '').toUpperCase() === 'APROVADA') {
+    if (env && (env.respondedAt || String(env.status || '').toUpperCase() === 'APROVADA')) {
       host.innerHTML = `<div class="adest-pub-shell"><div class="adest-pub-card" style="text-align:center;padding:28px 18px;">
         <div style="font-size:2.2rem;">✅</div>
         <h2 style="margin:8px 0;">Avaliação já registrada — Muito obrigado!</h2>
@@ -800,74 +1267,214 @@
       return;
     }
 
-    let selStars = 5;
-    let selPrazo = 'SIM';
+    const answers = {};
+    (cfg.questions || []).forEach(q => {
+      if (q.type === 'stars') answers[q.id] = 5;
+      else if (q.type === 'simnao') answers[q.id] = 'SIM';
+      else if (q.type === 'escala') answers[q.id] = 'Ótimo';
+      else answers[q.id] = '';
+    });
+    let genRequester = '';
+    const genProds = new Set();
+    let genPeriodFrom = '';
+    let genPeriodTo = '';
+
+    const PROD_OPTS = [
+      ['meteoromarinha', '🌊 Meteoromarinha'],
+      ['avisos', '⚠️ Avisos de Mau Tempo'],
+      ['carta_sinotica', '🗺️ Cartas Sinóticas'],
+      ['outro', '📎 Outros']
+    ];
+
     const render = (doneMsg = '') => {
       if (doneMsg) {
-        host.innerHTML = `<div class="adest-pub-shell"><div class="adest-pub-card" style="text-align:center;padding:28px 18px;">
+        host.innerHTML = `<div class="adest-pub-shell"><div class="adest-pub-card" style="text-align:center;padding:28px 18px;border-color:${esc(cfg.accentColor)};">
           <div style="font-size:2.4rem;">⭐</div>
-          <h2 style="margin:8px 0;">${esc(doneMsg)}</h2>
-          <p style="color:#cbd5e1;font-size:0.9rem;">A Seção de Previsão CH-12.2 (CHM) agradece sua contribuição para a melhoria contínua do SMM.</p>
+          <h2 style="margin:8px 0;">${esc(cfg.thankYouTitle || doneMsg)}</h2>
+          <p style="color:#cbd5e1;font-size:0.9rem;">${esc(cfg.thankYouMsg)}</p>
         </div></div>`;
         return;
       }
-      host.innerHTML = `<div class="adest-pub-shell"><div class="adest-pub-card" style="max-width:520px;margin:0 auto;">
-        <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
+
+      const infoBlock = isIndividual
+        ? `<div style="background:rgba(15,23,42,0.55);border:1px solid rgba(148,163,184,0.22);border-radius:10px;padding:10px 12px;margin-bottom:14px;font-size:0.84rem;">
+            <div><strong>Solicitante / OM:</strong> ${esc(env.requester || '—')}</div>
+            <div><strong>Solicitação:</strong> ${esc(env.requestDate || '—')} • <strong>Envio:</strong> ${esc(env.sentDate || '—')}${env.period ? ` • <strong>Período:</strong> ${esc(env.period)}` : ''}</div>
+          </div>`
+        : `<div style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px;">
+            ${cfg.askRequesterOnGeneral ? `<div class="field"><label for="pesqGenReqInV53">Nome / OM / Organização Solicitante *</label><input id="pesqGenReqInV53" class="adest-pub-input" type="text" value="${esc(genRequester)}" placeholder="Ex.: Capitania dos Portos / Navio..." /></div>` : ''}
+            ${cfg.askProductsOnGeneral ? `<div><div style="font-weight:700;font-size:0.83rem;margin-bottom:6px;">Produto(s) Recebido(s)</div><div style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${PROD_OPTS.map(([k, lbl]) => `<button type="button" data-pgen-prod="${k}" style="min-height:38px;padding:6px 11px;border-radius:8px;border:1.5px solid ${genProds.has(k) ? cfg.accentColor : 'rgba(148,163,184,0.28)'};background:${genProds.has(k) ? 'rgba(14,165,233,0.22)' : 'rgba(15,23,42,0.4)'};color:#f8fafc;font-size:0.82rem;font-weight:700;cursor:pointer;">${lbl}</button>`).join('')}
+            </div></div>` : ''}
+            ${cfg.askPeriodOnGeneral ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <div class="field"><label for="pesqGenPerFromV53">Período Solicitado (De)</label><input id="pesqGenPerFromV53" class="adest-pub-input" type="date" value="${esc(genPeriodFrom)}" /></div>
+              <div class="field"><label for="pesqGenPerToV53">Período Solicitado (Até)</label><input id="pesqGenPerToV53" class="adest-pub-input" type="date" value="${esc(genPeriodTo)}" /></div>
+            </div>` : ''}
+          </div>`;
+
+      const qBlocks = (cfg.questions || []).map((q, idx) => {
+        const num = idx + 1;
+        const reqMark = q.required ? ' *' : '';
+        if (q.type === 'stars') {
+          const val = Number(answers[q.id]) || 0;
+          return `<div style="margin-bottom:14px;">
+            <div style="font-weight:800;font-size:0.9rem;margin-bottom:8px;">${num}. ${esc(q.label)}${reqMark}</div>
+            <div style="display:flex;gap:8px;justify-content:space-between;">
+              ${[1, 2, 3, 4, 5].map(n => `<button type="button" data-pq-ans="${esc(q.id)}" data-pq-val="${n}" style="flex:1;min-height:48px;border-radius:10px;border:2px solid ${val >= n ? '#f59e0b' : 'rgba(148,163,184,0.28)'};background:${val >= n ? 'rgba(245,158,11,0.18)' : 'rgba(15,23,42,0.4)'};color:${val >= n ? '#fbbf24' : '#94a3b8'};font-size:1.1rem;font-weight:800;cursor:pointer;">${n} ★</button>`).join('')}
+            </div>
+          </div>`;
+        }
+        if (q.type === 'simnao') {
+          const val = String(answers[q.id] || '');
+          return `<div style="margin-bottom:14px;">
+            <div style="font-weight:800;font-size:0.9rem;margin-bottom:8px;">${num}. ${esc(q.label)}${reqMark}</div>
+            <div style="display:flex;gap:8px;">
+              <button type="button" data-pq-ans="${esc(q.id)}" data-pq-val="SIM" style="flex:1;min-height:44px;border-radius:9px;border:1.5px solid ${val === 'SIM' ? '#10b981' : 'rgba(148,163,184,0.25)'};background:${val === 'SIM' ? 'rgba(16,185,129,0.2)' : 'transparent'};color:#f8fafc;font-weight:700;cursor:pointer;">✅ Sim</button>
+              <button type="button" data-pq-ans="${esc(q.id)}" data-pq-val="NAO" style="flex:1;min-height:44px;border-radius:9px;border:1.5px solid ${val === 'NAO' ? '#f87171' : 'rgba(148,163,184,0.25)'};background:${val === 'NAO' ? 'rgba(248,113,113,0.2)' : 'transparent'};color:#f8fafc;font-weight:700;cursor:pointer;">⏳ Não</button>
+            </div>
+          </div>`;
+        }
+        if (q.type === 'escala' || q.type === 'opcoes') {
+          const opts = q.type === 'escala' ? ['Ótimo', 'Bom', 'Regular', 'Ruim'] : (q.options?.length ? q.options : ['Ótimo', 'Bom', 'Regular']);
+          const val = String(answers[q.id] || '');
+          return `<div style="margin-bottom:14px;">
+            <div style="font-weight:800;font-size:0.9rem;margin-bottom:8px;">${num}. ${esc(q.label)}${reqMark}</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${opts.map(op => `<button type="button" data-pq-ans="${esc(q.id)}" data-pq-val="${esc(op)}" style="flex:1 1 90px;min-height:44px;border-radius:9px;border:1.5px solid ${val === op ? cfg.accentColor : 'rgba(148,163,184,0.28)'};background:${val === op ? 'rgba(14,165,233,0.22)' : 'rgba(15,23,42,0.4)'};color:#f8fafc;font-weight:700;cursor:pointer;padding:6px 10px;">${esc(op)}</button>`).join('')}
+            </div>
+          </div>`;
+        }
+        return `<div class="field" style="margin-bottom:14px;">
+          <label for="pqTxt_${esc(q.id)}">${num}. ${esc(q.label)}${reqMark}</label>
+          <textarea id="pqTxt_${esc(q.id)}" data-pq-txt="${esc(q.id)}" class="adest-pub-input" rows="3" placeholder="Escreva sua resposta...">${esc(answers[q.id] || '')}</textarea>
+        </div>`;
+      }).join('');
+
+      host.innerHTML = `<div class="adest-pub-shell"><div class="adest-pub-card" style="max-width:560px;margin:0 auto;border-top:4px solid ${esc(cfg.accentColor)};">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
           <img class="crest-ch122-img" style="width:52px;height:52px;" src="assets/icons/icon-192.png" alt="Brasão CH-12.2" />
           <div>
-            <div style="font-size:0.74rem;font-weight:800;color:#38bdf8;">CHM • SERVIÇO METEOROLÓGICO MARINHO</div>
-            <h2 style="margin:2px 0 0;font-size:1.1rem;">Pesquisa de Satisfação — CH-12.2</h2>
+            <div style="font-size:0.74rem;font-weight:800;color:${esc(cfg.accentColor)};">CHM • SERVIÇO METEOROLÓGICO MARINHO</div>
+            <h2 style="margin:2px 0 0;font-size:1.1rem;">${esc(cfg.title)}</h2>
           </div>
         </div>
-        <div style="background:rgba(15,23,42,0.55);border:1px solid rgba(148,163,184,0.22);border-radius:10px;padding:10px 12px;margin-bottom:14px;font-size:0.84rem;">
-          <div><strong>Solicitante / OM:</strong> ${esc(env.requester || '—')}</div>
-          <div><strong>Solicitação:</strong> ${esc(env.requestDate || '—')} • <strong>Envio:</strong> ${esc(env.sentDate || '—')}</div>
-        </div>
-        <div style="margin-bottom:14px;">
-          <div style="font-weight:800;font-size:0.9rem;margin-bottom:8px;">1. Como você avalia o atendimento prestado? *</div>
-          <div style="display:flex;gap:8px;justify-content:space-between;">
-            ${[1, 2, 3, 4, 5].map(n => `<button type="button" data-pesq-star="${n}" style="flex:1;min-height:48px;border-radius:10px;border:2px solid ${selStars >= n ? '#f59e0b' : 'rgba(148,163,184,0.28)'};background:${selStars >= n ? 'rgba(245,158,11,0.18)' : 'rgba(15,23,42,0.4)'};color:${selStars >= n ? '#fbbf24' : '#94a3b8'};font-size:1.1rem;font-weight:800;cursor:pointer;">${n} ★</button>`).join('')}
-          </div>
-        </div>
-        <div style="margin-bottom:14px;">
-          <div style="font-weight:800;font-size:0.9rem;margin-bottom:8px;">2. O atendimento ocorreu dentro do prazo esperado?</div>
-          <div style="display:flex;gap:8px;">
-            <button type="button" data-pesq-prazo="SIM" style="flex:1;min-height:42px;border-radius:9px;border:1.5px solid ${selPrazo === 'SIM' ? '#10b981' : 'rgba(148,163,184,0.25)'};background:${selPrazo === 'SIM' ? 'rgba(16,185,129,0.2)' : 'transparent'};color:#f8fafc;font-weight:700;cursor:pointer;">✅ Sim, no prazo</button>
-            <button type="button" data-pesq-prazo="NAO" style="flex:1;min-height:42px;border-radius:9px;border:1.5px solid ${selPrazo === 'NAO' ? '#f87171' : 'rgba(148,163,184,0.25)'};background:${selPrazo === 'NAO' ? 'rgba(248,113,113,0.2)' : 'transparent'};color:#f8fafc;font-weight:700;cursor:pointer;">⏳ Demorou além do esperado</button>
-          </div>
-        </div>
-        <div class="field" style="margin-bottom:14px;">
-          <label for="pesqObsInputV53">3. Comentário ou sugestão (opcional)</label>
-          <textarea id="pesqObsInputV53" class="adest-pub-input" rows="3" placeholder="Qualidade técnica, clareza ou observação sobre o prazo..."></textarea>
-        </div>
+        <p style="margin:0 0 12px;font-size:0.83rem;color:#cbd5e1;line-height:1.45;">${esc(cfg.subtitle)}</p>
+        ${infoBlock}
+        ${qBlocks}
         <button type="button" id="btnEnviarPesquisaPubV53" class="adest-pub-btn" style="width:100%;padding:14px;background:#10b981;color:#042f2e;font-weight:900;border-radius:10px;border:0;cursor:pointer;">📤 Enviar Avaliação</button>
       </div></div>`;
 
-      host.querySelectorAll('[data-pesq-star]').forEach(b => b.addEventListener('click', () => {
-        selStars = Number(b.getAttribute('data-pesq-star')) || 5;
+      const captureInputs = () => {
+        const rq = document.getElementById('pesqGenReqInV53');
+        if (rq) genRequester = rq.value;
+        const pf = document.getElementById('pesqGenPerFromV53');
+        if (pf) genPeriodFrom = pf.value;
+        const pt = document.getElementById('pesqGenPerToV53');
+        if (pt) genPeriodTo = pt.value;
+        host.querySelectorAll('[data-pq-txt]').forEach(t => {
+          answers[t.getAttribute('data-pq-txt')] = t.value;
+        });
+      };
+
+      host.querySelectorAll('[data-pgen-prod]').forEach(b => b.addEventListener('click', () => {
+        captureInputs();
+        const k = b.getAttribute('data-pgen-prod');
+        if (genProds.has(k)) genProds.delete(k); else genProds.add(k);
         render();
       }));
-      host.querySelectorAll('[data-pesq-prazo]').forEach(b => b.addEventListener('click', () => {
-        selPrazo = b.getAttribute('data-pesq-prazo') || 'SIM';
+      host.querySelectorAll('[data-pq-ans]').forEach(b => b.addEventListener('click', () => {
+        captureInputs();
+        const qid = b.getAttribute('data-pq-ans');
+        const val = b.getAttribute('data-pq-val');
+        answers[qid] = /^\d+$/.test(val) ? Number(val) : val;
         render();
       }));
       host.querySelector('#btnEnviarPesquisaPubV53')?.addEventListener('click', async () => {
-        const obs = String(document.getElementById('pesqObsInputV53')?.value || '').trim();
+        captureInputs();
+        if (!isIndividual && cfg.askRequesterOnGeneral && !String(genRequester || '').trim()) {
+          toast('⚠️ Informe seu Nome / OM / Organização antes de enviar.');
+          document.getElementById('pesqGenReqInV53')?.focus();
+          return;
+        }
+        const missingReq = (cfg.questions || []).find(q => q.required && (answers[q.id] === undefined || answers[q.id] === null || String(answers[q.id]).trim() === ''));
+        if (missingReq) {
+          toast(`⚠️ Responda a pergunta obrigatória: "${missingReq.label}".`);
+          return;
+        }
+        const rating = extrairNotaIndiceRespostaPesquisaV53(answers, cfg) || 5;
+        const prazoQ = (cfg.questions || []).find(q => q.id === 'q_prazo' || q.type === 'simnao');
+        const prazoOk = prazoQ && answers[prazoQ.id] ? String(answers[prazoQ.id]) : 'SIM';
+        const txtQ = (cfg.questions || []).find(q => q.type === 'texto');
+        const obs = txtQ ? String(answers[txtQ.id] || '').trim() : '';
+        const respondedAt = new Date().toISOString();
+
+        if (isIndividual) {
+          const payload = {
+            ...env,
+            rating,
+            prazoOk,
+            comment: obs,
+            answers,
+            respondedAt
+          };
+          if (typeof global.chamarRpcSupabase === 'function') {
+            const rpc = await global.chamarRpcSupabase('smm_save_public_sheet', { p_room_id: token, p_state_json: payload });
+            if (!rpc?.ok) {
+              toast(`⚠️ Falha ao registrar resposta: ${rpc?.error || 'tente novamente'}`);
+              return;
+            }
+          }
+          render(cfg.thankYouTitle);
+          return;
+        }
+
+        const respId = `${PESQ_PREFIX}r-${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+        const perStr = (genPeriodFrom || genPeriodTo) ? `${genPeriodFrom || '...'} a ${genPeriodTo || '...'}` : '';
         const payload = {
-          ...env,
-          rating: selStars,
-          prazoOk: selPrazo,
+          kind: 'PESQUISA_RESPOSTA_GERAL',
+          respId,
+          linkSlug: linkSlug || cfg.slug,
+          requester: String(genRequester || 'Cliente SMM').trim(),
+          products: Array.from(genProds),
+          period: perStr,
+          periodFrom: genPeriodFrom,
+          periodTo: genPeriodTo,
+          rating,
+          prazoOk,
           comment: obs,
-          respondedAt: new Date().toISOString()
+          answers,
+          respondedAt
         };
-        if (token.startsWith(PESQ_PREFIX) && typeof global.chamarRpcSupabase === 'function') {
-          const rpc = await global.chamarRpcSupabase('smm_save_public_sheet', { p_room_id: token, p_state_json: payload });
-          if (!rpc?.ok) {
-            toast(`⚠️ Falha ao registrar resposta: ${rpc?.error || 'tente novamente'}`);
+        if (typeof global.chamarRpcSupabase === 'function') {
+          const rpcR = await global.chamarRpcSupabase('smm_save_public_sheet', { p_room_id: respId, p_state_json: payload });
+          if (!rpcR?.ok) {
+            toast(`⚠️ Falha ao registrar resposta: ${rpcR?.error || 'tente novamente'}`);
             return;
           }
+          try {
+            const rInb = await global.chamarRpcSupabase('smm_get_public_sheet', { p_room_id: PESQ_INBOX_ROOM });
+            const prevItems = Array.isArray(rInb?.data?.items) ? rInb.data.items : [];
+            const nextItems = prevItems.filter(x => x && x.respId !== respId);
+            nextItems.unshift({
+              respId,
+              linkSlug: payload.linkSlug,
+              requester: payload.requester,
+              products: payload.products,
+              period: payload.period,
+              periodFrom: payload.periodFrom,
+              periodTo: payload.periodTo,
+              rating: payload.rating,
+              prazoOk: payload.prazoOk,
+              comment: payload.comment,
+              respondedAt
+            });
+            await global.chamarRpcSupabase('smm_save_public_sheet', {
+              p_room_id: PESQ_INBOX_ROOM,
+              p_state_json: { kind: 'PESQUISA_INBOX', updatedAt: respondedAt, items: nextItems.slice(0, 500) }
+            });
+          } catch (_) {}
         }
-        render('Avaliação registrada com sucesso!');
+        render(cfg.thankYouTitle);
       });
     };
     render();
@@ -875,7 +1482,7 @@
 
   function resumoTrimestralAtendimentoV53(list, slaDias) {
     const map = {};
-    TRI_LABELS.forEach(t => { map[t] = { tri: t, total: 0, noPrazo: 0, atrasado: 0, somaNotas: 0, qtdNotas: 0 }; });
+    TRI_LABELS.forEach(t => { map[t] = { tri: t, total: 0, noPrazo: 0, atrasado: 0, somaNotas: 0, qtdNotas: 0, satisfeitos: 0 }; });
     (list || []).forEach(x => {
       const refDt = x.requestDate || x.date || '';
       const mm = Number(String(refDt).slice(5, 7));
@@ -891,6 +1498,7 @@
       if (Number.isFinite(nota) && nota >= 1 && nota <= 5) {
         b.somaNotas += nota;
         b.qtdNotas++;
+        if (nota >= 4) b.satisfeitos++;
       }
     });
     return map;
@@ -932,6 +1540,10 @@
         <tr><td>Índice de Satisfação Média (1–5 ★)</td>${cols.map(t => {
           const b = resumo[t];
           return `<td>${b && b.qtdNotas ? (b.somaNotas / b.qtdNotas).toFixed(2) + ' ★ (' + b.qtdNotas + ')' : '—'}</td>`;
+        }).join('')}</tr>
+        <tr><td>% Satisfeitos (≥ 4 ★)</td>${cols.map(t => {
+          const b = resumo[t];
+          return `<td>${b && b.qtdNotas ? ((b.satisfeitos / b.qtdNotas) * 100).toFixed(1) + '%' : '—'}</td>`;
         }).join('')}</tr>
       </tbody></table>
       <p style="font-size:11px;color:#475569;">Prévia estruturada no padrão SGQ A4 — pronta para receber o modelo oficial definitivo da Seção CH-12.2.</p>
@@ -1164,21 +1776,23 @@
   const ATEND_EMAIL_TAGS_V53 = [
     ['{{SOLICITANTE}}', 'Solicitante / OM'],
     ['{{DATA}}', 'Data de hoje'],
-    ['{{PERIODO}}', 'Período consultado'],
+    ['{{PERIODO}}', 'Período solicitado'],
+    ['{{PRODUTOS}}', 'Produtos solicitados'],
     ['{{QTD}}', 'Qtd de arquivos'],
     ['{{LISTA_ARQUIVOS}}', 'Lista numerada dos arquivos'],
-    ['{{LINK_PESQUISA}}', 'Link de Pesquisa de Satisfação']
+    ['{{NOME_LINK_PESQUISA}}', 'Nome personalizado do link de pesquisa'],
+    ['{{LINK_PESQUISA}}', 'URL do Link de Pesquisa de Satisfação']
   ];
   const DEFAULT_ATEND_EMAIL_TPL_V53 = {
     subject: 'MARINHA DO BRASIL — CHM / Seção CH-12.2 | Atendimento ({{SOLICITANTE}})',
     body: [
       'Prezado(a) {{SOLICITANTE}},',
       '',
-      'Em atendimento à solicitação encaminhada, seguem os produtos meteorológicos referentes ao período {{PERIODO}} (total de {{QTD}} arquivo(s)):',
+      'Em atendimento à solicitação encaminhada ({{PRODUTOS}}), seguem os produtos meteorológicos referentes ao período {{PERIODO}} (total de {{QTD}} arquivo(s)):',
       '',
       '{{LISTA_ARQUIVOS}}',
       '',
-      'Solicitamos a gentileza de registrar sua avaliação sobre o atendimento e o prazo através do link abaixo:',
+      'Solicitamos a gentileza de registrar sua avaliação sobre o atendimento e o prazo através do link abaixo ({{NOME_LINK_PESQUISA}}):',
       '{{LINK_PESQUISA}}',
       '',
       'Atenciosamente,',
@@ -1204,22 +1818,26 @@
     };
   }
 
-  function montarTextoEmailAtendimentoV53({ solicitante = '', periodo = '', arquivos = [], qtd = null, linkPesquisa = '' } = {}) {
+  function montarTextoEmailAtendimentoV53({ solicitante = '', periodo = '', produtos = '', arquivos = [], qtd = null, linkPesquisa = '' } = {}) {
     const tpl = obterModeloEmailAtendimentoV53();
+    const pesqCfg = obterConfigPesquisaV53();
     const listaArr = Array.isArray(arquivos) ? arquivos : [];
     const qtdReal = qtd !== null && qtd !== undefined ? Number(qtd) : listaArr.length;
     const hojeStr = new Date().toLocaleDateString('pt-BR');
     const listaTxt = listaArr.length ? listaArr.join('\n') : '(Nenhum arquivo listado)';
-    const linkTxt = (tpl.includeSurveyLink && linkPesquisa)
-      ? String(linkPesquisa)
-      : (tpl.includeSurveyLink ? '(Gere o link em "🔗 Pesquisa" na aba Estatísticas após registrar o atendimento)' : '');
+    const prodTxt = String(produtos || '').trim() || 'Produtos Meteorológicos';
+    const rawLink = linkPesquisa || montarUrlPesquisaPublicaV53('', pesqCfg);
+    const linkTxt = tpl.includeSurveyLink ? String(rawLink) : '';
+    const linkLabelTxt = String(pesqCfg.linkLabel || DEFAULT_SURVEY_CFG_V53.linkLabel);
 
     const rep = str => String(str || '')
       .replace(/\{\{SOLICITANTE\}\}/g, String(solicitante || 'Solicitante').trim())
       .replace(/\{\{DATA\}\}/g, hojeStr)
       .replace(/\{\{PERIODO\}\}/g, String(periodo || 'Período solicitado').trim())
+      .replace(/\{\{PRODUTOS\}\}/g, prodTxt)
       .replace(/\{\{QTD\}\}/g, String(qtdReal))
       .replace(/\{\{LISTA_ARQUIVOS\}\}/g, listaTxt)
+      .replace(/\{\{NOME_LINK_PESQUISA\}\}/g, linkLabelTxt)
       .replace(/\{\{LINK_PESQUISA\}\}/g, linkTxt);
 
     const subject = rep(tpl.subject);
@@ -1393,7 +2011,22 @@
     abrirModalConfigEmailAtendimentoV53,
     salvarModeloEmailAtendimentoV53,
     restaurarModeloEmailAtendimentoPadraoV53,
-    copiarPreviaEmailAtendimentoV53
+    copiarPreviaEmailAtendimentoV53,
+    sanitizarSlugPesquisaV53,
+    normalizarConfigPesquisaV53,
+    obterConfigPesquisaV53,
+    salvarConfigPesquisaV53,
+    extrairNotaIndiceRespostaPesquisaV53,
+    copiarLinkGeralPesquisaV53,
+    abrirModalConfigPesquisaV53,
+    salvarConfigPesquisaModalV53,
+    restaurarConfigPesquisaPadraoV53,
+    adicionarPerguntaPesquisaBuilderV53,
+    removerPerguntaPesquisaBuilderV53,
+    moverPerguntaPesquisaBuilderV53,
+    atualizarPreviaUrlBuilderV53,
+    _sincronizarDraftPerguntasDoModalV53,
+    renderizarListaPerguntasBuilderV53
   };
   Object.assign(global, exportsMap);
   if (typeof globalThis !== 'undefined') Object.assign(globalThis, exportsMap);

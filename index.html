@@ -27,9 +27,9 @@
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
   <script>(function(){try{var t=localStorage.getItem('smm_theme_v52');if(t!=='dark'&&t!=='light')t='light';document.documentElement.setAttribute('data-theme',t);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#18181B':'#F8FAFC');}catch(_){}})();</script>
-  <link rel="stylesheet" href="assets/css/smm-tokens.css?v=53.2" />
-  <link rel="stylesheet" href="assets/css/smm-styles.css?v=53.2" />
-  <link rel="stylesheet" href="assets/css/smm-shell-v51.css?v=53.2" />
+  <link rel="stylesheet" href="assets/css/smm-tokens.css?v=53.3" />
+  <link rel="stylesheet" href="assets/css/smm-styles.css?v=53.3" />
+  <link rel="stylesheet" href="assets/css/smm-shell-v51.css?v=53.3" />
 </head>
 <body>
 
@@ -860,10 +860,10 @@
                   <label for="limpezaPeriodSelect">Período da tabela</label>
                   <select id="limpezaPeriodSelect" class="inline-input" style="width:162px;" onchange="atualizarConfigLimpeza()">
                     <option value="NEXT12">Próximas 12 semanas</option>
-                    <option value="Q1">1º Trimestre (Jan–Mar)</option>
-                    <option value="Q2">2º Trimestre (Abr–Jun)</option>
-                    <option value="Q3">3º Trimestre (Jul–Set)</option>
-                    <option value="Q4">4º Trimestre (Out–Dez)</option>
+                    <option value="Q1">1º Trimestre (Dez–Fev)</option>
+                    <option value="Q2">2º Trimestre (Mar–Mai)</option>
+                    <option value="Q3">3º Trimestre (Jun–Ago)</option>
+                    <option value="Q4">4º Trimestre (Set–Nov)</option>
                     <option value="S1">1º Semestre (Jan–Jun)</option>
                     <option value="S2">2º Semestre (Jul–Dez)</option>
                     <option value="YEAR">Ano Completo</option>
@@ -1680,14 +1680,14 @@
 
         <div style="background:var(--bg-subtle);border:1px solid var(--border-strong);border-radius:8px;padding:9px 11px;margin-bottom:10px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
-            <strong style="font-size:0.84rem;color:var(--accent);">🛟 Integração Direta Boias SiMCosta RJ (Opcional — além do Open-Meteo Marine)</strong>
-            <a class="btn btn-xs btn-info" href="https://simcosta.furg.br/home" target="_blank" rel="noreferrer" style="text-decoration:none;">🔑 Gerar Chave Gratuita</a>
+            <strong style="font-size:0.84rem;color:var(--accent);">🛟 Integração Direta Boias SiMCosta — API Pública Oficial Ativa (13 Boias METAREA V + RJ 6, 7, 10, 11)</strong>
+            <a class="btn btn-xs btn-info" href="https://simcosta.furg.br/home" target="_blank" rel="noreferrer" style="text-decoration:none;">🌐 Portal SiMCosta FURG</a>
           </div>
           <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:8px;">
-            <div class="field"><label for="cfgSimcostaKey">Chave API SiMCosta (x-api-key)</label><input id="cfgSimcostaKey" type="text" placeholder="Opcional — cole aqui a x-api-key gerada em simcosta.furg.br" /></div>
-            <div class="field"><label for="cfgSimcostaBuoys">IDs numéricos das Boias RJ (separados por vírgula)</label><input id="cfgSimcostaBuoys" class="mono" type="text" placeholder="Ex.: 12,14 (conforme painel SiMCosta)" /></div>
+            <div class="field"><label for="cfgSimcostaKey">Chave API SiMCosta (Opcional — sem chave obrigatória)</label><input id="cfgSimcostaKey" type="text" placeholder="Opcional — só preencha se a FURG exigir token futuro" /></div>
+            <div class="field"><label for="cfgSimcostaBuoys">IDs numéricos das Boias RJ (separados por vírgula)</label><input id="cfgSimcostaBuoys" class="mono" type="text" placeholder="Padrão: 6,7,10,11 (RJ / Baía de Guanabara)" /></div>
           </div>
-          <div style="font-size:0.72rem;color:var(--text-muted);margin-top:4px;">Mesmo sem chave, a comparação automática já consulta METAR SBRJ/SBGL + Open-Meteo Marine no ponto exterior das boias RJ-3/RJ-4 (-22.98, -43.13) com ondas, vento e nível de maré.</div>
+          <div style="font-size:0.72rem;color:var(--text-muted);margin-top:4px;">As comparações automáticas (Avisos, Meteoromarinha, CNPA e Apoio Meteo) já consultam automaticamente a API oficial do SiMCosta via proxy CORS + METAR SBRJ/SBGL + Open-Meteo Marine.</div>
         </div>
 
         <div style="background:var(--bg-subtle);border:1px solid rgba(245,158,11,0.45);border-radius:8px;padding:9px 11px;margin-bottom:10px;">
@@ -2711,6 +2711,21 @@
                     <select id="secCliAvaliacao" class="inline-input" style="width:94px;" title="Avaliação do cliente (1 a 5 estrelas)"><option value="">⭐ Nota</option><option value="5">5 ★</option><option value="4">4 ★</option><option value="3">3 ★</option><option value="2">2 ★</option><option value="1">1 ★</option></select>
                     <input id="secCliAvaliacaoObs" class="inline-input" style="flex:1;min-width:170px;" type="text" placeholder="Feedback do cliente (opcional)" />
                   </div>
+                  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px;">
+                    <div id="secCliDrawerProdGroup" style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
+                      <span style="font-size:0.72rem;font-weight:700;color:var(--text-muted);">Produtos:</span>
+                      <button type="button" class="smm-toggle-pill-btn" data-att-drawer-prod="meteoromarinha" onclick="this.classList.toggle('is-active')">🌊 Meteoromarinha</button>
+                      <button type="button" class="smm-toggle-pill-btn" data-att-drawer-prod="avisos" onclick="this.classList.toggle('is-active')">⚠️ Avisos</button>
+                      <button type="button" class="smm-toggle-pill-btn" data-att-drawer-prod="carta_sinotica" onclick="this.classList.toggle('is-active')">🗺️ Cartas</button>
+                      <button type="button" class="smm-toggle-pill-btn" data-att-drawer-prod="outro" onclick="this.classList.toggle('is-active')">📎 Outros</button>
+                    </div>
+                    <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
+                      <span style="font-size:0.72rem;font-weight:700;color:var(--text-muted);">Período Solicitado:</span>
+                      <input id="secCliReqPeriodFrom" class="inline-input" type="date" style="width:128px;" title="Início do período solicitado pelo cliente" />
+                      <span style="font-size:0.72rem;color:var(--text-muted);">a</span>
+                      <input id="secCliReqPeriodTo" class="inline-input" type="date" style="width:128px;" title="Fim do período solicitado pelo cliente" />
+                    </div>
+                  </div>
                 </div>
 
                 <!-- Filtros em 2 linhas enxutas -->
@@ -2747,6 +2762,7 @@
                       <button type="button" class="btn btn-xs" onclick="toggleTodosAtendimento(true)">☑️ Todos</button>
                       <button type="button" class="btn btn-xs" onclick="toggleTodosAtendimento(false)">☐ Limpar</button>
                       <span id="secCliSelInfo" class="badge badge-info">0 item(ns) • 0 sel.</span>
+                      <button type="button" class="btn btn-xs" onclick="abrirModalConfigPesquisaV53()" title="Personalizar link, nome e perguntas da Pesquisa de Satisfação">⚙️ Pesquisa</button>
                       <button type="button" class="btn btn-xs" onclick="abrirModalConfigEmailAtendimentoV53()" title="Configurar assunto e corpo padrão de e-mail de resposta ao cliente">⚙️ E-mail</button>
                       <button type="button" class="btn btn-xs" data-smm-icon="copy" onclick="copiarResumoAtendimentoEmailV45()" title="Copiar resumo p/ e-mail">Copiar E-mail</button>
                     </div>
@@ -2773,7 +2789,7 @@
                 </div>
 
                 <div class="native-folder-bar" style="justify-content:space-between;">
-                  <span>🗄️ <strong>Acervo de Atendimento (Supabase):</strong> Avisos, Meteoromarinha, SHIP e Cartas Sinóticas (Detalhes de Serviço e Alertas CNPA ficam apenas em <strong>Arquivos</strong> para histórico).</span>
+                  <span>🗄️ <strong>Acervo de Atendimento (Supabase):</strong> Avisos, Meteoromarinha e Cartas Sinóticas (SHIP, Detalhes de Serviço e Alertas CNPA ficam apenas em <strong>Arquivos</strong>).</span>
                   <span id="secCliNativeCountsBadge" class="badge badge-info">0 arquivo(s) no acervo interno</span>
                 </div>
               </div>
@@ -4125,29 +4141,29 @@
     </div>
   </div>
 
-  <script src="assets/js/00-assets-b64.js?v=53.2"></script>
-  <script src="assets/js/01-core-operacao.js?v=53.2"></script>
-  <script src="assets/js/vendor/apexcharts.min.js?v=53.2"></script>
-  <script src="assets/js/23-sgq-apex-encarregado-v53.js?v=53.2"></script>
-  <script src="assets/js/02-sync-chat-secao.js?v=53.2"></script>
-  <script src="assets/js/03-auditoria-sgq-comando.js?v=53.2"></script>
-  <script src="assets/js/04-secao122-sitrep.js?v=53.2"></script>
-  <script src="assets/js/05-usuarios-nav.js?v=53.2"></script>
-  <script src="assets/js/06-pwa-storage-audit.js?v=53.2"></script>
-  <script src="assets/js/07-collab-merge.js?v=53.2"></script>
-  <script src="assets/js/08-ai-gemini-preditivo.js?v=53.2"></script>
-  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=53.2"></script>
-  <script src="assets/js/11-submoura-sgq-docs.js?v=53.2"></script>
-  <script src="assets/js/12-perf-odt-v43.js?v=53.2"></script>
-  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=53.2"></script>
-  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=53.2"></script>
-  <script src="assets/js/15-comp-motor-colab-v44.js?v=53.2"></script>
-  <script src="assets/js/16-ux-operacional-admin-v45.js?v=53.2"></script>
-  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=53.2"></script>
-  <script src="assets/js/18-ux-clean-v47.js?v=53.2"></script>
-  <script src="assets/js/19-secao-explorer-ferias-v48.js?v=53.2"></script>
-  <script src="assets/js/20-comp-live-monitor-v50.js?v=53.2"></script>
-  <script src="assets/js/21-storage-perf-v50.js?v=53.2"></script>
-  <script src="assets/js/22-shell-mobile-v51.js?v=53.2"></script>
+  <script src="assets/js/00-assets-b64.js?v=53.3"></script>
+  <script src="assets/js/01-core-operacao.js?v=53.3"></script>
+  <script src="assets/js/vendor/apexcharts.min.js?v=53.3"></script>
+  <script src="assets/js/23-sgq-apex-encarregado-v53.js?v=53.3"></script>
+  <script src="assets/js/02-sync-chat-secao.js?v=53.3"></script>
+  <script src="assets/js/03-auditoria-sgq-comando.js?v=53.3"></script>
+  <script src="assets/js/04-secao122-sitrep.js?v=53.3"></script>
+  <script src="assets/js/05-usuarios-nav.js?v=53.3"></script>
+  <script src="assets/js/06-pwa-storage-audit.js?v=53.3"></script>
+  <script src="assets/js/07-collab-merge.js?v=53.3"></script>
+  <script src="assets/js/08-ai-gemini-preditivo.js?v=53.3"></script>
+  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=53.3"></script>
+  <script src="assets/js/11-submoura-sgq-docs.js?v=53.3"></script>
+  <script src="assets/js/12-perf-odt-v43.js?v=53.3"></script>
+  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=53.3"></script>
+  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=53.3"></script>
+  <script src="assets/js/15-comp-motor-colab-v44.js?v=53.3"></script>
+  <script src="assets/js/16-ux-operacional-admin-v45.js?v=53.3"></script>
+  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=53.3"></script>
+  <script src="assets/js/18-ux-clean-v47.js?v=53.3"></script>
+  <script src="assets/js/19-secao-explorer-ferias-v48.js?v=53.3"></script>
+  <script src="assets/js/20-comp-live-monitor-v50.js?v=53.3"></script>
+  <script src="assets/js/21-storage-perf-v50.js?v=53.3"></script>
+  <script src="assets/js/22-shell-mobile-v51.js?v=53.3"></script>
 </body>
 </html>

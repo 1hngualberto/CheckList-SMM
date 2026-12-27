@@ -3274,9 +3274,12 @@ function baixarJson(){
         at: new Date().toISOString(),
         requester: String(rec.requester || 'Solicitante não informado').trim(),
         period: rec.period || '',
+        periodFrom: rec.periodFrom || '',
+        periodTo: rec.periodTo || '',
         filesCount: Number(rec.filesCount) || 0,
         sizeKb: Number(rec.sizeKb) || 0,
         types: rec.types || {},
+        requestedProducts: Array.isArray(rec.requestedProducts) ? rec.requestedProducts : Object.keys(rec.types || {}),
         zipName: rec.zipName || '',
         mode: rec.mode || 'ZIP',
         notes: rec.notes || '',
@@ -3321,13 +3324,34 @@ function baixarJson(){
       renderizarEstatisticasAtendimento();
     }
 
+    function alternarProdutoAtendManualV53(btn) {
+      if (!btn) return;
+      btn.classList.toggle('is-active');
+      const grp = document.getElementById('attManProdGroup');
+      const activeBtns = grp ? Array.from(grp.querySelectorAll('[data-att-man-prod].is-active')) : [];
+      if (!activeBtns.length) btn.classList.add('is-active');
+      const selKeys = grp ? Array.from(grp.querySelectorAll('[data-att-man-prod].is-active')).map(b => b.getAttribute('data-att-man-prod')).filter(Boolean) : ['avisos'];
+      const hid = document.getElementById('attManProd');
+      if (hid) hid.value = selKeys[0] || 'avisos';
+    }
+
     function adicionarAtendimentoManual() {
       const req = (document.getElementById('attManReq')?.value || '').trim();
       if (!req) { mostrarToast('⚠️ Informe o Solicitante / OM / Protocolo.'); return; }
       const reqDate = document.getElementById('attManDate')?.value || formatDateISO(new Date());
       const sentDate = document.getElementById('attManSentDate')?.value || reqDate;
-      const prod = document.getElementById('attManProd')?.value || 'avisos';
+      const grp = document.getElementById('attManProdGroup');
+      const selProds = grp
+        ? Array.from(grp.querySelectorAll('[data-att-man-prod].is-active')).map(b => b.getAttribute('data-att-man-prod')).filter(Boolean)
+        : [];
+      const fallbackProd = document.getElementById('attManProd')?.value || 'avisos';
+      const prods = selProds.length ? selProds : [fallbackProd];
       const qtd = Math.max(1, Number(document.getElementById('attManQtd')?.value || 1));
+      const periodFrom = (document.getElementById('attManPeriodFrom')?.value || '').trim();
+      const periodTo = (document.getElementById('attManPeriodTo')?.value || '').trim();
+      const period = (periodFrom || periodTo)
+        ? `${periodFrom ? formatDateBR(periodFrom) : '...'} a ${periodTo ? formatDateBR(periodTo) : '...'}`
+        : '';
       const notes = (document.getElementById('attManNotes')?.value || '').trim();
       const slaAuto = typeof classificarPrazoAtendimentoV53 === 'function'
         ? classificarPrazoAtendimentoV53(reqDate, sentDate).status
@@ -3337,14 +3361,20 @@ function baixarJson(){
       const tempoRespostaHoras = document.getElementById('attManHoras')?.value || '';
       const avaliacaoCliente = document.getElementById('attManAval')?.value || '';
       const avaliacaoObs = (document.getElementById('attManAvalObs')?.value || '').trim();
+      const typesObj = {};
+      prods.forEach((p, idx) => { typesObj[p] = idx === 0 ? qtd : 1; });
       registrarEstatisticaAtendimento({
         date: sentDate,
         requestDate: reqDate,
         sentDate,
+        period,
+        periodFrom,
+        periodTo,
         requester: req,
         filesCount: qtd,
         sizeKb: 0,
-        types: { [prod]: qtd },
+        types: typesObj,
+        requestedProducts: prods,
         mode: 'MANUAL',
         notes,
         prazoStatus,
@@ -3352,7 +3382,7 @@ function baixarJson(){
         avaliacaoCliente,
         avaliacaoObs
       });
-      mostrarToast('✅ Atendimento registrado com Prazo (dias úteis) & Avaliação!');
+      mostrarToast('✅ Atendimento registrado com Produto(s), Período, Prazo & Avaliação!');
     }
 
     function excluirEstatisticaAtendimento(attId) {
@@ -3374,19 +3404,31 @@ function baixarJson(){
       atualizarBadgeStatsAtendimento();
       const slaDias = typeof obterSlaDiasUteisAtendV53 === 'function' ? obterSlaDiasUteisAtendV53() : 2;
       const all = Array.isArray(sectionData.clientStats) ? sectionData.clientStats : [];
+      const cicloAtualNum = typeof obterCicloETriAtualSGQV53 === 'function'
+        ? obterCicloETriAtualSGQV53().cicloAtual
+        : ((new Date().getMonth() + 1) === 12 ? new Date().getFullYear() + 1 : new Date().getFullYear());
+      const obterCicloRec = x => {
+        const refDt = x.requestDate || x.date || '';
+        if (typeof obterCicloSgqDataISO === 'function' && /^\d{4}-\d{2}/.test(refDt)) {
+          return String(obterCicloSgqDataISO(refDt));
+        }
+        const mm = Number(String(refDt).slice(5, 7));
+        const yy = Number(String(refDt).slice(0, 4)) || cicloAtualNum;
+        return String(mm === 12 ? yy + 1 : yy);
+      };
       const fYr = document.getElementById('attStatYear')?.value || 'ALL';
       const fTriRaw = document.getElementById('attStatTri')?.value || 'ALL';
       const trisAvail = typeof obterTrimestresDisponiveisCicloSGQV53 === 'function'
         ? obterTrimestresDisponiveisCicloSGQV53(fYr)
         : ['1º TRI', '2º TRI', '3º TRI', '4º TRI'];
       const fTri = (fTriRaw === 'ALL' || trisAvail.includes(fTriRaw)) ? fTriRaw : 'ALL';
-      const yrs = Array.from(new Set([String(new Date().getFullYear()), ...all.map(x => String(x.requestDate || x.date || '').slice(0, 4)).filter(Boolean)])).sort().reverse();
+      const yrs = Array.from(new Set([String(cicloAtualNum), ...all.map(obterCicloRec).filter(Boolean)])).sort().reverse();
       const getTriOfRec = x => {
         const refDt = x.requestDate || x.date || '';
         const mm = Number(String(refDt).slice(5, 7)) || 1;
         return mm === 12 || mm <= 2 ? '1º TRI' : mm <= 5 ? '2º TRI' : mm <= 8 ? '3º TRI' : '4º TRI';
       };
-      const listByYear = all.filter(x => fYr === 'ALL' || String(x.requestDate || x.date || '').slice(0, 4) === fYr);
+      const listByYear = all.filter(x => fYr === 'ALL' || obterCicloRec(x) === fYr);
       const list = listByYear.filter(x => fTri === 'ALL' || getTriOfRec(x) === fTri);
 
       const totAtt = list.length;
@@ -3401,21 +3443,22 @@ function baixarJson(){
       const mediaHoras = horasArr.length ? (horasArr.reduce((a, b) => a + b, 0) / horasArr.length).toFixed(1) + 'h' : '—';
       const avalArr = list.map(x => Number(x.avaliacaoCliente)).filter(n => Number.isFinite(n) && n >= 1 && n <= 5);
       const mediaAval = avalArr.length ? (avalArr.reduce((a, b) => a + b, 0) / avalArr.length).toFixed(1) + ' ★' : '—';
+      const pctSatisfeitos = avalArr.length ? ((avalArr.filter(n => n >= 4).length / avalArr.length) * 100).toFixed(1) + '%' : '—';
       const typeNames = { avisos: 'Avisos Mau Tempo', meteoromarinha: 'Meteoromarinha', carta_sinotica: 'Cartas Sinóticas', cnpa: 'Alertas CNPA', ship: 'Mensagens SHIP', detalhe: 'Detalhes Svc', outro: 'Outros' };
       const atendProdNames = { avisos: 'Avisos Mau Tempo', meteoromarinha: 'Meteoromarinha', carta_sinotica: 'Cartas Sinóticas', outro: 'Outros' };
       const prodCounts = {};
       list.forEach(x => {
         Object.entries(x.types || {}).forEach(([k, v]) => { prodCounts[k] = (prodCounts[k] || 0) + (Number(v) || 0); });
       });
-      const months = ['01','02','03','04','05','06','07','08','09','10','11','12'];
-      const mLabels = ['JAN','FEV','MAR','ABR','MAI','JUN','JUL','AGO','SET','OUT','NOV','DEZ'];
-      const attByMonth = months.map(m => list.filter(x => String(x.date || '').slice(5, 7) === m).length);
-      const filesByMonth = months.map(m => list.filter(x => String(x.date || '').slice(5, 7) === m).reduce((s, x) => s + (Number(x.filesCount) || 0), 0));
+      const months = ['12','01','02','03','04','05','06','07','08','09','10','11'];
+      const mLabels = ['DEZ','JAN','FEV','MAR','ABR','MAI','JUN','JUL','AGO','SET','OUT','NOV'];
+      const attByMonth = months.map(m => list.filter(x => String(x.requestDate || x.date || '').slice(5, 7) === m).length);
+      const filesByMonth = months.map(m => list.filter(x => String(x.requestDate || x.date || '').slice(5, 7) === m).reduce((s, x) => s + (Number(x.filesCount) || 0), 0));
       const prodKeys = Object.keys(typeNames).filter(k => (prodCounts[k] || 0) > 0);
       const resumoTriMap = typeof resumoTrimestralAtendimentoV53 === 'function' ? resumoTrimestralAtendimentoV53(listByYear, slaDias) : null;
 
       const chMes = renderSvgGroupedBarChart({
-        title: `ESTATÍSTICA MENSAL — CENTRAL DE ATENDIMENTO CH-12.2 (${fYr === 'ALL' ? 'TODOS OS ANOS' : fYr})`,
+        title: `ESTATÍSTICA MENSAL — CENTRAL DE ATENDIMENTO CH-12.2 (CICLO ${fYr === 'ALL' ? 'CONSOLIDADO' : fYr} • DEZ–NOV)`,
         categories: mLabels,
         series: [
           { name: 'Atendimentos', color: '#004586', values: attByMonth },
@@ -3424,14 +3467,18 @@ function baixarJson(){
         height: 245, full: true
       });
       const chProd = prodKeys.length ? renderSvgGroupedBarChart({
-        title: `ARQUIVOS FORNECIDOS POR PRODUTO (${fYr === 'ALL' ? 'CONSOLIDADO' : fYr})`,
+        title: `ARQUIVOS FORNECIDOS POR PRODUTO (${fYr === 'ALL' ? 'CONSOLIDADO' : 'CICLO ' + fYr})`,
         categories: prodKeys.map(k => typeNames[k]),
         series: [{ name: 'Arquivos', color: '#2E75B6', values: prodKeys.map(k => prodCounts[k]) }],
         height: 230
       }) : '';
 
       const rows = list.length ? list.map(x => {
-        const prodTxt = Object.entries(x.types || {}).map(([k, v]) => `${typeNames[k] || k}: ${v}`).join(' • ') || '—';
+        const prodEntries = Object.entries(x.types || {});
+        const prodBadges = prodEntries.length
+          ? prodEntries.map(([k, v]) => `<span class="badge badge-muted" style="font-size:0.66rem;margin:1px 2px 1px 0;">${escapeHtml(typeNames[k] || k)}: <b>${v}</b></span>`).join('')
+          : '—';
+        const perHtml = x.period ? `<div style="font-size:0.68rem;color:var(--accent);margin-top:2px;">📅 ${escapeHtml(x.period)}</div>` : '';
         const reqDt = x.requestDate || x.date || '';
         const sntDt = x.sentDate || x.date || '';
         const du = typeof calcularDiasUteisEntreDatasV53 === 'function' ? calcularDiasUteisEntreDatasV53(reqDt, sntDt) : (x.businessDays ?? 0);
@@ -3445,9 +3492,9 @@ function baixarJson(){
               <label>Env.: <input type="date" class="inline-input mono" style="width:118px;font-size:0.70rem;" value="${escapeHtml(sntDt)}" onchange="atualizarAvaliacaoAtendimentoV46('${x.id}','sentDate',this.value)" /></label>
             </div>
           </td>
-          <td><strong>${escapeHtml(x.requester)}</strong>${x.notes ? `<div style="font-size:0.69rem;color:var(--text-muted);">${escapeHtml(x.notes)}</div>` : ''}</td>
+          <td><strong>${escapeHtml(x.requester)}</strong>${perHtml}${x.notes ? `<div style="font-size:0.69rem;color:var(--text-muted);">${escapeHtml(x.notes)}</div>` : ''}</td>
           <td><span class="badge ${x.mode === 'ZIP' ? 'badge-success' : 'badge-info'}">${escapeHtml(x.mode)}</span></td>
-          <td style="font-size:0.73rem;">${escapeHtml(prodTxt)}</td>
+          <td style="font-size:0.73rem;">${prodBadges}</td>
           <td class="mono" style="font-weight:800;">${x.filesCount}</td>
           <td>
             <select class="inline-input" style="width:105px;font-size:0.72rem;" onchange="atualizarAvaliacaoAtendimentoV46('${x.id}','prazoStatus',this.value)">
@@ -3488,6 +3535,7 @@ function baixarJson(){
                 <tr><td style="text-align:left;font-weight:700;">Atendidas no Prazo (≤ ${slaDias} d.u.)</td>${trisAvail.map(t => `<td>${resumoTriMap[t]?.noPrazo ?? 0}</td>`).join('')}</tr>
                 <tr><td style="text-align:left;font-weight:700;">% No Prazo</td>${trisAvail.map(t => { const b = resumoTriMap[t]; return `<td><b>${b && b.total ? ((b.noPrazo / b.total) * 100).toFixed(1) + '%' : '—'}</b></td>`; }).join('')}</tr>
                 <tr><td style="text-align:left;font-weight:700;">Satisfação Média (1–5 ★)</td>${trisAvail.map(t => { const b = resumoTriMap[t]; return `<td>${b && b.qtdNotas ? (b.somaNotas / b.qtdNotas).toFixed(2) + ' ★ (' + b.qtdNotas + ')' : '—'}</td>`; }).join('')}</tr>
+                <tr><td style="text-align:left;font-weight:700;">% Satisfeitos (≥ 4 ★)</td>${trisAvail.map(t => { const b = resumoTriMap[t]; return `<td><b>${b && b.qtdNotas ? ((b.satisfeitos / b.qtdNotas) * 100).toFixed(1) + '%' : '—'}</b></td>`; }).join('')}</tr>
               </tbody>
             </table>
           </div>
@@ -3497,9 +3545,9 @@ function baixarJson(){
         <div class="adest-toolbar">
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
             <strong style="color:var(--accent);font-size:0.86rem;">📊 Estatísticas da Central de Atendimento — Seção CH-12.2</strong>
-            <select id="attStatYear" class="inline-input" style="width:118px;" onchange="renderizarEstatisticasAtendimento()">
-              <option value="ALL" ${fYr === 'ALL' ? 'selected' : ''}>Todos anos</option>
-              ${yrs.map(y => `<option value="${y}" ${fYr === y ? 'selected' : ''}>${y}</option>`).join('')}
+            <select id="attStatYear" class="inline-input" style="width:128px;" onchange="renderizarEstatisticasAtendimento()">
+              <option value="ALL" ${fYr === 'ALL' ? 'selected' : ''}>Todos ciclos</option>
+              ${yrs.map(y => `<option value="${y}" ${fYr === y ? 'selected' : ''}>Ciclo ${y}</option>`).join('')}
             </select>
             <select id="attStatTri" class="inline-input" style="width:138px;" onchange="renderizarEstatisticasAtendimento()">
               <option value="ALL" ${fTri === 'ALL' ? 'selected' : ''}>Todos trimestres</option>
@@ -3510,6 +3558,8 @@ function baixarJson(){
             </label>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-xs" onclick="abrirModalConfigPesquisaV53()" title="Personalizar link, nome e perguntas da Pesquisa de Satisfação">⚙️ Configurar Pesquisa</button>
+            <button type="button" class="btn btn-xs btn-info" onclick="copiarLinkGeralPesquisaV53()" title="Copiar link geral personalizado para enviar por e-mail">🔗 Link Pesquisa</button>
             <button type="button" class="btn btn-xs btn-info" onclick="sincronizarRespostasPesquisaAtendimentoV53(false)" title="Buscar respostas enviadas pelos clientes no link público">🔄 Sincronizar Pesquisas</button>
             <button type="button" class="btn btn-xs btn-primary" onclick="exportarEstatisticasAtendimentoHTML()">🌐 Relatório HTML / A4</button>
             <button type="button" class="btn btn-xs btn-success" onclick="exportarEstatisticasAtendimentoXlsx()">📊 Planilha .XLSX</button>
@@ -3520,16 +3570,24 @@ function baixarJson(){
           <div class="adest-kpi" style="border-top-color:#10b981;"><span class="adest-kpi-lbl">📄 Arquivos Entregues</span><span class="adest-kpi-val" style="color:#10b981;">${totFiles}</span><span class="adest-kpi-sub">Produtos meteorológicos</span></div>
           <div class="adest-kpi" style="border-top-color:#a855f7;"><span class="adest-kpi-lbl">🏛️ Solicitantes</span><span class="adest-kpi-val" style="color:#c084fc;">${uniqueReq}</span><span class="adest-kpi-sub">OMs / Clientes distintos</span></div>
           <div class="adest-kpi" style="border-top-color:#22c55e;"><span class="adest-kpi-lbl">⏱️ No Prazo (≤ ${slaDias} d.u.)</span><span class="adest-kpi-val" style="color:#4ade80;">${pctNoPrazo === '—' ? '—' : pctNoPrazo + '%'}</span><span class="adest-kpi-sub">Média: ${escapeHtml(mediaHoras)}</span></div>
-          <div class="adest-kpi" style="border-top-color:#f59e0b;"><span class="adest-kpi-lbl">⭐ Satisfação Média</span><span class="adest-kpi-val" style="color:#fbbf24;">${escapeHtml(mediaAval)}</span><span class="adest-kpi-sub">${avalArr.length} avaliação(ões)</span></div>
+          <div class="adest-kpi" style="border-top-color:#f59e0b;"><span class="adest-kpi-lbl">⭐ Satisfação Média</span><span class="adest-kpi-val" style="color:#fbbf24;">${escapeHtml(mediaAval)}</span><span class="adest-kpi-sub">${avalArr.length} aval. • ${escapeHtml(pctSatisfeitos)} ≥4★</span></div>
         </div>
         ${triTableHtml}
         <div style="background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:9px 11px;">
-          <strong style="font-size:0.76rem;display:block;margin-bottom:6px;">➕ Registrar Atendimento Manual (Prazo automático em dias úteis + Avaliação do Cliente)</strong>
+          <strong style="font-size:0.76rem;display:block;margin-bottom:6px;">➕ Registrar Atendimento Manual (Múltiplos Produtos + Período Solicitado + Prazo automático em d.u.)</strong>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+            <span style="font-size:0.73rem;font-weight:700;color:var(--text-muted);">Produtos solicitados:</span>
+            <div id="attManProdGroup" style="display:flex;gap:5px;flex-wrap:wrap;">
+              ${Object.entries(atendProdNames).map(([k, v], i) => `<button type="button" class="smm-toggle-pill-btn ${i === 0 ? 'is-active' : ''}" data-att-man-prod="${k}" onclick="alternarProdutoAtendManualV53(this)">${v}</button>`).join('')}
+            </div>
+            <input type="hidden" id="attManProd" value="meteoromarinha" />
+          </div>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px;align-items:end;">
             <div class="field"><label>Solicitação</label><input id="attManDate" type="date" value="${formatDateISO(new Date())}" /></div>
             <div class="field"><label>Envio</label><input id="attManSentDate" type="date" value="${formatDateISO(new Date())}" /></div>
+            <div class="field"><label>Período De</label><input id="attManPeriodFrom" type="date" /></div>
+            <div class="field"><label>Período Até</label><input id="attManPeriodTo" type="date" /></div>
             <div class="field"><label>Solicitante / OM *</label><input id="attManReq" type="text" placeholder="Ex.: Capitania dos Portos..." /></div>
-            <div class="field"><label>Produto Principal</label><select id="attManProd">${Object.entries(atendProdNames).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
             <div class="field"><label>Qtd</label><input id="attManQtd" class="mono" type="number" min="1" value="1" /></div>
             <div class="field"><label>Prazo</label><select id="attManPrazo"><option value="AUTO">Auto (${slaDias} d.u.)</option><option value="NO_PRAZO">No Prazo</option><option value="ATRASADO">Atrasado</option></select></div>
             <div class="field"><label>Horas</label><input id="attManHoras" class="mono" type="number" min="0" step="0.5" placeholder="2" /></div>
@@ -3542,7 +3600,7 @@ function baixarJson(){
         ${chProd}
         <div style="border:1px solid var(--border);border-radius:8px;overflow:auto;">
           <table class="data-table">
-            <thead><tr><th>Solicitação / Envio</th><th>Solicitante / OM</th><th>Canal</th><th>Produtos Fornecidos</th><th>Qtd</th><th>Prazo (d.u.) / Horas</th><th>Avaliação &amp; Pesquisa</th><th></th></tr></thead>
+            <thead><tr><th>Solicitação / Envio</th><th>Solicitante / Período</th><th>Canal</th><th>Produtos Fornecidos</th><th>Qtd</th><th>Prazo (d.u.) / Horas</th><th>Avaliação &amp; Pesquisa</th><th></th></tr></thead>
             <tbody>${rows}</tbody>
           </table>
         </div>`;
@@ -3551,8 +3609,8 @@ function baixarJson(){
 
     function exportarEstatisticasAtendimentoHTML() {
       const list = sectionData.clientStats || [];
-      const rows = list.map(x => `<tr><td>${escapeHtml(formatDateBR(x.date))}</td><td>${escapeHtml(x.requester)}</td><td>${escapeHtml(x.mode)}</td><td>${escapeHtml(Object.entries(x.types || {}).map(([k, v]) => `${k}: ${v}`).join(', '))}</td><td>${x.filesCount}</td><td>${escapeHtml(x.notes || '')}</td></tr>`).join('');
-      const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Estatísticas Central de Atendimento CH-12.2</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#0f172a;}table{width:100%;border-collapse:collapse;font-size:12px;}th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left;}th{background:#1b365d;color:#fff;}</style></head><body><h2>Relatório Estatístico — Central de Atendimento ao Cliente (Seção CH-12.2)</h2><p>Emitido em ${new Date().toLocaleString('pt-BR')} • Total: <b>${list.length} atendimento(s)</b> • <b>${list.reduce((s, x) => s + (x.filesCount || 0), 0)} arquivo(s)</b>.</p><table><thead><tr><th>Data</th><th>Solicitante / OM</th><th>Canal</th><th>Produtos</th><th>Qtd</th><th>Observação</th></tr></thead><tbody>${rows}</tbody></table></body></html>`;
+      const rows = list.map(x => `<tr><td>${escapeHtml(formatDateBR(x.requestDate || x.date))}</td><td>${escapeHtml(formatDateBR(x.sentDate || x.date))}</td><td>${escapeHtml(x.requester)}</td><td>${escapeHtml(x.period || '—')}</td><td>${escapeHtml(x.mode)}</td><td>${escapeHtml(Object.entries(x.types || {}).map(([k, v]) => `${k}: ${v}`).join(', '))}</td><td>${x.filesCount}</td><td>${escapeHtml((x.businessDays ?? 0) + ' d.u. (' + (x.prazoStatus || 'NO_PRAZO') + ')')}</td><td>${escapeHtml(x.avaliacaoCliente ? `${x.avaliacaoCliente} ★` : '—')}</td><td>${escapeHtml(x.notes || '')}</td></tr>`).join('');
+      const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Estatísticas Central de Atendimento CH-12.2</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#0f172a;}table{width:100%;border-collapse:collapse;font-size:12px;}th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left;}th{background:#1b365d;color:#fff;}</style></head><body><h2>Relatório Estatístico — Central de Atendimento ao Cliente (Seção CH-12.2)</h2><p>Emitido em ${new Date().toLocaleString('pt-BR')} • Total: <b>${list.length} atendimento(s)</b> • <b>${list.reduce((s, x) => s + (x.filesCount || 0), 0)} arquivo(s)</b>.</p><table><thead><tr><th>Solicitação</th><th>Envio</th><th>Solicitante / OM</th><th>Período Solicitado</th><th>Canal</th><th>Produtos</th><th>Qtd</th><th>Prazo (d.u.)</th><th>Satisfação</th><th>Observação</th></tr></thead><tbody>${rows}</tbody></table></body></html>`;
       baixarArquivo(`Relatorio_Atendimento_CH122_${formatDateISO(new Date())}.html`, html, 'text/html;charset=utf-8');
       mostrarToast('🌐 Relatório HTML da Central de Atendimento baixado!');
     }
@@ -3560,13 +3618,18 @@ function baixarJson(){
     function exportarEstatisticasAtendimentoXlsx() {
       const list = sectionData.clientStats || [];
       const rows = [
-        ['Data', 'Solicitante / OM', 'Canal', 'Produtos Fornecidos', 'Qtd Arquivos', 'Tamanho (KB)', 'Arquivo ZIP', 'Observação'],
+        ['Data Solicitação', 'Data Envio', 'Solicitante / OM', 'Período Solicitado', 'Canal', 'Produtos Fornecidos', 'Qtd Arquivos', 'Prazo (d.u.)', 'Status Prazo', 'Satisfação (★)', 'Tamanho (KB)', 'Arquivo ZIP', 'Observação'],
         ...list.map(x => [
-          formatDateBR(x.date),
+          formatDateBR(x.requestDate || x.date),
+          formatDateBR(x.sentDate || x.date),
           x.requester,
+          x.period || '',
           x.mode,
           Object.entries(x.types || {}).map(([k, v]) => `${k}: ${v}`).join('; '),
           Number(x.filesCount) || 0,
+          Number(x.businessDays ?? 0),
+          x.prazoStatus || 'NO_PRAZO',
+          x.avaliacaoCliente ? Number(x.avaliacaoCliente) : '',
           Number(x.sizeKb) || 0,
           x.zipName || '',
           x.notes || ''
@@ -3784,8 +3847,15 @@ function baixarJson(){
       const arch = carregarAcervoCnpa();
       const fYear = document.getElementById('secCnpaFilterYear')?.value || 'ALL';
       const items = (arch.items || []).filter(r => {
-        const y = String(r.ano || (r.emitidoISO || '').slice(0, 4) || '');
-        return fYear === 'ALL' || y === fYear;
+        if (fYear === 'ALL') return true;
+        const iso = normalizarDataIsoQualquer(r.emitidoISO || r.emitidoEm) || '';
+        if (typeof obterCicloSgqDataISO === 'function' && /^\d{4}-\d{2}/.test(iso)) {
+          return String(obterCicloSgqDataISO(iso)) === String(fYear);
+        }
+        const mm = parseInt(iso.slice(5, 7) || '0', 10);
+        const yy = parseInt(iso.slice(0, 4) || String(r.ano || ''), 10);
+        const ciclo = mm === 12 ? (yy + 1) : yy;
+        return String(ciclo) === String(fYear);
       });
       if (!items.length) {
         box.innerHTML = `<div class="empty-state" style="padding:28px;">Nenhum Alerta CNPA registrado neste período. Use <b>📥 Importar CNPA Antigos</b> acima para carregar seu acervo histórico e gerar os gráficos comparativos!</div>`;
@@ -3805,8 +3875,16 @@ function baixarJson(){
         });
       });
 
-      const tris = ['1º TRI', '2º TRI', '3º TRI', '4º TRI'];
-      const triData = tris.map(t => {
+      const triFullLabelsMap = {
+        '1º TRI': '1º TRI (DEZ–FEV)',
+        '2º TRI': '2º TRI (MAR–MAI)',
+        '3º TRI': '3º TRI (JUN–AGO)',
+        '4º TRI': '4º TRI (SET–NOV)'
+      };
+      const trisVis = typeof obterTrimestresDisponiveisCicloSGQV53 === 'function'
+        ? obterTrimestresDisponiveisCicloSGQV53(fYear, fens.map(x => x.tri))
+        : ['1º TRI', '2º TRI', '3º TRI', '4º TRI'];
+      const triData = trisVis.map(t => {
         const sub = fens.filter(x => x.tri === t);
         const sim = sub.filter(x => x.ocorreu === 'SIM').length;
         const parc = sub.filter(x => x.ocorreu === 'PARCIAL').length;
@@ -3826,8 +3904,8 @@ function baixarJson(){
       });
 
       const chTri = renderSvgGroupedBarChart({
-        title: `ALERTAS CNPA — VERIFICAÇÃO QUANTITATIVA TRIMESTRAL (${fYear === 'ALL' ? 'CONSOLIDADO' : fYear})`,
-        categories: ['1º TRI (DEZ–FEV)', '2º TRI (MAR–MAI)', '3º TRI (JUN–AGO)', '4º TRI (SET–NOV)'],
+        title: `ALERTAS CNPA — VERIFICAÇÃO QUANTITATIVA TRIMESTRAL (${fYear === 'ALL' ? 'CONSOLIDADO' : 'CICLO ' + fYear})`,
+        categories: trisVis.map(t => triFullLabelsMap[t] || t),
         series: [
           { name: 'SIM', color: '#004586', values: triData.map(x => x.sim) },
           { name: 'PARCIAL', color: '#FF420E', values: triData.map(x => x.parc) },
@@ -3838,7 +3916,7 @@ function baixarJson(){
       });
       const chTaxa = renderSvgGroupedBarChart({
         title: `ALERTAS CNPA — TAXA DE ACERTO (SIM + PARCIAL %) POR TRIMESTRE`,
-        categories: ['1º TRI', '2º TRI', '3º TRI', '4º TRI'],
+        categories: trisVis,
         series: [{ name: 'Taxa de Acerto (%)', color: '#00A933', values: triData.map(x => x.taxa) }],
         maxVal: 100, isPercent: true, metaLine: 85, height: 250
       });

@@ -525,8 +525,16 @@
       const fMod = document.getElementById('secAuditModuleFilter')?.value || 'AVISOS';
       const auditTriSel = document.getElementById('secAuditTriFilter');
       if (auditTriSel && typeof sincronizarSelectTrimestresSGQV53 === 'function') {
-        const anosAudit = Array.from(new Set(all.map(x => Number(String(x.periodo || '').slice(0, 4))).filter(Boolean)));
-        const refAuditAno = anosAudit.length === 1 ? String(anosAudit[0]) : String(new Date().getFullYear());
+        const anosAudit = Array.from(new Set(all.map(x => {
+          const pStr = String(x.periodo || '').trim();
+          const mP = pStr.match(/^(\d{4})-(\d{2})/);
+          if (mP) return Number(obterAnoCicloSgq(parseInt(mP[1], 10), parseInt(mP[2], 10)));
+          const dIso = String(x.data || '').trim();
+          const mD = dIso.match(/^(\d{4})-(\d{2})/);
+          if (mD) return Number(obterAnoCicloSgq(parseInt(mD[1], 10), parseInt(mD[2], 10)));
+          return Number(pStr.slice(0, 4)) || 0;
+        }).filter(Boolean)));
+        const refAuditAno = anosAudit.length === 1 ? String(anosAudit[0]) : String(typeof obterCicloETriAtualSGQV53 === 'function' ? obterCicloETriAtualSGQV53().cicloAtual : new Date().getFullYear());
         const trisComItens = all.map(x => obterTrimestreItemAuditoria(x)).filter(Boolean);
         sincronizarSelectTrimestresSGQV53(auditTriSel, refAuditAno, trisComItens, 'Todos trimestres');
       }
@@ -3975,26 +3983,39 @@
         return;
       }
       const solic = (document.getElementById('secCliRequester')?.value || 'Solicitante não informado').trim();
-      const dFrom = (document.getElementById('secCliDateFrom')?.value || '').trim();
-      const dTo = (document.getElementById('secCliDateTo')?.value || '').trim();
+      const reqFrom = (document.getElementById('secCliReqPeriodFrom')?.value || '').trim();
+      const reqTo = (document.getElementById('secCliReqPeriodTo')?.value || '').trim();
+      const dFrom = reqFrom || (document.getElementById('secCliDateFrom')?.value || '').trim();
+      const dTo = reqTo || (document.getElementById('secCliDateTo')?.value || '').trim();
       const periodo = (dFrom || dTo)
         ? `${dFrom ? formatDateBR(dFrom) : '...'} a ${dTo ? formatDateBR(dTo) : '...'}`
         : 'Período completo';
       const linhas = base.map((it, idx) => `${idx + 1}. [${it.date ? formatDateBR(it.date) : '—'}] ${it.name} (${it.tipoLbl})`);
+      const prodNamesMap = { avisos: 'Avisos de Mau Tempo', meteoromarinha: 'Meteoromarinha', carta_sinotica: 'Cartas Sinóticas', outro: 'Outros' };
+      const prodKeys = new Set(base.map(it => it.tipo).filter(Boolean));
+      document.querySelectorAll('#secCliDrawerProdGroup [data-att-drawer-prod].is-active').forEach(b => {
+        const k = b.getAttribute('data-att-drawer-prod');
+        if (k) prodKeys.add(k);
+      });
+      const produtosStr = Array.from(prodKeys).map(k => prodNamesMap[k] || k).join(', ') || 'Produtos Meteorológicos';
 
       let linkPesquisa = '';
       if (typeof montarUrlPesquisaPublicaV53 === 'function') {
         const stats = Array.isArray(sectionData?.clientStats) ? sectionData.clientStats : [];
         const normSol = normTxtSemAcento(solic).toUpperCase();
-        const match = stats.find(s => s && s.surveyToken && (!normSol || normTxtSemAcento(s.requester || '').toUpperCase() === normSol))
-          || stats.find(s => s && s.surveyToken);
-        if (match?.surveyToken) linkPesquisa = montarUrlPesquisaPublicaV53(match.surveyToken);
+        const match = (normSol && normSol !== 'SOLICITANTE NAO INFORMADO')
+          ? stats.find(s => s && s.surveyToken && normTxtSemAcento(s.requester || '').toUpperCase() === normSol)
+          : null;
+        linkPesquisa = match?.surveyToken
+          ? montarUrlPesquisaPublicaV53(match.surveyToken)
+          : montarUrlPesquisaPublicaV53('');
       }
 
       if (typeof montarTextoEmailAtendimentoV53 === 'function') {
         const res = montarTextoEmailAtendimentoV53({
           solicitante: solic,
           periodo,
+          produtos: produtosStr,
           arquivos: linhas,
           qtd: base.length,
           linkPesquisa
@@ -4071,8 +4092,10 @@
         }
       }
 
-      const dtFrom = document.getElementById('secCliDateFrom')?.value || 'início';
-      const dtTo = document.getElementById('secCliDateTo')?.value || 'hoje';
+      const reqFrom = (document.getElementById('secCliReqPeriodFrom')?.value || '').trim();
+      const reqTo = (document.getElementById('secCliReqPeriodTo')?.value || '').trim();
+      const dtFrom = reqFrom || document.getElementById('secCliDateFrom')?.value || 'início';
+      const dtTo = reqTo || document.getElementById('secCliDateTo')?.value || 'hoje';
       const idxTxt = `SMM / CHM — ATENDIMENTO AO CLIENTE (SEÇÃO CH12.2)\nGerado em: ${new Date().toLocaleString('pt-BR')}\nSolicitante / Protocolo: ${solRaw || 'Não informado'}\nPeríodo pesquisado: ${dtFrom} até ${dtTo}\nItens empacotados no ZIP: ${entries.length}\n\n--- LISTA DE ARQUIVOS ---\n${manifesto.join('\n')}\n`;
       entries.unshift({ path: 'INDICE_ATENDIMENTO.txt', bytes: enc.encode(idxTxt), date: new Date() });
 
@@ -4089,9 +4112,17 @@
       if (typeof registrarEstatisticaAtendimento === 'function') {
         const tiposCont = {};
         sel.forEach(x => { tiposCont[x.tipo || 'outro'] = (tiposCont[x.tipo || 'outro'] || 0) + 1; });
+        document.querySelectorAll('#secCliDrawerProdGroup [data-att-drawer-prod].is-active').forEach(b => {
+          const k = b.getAttribute('data-att-drawer-prod');
+          if (k && !tiposCont[k]) tiposCont[k] = 1;
+        });
+        const pFromFmt = /^\d{4}-\d{2}-\d{2}$/.test(dtFrom) ? formatDateBR(dtFrom) : dtFrom;
+        const pToFmt = /^\d{4}-\d{2}-\d{2}$/.test(dtTo) ? formatDateBR(dtTo) : dtTo;
         registrarEstatisticaAtendimento({
           requester: solRaw || 'Solicitante não informado',
-          period: `${dtFrom} a ${dtTo}`,
+          period: `${pFromFmt} a ${pToFmt}`,
+          periodFrom: /^\d{4}-\d{2}-\d{2}$/.test(dtFrom) ? dtFrom : '',
+          periodTo: /^\d{4}-\d{2}-\d{2}$/.test(dtTo) ? dtTo : '',
           filesCount: sel.length,
           sizeKb: Math.max(1, Math.round(zipBlob.size / 1024)),
           types: tiposCont,

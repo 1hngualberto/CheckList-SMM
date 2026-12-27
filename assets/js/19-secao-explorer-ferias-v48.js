@@ -1242,7 +1242,16 @@
   function alternarDrawerAtendimentoV49() {
     const dr = document.getElementById('secAtendStatsDrawerV49');
     if (!dr) return;
-    dr.style.display = dr.style.display === 'none' ? 'block' : 'none';
+    const willOpen = dr.style.display === 'none';
+    dr.style.display = willOpen ? 'block' : 'none';
+    if (willOpen) {
+      const df = document.getElementById('secCliDateFrom')?.value || '';
+      const dt = document.getElementById('secCliDateTo')?.value || '';
+      const rf = document.getElementById('secCliReqPeriodFrom');
+      const rt = document.getElementById('secCliReqPeriodTo');
+      if (rf && !rf.value && df) rf.value = df;
+      if (rt && !rt.value && dt) rt.value = dt;
+    }
   }
 
   function selecionarAnoArvoreAtendimentoV49(ano) {

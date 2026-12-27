@@ -408,7 +408,6 @@
         cloudSyncLastAppliedSig = `${nowIso}|${actorKey}`;
         cloudSyncLastActor = cloudSyncCfg.terminal;
         atualizarIndicadorCloudSyncUI('online', `Salvo na nuvem por ${cloudSyncCfg.terminal} às ${formatTimeHMS(new Date())}`);
-        if (avisar) mostrarToast('☁️ Checklist sincronizado na nuvem para todos os PCs e celulares!');
       } catch (e) {
         atualizarIndicadorCloudSyncUI('error', 'Erro de rede ao sincronizar (alterações preservadas localmente).');
       }
@@ -1574,6 +1573,16 @@
         if (typeof atualizarVisibilidadeMonitorPorSessaoV50 === 'function') atualizarVisibilidadeMonitorPorSessaoV50();
         mostrarToast(isSup ? `🔐 Bem-vindo, Supervisor (${email})! Área Exclusiva liberada.` : `🔓 Acesso liberado (${email}) — Equipe de Serviço SMM!`);
         iniciarMotorCloudSync(false);
+        if (isSup && typeof sincronizarRespostasPesquisaAtendimentoV53 === 'function') {
+          setTimeout(() => sincronizarRespostasPesquisaAtendimentoV53(true).catch(() => {}), 2500);
+          if (!window._smmPesqAutoSyncTimerV53) {
+            window._smmPesqAutoSyncTimerV53 = setInterval(() => {
+              if (sectionUnlocked && typeof sincronizarRespostasPesquisaAtendimentoV53 === 'function') {
+                sincronizarRespostasPesquisaAtendimentoV53(true).catch(() => {});
+              }
+            }, 45000);
+          }
+        }
         if (typeof atualizarPresencaTelaAtualSMM === 'function') atualizarPresencaTelaAtualSMM();
         if (typeof precarregarDiretorioUsuariosPresencaSMM === 'function') precarregarDiretorioUsuariosPresencaSMM();
       } catch (e) {
@@ -1676,7 +1685,7 @@
       }
       if ((qs.get('pesquisa') || qs.has('pesquisa')) && typeof iniciarModoPesquisaPublicaV53 === 'function') {
         aplicarBrasaoOficialCH122();
-        iniciarModoPesquisaPublicaV53(qs.get('t') || qs.get('token') || qs.get('pesquisa'));
+        iniciarModoPesquisaPublicaV53(qs.get('t') || qs.get('token') || '', qs.get('link') || qs.get('nome') || qs.get('slug') || qs.get('pesquisa') || '');
         return;
       }
       aplicarBrasaoOficialCH122();
@@ -1862,6 +1871,8 @@
               encarregadoDelegation: (p.encarregadoDelegation && typeof p.encarregadoDelegation === 'object') ? p.encarregadoDelegation : { delegates: [], allowSupervisorDispatch: false, updatedAt: '' },
               atendSlaDiasUteis: Number.isFinite(Number(p.atendSlaDiasUteis)) ? Number(p.atendSlaDiasUteis) : 2,
               atendEmailTemplate: (p.atendEmailTemplate && typeof p.atendEmailTemplate === 'object') ? p.atendEmailTemplate : null,
+              surveyConfig: (p.surveyConfig && typeof p.surveyConfig === 'object') ? p.surveyConfig : null,
+              surveyImportedIds: Array.isArray(p.surveyImportedIds) ? p.surveyImportedIds : [],
               licoesAprendidas: Array.isArray(p.licoesAprendidas) ? p.licoesAprendidas : [],
               historicoRegras: Array.isArray(p.historicoRegras) ? p.historicoRegras : [],
               pcFoldersRemoteLog: Array.isArray(p.pcFoldersRemoteLog) ? p.pcFoldersRemoteLog : [],
@@ -1911,6 +1922,8 @@
             encarregadoDelegation: sectionData.encarregadoDelegation || { delegates: [], allowSupervisorDispatch: false, updatedAt: '' },
             atendSlaDiasUteis: Number.isFinite(Number(sectionData.atendSlaDiasUteis)) ? Number(sectionData.atendSlaDiasUteis) : 2,
             atendEmailTemplate: sectionData.atendEmailTemplate || null,
+            surveyConfig: sectionData.surveyConfig || null,
+            surveyImportedIds: Array.isArray(sectionData.surveyImportedIds) ? sectionData.surveyImportedIds : [],
             licoesAprendidas: sectionData.licoesAprendidas || [],
             historicoRegras: (sectionData.historicoRegras || []).slice(0, 60),
             pcFoldersRemoteLog: sectionData.pcFoldersRemoteLog || [],
@@ -2058,6 +2071,8 @@
               encarregadoDelegation: (baseRemote.encarregadoDelegation && typeof baseRemote.encarregadoDelegation === 'object') ? baseRemote.encarregadoDelegation : (sectionData?.encarregadoDelegation || { delegates: [], allowSupervisorDispatch: false, updatedAt: '' }),
               atendSlaDiasUteis: Number.isFinite(Number(baseRemote.atendSlaDiasUteis)) ? Number(baseRemote.atendSlaDiasUteis) : (Number.isFinite(Number(sectionData?.atendSlaDiasUteis)) ? Number(sectionData.atendSlaDiasUteis) : 2),
               atendEmailTemplate: (baseRemote.atendEmailTemplate && typeof baseRemote.atendEmailTemplate === 'object') ? baseRemote.atendEmailTemplate : (sectionData?.atendEmailTemplate || null),
+              surveyConfig: (baseRemote.surveyConfig && typeof baseRemote.surveyConfig === 'object') ? baseRemote.surveyConfig : (sectionData?.surveyConfig || null),
+              surveyImportedIds: Array.isArray(baseRemote.surveyImportedIds) ? baseRemote.surveyImportedIds : (Array.isArray(sectionData?.surveyImportedIds) ? sectionData.surveyImportedIds : []),
               licoesAprendidas: Array.isArray(baseRemote.licoesAprendidas) ? baseRemote.licoesAprendidas : (sectionData?.licoesAprendidas || []),
               historicoRegras: Array.isArray(baseRemote.historicoRegras) ? baseRemote.historicoRegras : (sectionData?.historicoRegras || []),
               pcFoldersRemoteLog: Array.isArray(baseRemote.pcFoldersRemoteLog) ? baseRemote.pcFoldersRemoteLog : (sectionData?.pcFoldersRemoteLog || []),

@@ -918,8 +918,14 @@ async function carregarSimcostaMesV44(ano, mes, onProgress = null) {
   const byDayArea = new Map();
 
   const results = await Promise.allSettled(entries.map(async ([boiaId, meta]) => {
-    const url = `https://simcosta.furg.br/api/intrans_data?boiaID=${boiaId}&type=json&time1=${tsIni}&time2=${tsFim}&params=Hsig,Avg_W_Sp,Gust_Sp,Avg_W_Dir,Mean_Dir`;
-    const r = await _v44FetchComTimeout(url, 6500);
+    const paramsQ = 'Hsig,Avg_W_Sp,Gust_Sp,Avg_W_Dir,Mean_Dir';
+    const simKey = (typeof state !== 'undefined' && state?.settings?.simcostaApiKey) ? String(state.settings.simcostaApiKey).trim() : '';
+    const proxyUrl = `https://smm-r2-gateway.antunes-synop.workers.dev/proxy/simcosta?boiaID=${boiaId}&time1=${tsIni}&time2=${tsFim}&params=${paramsQ}`;
+    const directUrl = `https://simcosta.furg.br/api/intrans_data?boiaID=${boiaId}&type=json&time1=${tsIni}&time2=${tsFim}&params=${paramsQ}`;
+    let r = await _v44FetchComTimeout(proxyUrl, 8500, simKey ? { headers: { 'X-Simcosta-Key': simKey } } : {});
+    if (!r || !r.ok) {
+      r = await _v44FetchComTimeout(directUrl, 8500, simKey ? { headers: { 'x-api-key': simKey } } : {});
+    }
     if (!r || !r.ok) return [];
     const txt = await r.text();
     if (!txt.trim().startsWith('[')) return [];
