@@ -901,6 +901,7 @@
 
       <div class="smm-mob-list-title">Aplicativo &amp; Aparência</div>
       <div class="smm-mob-list-group">
+        <button type="button" class="smm-mob-list-row" onclick="if(typeof sincronizarChecklistAgoraSMM==='function'){sincronizarChecklistAgoraSMM();}else if(typeof forcarSincronizacaoNuvem==='function'){forcarSincronizacaoNuvem('pull');}"><div class="smm-mob-list-row-left"><span>🔄</span><div><strong>Sincronizar Agora (Celular ↔ Desktop)</strong><small>Enviar pendências e puxar checklist ao vivo</small></div></div><span>›</span></button>
         <button type="button" class="smm-mob-list-row" onclick="alternarTemaRapidoV51()"><div class="smm-mob-list-row-left"><span>🌗</span><div><strong>Tema da Tela</strong><small>Alternar Escuro Naval / Claro Limpo</small></div></div><span>›</span></button>
         <button type="button" class="smm-mob-list-row" onclick="ativarOuAlternarAudio()"><div class="smm-mob-list-row-left"><span>🔊</span><div><strong>Alertas Sonoros</strong><small>Ligar ou silenciar alarmes do plantão</small></div></div><span>›</span></button>
         <button type="button" class="smm-mob-list-row" onclick="if(typeof abrirBuscaRapidaSMM==='function'){abrirBuscaRapidaSMM();}else if(typeof openQuickSearch==='function'){openQuickSearch();}"><div class="smm-mob-list-row-left"><span>🔍</span><div><strong>Busca Universal</strong><small>Encontrar fainas, BPMEs, militares ou docs</small></div></div><span>›</span></button>
@@ -1124,6 +1125,15 @@
     restaurarEstadoSidebarV51();
     construirDesktopShellV51();
     garantirContainersMobileV51();
+    const syncDot = document.getElementById('cloudSyncDot');
+    if (syncDot && !syncDot.__smmClickBoundV51) {
+      syncDot.__smmClickBoundV51 = true;
+      syncDot.style.cursor = 'pointer';
+      syncDot.title = 'Clique para sincronizar agora (Celular ↔ Desktop)';
+      syncDot.onclick = () => {
+        if (typeof global.sincronizarChecklistAgoraSMM === 'function') global.sincronizarChecklistAgoraSMM();
+      };
+    }
     initSwipeNavMobileV51();
     instalarInterceptadoresShellV51();
     atualizarHeroPlantaoV51();

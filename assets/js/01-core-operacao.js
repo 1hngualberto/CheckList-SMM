@@ -461,6 +461,9 @@
         historySaveTimer = null;
         try { salvarDiaNoHistorico(false); } catch (e) {}
       }
+      if (typeof flushPushCloudSyncImediatoSMM === 'function') {
+        try { flushPushCloudSyncImediatoSMM(); } catch (e) {}
+      }
     }
 
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
@@ -595,14 +598,16 @@
     function getSmmMeteoroStepsForRoundV46(round) {
       const cfg = getCustomChecklistCfgV46();
       const isP18 = ehRodadaPort18V46(round);
+      const is00z = round?.id === 'mm_00z' || /00z/i.test(String(round?.name || round?.id || ''));
       const port18Skip = new Set(['safetynet', 'safetynet_planilha', 'iridium', 'iridium_planilha']);
       const base = METEOROMARINHA_STEPS.filter(s => {
         if (isP18 && port18Skip.has(s.id)) return false;
+        if (is00z && s.id === 'port18_sigad') return false;
         if (cfg.hidden?.[`mm:${s.id}`]) return false;
         return true;
       }).map(s => ({
         ...s,
-        label: cfg.renamed?.[`mm:${s.id}`] || (s.id === 'port18_sigad' ? 'PORT 18 via SIGAD (sem SafetyNET/SafetyCAST)' : s.label)
+        label: cfg.renamed?.[`mm:${s.id}`] || (s.id === 'port18_sigad' ? 'PORT 18 via SIGAD (Manhã — sem SafetyNET/SafetyCAST)' : s.label)
       }));
       const added = Array.isArray(cfg.added?.mm) ? cfg.added.mm.filter(x => !cfg.hidden?.[`mm:${x.id}`]) : [];
       return [...base, ...added];
@@ -3794,17 +3799,27 @@
       const z = formatTimeZulu(new Date());
       const is12z = round.id === 'mm_12z' || round.name.includes('12Z');
       const is00z = round.id === 'mm_00z' || round.name.includes('00Z');
+      const sendHHMM = z.replace('Z', '');
       if (stepId === 'port_sigad') {
         const keyPort = is12z ? 'met12' : is00z ? 'met00' : null;
-        if (is12z) state.txMeta.met12 = `12 - ${z}`;
-        else if (is00z) state.txMeta.met00 = `00 - ${z}`;
+        if (keyPort) {
+          const pref = is12z ? '12' : '00';
+          state.txMeta[`${keyPort}SendZ`] = sendHHMM;
+          state.txMeta[keyPort] = typeof comporTextoPortOficialSMM === 'function'
+            ? comporTextoPortOficialSMM(pref, sendHHMM, state.txMeta[`${keyPort}RadioDhg`])
+            : `${pref} - ${z}`;
+        }
         state.passagem.systems['PORT'] = 'ENVIADO';
         mostrarToast(`📡 PORT sincronizado nas Transmissões (${z})`);
-        if (keyPort) setTimeout(() => agendarVerificacaoAtrasoTx(keyPort, z, true), 120);
+        if (keyPort) setTimeout(() => agendarVerificacaoAtrasoTx(keyPort, sendHHMM, true), 120);
       } else if (stepId === 'port18_sigad') {
-        state.txMeta.met18 = `18 - ${z}`;
+        state.txMeta.met18SendZ = sendHHMM;
+        state.txMeta.met18 = typeof comporTextoPortOficialSMM === 'function'
+          ? comporTextoPortOficialSMM('18', sendHHMM, state.txMeta.met18RadioDhg)
+          : `18 - ${z}`;
         state.passagem.systems['PORT'] = 'ENVIADO';
-        setTimeout(() => agendarVerificacaoAtrasoTx('met18', z, true), 120);
+        mostrarToast(`📡 PORT 18 (sem SafetyNET/SafetyCAST) sincronizado (${z})`);
+        setTimeout(() => agendarVerificacaoAtrasoTx('met18', sendHHMM, true), 120);
       } else if (stepId === 'safetynet') {
         const slot = is12z ? '1930' : '0730';
         const d = garantirSafetyData()[slot];
@@ -3842,8 +3857,9 @@
       const ck = r.checks[sId];
       ck.done = !ck.done; ck.at = ck.done ? formatTimeZulu(new Date()) : null;
       if (ck.done && !r.readyAt) r.readyAt = formatTimeHM(new Date());
-      const ok = METEOROMARINHA_STEPS.filter(s => r.checks[s.id]?.done).length;
-      r.completedAt = ok === METEOROMARINHA_STEPS.length ? formatTimeZulu(new Date()) : null;
+      const stepsRoundOk = getSmmMeteoroStepsForRoundV46(r);
+      const ok = stepsRoundOk.filter(s => r.checks[s.id]?.done).length;
+      r.completedAt = stepsRoundOk.length && ok === stepsRoundOk.length ? formatTimeZulu(new Date()) : null;
       if (ck.done) {
         tocarSomConfirmacao();
         registrarLog(`Meteoromarinha (${r.name}): ${def.label} — OK (${ck.at})`);
@@ -3861,13 +3877,14 @@
     }
 
     function renderizarMeteoromarinha() {
-      const total = METEOROMARINHA_STEPS.length;
       let completas = 0;
       document.getElementById('mmTabs').innerHTML = state.mmRounds.map(r => {
-        const ok = METEOROMARINHA_STEPS.filter(s => r.checks[s.id]?.done).length;
-        if (ok === total) completas++;
+        const stepsTab = getSmmMeteoroStepsForRoundV46(r);
+        const total = stepsTab.length;
+        const ok = stepsTab.filter(s => r.checks[s.id]?.done).length;
+        if (total && ok === total) completas++;
         const act = r.id === state.activeMMRoundId;
-        const bCls = ok === total ? 'badge-success' : (ok > 0 || r.readyAt ? 'badge-warn' : 'badge-muted');
+        const bCls = total && ok === total ? 'badge-success' : (ok > 0 || r.readyAt ? 'badge-warn' : 'badge-muted');
         return `<button class="mm-tab-mini ${act ? 'active' : ''}" onclick="selecionarRodadaMM('${r.id}')"><span>${escapeHtml(r.name)}</span><span class="badge ${bCls}">${ok}/${total}</span></button>`;
       }).join('');
       document.getElementById('mmGlobalBadge').textContent = `MM ${completas}/${state.mmRounds.length}`;
@@ -3883,7 +3900,7 @@
       const iconRound = r.id === 'mm_00z' ? '🌙' : '☀️';
       const prazoHint = ehRodadaPort18V46(r)
         ? 'PORT 18 (até 20:30P / 23:30Z) — Somente PORT via SIGAD (sem SafetyNET e sem SafetyCAST)'
-        : (r.id === 'mm_00z' ? 'Prazo PORT 00: até 02:30P (05:30Z)' : 'Prazos PORT 12: até 14:30P (17:30Z) • PORT 18: até 20:30P (23:30Z — sem SafetyNET/SafetyCAST)');
+        : (r.id === 'mm_00z' ? 'Prazo PORT 00: até 02:30P (05:30Z) • Com SafetyNET e SafetyCAST (07:30Z)' : 'Manhã/Diurno — PORT 12: até 14:30P (17:30Z) • PORT 18: até 20:30P (23:30Z — sem SafetyNET/SafetyCAST)');
       document.getElementById('mmContent').innerHTML = `
         <div class="mm-round-box">
           <div class="mm-round-banner">

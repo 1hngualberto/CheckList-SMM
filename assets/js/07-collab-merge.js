@@ -165,11 +165,11 @@ async function verificarEMesclarAntesDeSalvarSMM(roomId, localObj, applyMergedFn
   }
   const baseEntry = smmRoomBaseCache[roomId];
   try {
-    // Checagem ultra-leve: só updated_at e updated_by
-    const rMeta = await fetch(
-      `${cloudSyncCfg.url}/rest/v1/smm_sync_rooms?room_id=eq.${encodeURIComponent(roomId)}&select=updated_at,updated_by`,
-      { headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Accept': 'application/json' }) }
-    );
+    // Checagem ultra-leve: só updated_at e updated_by (com renovação automática de JWT se preciso)
+    const metaUrl = `${cloudSyncCfg.url}/rest/v1/smm_sync_rooms?room_id=eq.${encodeURIComponent(roomId)}&select=updated_at,updated_by`;
+    const rMeta = typeof fetchSupabaseComAuthRetrySMM === 'function'
+      ? await fetchSupabaseComAuthRetrySMM(metaUrl, {}, { 'Accept': 'application/json' })
+      : await fetch(metaUrl, { headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Accept': 'application/json' }) });
     if (!rMeta.ok) return { merged: localObj, hadRemoteChange: false, conflicts: [], remoteActor: '' };
     const metaRows = await rMeta.json();
     const meta = metaRows?.[0];
@@ -182,10 +182,10 @@ async function verificarEMesclarAntesDeSalvarSMM(roomId, localObj, applyMergedFn
     }
 
     // Outro usuário gravou antes de nós → baixa o remoto e aplica Merge 3-Way!
-    const rFull = await fetch(
-      `${cloudSyncCfg.url}/rest/v1/smm_sync_rooms?room_id=eq.${encodeURIComponent(roomId)}&select=state_json,updated_at,updated_by`,
-      { headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Accept': 'application/json' }) }
-    );
+    const fullUrl = `${cloudSyncCfg.url}/rest/v1/smm_sync_rooms?room_id=eq.${encodeURIComponent(roomId)}&select=state_json,updated_at,updated_by`;
+    const rFull = typeof fetchSupabaseComAuthRetrySMM === 'function'
+      ? await fetchSupabaseComAuthRetrySMM(fullUrl, {}, { 'Accept': 'application/json' })
+      : await fetch(fullUrl, { headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Accept': 'application/json' }) });
     if (!rFull.ok) return { merged: localObj, hadRemoteChange: false, conflicts: [], remoteActor: '' };
     const fullRows = await rFull.json();
     const remoteJson = fullRows?.[0]?.state_json;
@@ -237,15 +237,18 @@ function instalarMotorMergeColaborativoSMM() {
 
   const origEnviarComum = window.enviarEstadoParaNuvem;
   if (typeof origEnviarComum === 'function' && !origEnviarComum.__smmCollabWrapped) {
-    const wrappedEnviar = function (avisar = false) {
+    const wrappedEnviar = function (avisar = false, opts = {}) {
       const rid = cloudSyncCfg?.roomId || 'smm-chm-principal';
       return enfileirarSalvamentoSalaSMM(rid, async () => {
         if (cloudSyncApplyingRemote) return;
         const mRes = await verificarEMesclarAntesDeSalvarSMM(rid, state, (merged) => {
-          state = normalizarEstado(merged);
+          state = typeof normalizarEstado === 'function'
+            ? normalizarEstado(merged)
+            : { ...(typeof criarEstadoInicial === 'function' ? criarEstadoInicial(null) : {}), ...merged };
+          if (typeof garantirPortDualDataSMM === 'function') garantirPortDualDataSMM();
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
         });
-        const r = await origEnviarComum.call(this, avisar);
+        const r = await origEnviarComum.call(this, avisar, opts);
         registrarBaseSnapshotSalaSMM(rid, state, cloudSyncLastUpdatedAt || new Date().toISOString());
         if (mRes.hadRemoteChange && typeof renderizarTudo === 'function') {
           cloudSyncApplyingRemote = true;

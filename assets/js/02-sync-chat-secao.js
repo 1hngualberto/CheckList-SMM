@@ -19,6 +19,10 @@
     let cloudSyncOnlineState = 'local'; // local | syncing | online | error
     let cloudSyncLastActor = '';
     let cloudSyncRealtimeConnected = false;
+    let cloudSyncLastAppliedSig = '';
+    let _smmSyncLifecycleBound = false;
+    let _smmLastFocusPullMs = 0;
+    let _smmPendingPushDirty = false;
     let _permRoomsBootLoaded = false;
     let _lastPushedCnpaSig = '';
     let _lastPushedHistVer = -1;
@@ -112,20 +116,54 @@
     function agendarPushCloudSync() {
       if (cloudSyncApplyingRemote) return;
       if (!cloudSyncCfg || !cloudSyncCfg.url || !cloudSyncCfg.anonKey) return;
+      _smmPendingPushDirty = true;
       clearTimeout(cloudSyncTimer);
-      cloudSyncTimer = setTimeout(() => enviarEstadoParaNuvem(false), 1200);
+      cloudSyncTimer = setTimeout(() => {
+        enviarEstadoParaNuvem(false);
+      }, 400);
+    }
+
+    function flushPushCloudSyncImediatoSMM() {
+      if (!_smmPendingPushDirty || cloudSyncApplyingRemote) return;
+      if (!cloudSyncCfg || !cloudSyncCfg.url || !cloudSyncCfg.anonKey) return;
+      clearTimeout(cloudSyncTimer);
+      cloudSyncTimer = null;
+      _smmPendingPushDirty = false;
+      try {
+        enviarEstadoParaNuvem(false, { keepalive: true });
+      } catch (e) {}
+    }
+
+    async function sincronizarChecklistAgoraSMM() {
+      if (!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey) {
+        mostrarToast('⚠️ Configure a sincronização na nuvem primeiro.');
+        return;
+      }
+      if (_smmPendingPushDirty) await enviarEstadoParaNuvem(false);
+      await buscarEstadoDaNuvem(true);
     }
 
     function aplicarSnapshotRemoto(row) {
       if (!row || !row.state_json || !Object.keys(row.state_json).length) return false;
-      if (row.updated_at && cloudSyncLastUpdatedAt && row.updated_at <= cloudSyncLastUpdatedAt) return false;
-      if (row.updated_by && row.updated_by === `${SYNC_CLIENT_ID}|${cloudSyncCfg.terminal}`) {
+      const rowSig = `${row.updated_at || ''}|${row.updated_by || ''}`;
+      if (row.updated_by && String(row.updated_by).startsWith(`${SYNC_CLIENT_ID}|`)) {
         cloudSyncLastUpdatedAt = row.updated_at || cloudSyncLastUpdatedAt;
+        if (rowSig !== '|') cloudSyncLastAppliedSig = rowSig;
+        return false;
+      }
+      if (rowSig !== '|' && cloudSyncLastAppliedSig && rowSig === cloudSyncLastAppliedSig) {
         return false;
       }
       cloudSyncApplyingRemote = true;
       try {
-        state = { ...criarEstadoInicial(null), ...row.state_json };
+        let nextState = { ...criarEstadoInicial(null), ...row.state_json };
+        if (_smmPendingPushDirty && typeof merge3WaySMM === 'function') {
+          const rid = cloudSyncCfg?.roomId || 'smm-chm-principal';
+          const baseSnap = (typeof smmRoomBaseCache === 'object' && smmRoomBaseCache[rid]?.snapshot) || {};
+          nextState = { ...criarEstadoInicial(null), ...merge3WaySMM(baseSnap, state, row.state_json, '', []) };
+        }
+        state = nextState;
+        if (typeof garantirPortDualDataSMM === 'function') garantirPortDualDataSMM();
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
         if (row.cnpa_json && Array.isArray(row.cnpa_json.items)) {
           const mergedCnpa = mesclarAcervosCnpa(carregarAcervoCnpa(), row.cnpa_json);
@@ -137,8 +175,13 @@
           else { try { localStorage.setItem(HISTORY_KEY, JSON.stringify(mergedHist)); } catch (e) {} }
         }
         cloudSyncLastUpdatedAt = row.updated_at || new Date().toISOString();
-        cloudSyncLastActor = String(row.updated_by || '').split('|')[1] || 'outro PC';
+        cloudSyncLastAppliedSig = rowSig !== '|' ? rowSig : `${cloudSyncLastUpdatedAt}|${row.updated_by || 'remoto'}`;
+        cloudSyncLastActor = String(row.updated_by || '').split('|')[1] || 'outro dispositivo';
         renderizarTudo();
+        if (typeof renderizarFullscreenChecklistV45 === 'function' && document.getElementById('smmChecklistFullscreenHost')?.classList.contains('active')) {
+          renderizarFullscreenChecklistV45();
+        }
+        if (typeof atualizarHeroPlantaoV51 === 'function') atualizarHeroPlantaoV51();
         if (document.getElementById('cnpaArchiveBackdrop')?.classList.contains('open')) renderizarAcervoCnpa();
         atualizarIndicadorCloudSyncUI('online', `Atualizado ao vivo por ${cloudSyncLastActor} às ${formatTimeHMS(new Date())}`);
       } finally {
@@ -232,17 +275,21 @@
       if (!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey) return null;
       try {
         // Polling ultraleve: quando já sincronizado e não for consulta manual, checa apenas updated_at / updated_by (~120 bytes)
-        if (!avisar && cloudSyncLastUpdatedAt) {
+        if (!avisar && cloudSyncLastAppliedSig) {
           const metaEndpoint = `${cloudSyncCfg.url}/rest/v1/smm_sync_rooms?room_id=eq.${encodeURIComponent(cloudSyncCfg.roomId)}&select=updated_at,updated_by`;
-          const rMeta = await fetch(metaEndpoint, {
-            headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Accept': 'application/json' })
-          });
+          const rMeta = typeof fetchSupabaseComAuthRetrySMM === 'function'
+            ? await fetchSupabaseComAuthRetrySMM(metaEndpoint, {}, { 'Accept': 'application/json' })
+            : await fetch(metaEndpoint, { headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Accept': 'application/json' }) });
           if (rMeta.ok) {
             const metaRows = await rMeta.json();
             const meta = Array.isArray(metaRows) ? metaRows[0] : null;
             const selfPrefix = `${SYNC_CLIENT_ID}|`;
-            if (meta && meta.updated_at && (meta.updated_at <= cloudSyncLastUpdatedAt || String(meta.updated_by || '').startsWith(selfPrefix))) {
-              if (meta.updated_at > cloudSyncLastUpdatedAt) cloudSyncLastUpdatedAt = meta.updated_at;
+            const metaSig = meta ? `${meta.updated_at || ''}|${meta.updated_by || ''}` : '';
+            if (meta && meta.updated_at && (metaSig === cloudSyncLastAppliedSig || String(meta.updated_by || '').startsWith(selfPrefix))) {
+              if (String(meta.updated_by || '').startsWith(selfPrefix) && metaSig !== '|') {
+                cloudSyncLastAppliedSig = metaSig;
+                cloudSyncLastUpdatedAt = meta.updated_at;
+              }
               if (typeof smmPerfStats === 'object' && smmPerfStats) smmPerfStats.pollsSkipped++;
               return null;
             }
@@ -303,29 +350,35 @@
       }
     }
 
-    async function enviarEstadoParaNuvem(avisar = false) {
+    async function enviarEstadoParaNuvem(avisar = false, opts = {}) {
       if (!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey || cloudSyncApplyingRemote) return;
+      _smmPendingPushDirty = false;
       atualizarIndicadorCloudSyncUI('syncing', 'Enviando alterações para a equipe...');
       try {
-        const nowIso = new Date().toISOString();
+        const prevMs = cloudSyncLastUpdatedAt ? Date.parse(cloudSyncLastUpdatedAt) : 0;
+        const nowIso = new Date(Math.max(Date.now(), (Number.isFinite(prevMs) ? prevMs : 0) + 1)).toISOString();
         const rawCnpa = carregarAcervoCnpa();
         const cnpaDesid = desidratarAcervoParaNuvem(rawCnpa);
         const cnpaSig = `${rawCnpa?.lastNumber || 0}|${(rawCnpa?.items || []).length}|${rawCnpa?.items?.[0]?.updatedAt || ''}`;
         const histMap = carregarMapaHistorico();
         const histVer = typeof _smmHistoryCacheVer === 'number' ? _smmHistoryCacheVer : -1;
+        const actorKey = `${SYNC_CLIENT_ID}|${cloudSyncCfg.terminal}`;
         const payload = {
           room_id: cloudSyncCfg.roomId,
           state_json: state,
           cnpa_json: cnpaDesid,
           history_json: histMap,
-          updated_by: `${SYNC_CLIENT_ID}|${cloudSyncCfg.terminal}`,
+          updated_by: actorKey,
           updated_at: nowIso
         };
+        const bodyStr = JSON.stringify(payload);
         const postUrl = `${cloudSyncCfg.url}/rest/v1/smm_sync_rooms?on_conflict=room_id`;
         const postHdrs = { 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates,return=minimal' };
+        const fetchOpts = { method: 'POST', body: bodyStr };
+        if (opts?.keepalive && bodyStr.length < 60000) fetchOpts.keepalive = true;
         const r = typeof fetchSupabaseComAuthRetrySMM === 'function'
-          ? await fetchSupabaseComAuthRetrySMM(postUrl, { method: 'POST', body: JSON.stringify(payload) }, postHdrs)
-          : await fetch(postUrl, { method: 'POST', headers: montarHeadersSupabase(cloudSyncCfg.anonKey, postHdrs), body: JSON.stringify(payload) });
+          ? await fetchSupabaseComAuthRetrySMM(postUrl, fetchOpts, postHdrs)
+          : await fetch(postUrl, { ...fetchOpts, headers: montarHeadersSupabase(cloudSyncCfg.anonKey, postHdrs) });
         // Só envia salas permanentes quando CNPA ou Histórico realmente mudarem (poupando 2 POSTs por clique!)
         if (avisar || !_lastPushedCnpaSig || cnpaSig !== _lastPushedCnpaSig) {
           _lastPushedCnpaSig = cnpaSig;
@@ -352,9 +405,10 @@
           return;
         }
         cloudSyncLastUpdatedAt = nowIso;
+        cloudSyncLastAppliedSig = `${nowIso}|${actorKey}`;
         cloudSyncLastActor = cloudSyncCfg.terminal;
         atualizarIndicadorCloudSyncUI('online', `Salvo na nuvem por ${cloudSyncCfg.terminal} às ${formatTimeHMS(new Date())}`);
-        if (avisar) mostrarToast('☁️ Checklist sincronizado na nuvem para todos os PCs!');
+        if (avisar) mostrarToast('☁️ Checklist sincronizado na nuvem para todos os PCs e celulares!');
       } catch (e) {
         atualizarIndicadorCloudSyncUI('error', 'Erro de rede ao sincronizar (alterações preservadas localmente).');
       }
@@ -453,6 +507,37 @@
             });
         }
       } catch (e) {}
+
+      // Garante flush ao minimizar/sair e pull imediato ao retornar ao app no celular ou desktop
+      if (!_smmSyncLifecycleBound && typeof document !== 'undefined' && typeof window !== 'undefined') {
+        _smmSyncLifecycleBound = true;
+        const puxarSeThrottled = () => {
+          const agora = Date.now();
+          if (agora - _smmLastFocusPullMs < 2500) return;
+          _smmLastFocusPullMs = agora;
+          if (!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey) return;
+          if (typeof renovarTokenSupabaseAuthSePreciso === 'function') {
+            renovarTokenSupabaseAuthSePreciso(false).then(() => {
+              if (cloudSyncRealtimeClient) aplicarTokenRealtimeAuth(cloudSyncRealtimeClient);
+            }).catch(() => {});
+          }
+          buscarEstadoDaNuvem(false);
+        };
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden) flushPushCloudSyncImediatoSMM();
+          else puxarSeThrottled();
+        });
+        window.addEventListener('focus', puxarSeThrottled);
+        window.addEventListener('online', () => {
+          if (_smmPendingPushDirty) flushPushCloudSyncImediatoSMM();
+          puxarSeThrottled();
+        });
+      }
+    }
+
+    if (typeof window !== 'undefined') {
+      window.flushPushCloudSyncImediatoSMM = flushPushCloudSyncImediatoSMM;
+      window.sincronizarChecklistAgoraSMM = sincronizarChecklistAgoraSMM;
     }
 
     let sectionRealtimeTimer = null;
@@ -738,6 +823,37 @@
           if (row?.id) receberMensagemChatRealtime(row);
         }
       } catch (e) {}
+
+      // Garante flush ao minimizar/sair e pull imediato ao retornar ao app no celular ou desktop
+      if (!_smmSyncLifecycleBound && typeof document !== 'undefined' && typeof window !== 'undefined') {
+        _smmSyncLifecycleBound = true;
+        const puxarSeThrottled = () => {
+          const agora = Date.now();
+          if (agora - _smmLastFocusPullMs < 2500) return;
+          _smmLastFocusPullMs = agora;
+          if (!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey) return;
+          if (typeof renovarTokenSupabaseAuthSePreciso === 'function') {
+            renovarTokenSupabaseAuthSePreciso(false).then(() => {
+              if (cloudSyncRealtimeClient) aplicarTokenRealtimeAuth(cloudSyncRealtimeClient);
+            }).catch(() => {});
+          }
+          buscarEstadoDaNuvem(false);
+        };
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden) flushPushCloudSyncImediatoSMM();
+          else puxarSeThrottled();
+        });
+        window.addEventListener('focus', puxarSeThrottled);
+        window.addEventListener('online', () => {
+          if (_smmPendingPushDirty) flushPushCloudSyncImediatoSMM();
+          puxarSeThrottled();
+        });
+      }
+    }
+
+    if (typeof window !== 'undefined') {
+      window.flushPushCloudSyncImediatoSMM = flushPushCloudSyncImediatoSMM;
+      window.sincronizarChecklistAgoraSMM = sincronizarChecklistAgoraSMM;
     }
 
     function reagirMensagemChat(msgId, emoji) {
@@ -1202,6 +1318,37 @@
           }, 400);
         }
       } catch (e) {}
+
+      // Garante flush ao minimizar/sair e pull imediato ao retornar ao app no celular ou desktop
+      if (!_smmSyncLifecycleBound && typeof document !== 'undefined' && typeof window !== 'undefined') {
+        _smmSyncLifecycleBound = true;
+        const puxarSeThrottled = () => {
+          const agora = Date.now();
+          if (agora - _smmLastFocusPullMs < 2500) return;
+          _smmLastFocusPullMs = agora;
+          if (!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey) return;
+          if (typeof renovarTokenSupabaseAuthSePreciso === 'function') {
+            renovarTokenSupabaseAuthSePreciso(false).then(() => {
+              if (cloudSyncRealtimeClient) aplicarTokenRealtimeAuth(cloudSyncRealtimeClient);
+            }).catch(() => {});
+          }
+          buscarEstadoDaNuvem(false);
+        };
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden) flushPushCloudSyncImediatoSMM();
+          else puxarSeThrottled();
+        });
+        window.addEventListener('focus', puxarSeThrottled);
+        window.addEventListener('online', () => {
+          if (_smmPendingPushDirty) flushPushCloudSyncImediatoSMM();
+          puxarSeThrottled();
+        });
+      }
+    }
+
+    if (typeof window !== 'undefined') {
+      window.flushPushCloudSyncImediatoSMM = flushPushCloudSyncImediatoSMM;
+      window.sincronizarChecklistAgoraSMM = sincronizarChecklistAgoraSMM;
     }
 
     async function enviarPdfEscalaParaNuvem(fileName, mimeType, dataBase64) {
@@ -1233,6 +1380,37 @@
           mostrarToast(`⚠️ PDF salvo localmente, mas houve erro ao sincronizar (HTTP ${r.status}).`);
         }
       } catch (e) {}
+
+      // Garante flush ao minimizar/sair e pull imediato ao retornar ao app no celular ou desktop
+      if (!_smmSyncLifecycleBound && typeof document !== 'undefined' && typeof window !== 'undefined') {
+        _smmSyncLifecycleBound = true;
+        const puxarSeThrottled = () => {
+          const agora = Date.now();
+          if (agora - _smmLastFocusPullMs < 2500) return;
+          _smmLastFocusPullMs = agora;
+          if (!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey) return;
+          if (typeof renovarTokenSupabaseAuthSePreciso === 'function') {
+            renovarTokenSupabaseAuthSePreciso(false).then(() => {
+              if (cloudSyncRealtimeClient) aplicarTokenRealtimeAuth(cloudSyncRealtimeClient);
+            }).catch(() => {});
+          }
+          buscarEstadoDaNuvem(false);
+        };
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden) flushPushCloudSyncImediatoSMM();
+          else puxarSeThrottled();
+        });
+        window.addEventListener('focus', puxarSeThrottled);
+        window.addEventListener('online', () => {
+          if (_smmPendingPushDirty) flushPushCloudSyncImediatoSMM();
+          puxarSeThrottled();
+        });
+      }
+    }
+
+    if (typeof window !== 'undefined') {
+      window.flushPushCloudSyncImediatoSMM = flushPushCloudSyncImediatoSMM;
+      window.sincronizarChecklistAgoraSMM = sincronizarChecklistAgoraSMM;
     }
 
     async function buscarPdfEscalaDaNuvem(notificar = false) {

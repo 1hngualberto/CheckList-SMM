@@ -1237,6 +1237,45 @@
       </div>`;
     }).join('');
 
+    // No turno Diurno (Manhã), inclui bloco próprio do PORT 18 (somente Envio SMM + DHG Rádio, sem SafetyNET/SafetyCAST) caso não haja rodada extra dedicada
+    let port18MorningBlockHtml = '';
+    if (fsTurnoAtivoV47 === 'diurno' && !roundsToShow.some(r => isPort18Fn(r))) {
+      const p18SendZ = (st.txMeta && st.txMeta.met18SendZ) || '';
+      const p18RadioDhg = (st.txMeta && st.txMeta.met18RadioDhg) || '';
+      const ev18Smm = evalDelayFn ? evalDelayFn('met18', p18SendZ) : { late: false };
+      const ev18Rad = evalDelayFn ? evalDelayFn('met18_radio', p18RadioDhg) : { late: false };
+      const p18LateBadge = (ev18Smm.late || ev18Rad.late)
+        ? `<button type="button" class="btn btn-xs btn-danger" onclick="abrirModalMotivoAtraso('${ev18Rad.late ? 'met18_radio' : 'met18'}', false)" title="Atraso detectado no PORT 18 — registrar motivo">⚠️ ${ev18Rad.late ? 'Atraso Rádio' : 'Atraso SMM'}</button>`
+        : `<button type="button" class="btn btn-xs btn-warn" onclick="abrirModalMotivoAtraso('met18', false)" title="Relatar atraso manualmente">⚠️</button>`;
+      const r12 = allRounds.find(r => r && (r.id === 'mm_12z' || /12z/i.test(String(r.name || r.id || '')))) || roundsToShow[0];
+      const p18StepDone = Boolean(r12?.checks?.port18_sigad?.done);
+      port18MorningBlockHtml = `
+        <div id="smmFsPort18Block" class="smm-fs-card">
+          <div class="smm-fs-card-title">📡 PORT 18 — Manhã / Diurno (até 23:30Z) <span>${p18StepDone ? '✓ Enviado' : 'Pendente'}</span></div>
+          <div class="smm-fs-tx-grid">
+            <div class="smm-fs-tx-box" style="grid-column:span 1;">
+              <label>PORT 18Z — Envio SMM (Z)</label>
+              <div style="display:flex;gap:4px;">
+                <input type="text" class="mono ${ev18Smm.late ? 'is-late' : ''}" style="flex:1;" value="${esc(p18SendZ)}" placeholder="19:12" oninput="atualizarTxMetaCampoV46('met18SendZ',this.value)" />
+                <button type="button" class="btn btn-xs btn-info" onclick="carimbarHoraCampoChecklistV48('port','met18','sendZ')" title="Carimbar hora Zulu atual (SMM)">⏱️</button>
+              </div>
+            </div>
+            <div class="smm-fs-tx-box" style="grid-column:span 2;">
+              <label style="display:flex;justify-content:space-between;align-items:center;"><span>DHG Envio Rádio (RECIM)</span>${p18LateBadge}</label>
+              <div style="display:flex;gap:4px;">
+                <input type="text" class="mono ${ev18Rad.late ? 'is-late' : ''}" style="flex:1;" value="${esc(p18RadioDhg)}" placeholder="Ex: O201916Z/DEZ/2026" oninput="atualizarTxMetaCampoV46('met18RadioDhg',this.value)" />
+                <button type="button" class="btn btn-xs btn-purple" onclick="carimbarHoraCampoChecklistV48('port','met18','radioDhg')" title="Carimbar DHG atual da Rádio">⏱️ DHG</button>
+              </div>
+            </div>
+            <div class="smm-fs-tx-note">PORT 18: sem envio de SafetyNET / SafetyCAST (somente Envio SMM + DHG Rádio)</div>
+          </div>
+          ${r12 ? `<div class="smm-fs-row ${p18StepDone ? 'is-row-done' : ''}">
+            <div class="smm-fs-info"><strong>PORT 18 via SIGAD (Checklist da Manhã — sem SafetyNET/SafetyCAST)</strong></div>
+            <button type="button" class="smm-chk-btn ${p18StepDone ? 'is-checked' : ''}" onclick="alternarEtapaMM('${esc(r12.id)}','port18_sigad'); setTimeout(renderizarFullscreenChecklistV45, 30);">${p18StepDone ? '✓ FEITO' : 'MARCAR'}</button>
+          </div>` : ''}
+        </div>`;
+    }
+
     const allActiveBpmes = (Array.isArray(st.bpmes) ? st.bpmes : []).filter(b => b && b.cat !== 'AGUARDANDO');
     const isNightShift = fsTurnoAtivoV47 === 'noturno';
     const visibleBpmes = isNightShift
@@ -1354,7 +1393,7 @@
       ${dockLayout.zone === 'dock-top' ? bpmeDockHtml : ''}
       <div class="smm-fs-grid">
         ${colLeftContent}
-        <div class="smm-fs-list">${shiftToggleHtml}${mmRows}</div>
+        <div class="smm-fs-list">${shiftToggleHtml}${mmRows}${port18MorningBlockHtml}</div>
         ${colRightContent}
       </div>
       ${(dockLayout.zone === 'dock-bottom' || dockLayout.zone === 'floating') ? bpmeDockHtml : ''}`;
@@ -1425,6 +1464,10 @@
                 });
               }
             });
+          }
+          if (ev.data.port18 && typeof ev.data.port18 === 'object' && typeof global.atualizarTxMetaCampoV46 === 'function') {
+            if (typeof ev.data.port18.sendZ === 'string') global.atualizarTxMetaCampoV46('met18SendZ', ev.data.port18.sendZ);
+            if (typeof ev.data.port18.radioDhg === 'string') global.atualizarTxMetaCampoV46('met18RadioDhg', ev.data.port18.radioDhg);
           }
           if (ev.data.delayReasons && typeof ev.data.delayReasons === 'object') {
             if (!st.txMeta) st.txMeta = {};
@@ -1576,9 +1619,12 @@
       "  (state.scheduled || []).forEach(x => { if(x.done) schedMap[x.id] = 'done'; });",
       '  const optDone = {};',
       '  Object.keys(state.optDefs || {}).forEach(k => (state.optDefs[k] || []).forEach(it => { if(it.done) optDone[it.id] = true; }));',
-      "  if(BC) BC.postMessage({ ts: Date.now(), source: 'standalone-html', scheduled: schedMap, mmRounds: state.mmRounds, bpmes: state.bpmes, optDone, cards: state.cards, delayReasons: state.delayReasons || {} });",
+      "  if(BC) BC.postMessage({ ts: Date.now(), source: 'standalone-html', scheduled: schedMap, mmRounds: state.mmRounds, port18: state.port18 || null, bpmes: state.bpmes, optDone, cards: state.cards, delayReasons: state.delayReasons || {} });",
       '  render();',
       '}',
+      'function setPort18Field(field, val){ if(!state.port18) state.port18={sendZ:"",radioDhg:""}; state.port18[field]=val; saveAndSync(); }',
+      'function stampPort18Send(){ if(!state.port18) state.port18={sendZ:"",radioDhg:""}; state.port18.sendZ=nowZ(); beepClick(); saveAndSync(); if(isPortLate("met18", state.port18.sendZ)) promptDelay("met18",false); }',
+      'function stampPort18Radio(){ if(!state.port18) state.port18={sendZ:"",radioDhg:""}; state.port18.radioDhg=nowDhg(); beepClick(); saveAndSync(); if(isPortLate("met18", state.port18.radioDhg)) promptDelay("met18",true); }',
       'function setDockZone(z, coords){ dockLayout = { ...dockLayout, zone: z || "dock-top", ...(coords||{}) }; localStorage.setItem(DOCK_KEY, JSON.stringify(dockLayout)); render(); }',
       'function startDockDrag(ev){ if(ev.button && ev.button!==0) return; if(ev.target && ev.target.closest("button,input,select")) return; const dock=document.getElementById("bpmeDock"); const ov=document.getElementById("dropZonesOv"); if(!dock||!ov) return; ev.preventDefault(); const sr=dock.getBoundingClientRect(); const ox=ev.clientX-sr.left, oy=ev.clientY-sr.top; ov.classList.add("on"); dock.style.position="fixed"; dock.style.zIndex="999"; dock.style.width=Math.min(sr.width, window.innerWidth-24)+"px"; dock.style.left=sr.left+"px"; dock.style.top=sr.top+"px"; let hz=null; const onM=m=>{ dock.style.left=Math.max(6,Math.min(window.innerWidth-150,m.clientX-ox))+"px"; dock.style.top=Math.max(6,Math.min(window.innerHeight-80,m.clientY-oy))+"px"; hz=null; ov.querySelectorAll(".dz").forEach(z=>{ const r=z.getBoundingClientRect(); const h=m.clientX>=r.left&&m.clientX<=r.right&&m.clientY>=r.top&&m.clientY<=r.bottom; z.classList.toggle("on",h); if(h) hz=z.getAttribute("data-z"); }); }; const onU=()=>{ document.removeEventListener("pointermove",onM,true); document.removeEventListener("pointerup",onU,true); ov.classList.remove("on"); if(hz) setDockZone(hz); else { const fr=dock.getBoundingClientRect(); setDockZone("floating",{x:Math.round(fr.left),y:Math.round(fr.top),w:Math.round(fr.width)}); } }; document.addEventListener("pointermove",onM,true); document.addEventListener("pointerup",onU,true); }',
       'function toggleMute(){ state.muted = !state.muted; saveAndSync(); }',
@@ -1628,7 +1674,16 @@
       '    const rows = (r.steps || []).map((s, si) => \'<div class="row \'+(s.done?"is-row-done":"")+\'"><div class="ttl">\'+esc(s.label)+\'</div><button class="btn-push \'+(s.done?"is-checked":"")+\'" onclick="toggleMmStep(\'+ri+\',\'+si+\')">\'+(s.done?"✓ FEITO":"MARCAR")+\'</button></div>\').join("");',
       '    return \'<div class="card"><div class="card-h"><span>\'+esc(r.name)+\'</span><span>\'+(r.steps||[]).filter(s=>s.done).length+\'/\'+(r.steps||[]).length+\'</span></div>\'+tx+rows+\'</div>\';',
       '  }).join("");',
-      '  document.getElementById("colMm").innerHTML = shBar + mmHtml;',
+      '  let port18Html = "";',
+      '  if (state.shift === "diurno" && !mmFiltered.some(x => x.r && x.r.isPort18)) {',
+      '    const p18 = state.port18 || { sendZ: "", radioDhg: "" };',
+      '    const l18S = isPortLate("met18", p18.sendZ); const l18R = isPortLate("met18", p18.radioDhg);',
+      '    const r12Idx = (state.mmRounds || []).findIndex(r => r && (r.id === "mm_12z" || /12z/i.test(String(r.name || r.id || ""))));',
+      '    const p18StepIdx = r12Idx >= 0 ? (state.mmRounds[r12Idx].steps || []).findIndex(s => s.id === "port18_sigad") : -1;',
+      '    const p18Done = (r12Idx >= 0 && p18StepIdx >= 0) ? !!state.mmRounds[r12Idx].steps[p18StepIdx].done : false;',
+      '    port18Html = \'<div class="card"><div class="card-h"><span>📡 PORT 18 — Manhã / Diurno (até 23:30Z)</span><span>\'+(p18Done?"✓ Enviado":"Pendente")+\'</span></div><div class="tx-grid"><div class="tx-box"><label>PORT 18Z Envio SMM (Z)</label><div style="display:flex;gap:4px;"><input class="\'+(l18S?"late":"")+\'" style="flex:1;" value="\'+esc(p18.sendZ||"")+\'" placeholder="19:12" onchange="setPort18Field(\\\'sendZ\\\',this.value)"><button class="btn-stamp" onclick="stampPort18Send()" title="Carimbar Envio SMM (Z)">⏱️</button></div></div><div class="tx-box"><label>DHG Envio Rádio (RECIM)</label><div style="display:flex;gap:4px;"><input class="\'+(l18R?"late":"")+\'" style="flex:1;" value="\'+esc(p18.radioDhg||"")+\'" placeholder="O201916Z/DEZ/2026" onchange="setPort18Field(\\\'radioDhg\\\',this.value)"><button class="btn-stamp" onclick="stampPort18Radio()" title="Carimbar DHG Rádio">⏱️DHG</button></div></div><div style="grid-column:1/-1;font-size:12px;color:#fbbf24;">PORT 18: sem envio de SafetyNET / SafetyCAST (somente Envio SMM + DHG Rádio)</div></div>\' + (r12Idx >= 0 && p18StepIdx >= 0 ? \'<div class="row \'+(p18Done?"is-row-done":"")+\'"><div class="ttl">PORT 18 via SIGAD (Manhã — sem SafetyNET/SafetyCAST)</div><button class="btn-push \'+(p18Done?"is-checked":"")+\'" onclick="toggleMmStep(\'+r12Idx+\',\'+p18StepIdx+\')">\'+(p18Done?"✓ FEITO":"MARCAR")+\'</button></div>\' : "") + \'</div>\';',
+      '  }',
+      '  document.getElementById("colMm").innerHTML = shBar + mmHtml + port18Html;',
       '  const optMap = [{k:"avisos",t:"⚠️ Avisos de Mau Tempo"},{k:"notaImprensa",t:"📰 Nota à Imprensa"},{k:"alertaCnpa",t:"🚨 Alerta CNPA"}];',
       '  document.getElementById("colOpt").innerHTML = (dockLayout.zone==="dock-col-right" ? dockHtml : "") + (optMap.filter(g => state.cards[g.k]).map(g => { const arr = state.optDefs?.[g.k] || []; return \'<div class="card"><div class="card-h"><span>\'+g.t+\'</span><div style="display:flex;gap:8px;align-items:center;"><span>\'+arr.filter(x=>x.done).length+\'/\'+arr.length+\'</span><button class="btn-retirar" onclick="toggleCard(\\\'\'+g.k+\'\\\')">✕ Retirar</button></div></div>\'+arr.map((it, idx) => \'<div class="row \'+(it.done?"is-row-done":"")+\'"><div class="ttl">\'+(idx+1)+\'. \'+esc(it.label)+\'</div><button class="btn-push \'+(it.done?"is-checked":"")+\'" onclick="toggleOptStep(\\\'\'+g.k+\'\\\',\'+idx+\')">\'+(it.done?"✓ FEITO":"MARCAR")+\'</button></div>\').join("")+\'</div>\'; }).join("") || (dockLayout.zone==="dock-col-right" ? "" : "<div style=\'font-size:13px;color:#94a3b8;padding:12px;\'>Ative Avisos, Nota à Imprensa ou Alerta CNPA acima quando houver emissão.</div>"));',
       '}',
@@ -1691,7 +1746,11 @@
     const portalOrigin = typeof global.obterUrlChecklistTelaCheia === 'function'
       ? global.obterUrlChecklistTelaCheia()
       : (typeof window !== 'undefined' ? `${window.location.href.split('?')[0]}?modo=checklist` : '');
-    const jsonPayload = JSON.stringify({ shift: fsTurnoAtivoV47, scheduled, mmRounds, bpmes, cards, optDefs }).replace(/<\/script>/gi, '<\\/script>');
+    const port18 = {
+      sendZ: (st?.txMeta && st.txMeta.met18SendZ) || '',
+      radioDhg: (st?.txMeta && st.txMeta.met18RadioDhg) || ''
+    };
+    const jsonPayload = JSON.stringify({ shift: fsTurnoAtivoV47, scheduled, mmRounds, port18, bpmes, cards, optDefs }).replace(/<\/script>/gi, '<\\/script>');
     const jsCode = montarScriptChecklistStandaloneV46(jsonPayload);
     const html = [
       '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />',
