@@ -92,6 +92,19 @@ const SMM_SGQ_INDICADORES_OFICIAIS = [
     legendPos: 'right',
     seriesLabels: ['NORMAL (N)', 'ATRASADO (A)', 'NÃO ENVIADO (X)'],
     trimLabelStyle: '4TRIM'
+  },
+  {
+    key: 'IATEND',
+    nome: 'Indicador de Atendimento ao Cliente e Satisfação (CH-12.2)',
+    sigla: 'IATEND',
+    fileSlug: 'IATEND',
+    metaPct: 95,
+    metaLabel: '≥ 95%',
+    tipo: 'ATENDIMENTO',
+    chartTitle: 'IATEND — ATENDIMENTO AO CLIENTE',
+    legendPos: 'bottom',
+    seriesLabels: ['NO PRAZO (≤ 2 d.u.)', 'SATISFAÇÃO (≥ 4 ★)'],
+    trimLabelStyle: '4TRIM'
   }
 ];
 
@@ -1363,6 +1376,52 @@ function alternarFonteOficialSistemaFichaIdSMM(indKey, ciclo, triNum) {
   }
 }
 
+function calcularAtendimentoTrimestreSMM(ciclo, triNum) {
+  const stats = (typeof sectionData !== 'undefined' && Array.isArray(sectionData?.clientStats)) ? sectionData.clientStats : [];
+  if (!stats.length) return null;
+  const slaDias = typeof obterSlaDiasUteisAtendV53 === 'function' ? obterSlaDiasUteisAtendV53() : 2;
+  const targetCiclo = Number(ciclo);
+  const targetTri = Number(triNum);
+  const matches = stats.filter(x => {
+    const refDt = String(x?.requestDate || x?.date || '');
+    if (!/^\d{4}-\d{2}/.test(refDt)) return false;
+    const yy = Number(refDt.slice(0, 4));
+    const mm = Number(refDt.slice(5, 7));
+    const c = typeof obterCicloSgqDataISO === 'function'
+      ? Number(obterCicloSgqDataISO(refDt))
+      : (mm === 12 ? yy + 1 : yy);
+    const t = mm === 12 || mm <= 2 ? 1 : (mm <= 5 ? 2 : (mm <= 8 ? 3 : 4));
+    return c === targetCiclo && t === targetTri;
+  });
+  if (!matches.length) return null;
+  let noPrazo = 0, qtdNotas = 0, somaNotas = 0, satisfeitos = 0;
+  matches.forEach(x => {
+    const refDt = x.requestDate || x.date || '';
+    const sntDt = x.sentDate || x.date || '';
+    const cls = x.prazoStatus || (typeof classificarPrazoAtendimentoV53 === 'function'
+      ? classificarPrazoAtendimentoV53(refDt, sntDt, slaDias).status
+      : 'NO_PRAZO');
+    if (cls !== 'ATRASADO') noPrazo++;
+    const nota = Number(x.avaliacaoCliente);
+    if (Number.isFinite(nota) && nota >= 1 && nota <= 5) {
+      qtdNotas++;
+      somaNotas += nota;
+      if (nota >= 4) satisfeitos++;
+    }
+  });
+  const total = matches.length;
+  return {
+    total,
+    noPrazo,
+    noPrazoPct: Number(((noPrazo / total) * 100).toFixed(1)),
+    qtdNotas,
+    satisfeitos,
+    satPct: qtdNotas > 0 ? Number(((satisfeitos / qtdNotas) * 100).toFixed(1)) : null,
+    mediaNota: qtdNotas > 0 ? Number((somaNotas / qtdNotas).toFixed(2)) : null,
+    slaDias
+  };
+}
+
 function obterPontoTrimestreIndicadorSMM(indKey, ciclo, triNum) {
   const seedKey = `${ciclo}|${triNum}`;
   const ov = (typeof sectionData !== 'undefined' && sectionData?.sgqIdOverrides?.[indKey]?.[seedKey])
@@ -1402,6 +1461,25 @@ function obterPontoTrimestreIndicadorSMM(indKey, ciclo, triNum) {
       return { s1: Number(off.c), s2: Number(off.i), s3: 0, main: Number(off.c), source: 'Oficial 2026 (Acervo)', isFrozenOfficial: isAssinado, isParcial: false };
     }
     return { s1: null, s2: null, s3: 0, main: null, source: 'Sem dados no trimestre', isParcial: false };
+  }
+
+  if (indKey === 'IATEND') {
+    if (ov && ov.p != null) {
+      return { s1: Number(ov.p), s2: ov.sat != null ? Number(ov.sat) : null, s3: 0, main: Number(ov.p), source: 'Ajuste na Ficha ID', isParcial };
+    }
+    const st = calcularAtendimentoTrimestreSMM(ciclo, triNum);
+    if (st) {
+      return {
+        s1: st.noPrazoPct,
+        s2: st.satPct,
+        s3: 0,
+        main: st.noPrazoPct,
+        atendStats: st,
+        source: isParcial ? 'Central Atendimento • Parcial' : 'Central Atendimento (CH-12.2)',
+        isParcial
+      };
+    }
+    return { s1: null, s2: null, s3: 0, main: null, source: 'Sem atendimentos no trimestre', isParcial: false };
   }
 
   // ITRMET (INMARSAT, IRIDIUM, RECIM)
@@ -1546,7 +1624,7 @@ function renderizarGraficoIdCanvasDataUrlSMM(indCfg, points) {
   ctx.lineTo(padL, padT + plotH);
   ctx.stroke();
 
-  const colors = ['#004586', '#FF420E', '#FFD320'];
+  const colors = indCfg.tipo === 'ATENDIMENTO' ? ['#004586', '#00A933'] : ['#004586', '#FF420E', '#FFD320'];
   const nSeries = indCfg.tipo === 'TRANSMISSAO' ? 3 : 2;
   const nCats = points.length || 4;
   const catW = plotW / nCats;
@@ -1643,6 +1721,22 @@ function montarHtmlFichaIdOficialA4SMM(indKey, cicloAno, triNum, chartDataUrl = 
   const selo = (typeof SELO_Q_SGQ_DATA_URL === 'string' && SELO_Q_SGQ_DATA_URL) ? SELO_Q_SGQ_DATA_URL : '';
   const dataTxt = formatarDataFichaIdExtensoAbrSMM(cfg.reportDateIso);
   const idxObtidoTxt = currentPt?.main != null ? formatarPctBrSMM(currentPt.main, indKey === 'IAAMT' ? 2 : 1) : '—';
+  const atendTableHtml = indCfg.tipo === 'ATENDIMENTO' ? `
+    <table style="width:100%;border-collapse:collapse;font-family:'Liberation Sans',Arial,sans-serif;font-size:8.5pt;color:#000;margin-top:8px;">
+      <thead>
+        <tr style="background:#e5e7eb;font-weight:700;">
+          <th style="border:1px solid #000;padding:3px 6px;text-align:left;">MÉTRICA ATENDIMENTO (4 TRIMESTRES)</th>
+          ${points.map(pt => `<th style="border:1px solid #000;padding:3px 6px;text-align:center;">${esc(pt.label)}</th>`).join('')}
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td style="border:1px solid #000;padding:3px 6px;">Solicitações Recebidas</td>${points.map(pt => `<td style="border:1px solid #000;padding:3px 6px;text-align:center;">${pt.atendStats ? pt.atendStats.total : '—'}</td>`).join('')}</tr>
+        <tr><td style="border:1px solid #000;padding:3px 6px;">Atendidas no Prazo (≤ 2 d.u.)</td>${points.map(pt => `<td style="border:1px solid #000;padding:3px 6px;text-align:center;">${pt.atendStats ? pt.atendStats.noPrazo : '—'}</td>`).join('')}</tr>
+        <tr><td style="border:1px solid #000;padding:3px 6px;font-weight:700;">% No Prazo</td>${points.map(pt => `<td style="border:1px solid #000;padding:3px 6px;text-align:center;font-weight:700;">${pt.s1 != null ? esc(formatarPctBrSMM(pt.s1, 1)) : '—'}</td>`).join('')}</tr>
+        <tr><td style="border:1px solid #000;padding:3px 6px;">Satisfação Média (1–5 ★)</td>${points.map(pt => `<td style="border:1px solid #000;padding:3px 6px;text-align:center;">${pt.atendStats?.mediaNota != null ? esc(String(pt.atendStats.mediaNota).replace('.', ',') + ' ★ (' + pt.atendStats.qtdNotas + ')') : '—'}</td>`).join('')}</tr>
+        <tr><td style="border:1px solid #000;padding:3px 6px;font-weight:700;">% Satisfeitos (≥ 4 ★)</td>${points.map(pt => `<td style="border:1px solid #000;padding:3px 6px;text-align:center;font-weight:700;">${pt.s2 != null ? esc(formatarPctBrSMM(pt.s2, 1)) : '—'}</td>`).join('')}</tr>
+      </tbody>
+    </table>` : '';
 
   return `
     <div class="sgq-id-print-page">
@@ -1687,6 +1781,7 @@ function montarHtmlFichaIdOficialA4SMM(indKey, cicloAno, triNum, chartDataUrl = 
             <div style="text-align:center;">
               ${chartUrl ? `<img src="${chartUrl}" alt="Gráfico ${esc(indCfg.sigla)}" style="width:100%;max-width:16.2cm;height:auto;display:inline-block;" />` : ''}
             </div>
+            ${atendTableHtml}
           </td>
         </tr>
         <tr><td colspan="4" style="border:1px solid #000;padding:4px 7px;">Análise Crítica: ${esc(texts.analise)}</td></tr>
@@ -1787,6 +1882,38 @@ function gerarBlobOdtFichaIdNativoSMM(indKey, cicloAno, triNum, chartDataUrlOver
     `Andamento das Ações Anteriormente Propostas: ${texts.andamento}`
   ].map(line => `<table:table-row><table:table-cell table:style-name="CeBox" table:number-columns-spanned="4"><text:p text:style-name="PBox">${escapeXmlOdfSMM(line)}</text:p></table:table-cell><table:covered-table-cell/><table:covered-table-cell/><table:covered-table-cell/></table:table-row>`).join('');
 
+  const atendOdtTbl = indCfg.tipo === 'ATENDIMENTO' ? `
+      <text:p text:style-name="PSpacer"/>
+      <table:table table:name="TabelaAtend4Tri" table:style-name="TblFull">
+        <table:table-column table:style-name="C4Col3"/>
+        <table:table-column table:style-name="C4Col2"/><table:table-column table:style-name="C4Col2"/>
+        <table:table-column table:style-name="C4Col2"/><table:table-column table:style-name="C4Col2"/>
+        <table:table-row>
+          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PBoxBold">MÉTRICA ATENDIMENTO</text:p></table:table-cell>
+          ${points.map(pt => `<table:table-cell table:style-name="CeBox"><text:p text:style-name="PBoxBold">${escapeXmlOdfSMM(pt.label)}</text:p></table:table-cell>`).join('')}
+        </table:table-row>
+        <table:table-row>
+          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PBox">Solicitações Recebidas</text:p></table:table-cell>
+          ${points.map(pt => `<table:table-cell table:style-name="CeBox"><text:p text:style-name="PBox">${escapeXmlOdfSMM(pt.atendStats ? String(pt.atendStats.total) : '—')}</text:p></table:table-cell>`).join('')}
+        </table:table-row>
+        <table:table-row>
+          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PBox">No Prazo (≤ 2 d.u.)</text:p></table:table-cell>
+          ${points.map(pt => `<table:table-cell table:style-name="CeBox"><text:p text:style-name="PBox">${escapeXmlOdfSMM(pt.atendStats ? String(pt.atendStats.noPrazo) : '—')}</text:p></table:table-cell>`).join('')}
+        </table:table-row>
+        <table:table-row>
+          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PBoxBold">% No Prazo</text:p></table:table-cell>
+          ${points.map(pt => `<table:table-cell table:style-name="CeBox"><text:p text:style-name="PBoxBold">${escapeXmlOdfSMM(pt.s1 != null ? formatarPctBrSMM(pt.s1, 1) : '—')}</text:p></table:table-cell>`).join('')}
+        </table:table-row>
+        <table:table-row>
+          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PBox">Satisfação Média (★)</text:p></table:table-cell>
+          ${points.map(pt => `<table:table-cell table:style-name="CeBox"><text:p text:style-name="PBox">${escapeXmlOdfSMM(pt.atendStats?.mediaNota != null ? String(pt.atendStats.mediaNota).replace('.', ',') + ' ★' : '—')}</text:p></table:table-cell>`).join('')}
+        </table:table-row>
+        <table:table-row>
+          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PBoxBold">% Satisfeitos (≥ 4 ★)</text:p></table:table-cell>
+          ${points.map(pt => `<table:table-cell table:style-name="CeBox"><text:p text:style-name="PBoxBold">${escapeXmlOdfSMM(pt.s2 != null ? formatarPctBrSMM(pt.s2, 1) : '—')}</text:p></table:table-cell>`).join('')}
+        </table:table-row>
+      </table:table>` : '';
+
   const contentXml = `<?xml version="1.0" encoding="UTF-8"?>
 <office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.2">
   <office:font-face-decls>
@@ -1840,6 +1967,7 @@ function gerarBlobOdtFichaIdNativoSMM(indKey, cicloAno, triNum, chartDataUrlOver
         </table:table-row>
         ${t2FootRows}
       </table:table>
+      ${atendOdtTbl}
       <text:p text:style-name="PSpacer"/>
       <text:p text:style-name="PSpacer"/>
       <text:p text:style-name="PSign">${escapeXmlOdfSMM(cfg.signatoryName)}</text:p>
@@ -1939,7 +2067,7 @@ async function baixarPacote6FichasIdZipOdtSMM(cicloAno, triNum) {
       setTimeout(() => { try { a.remove(); } catch (e) {} try { URL.revokeObjectURL(u); } catch (e) {} }, 4000);
       ok = true;
     }
-    if (ok && typeof mostrarToast === 'function') mostrarToast(`📦 Pacote ${zipName} com os 6 .ODT baixado!`);
+    if (ok && typeof mostrarToast === 'function') mostrarToast(`📦 Pacote ${zipName} com as ${entries.length} .ODT baixado!`);
   } catch (err) {
     if (typeof mostrarToast === 'function') mostrarToast('❌ Erro ao gerar pacote .ZIP/.ODT: ' + (err?.message || err));
   }
@@ -1971,14 +2099,19 @@ async function abrirPreviaFichaIdOficialSMM(indKey, cicloAno, triNum) {
   if (typeof SMM_SUBMOURA_TX_SEED === 'undefined' && typeof garantirSubMouraSeedCarregadoSMM === 'function') {
     await garantirSubMouraSeedCarregadoSMM();
   }
-  const { indCfg, effectiveCiclo, effectiveTri, recuou } = obterSerie4TrimestresIndicadorSMM(indKey, cicloAno, triNum);
+  const def = (!Number.isFinite(Number(cicloAno)) || Number(triNum) < 1 || Number(triNum) > 4)
+    ? detectarCicloTriSgqPadraoSMM()
+    : null;
+  const anoUse = def ? def.ciclo : Number(cicloAno);
+  const triUse = def ? def.tri : Number(triNum);
+  const { indCfg, effectiveCiclo, effectiveTri, recuou } = obterSerie4TrimestresIndicadorSMM(indKey, anoUse, triUse);
   const recBadge = recuou ? ` (Recuo auto → ${effectiveTri}TRIM${effectiveCiclo})` : '';
   document.getElementById('sgqIdPreviewTitle').textContent = `📄 ${indCfg.fileSlug}_${effectiveTri}TRIM${effectiveCiclo} — Prévia Fiel A4${recBadge}`;
-  document.getElementById('sgqIdPreviewBody').innerHTML = montarHtmlFichaIdOficialA4SMM(indKey, cicloAno, triNum);
+  document.getElementById('sgqIdPreviewBody').innerHTML = montarHtmlFichaIdOficialA4SMM(indKey, anoUse, triUse);
   document.getElementById('sgqIdPreviewFoot').innerHTML = `
     <button type="button" class="btn" onclick="fecharModal('sgqIdPreviewBackdrop')">Fechar</button>
-    <button type="button" class="btn btn-info" onclick="baixarFichaIdOdtSMM('${indKey}', ${cicloAno}, ${triNum})">📝 Baixar .ODT (Editável)</button>
-    <button type="button" class="btn btn-primary" style="font-weight:800;" onclick="imprimirFichaIdOficialA4SMM('${indKey}', ${cicloAno}, ${triNum})">🖨️ Imprimir / Salvar PDF A4</button>`;
+    <button type="button" class="btn btn-info" onclick="baixarFichaIdOdtSMM('${indKey}', ${anoUse}, ${triUse})">📝 Baixar .ODT (Editável)</button>
+    <button type="button" class="btn btn-primary" style="font-weight:800;" onclick="imprimirFichaIdOficialA4SMM('${indKey}', ${anoUse}, ${triUse})">🖨️ Imprimir / Salvar PDF A4</button>`;
   document.getElementById('sgqIdPreviewBackdrop')?.classList.add('open');
 }
 
@@ -2022,6 +2155,8 @@ function salvarOverrideFichaIdSMM(indKey, cicloAno, triNum, rawVal) {
     if (!Number.isFinite(num)) return;
     if (indKey.startsWith('ITRMET_')) {
       sectionData.sgqIdOverrides[indKey][seedKey] = { n: Number(num.toFixed(1)), a: Number((100 - num).toFixed(1)), x: 0.0 };
+    } else if (indKey === 'IATEND') {
+      sectionData.sgqIdOverrides[indKey][seedKey] = { p: Number(num.toFixed(1)) };
     } else {
       sectionData.sgqIdOverrides[indKey][seedKey] = { c: Number(num.toFixed(1)) };
     }
@@ -2059,6 +2194,13 @@ function detectarCicloTriSgqPadraoSMM() {
 function renderizarCentralApresentacaoSgqSubMoura() {
   const box = document.getElementById('secCmdPanelApresentacao');
   if (!box) return;
+  if (typeof sincronizarRespostasPesquisaAtendimentoV53 === 'function') {
+    const nowSync = Date.now();
+    if (!window._sgqPesqAutoSyncTs || (nowSync - window._sgqPesqAutoSyncTs) > 20000) {
+      window._sgqPesqAutoSyncTs = nowSync;
+      sincronizarRespostasPesquisaAtendimentoV53(true).catch(() => {});
+    }
+  }
   if (typeof SMM_SUBMOURA_TX_SEED === 'undefined' && typeof garantirSubMouraSeedCarregadoSMM === 'function') {
     box.innerHTML = `<div class="gov-card"><div class="empty-state" style="padding:26px;">⏳ Carregando histórico 2025–2026 e indicadores SGQ...</div></div>`;
     garantirSubMouraSeedCarregadoSMM().then(() => {
@@ -2141,12 +2283,12 @@ function renderizarCentralApresentacaoSgqSubMoura() {
         <div>
           <h4 style="margin:0;color:var(--accent);font-size:0.96rem;">📽️ Apresentação dos Indicadores de Desempenho - ID &amp; Planilhas do Sub</h4>
           <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">
-            Geração fiel das <b>6 Fichas Oficiais SGQ (.PDF A4 / .ODT)</b> integradas aos Gráficos SGQ e às <b>Planilhas SafetyNET e SafetyCast-Iridium (.ODS / .XLSX)</b>.
+            Geração fiel das <b>7 Fichas Oficiais SGQ (.PDF A4 / .ODT)</b> (incluindo <b>IATEND — Atendimento ao Cliente</b>) integradas aos Gráficos SGQ e às <b>Planilhas SafetyNET e SafetyCast-Iridium (.ODS / .XLSX)</b>.
           </div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-xs btn-primary" style="font-weight:800;" onclick="imprimirPacote6FichasIdA4SMM(${sgqIdModalCiclo}, ${sgqIdModalTri})">🖨️ Pacote 6 Fichas (PDF A4)</button>
-          <button type="button" class="btn btn-xs btn-success" style="font-weight:800;" onclick="baixarPacote6FichasIdZipOdtSMM(${sgqIdModalCiclo}, ${sgqIdModalTri})">📦 Baixar 6 Fichas (.ZIP de .ODT)</button>
+          <button type="button" class="btn btn-xs btn-primary" style="font-weight:800;" onclick="imprimirPacote6FichasIdA4SMM(${sgqIdModalCiclo}, ${sgqIdModalTri})">🖨️ Pacote 7 Fichas (PDF A4)</button>
+          <button type="button" class="btn btn-xs btn-success" style="font-weight:800;" onclick="baixarPacote6FichasIdZipOdtSMM(${sgqIdModalCiclo}, ${sgqIdModalTri})">📦 Baixar 7 Fichas (.ZIP de .ODT)</button>
         </div>
       </div>
 

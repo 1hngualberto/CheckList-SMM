@@ -4020,7 +4020,16 @@
           qtd: base.length,
           linkPesquisa
         });
-        copiarTexto(res.fullText, '📧 E-mail padrão formatado copiado!');
+        if (linkPesquisa && typeof copiarEmailComLinksMascaradosV53 === 'function') {
+          copiarEmailComLinksMascaradosV53(
+            res.fullText,
+            linkPesquisa,
+            '📋 Responder Pesquisa de Satisfação — Seção CH-12.2 (CHM)',
+            '📧 E-mail padrão formatado (com link mascarado) copiado!'
+          );
+        } else {
+          copiarTexto(res.fullText, '📧 E-mail padrão formatado copiado!');
+        }
         return;
       }
 
@@ -7714,6 +7723,14 @@
       }
       let rand = '';
       for (let i = 0; i < bytes.length; i++) rand += chars[bytes[i] % chars.length];
+      const maskToken = !!(
+        (typeof sectionData !== 'undefined' && sectionData?.maskPersonalTokenUrl) ||
+        (typeof state !== 'undefined' && state?.settings?.maskPersonalTokenUrl) ||
+        (typeof localStorage !== 'undefined' && localStorage.getItem('smm_mask_personal_token_v53') === '1')
+      );
+      if (maskToken) {
+        return `c122-${rand.slice(0, 12)}`;
+      }
       return [p1, p2, rand].filter(Boolean).join('-').slice(0, 48);
     }
 
@@ -8780,7 +8797,14 @@
     function copiarLinkPapeleta(sheetId) {
       const sh = (adestData.sheets || []).find(s => s.id === sheetId);
       if (!sh) return;
-      copiarTexto(obterUrlPublicaPapeleta(sh.token), `🔗 Link exclusivo de ${sh.rank} ${sh.nomeGuerra} copiado!`);
+      const url = obterUrlPublicaPapeleta(sh.token);
+      const lbl = `Papeleta de Capacitação SMM — ${sh.rank} ${sh.nomeGuerra}`;
+      const msgOk = `🔗 Link exclusivo (mascarado) de ${sh.rank} ${sh.nomeGuerra} copiado!`;
+      if (typeof copiarLinkMascaradoHtmlV53 === 'function') {
+        copiarLinkMascaradoHtmlV53(url, lbl, msgOk);
+      } else {
+        copiarTexto(url, msgOk);
+      }
     }
 
     function montarMsgWhatsappPapeleta(sh) {

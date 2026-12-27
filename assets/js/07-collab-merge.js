@@ -264,8 +264,21 @@ function instalarMotorMergeColaborativoSMM() {
   // 2) ÁREA EXCLUSIVA (smm-chm-secao-comparacoes)
   const cloneSecaoSemFilesSMM = (sec) => {
     if (!sec || typeof sec !== 'object') return sec;
-    const { files: _ignoredFiles, ...rest } = sec;
-    return rest;
+    const isNormalized = Boolean(sec.sqlNormalizedV50 || sec.filesSharded);
+    const {
+      files: _ignoredFiles,
+      runs: _ignoredRuns,
+      auditoriaIncorretos: _ignoredAuds,
+      autoCompareMeta: _rawAuto,
+      ...rest
+    } = sec;
+    const leanAuto = (_rawAuto && typeof _rawAuto === 'object')
+      ? { ..._rawAuto, evaluatedFiles: isNormalized ? {} : (_rawAuto.evaluatedFiles || {}) }
+      : _rawAuto;
+    if (isNormalized) {
+      return { ...rest, runs: [], auditoriaIncorretos: [], autoCompareMeta: leanAuto };
+    }
+    return { ...rest, runs: _ignoredRuns, auditoriaIncorretos: _ignoredAuds, autoCompareMeta: leanAuto };
   };
   const origCarregarSec = window.carregarDadosSecaoNuvem;
   if (typeof origCarregarSec === 'function' && !origCarregarSec.__smmCollabWrapped) {
@@ -291,7 +304,15 @@ function instalarMotorMergeColaborativoSMM() {
         }
         const mRes = await verificarEMesclarAntesDeSalvarSMM(SECTION_ROOM_ID, cloneSecaoSemFilesSMM(sectionData), (merged) => {
           const localFiles = sectionData.files;
-          sectionData = { ...sectionData, ...merged, files: Array.isArray(localFiles) && localFiles.length ? localFiles : (Array.isArray(merged?.files) ? merged.files : []) };
+          const localRuns = sectionData.runs;
+          const localAuds = sectionData.auditoriaIncorretos;
+          sectionData = {
+            ...sectionData,
+            ...merged,
+            files: Array.isArray(localFiles) && localFiles.length ? localFiles : (Array.isArray(merged?.files) ? merged.files : []),
+            runs: Array.isArray(localRuns) && localRuns.length ? localRuns : (Array.isArray(merged?.runs) ? merged.runs : []),
+            auditoriaIncorretos: Array.isArray(localAuds) && localAuds.length ? localAuds : (Array.isArray(merged?.auditoriaIncorretos) ? merged.auditoriaIncorretos : [])
+          };
           if (typeof salvarDadosSecaoLocal === 'function') salvarDadosSecaoLocal();
         });
         const ok = await origSalvarSec.call(this, opts);

@@ -27,9 +27,9 @@
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
   <script>(function(){try{var t=localStorage.getItem('smm_theme_v52');if(t!=='dark'&&t!=='light')t='light';document.documentElement.setAttribute('data-theme',t);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#18181B':'#F8FAFC');}catch(_){}})();</script>
-  <link rel="stylesheet" href="assets/css/smm-tokens.css?v=53.3" />
-  <link rel="stylesheet" href="assets/css/smm-styles.css?v=53.3" />
-  <link rel="stylesheet" href="assets/css/smm-shell-v51.css?v=53.3" />
+  <link rel="stylesheet" href="assets/css/smm-tokens.css?v=53.4" />
+  <link rel="stylesheet" href="assets/css/smm-styles.css?v=53.4" />
+  <link rel="stylesheet" href="assets/css/smm-shell-v51.css?v=53.4" />
 </head>
 <body>
 
@@ -1688,6 +1688,24 @@
             <div class="field"><label for="cfgSimcostaBuoys">IDs numéricos das Boias RJ (separados por vírgula)</label><input id="cfgSimcostaBuoys" class="mono" type="text" placeholder="Padrão: 6,7,10,11 (RJ / Baía de Guanabara)" /></div>
           </div>
           <div style="font-size:0.72rem;color:var(--text-muted);margin-top:4px;">As comparações automáticas (Avisos, Meteoromarinha, CNPA e Apoio Meteo) já consultam automaticamente a API oficial do SiMCosta via proxy CORS + METAR SBRJ/SBGL + Open-Meteo Marine.</div>
+        </div>
+
+        <div style="background:var(--bg-subtle);border:1px solid var(--border-strong);border-radius:8px;padding:9px 11px;margin-bottom:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+            <strong style="font-size:0.84rem;color:var(--accent);">🌐 Domínio Próprio &amp; Mascaramento de Links Públicos</strong>
+            <button type="button" class="btn btn-xs btn-info" onclick="abrirGuiaDominioProprioV53()">📖 Guia: Como Ativar Domínio Próprio</button>
+          </div>
+          <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:8px;align-items:end;">
+            <div class="field">
+              <label for="cfgCustomPublicBaseUrl">URL Base do Domínio Próprio (Opcional — ex.: https://smm-ch122.com.br/)</label>
+              <input id="cfgCustomPublicBaseUrl" type="url" placeholder="Deixe vazio para usar https://1hngualberto.github.io/CheckList-SMM/" />
+            </div>
+            <label style="display:flex;align-items:center;gap:7px;padding:7px 9px;background:var(--bg-card);border:1px solid var(--border);border-radius:6px;cursor:pointer;font-size:0.77rem;">
+              <input id="cfgMaskPersonalTokenUrl" type="checkbox" style="width:15px;height:15px;accent-color:var(--accent);" />
+              <span>Ocultar posto/nome na URL de novos links (/ficha/ e /capacitacao/)</span>
+            </label>
+          </div>
+          <div style="font-size:0.72rem;color:var(--text-muted);margin-top:4px;">Ao copiar links de Pesquisa, Ficha ou Capacitação para E-mail (Zimbra/Outlook/Gmail), o link vai mascarado com rótulo amigável em HTML. Com o Domínio Próprio configurado, todas as URLs e QR Codes passam a usar o seu endereço curto.</div>
         </div>
 
         <div style="background:var(--bg-subtle);border:1px solid rgba(245,158,11,0.45);border-radius:8px;padding:9px 11px;margin-bottom:10px;">
@@ -4141,29 +4159,29 @@
     </div>
   </div>
 
-  <script src="assets/js/00-assets-b64.js?v=53.3"></script>
-  <script src="assets/js/01-core-operacao.js?v=53.3"></script>
-  <script src="assets/js/vendor/apexcharts.min.js?v=53.3"></script>
-  <script src="assets/js/23-sgq-apex-encarregado-v53.js?v=53.3"></script>
-  <script src="assets/js/02-sync-chat-secao.js?v=53.3"></script>
-  <script src="assets/js/03-auditoria-sgq-comando.js?v=53.3"></script>
-  <script src="assets/js/04-secao122-sitrep.js?v=53.3"></script>
-  <script src="assets/js/05-usuarios-nav.js?v=53.3"></script>
-  <script src="assets/js/06-pwa-storage-audit.js?v=53.3"></script>
-  <script src="assets/js/07-collab-merge.js?v=53.3"></script>
-  <script src="assets/js/08-ai-gemini-preditivo.js?v=53.3"></script>
-  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=53.3"></script>
-  <script src="assets/js/11-submoura-sgq-docs.js?v=53.3"></script>
-  <script src="assets/js/12-perf-odt-v43.js?v=53.3"></script>
-  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=53.3"></script>
-  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=53.3"></script>
-  <script src="assets/js/15-comp-motor-colab-v44.js?v=53.3"></script>
-  <script src="assets/js/16-ux-operacional-admin-v45.js?v=53.3"></script>
-  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=53.3"></script>
-  <script src="assets/js/18-ux-clean-v47.js?v=53.3"></script>
-  <script src="assets/js/19-secao-explorer-ferias-v48.js?v=53.3"></script>
-  <script src="assets/js/20-comp-live-monitor-v50.js?v=53.3"></script>
-  <script src="assets/js/21-storage-perf-v50.js?v=53.3"></script>
-  <script src="assets/js/22-shell-mobile-v51.js?v=53.3"></script>
+  <script src="assets/js/00-assets-b64.js?v=53.4"></script>
+  <script src="assets/js/01-core-operacao.js?v=53.4"></script>
+  <script src="assets/js/vendor/apexcharts.min.js?v=53.4"></script>
+  <script src="assets/js/23-sgq-apex-encarregado-v53.js?v=53.4"></script>
+  <script src="assets/js/02-sync-chat-secao.js?v=53.4"></script>
+  <script src="assets/js/03-auditoria-sgq-comando.js?v=53.4"></script>
+  <script src="assets/js/04-secao122-sitrep.js?v=53.4"></script>
+  <script src="assets/js/05-usuarios-nav.js?v=53.4"></script>
+  <script src="assets/js/06-pwa-storage-audit.js?v=53.4"></script>
+  <script src="assets/js/07-collab-merge.js?v=53.4"></script>
+  <script src="assets/js/08-ai-gemini-preditivo.js?v=53.4"></script>
+  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=53.4"></script>
+  <script src="assets/js/11-submoura-sgq-docs.js?v=53.4"></script>
+  <script src="assets/js/12-perf-odt-v43.js?v=53.4"></script>
+  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=53.4"></script>
+  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=53.4"></script>
+  <script src="assets/js/15-comp-motor-colab-v44.js?v=53.4"></script>
+  <script src="assets/js/16-ux-operacional-admin-v45.js?v=53.4"></script>
+  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=53.4"></script>
+  <script src="assets/js/18-ux-clean-v47.js?v=53.4"></script>
+  <script src="assets/js/19-secao-explorer-ferias-v48.js?v=53.4"></script>
+  <script src="assets/js/20-comp-live-monitor-v50.js?v=53.4"></script>
+  <script src="assets/js/21-storage-perf-v50.js?v=53.4"></script>
+  <script src="assets/js/22-shell-mobile-v51.js?v=53.4"></script>
 </body>
 </html>

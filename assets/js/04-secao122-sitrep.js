@@ -579,6 +579,7 @@
       const histRows = (prof.careerHistory || []).length ? prof.careerHistory.map((h, idx) => {
         const nextD = (h.promoDate && h.years) ? addMonthsISO(h.promoDate, Number(h.years) * 12) : '';
         return `<tr>
+          <td style="text-align:center;"><input type="checkbox" class="att-row-chk" value="${x.id}" aria-label="Selecionar atendimento de ${escapeHtml(x.requester)}" /></td>
           <td><input class="inline-input" type="text" value="${escapeHtml(h.grad || '')}" onchange="editarLinhaHistCarreira(${idx},'grad',this.value)" /></td>
           <td><input class="inline-input" type="date" value="${escapeHtml(h.promoDate || '')}" onchange="editarLinhaHistCarreira(${idx},'promoDate',this.value)" /></td>
           <td><input class="inline-input mono" style="width:68px;" type="number" min="1" max="15" value="${escapeHtml(h.years || '')}" onchange="editarLinhaHistCarreira(${idx},'years',this.value)" /></td>
@@ -745,7 +746,7 @@
               <button type="button" class="btn btn-xs btn-success" style="font-weight:800;height:32px;" onclick="adicionarAfastamentoFichaSecao()">➕ Lançar</button>
             </div>
           </div>
-          <div style="border:1px solid var(--border);border-radius:8px;overflow:auto;">
+          <div style="flex-shrink:0;border:1px solid var(--border);border-radius:8px;overflow-x:auto;overflow-y:visible;">
             <table class="data-table">
               <thead><tr><th>Tipo</th><th>Período</th><th>Dias</th><th>Observação / Documento</th><th></th></tr></thead>
               <tbody>${absRows}</tbody>
@@ -766,7 +767,7 @@
               <button type="button" class="btn btn-xs btn-success" style="font-weight:800;height:32px;" onclick="adicionarCursoFichaSecao()">➕ Incluir</button>
             </div>
           </div>
-          <div style="border:1px solid var(--border);border-radius:8px;overflow:auto;">
+          <div style="flex-shrink:0;border:1px solid var(--border);border-radius:8px;overflow-x:auto;overflow-y:visible;">
             <table class="data-table">
               <thead><tr><th>Curso / Qualificação</th><th>Categoria</th><th>OM / Instituição</th><th>Ano / CH</th><th>Cert.</th><th></th></tr></thead>
               <tbody>${courseRows}</tbody>
@@ -884,11 +885,14 @@
 
     // --- 24.2 LINK INDIVIDUAL MOBILE-FIRST DA FICHA DA SEÇÃO (/ficha/?ficha=TOKEN) ---
     function obterBaseUrlSistemaSMM() {
+      if (typeof obterBasePublicaLinksSMMV53 === 'function') {
+        return obterBasePublicaLinksSMMV53();
+      }
       try {
         if (typeof window !== 'undefined' && window.location && String(window.location.protocol || '').startsWith('http')) {
           let p = String(window.location.pathname || '/');
           p = p.replace(/\/index\.html$/i, '/');
-          p = p.replace(/\/(?:sitrep|cadastro|ficha|capacitacao|checklist)(?:\/index\.html)?\/?$/i, '/');
+          p = p.replace(/\/(?:sitrep|cadastro|ficha|capacitacao|checklist|pesquisa)(?:\/index\.html)?\/?$/i, '/');
           if (!p.endsWith('/')) {
             p = p.replace(/\/[^/]*$/, '/') || '/';
           }
@@ -1009,7 +1013,13 @@
     async function gerarECopiarLinkFichaSecao(personId) {
       const res = await garantirLinkFichaSecao(personId);
       if (!res) return;
-      copiarTexto(res.url, `🔗 Link exclusivo da Ficha CH-12.2 de ${res.person.rank} ${res.person.nomeGuerra} copiado!`);
+      const lbl = `Ficha Individual CH-12.2 — ${res.person.rank} ${res.person.nomeGuerra}`;
+      const msgOk = `🔗 Link mascarado da Ficha CH-12.2 de ${res.person.rank} ${res.person.nomeGuerra} copiado!`;
+      if (typeof copiarLinkMascaradoHtmlV53 === 'function') {
+        await copiarLinkMascaradoHtmlV53(res.url, lbl, msgOk);
+      } else {
+        copiarTexto(res.url, msgOk);
+      }
     }
 
     async function enviarLinkFichaWhatsapp(personId) {
@@ -1923,7 +1933,7 @@ function baixarJson(){
             <button type="button" class="btn btn-xs btn-info" onclick="exportarCursosSecaoXls()">📊 Exportar .XLS</button>
           </div>
         </div>
-        <div style="border:1px solid var(--border);border-radius:8px;overflow:auto;">
+        <div style="flex-shrink:0;border:1px solid var(--border);border-radius:8px;overflow-x:auto;overflow-y:visible;">
           <table class="data-table">
             <thead><tr><th>Militar (Antiguidade)</th><th>Curso / Qualificação</th><th>Categoria</th><th>OM / Instituição</th><th>Ano / CH</th></tr></thead>
             <tbody>${rows}</tbody>
@@ -3241,7 +3251,12 @@ function baixarJson(){
       const pStats = document.getElementById('secCliPanelStats');
       if (pBusca) pBusca.style.display = secCliInnerTab === 'busca' ? 'flex' : 'none';
       if (pStats) pStats.style.display = secCliInnerTab === 'stats' ? 'flex' : 'none';
-      if (secCliInnerTab === 'stats') renderizarEstatisticasAtendimento();
+      if (secCliInnerTab === 'stats') {
+        renderizarEstatisticasAtendimento();
+        if (typeof sincronizarRespostasPesquisaAtendimentoV53 === 'function') {
+          sincronizarRespostasPesquisaAtendimentoV53(true).catch(() => {});
+        }
+      }
       atualizarBadgeStatsAtendimento();
     }
 
@@ -3290,9 +3305,14 @@ function baixarJson(){
         surveyToken: rec.surveyToken || '',
         surveyStatus: rec.surveyStatus || 'NAO_ENVIADA'
       });
-      salvarDadosSecaoNuvem();
       atualizarBadgeStatsAtendimento();
-      if (secCliInnerTab === 'stats') renderizarEstatisticasAtendimento();
+      if (secCliInnerTab === 'stats') {
+        renderizarEstatisticasAtendimento();
+        if (typeof sincronizarRespostasPesquisaAtendimentoV53 === 'function') {
+          sincronizarRespostasPesquisaAtendimentoV53(true).catch(() => {});
+        }
+      }
+      salvarDadosSecaoNuvem({ skipConsolidate: true, lightMetaSync: true }).catch(() => {});
     }
 
     async function atualizarAvaliacaoAtendimentoV46(attId, field, value) {
@@ -3320,8 +3340,8 @@ function baixarJson(){
       } else if (field === 'avaliacaoObs') {
         it.avaliacaoObs = String(value || '').trim();
       }
-      await salvarDadosSecaoNuvem();
       renderizarEstatisticasAtendimento();
+      salvarDadosSecaoNuvem({ skipConsolidate: true, lightMetaSync: true, silent: true }).catch(() => {});
     }
 
     function alternarProdutoAtendManualV53(btn) {
@@ -3389,13 +3409,67 @@ function baixarJson(){
       const list = sectionData.clientStats || [];
       const it = list.find(x => x.id === attId);
       if (!it) return;
-      abrirConfirmacao('🗑️ Excluir Registro de Atendimento', `Mover o atendimento de "${it.requester}" (${formatDateBR(it.date)}) para a Lixeira?`, async () => {
+      abrirConfirmacao('🗑️ Excluir Registro de Atendimento', `Mover o atendimento de "${it.requester}" (${formatDateBR(it.date)}) para a Lixeira?`, () => {
         enviarParaLixeiraSMM({ tipo: 'ATENDIMENTO', titulo: `Atendimento: ${it.requester}`, detalhe: `${formatDateBR(it.date)} • ${it.filesCount} arquivo(s)`, payload: it });
         sectionData.clientStats = list.filter(x => x.id !== attId);
-        await salvarDadosSecaoNuvem();
         renderizarEstatisticasAtendimento();
         mostrarToast('🗑️ Registro movido para a Lixeira.');
+        salvarDadosSecaoNuvem({ skipConsolidate: true, lightMetaSync: true }).catch(() => {});
       }, 'Mover p/ Lixeira', true);
+    }
+
+    function selecionarTodosAtendimentosV53(checked) {
+      document.querySelectorAll('.att-row-chk').forEach(chk => { chk.checked = !!checked; });
+    }
+
+    function alternarRecolherRegistrosAtendimentoV53() {
+      let nextCollapsed = true;
+      try {
+        nextCollapsed = localStorage.getItem('smm_att_records_collapsed_v53') !== '1';
+        localStorage.setItem('smm_att_records_collapsed_v53', nextCollapsed ? '1' : '0');
+      } catch (e) {}
+      const wrap = document.getElementById('secCliRecordsTableBodyWrapV53');
+      const btn = document.getElementById('btnToggleAtendRecordsV53');
+      const btnDel = document.getElementById('btnExcluirAtendSelV53');
+      const totalVis = Number(btn?.getAttribute('data-count') || (sectionData?.clientStats || []).length || 0);
+      if (wrap) wrap.style.display = nextCollapsed ? 'none' : 'block';
+      if (btnDel) btnDel.style.display = nextCollapsed ? 'none' : 'inline-flex';
+      if (btn) {
+        btn.setAttribute('aria-expanded', nextCollapsed ? 'false' : 'true');
+        btn.textContent = nextCollapsed ? `▸ Expandir (${totalVis})` : '▾ Recolher';
+      }
+    }
+
+    function excluirAtendimentosSelecionadosV53() {
+      const chks = Array.from(document.querySelectorAll('.att-row-chk:checked'));
+      if (!chks.length) {
+        mostrarToast('⚠️ Marque ao menos 1 atendimento na tabela para excluir.');
+        return;
+      }
+      const ids = new Set(chks.map(c => c.value));
+      const list = Array.isArray(sectionData.clientStats) ? sectionData.clientStats : [];
+      const targets = list.filter(x => ids.has(x.id));
+      if (!targets.length) return;
+      abrirConfirmacao(
+        `🗑️ Excluir ${targets.length} Atendimento(s)`,
+        `Mover ${targets.length} registro(s) selecionado(s) para a Lixeira? As planilhas e fichas SGQ serão recalculadas imediatamente.`,
+        () => {
+          targets.forEach(it => {
+            enviarParaLixeiraSMM({
+              tipo: 'ATENDIMENTO',
+              titulo: `Atendimento: ${it.requester}`,
+              detalhe: `${formatDateBR(it.date)} • ${it.filesCount} arquivo(s)`,
+              payload: it
+            });
+          });
+          sectionData.clientStats = list.filter(x => !ids.has(x.id));
+          renderizarEstatisticasAtendimento();
+          mostrarToast(`🗑️ ${targets.length} atendimento(s) movido(s) para a Lixeira.`);
+          salvarDadosSecaoNuvem({ skipConsolidate: true, lightMetaSync: true }).catch(() => {});
+        },
+        'Mover Selecionados p/ Lixeira',
+        true
+      );
     }
 
     function renderizarEstatisticasAtendimento() {
@@ -3486,6 +3560,7 @@ function baixarJson(){
           ? '<span class="badge badge-success" style="font-size:0.65rem;">⭐ Respondida</span>'
           : (x.surveyStatus === 'AGUARDANDO' ? '<span class="badge badge-warn" style="font-size:0.65rem;">⏳ Aguardando cliente</span>' : '');
         return `<tr>
+          <td style="text-align:center;"><input type="checkbox" class="att-row-chk" value="${x.id}" aria-label="Selecionar atendimento de ${escapeHtml(x.requester)}" /></td>
           <td>
             <div style="display:flex;flex-direction:column;gap:3px;font-size:0.71rem;">
               <label>Sol.: <input type="date" class="inline-input mono" style="width:118px;font-size:0.70rem;" value="${escapeHtml(reqDt)}" onchange="atualizarAvaliacaoAtendimentoV46('${x.id}','requestDate',this.value)" /></label>
@@ -3517,14 +3592,14 @@ function baixarJson(){
             </div>
             <input class="inline-input" style="width:165px;font-size:0.71rem;margin-top:3px;" type="text" value="${escapeHtml(x.avaliacaoObs || '')}" placeholder="Obs. cliente..." onchange="atualizarAvaliacaoAtendimentoV46('${x.id}','avaliacaoObs',this.value)" />
           </td>
-          <td><button type="button" class="btn btn-xs btn-danger" onclick="excluirEstatisticaAtendimento('${x.id}')">🗑️</button></td>
+          <td><button type="button" class="btn btn-xs btn-danger" onclick="excluirEstatisticaAtendimento('${x.id}')" title="Excluir atendimento">🗑️ Excluir</button></td>
         </tr>`;
-      }).join('') : `<tr><td colspan="8"><div class="empty-state" style="padding:20px;">Nenhum atendimento contabilizado ainda. Todo pacote <b>.ZIP</b> gerado na aba de Busca é registrado automaticamente aqui (ou lance atendimentos manuais acima).</div></td></tr>`;
+      }).join('') : `<tr><td colspan="9"><div class="empty-state" style="padding:20px;">Nenhum atendimento contabilizado ainda. Todo pacote <b>.ZIP</b> gerado na aba de Busca é registrado automaticamente aqui (ou lance atendimentos manuais acima).</div></td></tr>`;
 
       const triTableHtml = resumoTriMap ? `
         <div class="sgq-section-card" style="padding:10px 12px;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:6px;">
-            <strong style="font-size:0.82rem;color:#0f172a;">📋 Quadro Trimestral SGQ — Atendimento ao Cliente (Meta: ≤ ${slaDias} dias úteis)</strong>
+            <strong style="font-size:0.82rem;color:var(--accent);">📋 Quadro Trimestral SGQ — Atendimento ao Cliente (Meta: ≤ ${slaDias} dias úteis)</strong>
             <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="abrirPreviaFichaOficialAtendimentoV53('${escapeHtml(fYr)}','${escapeHtml(fTri)}')">📄 Ficha Oficial (Prévia A4)</button>
           </div>
           <div class="excel-doc-wrap">
@@ -3573,7 +3648,7 @@ function baixarJson(){
           <div class="adest-kpi" style="border-top-color:#f59e0b;"><span class="adest-kpi-lbl">⭐ Satisfação Média</span><span class="adest-kpi-val" style="color:#fbbf24;">${escapeHtml(mediaAval)}</span><span class="adest-kpi-sub">${avalArr.length} aval. • ${escapeHtml(pctSatisfeitos)} ≥4★</span></div>
         </div>
         ${triTableHtml}
-        <div style="background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:9px 11px;">
+        <div style="flex-shrink:0;background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:9px 11px;">
           <strong style="font-size:0.76rem;display:block;margin-bottom:6px;">➕ Registrar Atendimento Manual (Múltiplos Produtos + Período Solicitado + Prazo automático em d.u.)</strong>
           <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
             <span style="font-size:0.73rem;font-weight:700;color:var(--text-muted);">Produtos solicitados:</span>
@@ -3596,15 +3671,34 @@ function baixarJson(){
             <div class="field"><label>&nbsp;</label><button type="button" class="btn btn-xs btn-success" style="font-weight:800;height:32px;width:100%;" onclick="adicionarAtendimentoManual()">➕ Salvar</button></div>
           </div>
         </div>
+        <div style="flex-shrink:0;border:1px solid var(--border);border-radius:8px;overflow:hidden;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;background:var(--bg-subtle);border-bottom:1px solid var(--border);">
+            <button type="button" onclick="alternarRecolherRegistrosAtendimentoV53()" style="background:none;border:0;padding:0;color:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:0.78rem;" title="Clique para recolher ou expandir a lista de registros">📋 Registros de Atendimento (${list.length})</button>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button type="button" id="btnToggleAtendRecordsV53" data-count="${list.length}" class="btn btn-xs" onclick="alternarRecolherRegistrosAtendimentoV53()" aria-expanded="${(typeof localStorage !== 'undefined' && localStorage.getItem('smm_att_records_collapsed_v53') === '1') ? 'false' : 'true'}" title="Recolher ou expandir registros cadastrados">${(typeof localStorage !== 'undefined' && localStorage.getItem('smm_att_records_collapsed_v53') === '1') ? `▸ Expandir (${list.length})` : '▾ Recolher'}</button>
+              <button type="button" id="btnExcluirAtendSelV53" class="btn btn-xs btn-danger" style="font-weight:800;${(typeof localStorage !== 'undefined' && localStorage.getItem('smm_att_records_collapsed_v53') === '1') ? 'display:none;' : ''}" onclick="excluirAtendimentosSelecionadosV53()" title="Mover atendimentos marcados para a Lixeira">🗑️ Excluir Selecionados</button>
+            </div>
+          </div>
+          <div id="secCliRecordsTableBodyWrapV53" style="display:${(typeof localStorage !== 'undefined' && localStorage.getItem('smm_att_records_collapsed_v53') === '1') ? 'none' : 'block'};overflow-x:auto;">
+            <table class="data-table">
+              <thead><tr><th style="width:32px;text-align:center;"><input type="checkbox" id="attSelAllChk" onchange="selecionarTodosAtendimentosV53(this.checked)" title="Selecionar todos visíveis" /></th><th>Solicitação / Envio</th><th>Solicitante / Período</th><th>Canal</th><th>Produtos Fornecidos</th><th>Qtd</th><th>Prazo (d.u.) / Horas</th><th>Avaliação &amp; Pesquisa</th><th>Ação</th></tr></thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        </div>
         ${chMes}
-        ${chProd}
-        <div style="border:1px solid var(--border);border-radius:8px;overflow:auto;">
-          <table class="data-table">
-            <thead><tr><th>Solicitação / Envio</th><th>Solicitante / Período</th><th>Canal</th><th>Produtos Fornecidos</th><th>Qtd</th><th>Prazo (d.u.) / Horas</th><th>Avaliação &amp; Pesquisa</th><th></th></tr></thead>
-            <tbody>${rows}</tbody>
-          </table>
-        </div>`;
-      if (typeof hidratarGraficosApexSgqV53 === 'function') hidratarGraficosApexSgqV53(box);
+        ${chProd}`;
+      if (typeof hidratarGraficosApexSgqV53 === 'function') {
+        if (typeof requestAnimationFrame === 'function') {
+          if (window._smmAttApexRaf) cancelAnimationFrame(window._smmAttApexRaf);
+          window._smmAttApexRaf = requestAnimationFrame(() => {
+            window._smmAttApexRaf = 0;
+            hidratarGraficosApexSgqV53(box);
+          });
+        } else {
+          hidratarGraficosApexSgqV53(box);
+        }
+      }
     }
 
     function exportarEstatisticasAtendimentoHTML() {
@@ -4640,7 +4734,7 @@ function baixarJson(){
             <button type="button" class="btn btn-xs btn-success" style="font-weight:800;height:32px;" onclick="adicionarCampoPersonalizadoFicha()">➕ Criar</button>
           </div>
         </div>
-        <div style="border:1px solid var(--border);border-radius:8px;overflow:auto;">
+        <div style="flex-shrink:0;border:1px solid var(--border);border-radius:8px;overflow-x:auto;overflow-y:visible;">
           <table class="data-table">
             <thead><tr><th>Campo na Ficha</th><th>Tipo</th><th>Opções / Dica</th><th>Ação</th></tr></thead>
             <tbody>${rows}</tbody>
@@ -5685,7 +5779,7 @@ function baixarJson(){
             <button type="button" class="btn btn-xs" onclick="ordenarEfetivoPorPostoGrad()">⚖️ Posto/Grad</button>
           </div>
         </div>
-        <div style="border:1px solid var(--border);border-radius:8px;overflow:auto;">
+        <div style="flex-shrink:0;border:1px solid var(--border);border-radius:8px;overflow-x:auto;overflow-y:visible;">
           <table class="data-table">
             <thead><tr><th title="Segure ⠿ e arraste para ajustar a antiguidade">Antig.</th><th>Militar (Hover p/ Resumo • Clique p/ Aba)</th><th>SITREP / Férias</th><th>Inspeção de Saúde (IS)</th><th>Carreira / Promoção</th><th>Aniv. / Cursos / Time / Insta</th><th>Ações</th></tr></thead>
             <tbody>${rowsHtml}</tbody>
@@ -5874,6 +5968,7 @@ function baixarJson(){
       const histRows = (prof.careerHistory || []).length ? prof.careerHistory.map((h, idx) => {
         const nextD = (h.promoDate && h.years) ? addMonthsISO(h.promoDate, Number(h.years) * 12) : '';
         return `<tr>
+          <td style="text-align:center;"><input type="checkbox" class="att-row-chk" value="${x.id}" aria-label="Selecionar atendimento de ${escapeHtml(x.requester)}" /></td>
           <td><input class="inline-input" type="text" value="${escapeHtml(h.grad || '')}" onchange="editarLinhaHistCarreira(${idx},'grad',this.value)" /></td>
           <td><input class="inline-input" type="date" value="${escapeHtml(h.promoDate || '')}" onchange="editarLinhaHistCarreira(${idx},'promoDate',this.value)" /></td>
           <td><input class="inline-input mono" style="width:68px;" type="number" min="1" max="15" value="${escapeHtml(h.years || '')}" onchange="editarLinhaHistCarreira(${idx},'years',this.value)" /></td>
@@ -6103,7 +6198,7 @@ function baixarJson(){
               <button type="button" class="btn btn-xs btn-success" style="font-weight:800;height:32px;" onclick="adicionarAfastamentoFichaSecao()">➕ Lançar</button>
             </div>
           </div>
-          <div style="border:1px solid var(--border);border-radius:8px;overflow:auto;">
+          <div style="flex-shrink:0;border:1px solid var(--border);border-radius:8px;overflow-x:auto;overflow-y:visible;">
             <table class="data-table">
               <thead><tr><th>Tipo</th><th>Período</th><th>Dias</th><th>Portaria / Obs.</th><th>Documento</th><th></th></tr></thead>
               <tbody>${absRows}</tbody>
@@ -6124,7 +6219,7 @@ function baixarJson(){
               <button type="button" class="btn btn-xs btn-success" style="font-weight:800;height:32px;" onclick="adicionarCursoFichaSecao()">➕ Incluir</button>
             </div>
           </div>
-          <div style="border:1px solid var(--border);border-radius:8px;overflow:auto;">
+          <div style="flex-shrink:0;border:1px solid var(--border);border-radius:8px;overflow-x:auto;overflow-y:visible;">
             <table class="data-table">
               <thead><tr><th>Curso / Qualificação</th><th>Categoria</th><th>OM / Instituição</th><th>Ano / CH</th><th>Cert.</th><th></th></tr></thead>
               <tbody>${courseRows}</tbody>
@@ -6134,7 +6229,7 @@ function baixarJson(){
 
         <!-- PANE 5: DOCUMENTOS & ANEXOS CRIPTOGRAFADOS -->
         <div class="sec122-ficha-pane ${secFichaActiveTab === 'anexos' ? 'active' : ''}">
-          <div style="background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:9px 11px;">
+          <div style="flex-shrink:0;background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:9px 11px;">
             <strong style="font-size:0.78rem;display:block;margin-bottom:6px;">📎 Anexar Documento à Ficha (PDF / JPG / PNG até 5 MB — fotos comprimidas e cifradas)</strong>
             <div style="display:grid;grid-template-columns:1.2fr 1.6fr auto;gap:7px;align-items:end;">
               <div class="field"><label>Categoria do Documento</label><select id="sfNewDocCat">${SEC122_DOC_CATS.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}</select></div>
@@ -6142,7 +6237,7 @@ function baixarJson(){
               <button type="button" class="btn btn-sm btn-primary" style="font-weight:800;" onclick="abrirAnexoDocMilitar('${p.id}',document.getElementById('sfNewDocCat')?.value||'Outros',null)">📎 Selecionar Arquivo</button>
             </div>
           </div>
-          <div style="border:1px solid var(--border);border-radius:8px;overflow:auto;">
+          <div style="flex-shrink:0;border:1px solid var(--border);border-radius:8px;overflow-x:auto;overflow-y:visible;">
             <table class="data-table">
               <thead><tr><th>Categoria</th><th>Arquivo / Descrição</th><th>Tam. / Cifra</th><th>Data</th><th>Ações</th></tr></thead>
               <tbody>${docsRows}</tbody>
@@ -6301,7 +6396,7 @@ function baixarJson(){
       const rows = people.length ? people.map(p => `<tr>${cols.map(c => `<td>${escapeHtml(extrairValorColunaConsulta(p, c.key))}</td>`).join('')}</tr>`).join('')
         : `<tr><td colspan="${cols.length}" style="text-align:center;color:var(--text-muted);padding:18px;">Nenhum militar encontrado com este filtro.</td></tr>`;
       wrap.innerHTML = `${lockNotice}<div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:5px;">Exibindo <b>${people.length} militar(es)</b> com <b>${cols.length} coluna(s)</b>.</div>
-        <div style="border:1px solid var(--border);border-radius:8px;overflow:auto;"><table class="data-table"><thead><tr>${cols.map(c => `<th>${escapeHtml(c.label)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
+        <div style="flex-shrink:0;border:1px solid var(--border);border-radius:8px;overflow-x:auto;overflow-y:visible;"><table class="data-table"><thead><tr>${cols.map(c => `<th>${escapeHtml(c.label)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
     }
 
     function alterarFotoDiretoFichaSecao(personId, inputEl) {
@@ -6670,6 +6765,14 @@ function baixarJson(){
     function copiarLinkNomeadoSMM(id) {
       const item = obterCatalogoLinksOficiaisSMM().find(x => x.id === id);
       if (!item) return;
+      if (typeof copiarLinkMascaradoHtmlV53 === 'function') {
+        copiarLinkMascaradoHtmlV53(
+          item.url,
+          item.titulo,
+          `📋 Link identificado "${item.nomeCurto}" (mascarado p/ e-mail) copiado!`
+        );
+        return;
+      }
       const txt = `⚓ *${item.titulo}*\n${item.paraQueServe}\n\n🔗 ${item.url}`;
       copiarTexto(txt, `📋 Link identificado "${item.nomeCurto}" copiado!`);
     }
@@ -8005,7 +8108,7 @@ function baixarJson(){
             <button type="button" class="btn btn-xs btn-info" onclick="exportarCursosSecaoXlsx()">📊 Exportar .XLSX</button>
           </div>
         </div>
-        <div style="border:1px solid var(--border);border-radius:8px;overflow:auto;">
+        <div style="flex-shrink:0;border:1px solid var(--border);border-radius:8px;overflow-x:auto;overflow-y:visible;">
           <table class="data-table">
             <thead><tr><th>Militar (Antiguidade)</th><th>Curso / Qualificação</th><th>Categoria</th><th>OM / Instituição</th><th>Ano / CH</th></tr></thead>
             <tbody>${rows}</tbody>
@@ -8800,7 +8903,7 @@ function baixarJson(){
           </select>
           <span class="badge badge-info">${filtered.length} linha(s)</span>
         </div>
-        <div style="border:1px solid var(--border);border-radius:8px;overflow:auto;">
+        <div style="flex-shrink:0;border:1px solid var(--border);border-radius:8px;overflow-x:auto;overflow-y:visible;">
           <table class="data-table">
             <thead><tr><th>Data / Dia</th><th>Hora</th><th>Militar</th><th>Situação / Local</th><th>Retorno</th><th>Origem</th></tr></thead>
             <tbody>${trs}</tbody>
@@ -8904,6 +9007,7 @@ function baixarJson(){
           ? `<input class="inline-input" style="width:125px;font-size:0.73rem;" type="date" title="Data prevista de retorno" value="${escapeHtml(st.returnDate || '')}" onchange="atualizarStatusSitrepSupervisor('${escapeHtml(p.id)}','${escapeHtml(st.status)}',null,this.value)" />` : '';
 
         return `<tr>
+          <td style="text-align:center;"><input type="checkbox" class="att-row-chk" value="${x.id}" aria-label="Selecionar atendimento de ${escapeHtml(x.requester)}" /></td>
           <td>
             <div style="display:flex;align-items:center;gap:7px;">
               ${htmlAvatarMilitar(p.photoDataUrl, p.nomeGuerra)}
@@ -8946,7 +9050,7 @@ function baixarJson(){
               ${cntPend ? `<span class="badge badge-warn">⚠️ ${cntPend} não confirmado(s) → sai "a bordo"</span>` : ''}
               ${daySentAt ? `<span class="badge badge-success">📤 Enviado às ${new Date(daySentAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>` : ''}
             </div>
-            <div style="border:1px solid var(--border);border-radius:8px;overflow:auto;">
+            <div style="flex-shrink:0;border:1px solid var(--border);border-radius:8px;overflow-x:auto;overflow-y:visible;">
               <table class="data-table">
                 <thead><tr><th>Militar (Antiguidade)</th><th>Situação / Local / Retorno</th><th>Status</th></tr></thead>
                 <tbody>${rowsHtml}</tbody>
@@ -9170,7 +9274,7 @@ function baixarJson(){
               <strong style="font-size:0.82rem;color:var(--accent);">🗓️ Acompanhamento Diário — ${escapeHtml(nomeMesSel)}/${res.year} (clique em qualquer dia para ajustar)</strong>
               <span style="font-size:0.69rem;color:var(--text-muted);"><b>AB</b>: A bordo • <b>SD</b>: Svc Diurno • <b>SN</b>: Svc Noturno • <b>LI</b>: Licença FDS • <b>LS</b>: Lic SMM • <b>LG</b>: LIC GERAL • <b>FR</b>: Férias • <b>RC</b>: Recesso</span>
             </div>
-            <div style="border:1px solid var(--border);border-radius:8px;overflow:auto;">
+            <div style="flex-shrink:0;border:1px solid var(--border);border-radius:8px;overflow-x:auto;overflow-y:visible;">
               <table class="data-table"><thead><tr><th style="position:sticky;left:0;z-index:2;background:var(--bg-elev);">Militar</th>${dayHeaders}</tr></thead><tbody>${gridRows}</tbody></table>
             </div>
           </div>`;
@@ -9200,7 +9304,7 @@ function baixarJson(){
           Período contabilizado: <b>${escapeHtml(res.periodLabel)}</b> (${res.allDates.length} dia(s) decorridos). FDS sem serviço = <b>Licença (FDS)</b>; Segunda pós-Svc Noturno de domingo = <b>Lic SMM</b> automática; <b>Recesso</b> e <b>LIC GERAL</b> não penalizam a presença.
         </div>
         ${futureBanner}
-        <div style="border:1px solid var(--border);border-radius:8px;overflow:auto;">
+        <div style="flex-shrink:0;border:1px solid var(--border);border-radius:8px;overflow-x:auto;overflow-y:visible;">
           <table class="data-table">
             <thead>
               <tr>
@@ -9294,7 +9398,7 @@ function baixarJson(){
         ${futureNoteHtml}
         ${chCat}
         ${chMil}
-        <div style="border:1px solid var(--border);border-radius:8px;overflow:auto;">
+        <div style="flex-shrink:0;border:1px solid var(--border);border-radius:8px;overflow-x:auto;overflow-y:visible;">
           <table class="data-table">
             <thead><tr><th>Militar</th><th>A Bordo + Svc</th><th>Férias</th><th>Recesso</th><th>LIC GERAL</th><th>Total Ausências</th><th>% Presença</th></tr></thead>
             <tbody>${rows}</tbody>

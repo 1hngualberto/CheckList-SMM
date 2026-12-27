@@ -258,17 +258,27 @@
     }
 
     async function chamarRpcSupabase(fnName, params = {}) {
-      if (!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey) return { ok: false, status: 0, data: null };
+      if ((!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey) && typeof carregarConfigCloudSync === 'function') {
+        cloudSyncCfg = carregarConfigCloudSync();
+      }
+      if (!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey) {
+        return { ok: false, status: 0, data: null, error: 'Configuração Supabase indisponível' };
+      }
       try {
         const r = await fetch(`${cloudSyncCfg.url}/rest/v1/rpc/${encodeURIComponent(fnName)}`, {
           method: 'POST',
           headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Content-Type': 'application/json', 'Accept': 'application/json' }),
           body: JSON.stringify(params || {})
         });
-        if (!r.ok) return { ok: false, status: r.status, data: null };
+        if (!r.ok) {
+          const errTxt = await r.text().catch(() => '');
+          return { ok: false, status: r.status, data: null, error: errTxt || `HTTP ${r.status}` };
+        }
         const txt = await r.text();
         return { ok: true, status: r.status, data: txt ? JSON.parse(txt) : true };
-      } catch (e) { return { ok: false, status: 0, data: null }; }
+      } catch (e) {
+        return { ok: false, status: 0, data: null, error: String(e?.message || 'sem conexão') };
+      }
     }
 
     async function buscarEstadoDaNuvem(avisar = false) {
@@ -1501,6 +1511,16 @@
               try { sessionStorage.setItem(SECTION_UNLOCKED_SESSION_KEY, '1'); } catch (e) {}
               atualizarBotaoSecaoUI();
               if (typeof renderizarBarraRevisorAuditoria === 'function') renderizarBarraRevisorAuditoria();
+              if (typeof sincronizarRespostasPesquisaAtendimentoV53 === 'function') {
+                setTimeout(() => sincronizarRespostasPesquisaAtendimentoV53(true).catch(() => {}), 2000);
+                if (!window._smmPesqAutoSyncTimerV53) {
+                  window._smmPesqAutoSyncTimerV53 = setInterval(() => {
+                    if (sectionUnlocked && typeof sincronizarRespostasPesquisaAtendimentoV53 === 'function') {
+                      sincronizarRespostasPesquisaAtendimentoV53(true).catch(() => {});
+                    }
+                  }, 20000);
+                }
+              }
             }
           }
           if (typeof atualizarPresencaTelaAtualSMM === 'function') atualizarPresencaTelaAtualSMM();
@@ -1574,13 +1594,13 @@
         mostrarToast(isSup ? `🔐 Bem-vindo, Supervisor (${email})! Área Exclusiva liberada.` : `🔓 Acesso liberado (${email}) — Equipe de Serviço SMM!`);
         iniciarMotorCloudSync(false);
         if (isSup && typeof sincronizarRespostasPesquisaAtendimentoV53 === 'function') {
-          setTimeout(() => sincronizarRespostasPesquisaAtendimentoV53(true).catch(() => {}), 2500);
+          setTimeout(() => sincronizarRespostasPesquisaAtendimentoV53(true).catch(() => {}), 2000);
           if (!window._smmPesqAutoSyncTimerV53) {
             window._smmPesqAutoSyncTimerV53 = setInterval(() => {
               if (sectionUnlocked && typeof sincronizarRespostasPesquisaAtendimentoV53 === 'function') {
                 sincronizarRespostasPesquisaAtendimentoV53(true).catch(() => {});
               }
-            }, 45000);
+            }, 20000);
           }
         }
         if (typeof atualizarPresencaTelaAtualSMM === 'function') atualizarPresencaTelaAtualSMM();
@@ -1660,6 +1680,9 @@
     }
 
     function iniciarAplicacao() {
+      if (typeof carregarConfigCloudSync === 'function') {
+        cloudSyncCfg = carregarConfigCloudSync();
+      }
       const qs = new URLSearchParams(window.location.search);
       const adestToken = qs.get('adestramento');
       if (adestToken && typeof iniciarModoPapeletaPublica === 'function') {
@@ -1873,6 +1896,8 @@
               atendEmailTemplate: (p.atendEmailTemplate && typeof p.atendEmailTemplate === 'object') ? p.atendEmailTemplate : null,
               surveyConfig: (p.surveyConfig && typeof p.surveyConfig === 'object') ? p.surveyConfig : null,
               surveyImportedIds: Array.isArray(p.surveyImportedIds) ? p.surveyImportedIds : [],
+              customPublicBaseUrl: typeof p.customPublicBaseUrl === 'string' ? p.customPublicBaseUrl : '',
+              maskPersonalTokenUrl: Boolean(p.maskPersonalTokenUrl),
               licoesAprendidas: Array.isArray(p.licoesAprendidas) ? p.licoesAprendidas : [],
               historicoRegras: Array.isArray(p.historicoRegras) ? p.historicoRegras : [],
               pcFoldersRemoteLog: Array.isArray(p.pcFoldersRemoteLog) ? p.pcFoldersRemoteLog : [],
@@ -1895,12 +1920,20 @@
       return { pinHash: DEFAULT_SECTION_PIN_HASH, files: [], runs: [], runsHistoryLog: [], autoCompareMeta: { enabled: false, policyVersion: 2, lastDailyRunDate: '', lastRunAt: '', lastSummary: '', evaluatedFiles: {} }, previsorAliases: {}, detalhesParsedByPeriod: {}, sgqIdForceSystem: {}, filesSharded: false, fileShardYears: [], tasks: [], auditoriaIncorretos: [], manualSgq: { avisos: {}, meteoro: {} }, aprovacoesComando: [], licoesAprendidas: [], historicoRegras: [], pcFoldersRemoteLog: [], pcFoldersRemoteMeta: {}, clientStats: [], sgqLabelOverrides: {}, sgqIdConfig: {}, sgqIdTexts: {}, sgqIdOverrides: {}, verifiedAlertsV50: {}, cmdApresentacaoNotes: '', aiCfg: {}, driveBridgeCfg: null, ch11ApiCfg: null, updatedAt: '' };
     }
 
+    let _smmIdbSecSaveTimer = null;
+
     function salvarDadosSecaoLocal() {
       try { localStorage.removeItem(SECTION_CACHE_KEY); } catch (e) {}
       if (smmAuthSession?.isSupervisor && sectionUnlocked) {
-        // v50.0: persiste o estado completo no IndexedDB assincronamente (sem travar UI nem estourar 5 MB)
+        // v53.4: debounced + idle write no IndexedDB para nao travar main thread (INP) durante cliques seguidos
         if (typeof smmIdbSetV50 === 'function') {
-          smmIdbSetV50(SECTION_CACHE_KEY, sectionData).catch(() => {});
+          if (_smmIdbSecSaveTimer) clearTimeout(_smmIdbSecSaveTimer);
+          _smmIdbSecSaveTimer = setTimeout(() => {
+            _smmIdbSecSaveTimer = null;
+            const runSave = () => smmIdbSetV50(SECTION_CACHE_KEY, sectionData).catch(() => {});
+            if (typeof requestIdleCallback === 'function') requestIdleCallback(runSave, { timeout: 1200 });
+            else runSave();
+          }, 600);
         }
         // No sessionStorage mantem apenas envelope leve (< 60 KB) para boot instantaneo sem JSON.stringify de 6 MB
         try {
@@ -1924,6 +1957,8 @@
             atendEmailTemplate: sectionData.atendEmailTemplate || null,
             surveyConfig: sectionData.surveyConfig || null,
             surveyImportedIds: Array.isArray(sectionData.surveyImportedIds) ? sectionData.surveyImportedIds : [],
+            customPublicBaseUrl: typeof sectionData.customPublicBaseUrl === 'string' ? sectionData.customPublicBaseUrl : '',
+            maskPersonalTokenUrl: Boolean(sectionData.maskPersonalTokenUrl),
             licoesAprendidas: sectionData.licoesAprendidas || [],
             historicoRegras: (sectionData.historicoRegras || []).slice(0, 60),
             pcFoldersRemoteLog: sectionData.pcFoldersRemoteLog || [],
@@ -2073,6 +2108,8 @@
               atendEmailTemplate: (baseRemote.atendEmailTemplate && typeof baseRemote.atendEmailTemplate === 'object') ? baseRemote.atendEmailTemplate : (sectionData?.atendEmailTemplate || null),
               surveyConfig: (baseRemote.surveyConfig && typeof baseRemote.surveyConfig === 'object') ? baseRemote.surveyConfig : (sectionData?.surveyConfig || null),
               surveyImportedIds: Array.isArray(baseRemote.surveyImportedIds) ? baseRemote.surveyImportedIds : (Array.isArray(sectionData?.surveyImportedIds) ? sectionData.surveyImportedIds : []),
+              customPublicBaseUrl: typeof baseRemote.customPublicBaseUrl === 'string' ? baseRemote.customPublicBaseUrl : (typeof sectionData?.customPublicBaseUrl === 'string' ? sectionData.customPublicBaseUrl : ''),
+              maskPersonalTokenUrl: typeof baseRemote.maskPersonalTokenUrl === 'boolean' ? baseRemote.maskPersonalTokenUrl : Boolean(sectionData?.maskPersonalTokenUrl),
               licoesAprendidas: Array.isArray(baseRemote.licoesAprendidas) ? baseRemote.licoesAprendidas : (sectionData?.licoesAprendidas || []),
               historicoRegras: Array.isArray(baseRemote.historicoRegras) ? baseRemote.historicoRegras : (sectionData?.historicoRegras || []),
               pcFoldersRemoteLog: Array.isArray(baseRemote.pcFoldersRemoteLog) ? baseRemote.pcFoldersRemoteLog : (sectionData?.pcFoldersRemoteLog || []),
@@ -2323,9 +2360,10 @@
         sectionData.runsHistoryLog = cons.runsHistoryLog;
       }
 
-      if (Array.isArray(sectionData.files)) {
+      if (!opts?.lightMetaSync && Array.isArray(sectionData.files)) {
         sectionData.files.forEach(f => {
           if (!f) return;
+          if (f._sanitizedV53 && !opts?.forceSanitize) return;
           if (!f.textDeferred) {
             f.text = sanitizarTextoJsonb(f.text || '', f.category === 'carta_sinotica' ? 600 : 16000);
           } else {
@@ -2333,10 +2371,13 @@
           }
           f.fileName = sanitizarTextoJsonb(f.fileName || '', 260);
           f.originalName = sanitizarTextoJsonb(f.originalName || '', 260);
+          f._sanitizedV53 = true;
         });
       }
       salvarDadosSecaoLocal();
       if (!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey) return false;
+      const bdgSyncStart = document.getElementById('sectionWsSyncBadge');
+      if (bdgSyncStart) bdgSyncStart.textContent = '⏳ Salvando...';
 
       try {
         let statePayload = sectionData;
@@ -2353,6 +2394,8 @@
           if (!shardRes.ok) {
             if (typeof adicionarLogPastasPC === 'function') adicionarLogPastasPC(shardRes.error || 'Falha ao salvar índice por ano.', 'err');
             if (!opts?.silent) mostrarToast(`⚠️ ${shardRes.error || 'Falha ao sincronizar índice de arquivos.'}`);
+            const bdgErr = document.getElementById('sectionWsSyncBadge');
+            if (bdgErr) bdgErr.textContent = `⚠️ Sync pendente • ${(sectionData.files || []).length} arq.`;
             return false;
           }
           sectionData.filesSharded = true;
@@ -2406,6 +2449,8 @@
             adicionarLogPastasPC(`${msgErr}: ${errTxt.slice(0, 140)}`, 'err');
           }
           if (!opts?.silent) mostrarToast(`⚠️ ${msgErr}`);
+          const bdgErr = document.getElementById('sectionWsSyncBadge');
+          if (bdgErr) bdgErr.textContent = `⚠️ Sync pendente • ${(sectionData.files || []).length} arq.`;
           return false;
         }
         const bdg = document.getElementById('sectionWsSyncBadge');
@@ -2417,6 +2462,8 @@
           adicionarLogPastasPC(`Erro de rede ao gravar índice da Seção: ${e?.message || e}`, 'err');
         }
         if (!opts?.silent) mostrarToast('⚠️ Erro de rede ao gravar índice da Seção na nuvem.');
+        const bdgErr = document.getElementById('sectionWsSyncBadge');
+        if (bdgErr) bdgErr.textContent = `⚠️ Sync pendente • ${(sectionData.files || []).length} arq.`;
         return false;
       }
     }
@@ -3908,7 +3955,12 @@
       }
       if (aba === 'graficos' && typeof renderizarGraficosSgq === 'function') renderizarGraficosSgq();
       if (aba === 'comando' && typeof renderizarPainelComando === 'function') renderizarPainelComando();
-      if (aba === 'atendimento' && typeof abrirSubAbaAtendimentoCliente === 'function') abrirSubAbaAtendimentoCliente();
+      if (aba === 'atendimento' && typeof abrirSubAbaAtendimentoCliente === 'function') {
+        abrirSubAbaAtendimentoCliente();
+        if (typeof sincronizarRespostasPesquisaAtendimentoV53 === 'function') {
+          sincronizarRespostasPesquisaAtendimentoV53(true).catch(() => {});
+        }
+      }
       if (aba === 'historico') renderizarHistoricoRodadasSecao();
       if (aba === 'tarefas') {
         renderizarTarefasSecao();

@@ -318,6 +318,23 @@
     return true;
   }
 
+  function montarSlimRootPayloadV50(secData, runsCount, audsCount, filesCount) {
+    const rawAuto = (secData.autoCompareMeta && typeof secData.autoCompareMeta === 'object') ? secData.autoCompareMeta : {};
+    const { evaluatedFiles: _evIgnored, ...leanAutoMeta } = rawAuto;
+    return {
+      ...secData,
+      sqlNormalizedV50: true,
+      runs: [],
+      auditoriaIncorretos: [],
+      files: [],
+      filesSharded: true,
+      runsTotalCount: runsCount,
+      auditoriaTotalCount: audsCount,
+      filesTotalCount: filesCount,
+      autoCompareMeta: { ...leanAutoMeta, evaluatedFiles: {} }
+    };
+  }
+
   async function salvarDeltaSecaoSqlV50(secData, opts = {}) {
     const cfg = global.cloudSyncCfg;
     if (!cfg?.url || !cfg?.anonKey || !secData) return { ok: false, usedSql: false };
@@ -333,6 +350,15 @@
       const runs = Array.isArray(secData.runs) ? secData.runs : [];
       const auds = Array.isArray(secData.auditoriaIncorretos) ? secData.auditoriaIncorretos : [];
       const files = Array.isArray(secData.files) ? secData.files : [];
+
+      if (_sqlSyncPrimed && opts?.lightMetaSync) {
+        return {
+          ok: true,
+          usedSql: true,
+          slimRootPayload: montarSlimRootPayloadV50(secData, runs.length, auds.length, files.length),
+          stats: { upRuns: 0, upAuds: 0, upFiles: 0, deleted: 0 }
+        };
+      }
 
       // 1) Delta de runs
       const nextRunKeys = new Set();
@@ -452,20 +478,7 @@
       _sqlSyncPrimed = true;
 
       // Payload raiz super-enxuto (~55 KB em vez de 5,3 MB) mantendo todas as configs, metas e alertas!
-      const rawAuto = (secData.autoCompareMeta && typeof secData.autoCompareMeta === 'object') ? secData.autoCompareMeta : {};
-      const { evaluatedFiles: _evIgnored, ...leanAutoMeta } = rawAuto;
-      const slimRootPayload = {
-        ...secData,
-        sqlNormalizedV50: true,
-        runs: [],
-        auditoriaIncorretos: [],
-        files: [],
-        filesSharded: true,
-        runsTotalCount: runs.length,
-        auditoriaTotalCount: auds.length,
-        filesTotalCount: files.length,
-        autoCompareMeta: { ...leanAutoMeta, evaluatedFiles: {} }
-      };
+      const slimRootPayload = montarSlimRootPayloadV50(secData, runs.length, auds.length, files.length);
 
       return {
         ok: true,

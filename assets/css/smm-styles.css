@@ -8530,3 +8530,77 @@ tr.files-cat-subgroup-row-v49 td {
   max-height: none !important;
   overflow-y: visible !important;
 }
+
+/* =========================================================================
+   PESQUISA PÚBLICA DE SATISFAÇÃO — ALTO CONTRASTE CLARO & DARK (v53.4)
+   ========================================================================= */
+.smm-pesq-card {
+  max-width: 560px;
+  margin: 0 auto;
+  background: var(--bg-card, #ffffff);
+  color: var(--text-main, #0f172a);
+  border: 1px solid var(--border-strong, #cbd5e1);
+}
+.smm-pesq-card label {
+  color: var(--text-main, #0f172a);
+  font-weight: 700;
+}
+.smm-pesq-card .adest-pub-input,
+.smm-pesq-card input,
+.smm-pesq-card textarea {
+  background: var(--bg-card, #ffffff);
+  color: var(--text-main, #0f172a);
+  border: 1.5px solid var(--border-strong, #94a3b8);
+}
+.smm-pesq-sub {
+  color: var(--text-muted, #475569);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+.smm-pesq-info {
+  background: var(--bg-subtle, #f1f5f9);
+  border: 1px solid var(--border-strong, #cbd5e1);
+  color: var(--text-main, #0f172a);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  font-size: 0.84rem;
+}
+.smm-pesq-qtitle {
+  color: var(--text-main, #0f172a);
+  font-weight: 800;
+  font-size: 0.92rem;
+  margin-bottom: 8px;
+}
+.smm-pesq-choice {
+  background: var(--bg-subtle, #f1f5f9);
+  color: var(--text-main, #0f172a);
+  border: 1.5px solid var(--border-strong, #94a3b8);
+  border-radius: 9px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.smm-pesq-choice:hover {
+  border-color: #0284c7;
+}
+.smm-pesq-choice.is-active {
+  background: #0284c7;
+  color: #ffffff;
+  border-color: #0284c7;
+}
+.smm-pesq-choice.is-star.is-active {
+  background: #d97706;
+  color: #ffffff;
+  border-color: #b45309;
+}
+.smm-pesq-choice.is-sim.is-active {
+  background: #059669;
+  color: #ffffff;
+  border-color: #047857;
+}
+.smm-pesq-choice.is-nao.is-active {
+  background: #dc2626;
+  color: #ffffff;
+  border-color: #b91c1c;
+}

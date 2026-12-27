@@ -6997,6 +6997,18 @@
       if (skEl) skEl.value = state.settings.simcostaApiKey || '';
       const sbEl = document.getElementById('cfgSimcostaBuoys');
       if (sbEl) sbEl.value = state.settings.simcostaBuoyIds || '';
+      const domEl = document.getElementById('cfgCustomPublicBaseUrl');
+      if (domEl) {
+        let savedDom = '';
+        try { savedDom = localStorage.getItem('smm_custom_public_base_url_v53') || ''; } catch (_) {}
+        domEl.value = (typeof sectionData !== 'undefined' && sectionData?.customPublicBaseUrl) || state.settings.customPublicBaseUrl || savedDom || '';
+      }
+      const mskEl = document.getElementById('cfgMaskPersonalTokenUrl');
+      if (mskEl) {
+        let savedMsk = false;
+        try { savedMsk = localStorage.getItem('smm_mask_personal_token_v53') === '1'; } catch (_) {}
+        mskEl.checked = Boolean((typeof sectionData !== 'undefined' && sectionData?.maskPersonalTokenUrl) || state.settings.maskPersonalTokenUrl || savedMsk);
+      }
       const lt = state.settings.ldmTimes || DEFAULT_LDM_TIMES;
       for (let i = 0; i < 4; i++) {
         const el = document.getElementById(`cfgLdm${i}`);
@@ -7032,6 +7044,22 @@
       if (skEl) state.settings.simcostaApiKey = skEl.value.trim();
       const sbEl = document.getElementById('cfgSimcostaBuoys');
       if (sbEl) state.settings.simcostaBuoyIds = sbEl.value.trim();
+      const domEl = document.getElementById('cfgCustomPublicBaseUrl');
+      if (domEl) {
+        let domVal = String(domEl.value || '').trim();
+        if (domVal && !/^https?:\/\//i.test(domVal)) domVal = 'https://' + domVal;
+        if (domVal && !domVal.endsWith('/')) domVal += '/';
+        state.settings.customPublicBaseUrl = domVal;
+        try { localStorage.setItem('smm_custom_public_base_url_v53', domVal); } catch (_) {}
+        if (typeof sectionData !== 'undefined' && sectionData) sectionData.customPublicBaseUrl = domVal;
+      }
+      const mskEl = document.getElementById('cfgMaskPersonalTokenUrl');
+      if (mskEl) {
+        const msk = Boolean(mskEl.checked);
+        state.settings.maskPersonalTokenUrl = msk;
+        try { localStorage.setItem('smm_mask_personal_token_v53', msk ? '1' : '0'); } catch (_) {}
+        if (typeof sectionData !== 'undefined' && sectionData) sectionData.maskPersonalTokenUrl = msk;
+      }
       state.settings.ldmTimes = [0, 1, 2, 3].map(i => document.getElementById(`cfgLdm${i}`).value || DEFAULT_LDM_TIMES[i]);
       if (!state.settings.taskOverrides) state.settings.taskOverrides = {};
       DEFAULT_SCHEDULED_TASKS.forEach(t => {

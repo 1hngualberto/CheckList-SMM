@@ -771,13 +771,144 @@
     return cfg;
   }
 
+  const DOMINIO_DEFAULT_GITHUB_V53 = 'https://1hngualberto.github.io/CheckList-SMM/';
+
+  function obterBasePublicaLinksSMMV53() {
+    try {
+      const sec = getSecData();
+      const customRaw = String(
+        sec?.customPublicBaseUrl ||
+        global.state?.settings?.customPublicBaseUrl ||
+        (typeof localStorage !== 'undefined' ? localStorage.getItem('smm_custom_public_base_url_v53') : '') ||
+        ''
+      ).trim();
+      if (/^https?:\/\//i.test(customRaw)) {
+        return customRaw.endsWith('/') ? customRaw : `${customRaw}/`;
+      }
+      if (typeof window !== 'undefined' && window.location && /^https?:$/i.test(String(window.location.protocol || ''))) {
+        const clean = window.location.href.split('?')[0].split('#')[0]
+          .replace(/\/index\.html$/i, '/')
+          .replace(/\/(pesquisa|ficha|cadastro|sitrep|capacitacao|checklist)\/?$/i, '/');
+        return clean.endsWith('/') ? clean : `${clean}/`;
+      }
+    } catch (_) {}
+    return DOMINIO_DEFAULT_GITHUB_V53;
+  }
+
+  async function copiarLinkMascaradoHtmlV53(url, labelText, toastMsg = '🔗 Link mascarado copiado!') {
+    const cleanUrl = String(url || '').trim();
+    const cleanLbl = String(labelText || cleanUrl).trim();
+    const plainFallback = `${cleanLbl}\n${cleanUrl}`;
+    const htmlPayload = `<a href="${esc(cleanUrl)}" style="color:#0284c7;font-weight:700;text-decoration:underline;">${esc(cleanLbl)}</a>`;
+    if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.write === 'function' && typeof ClipboardItem === 'function') {
+      try {
+        await navigator.clipboard.write([
+          new ClipboardItem({
+            'text/html': new Blob([htmlPayload], { type: 'text/html' }),
+            'text/plain': new Blob([plainFallback], { type: 'text/plain' })
+          })
+        ]);
+        toast(toastMsg);
+        return true;
+      } catch (_) {}
+    }
+    if (typeof global.copiarTexto === 'function') {
+      global.copiarTexto(plainFallback, toastMsg);
+      return true;
+    }
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(plainFallback);
+        toast(toastMsg);
+        return true;
+      } catch (_) {}
+    }
+    return false;
+  }
+
+  async function copiarEmailComLinksMascaradosV53(plainText, linkUrl, labelText = '📋 Responder Pesquisa de Satisfação (CH-12.2)', toastMsg = '📧 E-mail com link mascarado copiado!') {
+    const text = String(plainText || '');
+    const url = String(linkUrl || '').trim();
+    const lbl = String(labelText || 'Responder Pesquisa de Satisfação').trim();
+    if (url && typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.write === 'function' && typeof ClipboardItem === 'function') {
+      try {
+        const escapedText = esc(text);
+        const escapedUrl = esc(url);
+        const anchorHtml = `<a href="${escapedUrl}" style="color:#0284c7;font-weight:700;text-decoration:underline;">${esc(lbl)}</a>`;
+        const htmlBody = escapedText.includes(escapedUrl)
+          ? escapedText.split(escapedUrl).join(anchorHtml)
+          : `${escapedText}<br><br>${anchorHtml}`;
+        const fullHtml = `<div style="font-family:Calibri,Arial,sans-serif;font-size:11pt;line-height:1.45;white-space:pre-wrap;">${htmlBody}</div>`;
+        await navigator.clipboard.write([
+          new ClipboardItem({
+            'text/html': new Blob([fullHtml], { type: 'text/html' }),
+            'text/plain': new Blob([text], { type: 'text/plain' })
+          })
+        ]);
+        toast(toastMsg);
+        return true;
+      } catch (_) {}
+    }
+    if (typeof global.copiarTexto === 'function') {
+      global.copiarTexto(text, toastMsg);
+      return true;
+    }
+    return false;
+  }
+
+  function abrirGuiaDominioProprioV53() {
+    if (typeof document === 'undefined') return;
+    let bd = document.getElementById('smmGuiaDominioBackdropV53');
+    if (!bd) {
+      bd = document.createElement('div');
+      bd.id = 'smmGuiaDominioBackdropV53';
+      bd.className = 'modal-backdrop';
+      bd.innerHTML = `
+        <div class="modal-box" style="max-width:720px;">
+          <div class="modal-head">
+            <div>
+              <div style="font-size:0.72rem;font-weight:800;color:var(--accent);text-transform:uppercase;">CH-12.2 • Domínio Próprio & Links Mascarados</div>
+              <h3 style="margin:2px 0 0;">🌐 Guia em 4 Passos para Link Limpo (sem <code>1hngualberto.github.io</code>)</h3>
+            </div>
+            <button type="button" class="modal-close" onclick="document.getElementById('smmGuiaDominioBackdropV53').style.display='none'">✕</button>
+          </div>
+          <div class="modal-body" style="font-size:0.86rem;line-height:1.55;">
+            <p style="margin-top:0;">Enquanto você usa o domínio padrão do GitHub Pages, o sistema aplica <strong>dois mascaramentos imediatos</strong>: (1) ao copiar para e-mail (Zimbra/Outlook/Gmail) envia <em>hyperlink HTML clicável</em> com texto amigável; e (2) com a opção de código opaco ativada, substitui <code>1sg-hn-gualberto-...</code> por <code>c122-xxxxxx</code>.</p>
+            <div style="display:grid;gap:10px;margin:12px 0;">
+              <div style="padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg-subtle);">
+                <strong>Passo 1 — Registrar ou usar subdomínio oficial</strong><br>
+                Ex.: <code>smm-ch122.com.br</code> (Registro.br, Cloudflare Registrar) ou subdomínio institucional <code>smm.chm.marinha.mil.br</code>.
+              </div>
+              <div style="padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg-subtle);">
+                <strong>Passo 2 — Apontar DNS (CNAME) para o GitHub Pages</strong><br>
+                No painel DNS do domínio, crie um registro <code>CNAME</code> apontando para <code>1hngualberto.github.io</code> (ou 4 registros <code>A</code> do GitHub Pages caso seja domínio raiz).
+              </div>
+              <div style="padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg-subtle);">
+                <strong>Passo 3 — Ativar Custom Domain e HTTPS no GitHub</strong><br>
+                No repositório <code>1hngualberto/CheckList-SMM</code> → <strong>Settings → Pages → Custom domain</strong>, digite o domínio, salve e marque <strong>Enforce HTTPS</strong>.
+              </div>
+              <div style="padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg-subtle);">
+                <strong>Passo 4 — Informar a URL base nas Configurações</strong><br>
+                Cole a URL com HTTPS no campo <em>URL Base Pública / Domínio Próprio</em> (ex.: <code>https://smm-ch122.com.br/</code>) e clique em <strong>Salvar</strong>. Todos os links novos de Ficha, Pesquisa, SITREP, Cadastro e Capacitação passam a usar o domínio novo na hora.
+              </div>
+            </div>
+          </div>
+          <div class="modal-foot">
+            <button type="button" class="btn btn-primary" onclick="document.getElementById('smmGuiaDominioBackdropV53').style.display='none'">Entendi</button>
+          </div>
+        </div>`;
+      bd.addEventListener('click', ev => { if (ev.target === bd) bd.style.display = 'none'; });
+      document.body.appendChild(bd);
+    }
+    bd.style.display = 'flex';
+  }
+
   function montarUrlPesquisaPublicaV53(token = '', cfgOpt = null) {
     const cfg = cfgOpt ? normalizarConfigPesquisaV53(cfgOpt) : obterConfigPesquisaV53();
     const slug = sanitizarSlugPesquisaV53(cfg.slug);
     const qs = `link=${encodeURIComponent(slug)}` + (token ? `&t=${encodeURIComponent(token)}` : '');
     if (typeof window === 'undefined') return `./pesquisa/?${qs}`;
-    const base = window.location.href.split('?')[0].split('#')[0].replace(/\/index\.html$/i, '/');
-    const cleanBase = base.endsWith('/') ? base : (base + '/');
+    const cleanBase = obterBasePublicaLinksSMMV53();
     return `${cleanBase}pesquisa/?${qs}`;
   }
 
@@ -812,11 +943,11 @@
   function copiarLinkGeralPesquisaV53() {
     const cfg = obterConfigPesquisaV53();
     const url = montarUrlPesquisaPublicaV53('', cfg);
-    if (typeof global.copiarTexto === 'function') {
-      global.copiarTexto(url, `🔗 Link "${cfg.slug}" copiado para enviar aos clientes!`);
-    } else if (navigator?.clipboard?.writeText) {
-      navigator.clipboard.writeText(url).then(() => toast(`🔗 Link "${cfg.slug}" copiado!`)).catch(() => {});
-    }
+    copiarLinkMascaradoHtmlV53(
+      url,
+      cfg.title || 'Pesquisa de Satisfação — Seção CH-12.2 (CHM)',
+      `🔗 Link mascarado "${cfg.slug}" copiado! Cole no Zimbra/E-mail.`
+    );
     return url;
   }
 
@@ -1079,11 +1210,11 @@
     if (typeof global.renderizarEstatisticasAtendimento === 'function') global.renderizarEstatisticasAtendimento();
 
     const url = montarUrlPesquisaPublicaV53(it.surveyToken, cfg);
-    if (navigator?.clipboard?.writeText) {
-      try { await navigator.clipboard.writeText(url); toast('🔗 Link da Pesquisa de Satisfação copiado para enviar ao cliente!'); } catch (_) {}
-    } else {
-      toast('🔗 Link da Pesquisa gerado!');
-    }
+    await copiarLinkMascaradoHtmlV53(
+      url,
+      `Pesquisa de Satisfação — ${it.requester || 'CH-12.2'}`,
+      '🔗 Link mascarado da Pesquisa de Satisfação copiado para enviar ao cliente!'
+    );
     return url;
   }
 
@@ -1247,9 +1378,9 @@
       const rpc = await global.chamarRpcSupabase('smm_get_public_sheet', { p_room_id: token });
       if (rpc?.ok && rpc.data) env = rpc.data;
       if (!env) {
-        host.innerHTML = `<div class="adest-pub-shell"><div class="adest-pub-card" style="text-align:center;padding:28px 18px;">
+        host.innerHTML = `<div class="adest-pub-shell"><div class="adest-pub-card smm-pesq-card" style="text-align:center;padding:28px 18px;">
           <h2 style="margin:0 0 8px;">Link de Pesquisa Inválido ou Expirado</h2>
-          <p style="color:#cbd5e1;font-size:0.9rem;">Solicite um novo link de avaliação à Seção CH-12.2 (CHM / SMM).</p>
+          <p class="smm-pesq-sub">Solicite um novo link de avaliação à Seção CH-12.2 (CHM / SMM).</p>
         </div></div>`;
         return;
       }
@@ -1259,10 +1390,10 @@
     document.title = `${cfg.title} | CHM / SMM`;
 
     if (env && (env.respondedAt || String(env.status || '').toUpperCase() === 'APROVADA')) {
-      host.innerHTML = `<div class="adest-pub-shell"><div class="adest-pub-card" style="text-align:center;padding:28px 18px;">
+      host.innerHTML = `<div class="adest-pub-shell"><div class="adest-pub-card smm-pesq-card" style="text-align:center;padding:28px 18px;">
         <div style="font-size:2.2rem;">✅</div>
         <h2 style="margin:8px 0;">Avaliação já registrada — Muito obrigado!</h2>
-        <p style="color:#cbd5e1;font-size:0.9rem;">Sua nota (${esc(env.rating || 5)} ★) foi enviada para o SGQ da Seção CH-12.2.</p>
+        <p class="smm-pesq-sub">Sua nota (${esc(env.rating || 5)} ★) foi enviada para o SGQ da Seção CH-12.2.</p>
       </div></div>`;
       return;
     }
@@ -1288,23 +1419,23 @@
 
     const render = (doneMsg = '') => {
       if (doneMsg) {
-        host.innerHTML = `<div class="adest-pub-shell"><div class="adest-pub-card" style="text-align:center;padding:28px 18px;border-color:${esc(cfg.accentColor)};">
+        host.innerHTML = `<div class="adest-pub-shell"><div class="adest-pub-card smm-pesq-card" style="text-align:center;padding:28px 18px;border-color:${esc(cfg.accentColor)};">
           <div style="font-size:2.4rem;">⭐</div>
           <h2 style="margin:8px 0;">${esc(cfg.thankYouTitle || doneMsg)}</h2>
-          <p style="color:#cbd5e1;font-size:0.9rem;">${esc(cfg.thankYouMsg)}</p>
+          <p class="smm-pesq-sub">${esc(cfg.thankYouMsg)}</p>
         </div></div>`;
         return;
       }
 
       const infoBlock = isIndividual
-        ? `<div style="background:rgba(15,23,42,0.55);border:1px solid rgba(148,163,184,0.22);border-radius:10px;padding:10px 12px;margin-bottom:14px;font-size:0.84rem;">
+        ? `<div class="smm-pesq-info">
             <div><strong>Solicitante / OM:</strong> ${esc(env.requester || '—')}</div>
             <div><strong>Solicitação:</strong> ${esc(env.requestDate || '—')} • <strong>Envio:</strong> ${esc(env.sentDate || '—')}${env.period ? ` • <strong>Período:</strong> ${esc(env.period)}` : ''}</div>
           </div>`
         : `<div style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px;">
             ${cfg.askRequesterOnGeneral ? `<div class="field"><label for="pesqGenReqInV53">Nome / OM / Organização Solicitante *</label><input id="pesqGenReqInV53" class="adest-pub-input" type="text" value="${esc(genRequester)}" placeholder="Ex.: Capitania dos Portos / Navio..." /></div>` : ''}
-            ${cfg.askProductsOnGeneral ? `<div><div style="font-weight:700;font-size:0.83rem;margin-bottom:6px;">Produto(s) Recebido(s)</div><div style="display:flex;gap:6px;flex-wrap:wrap;">
-              ${PROD_OPTS.map(([k, lbl]) => `<button type="button" data-pgen-prod="${k}" style="min-height:38px;padding:6px 11px;border-radius:8px;border:1.5px solid ${genProds.has(k) ? cfg.accentColor : 'rgba(148,163,184,0.28)'};background:${genProds.has(k) ? 'rgba(14,165,233,0.22)' : 'rgba(15,23,42,0.4)'};color:#f8fafc;font-size:0.82rem;font-weight:700;cursor:pointer;">${lbl}</button>`).join('')}
+            ${cfg.askProductsOnGeneral ? `<div><div class="smm-pesq-qtitle" style="font-size:0.83rem;margin-bottom:6px;">Produto(s) Recebido(s)</div><div style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${PROD_OPTS.map(([k, lbl]) => `<button type="button" data-pgen-prod="${k}" class="smm-pesq-choice ${genProds.has(k) ? 'is-active' : ''}" style="min-height:38px;padding:6px 11px;font-size:0.82rem;${genProds.has(k) ? `border-color:${esc(cfg.accentColor)};` : ''}">${lbl}</button>`).join('')}
             </div></div>` : ''}
             ${cfg.askPeriodOnGeneral ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
               <div class="field"><label for="pesqGenPerFromV53">Período Solicitado (De)</label><input id="pesqGenPerFromV53" class="adest-pub-input" type="date" value="${esc(genPeriodFrom)}" /></div>
@@ -1318,19 +1449,19 @@
         if (q.type === 'stars') {
           const val = Number(answers[q.id]) || 0;
           return `<div style="margin-bottom:14px;">
-            <div style="font-weight:800;font-size:0.9rem;margin-bottom:8px;">${num}. ${esc(q.label)}${reqMark}</div>
+            <div class="smm-pesq-qtitle">${num}. ${esc(q.label)}${reqMark}</div>
             <div style="display:flex;gap:8px;justify-content:space-between;">
-              ${[1, 2, 3, 4, 5].map(n => `<button type="button" data-pq-ans="${esc(q.id)}" data-pq-val="${n}" style="flex:1;min-height:48px;border-radius:10px;border:2px solid ${val >= n ? '#f59e0b' : 'rgba(148,163,184,0.28)'};background:${val >= n ? 'rgba(245,158,11,0.18)' : 'rgba(15,23,42,0.4)'};color:${val >= n ? '#fbbf24' : '#94a3b8'};font-size:1.1rem;font-weight:800;cursor:pointer;">${n} ★</button>`).join('')}
+              ${[1, 2, 3, 4, 5].map(n => `<button type="button" data-pq-ans="${esc(q.id)}" data-pq-val="${n}" class="smm-pesq-choice is-star ${val >= n ? 'is-active' : ''}" style="flex:1;min-height:48px;border-radius:10px;font-size:1.1rem;">${n} ★</button>`).join('')}
             </div>
           </div>`;
         }
         if (q.type === 'simnao') {
           const val = String(answers[q.id] || '');
           return `<div style="margin-bottom:14px;">
-            <div style="font-weight:800;font-size:0.9rem;margin-bottom:8px;">${num}. ${esc(q.label)}${reqMark}</div>
+            <div class="smm-pesq-qtitle">${num}. ${esc(q.label)}${reqMark}</div>
             <div style="display:flex;gap:8px;">
-              <button type="button" data-pq-ans="${esc(q.id)}" data-pq-val="SIM" style="flex:1;min-height:44px;border-radius:9px;border:1.5px solid ${val === 'SIM' ? '#10b981' : 'rgba(148,163,184,0.25)'};background:${val === 'SIM' ? 'rgba(16,185,129,0.2)' : 'transparent'};color:#f8fafc;font-weight:700;cursor:pointer;">✅ Sim</button>
-              <button type="button" data-pq-ans="${esc(q.id)}" data-pq-val="NAO" style="flex:1;min-height:44px;border-radius:9px;border:1.5px solid ${val === 'NAO' ? '#f87171' : 'rgba(148,163,184,0.25)'};background:${val === 'NAO' ? 'rgba(248,113,113,0.2)' : 'transparent'};color:#f8fafc;font-weight:700;cursor:pointer;">⏳ Não</button>
+              <button type="button" data-pq-ans="${esc(q.id)}" data-pq-val="SIM" class="smm-pesq-choice is-sim ${val === 'SIM' ? 'is-active' : ''}" style="flex:1;min-height:44px;border-radius:9px;">✅ Sim</button>
+              <button type="button" data-pq-ans="${esc(q.id)}" data-pq-val="NAO" class="smm-pesq-choice is-nao ${val === 'NAO' ? 'is-active' : ''}" style="flex:1;min-height:44px;border-radius:9px;">⏳ Não</button>
             </div>
           </div>`;
         }
@@ -1338,9 +1469,9 @@
           const opts = q.type === 'escala' ? ['Ótimo', 'Bom', 'Regular', 'Ruim'] : (q.options?.length ? q.options : ['Ótimo', 'Bom', 'Regular']);
           const val = String(answers[q.id] || '');
           return `<div style="margin-bottom:14px;">
-            <div style="font-weight:800;font-size:0.9rem;margin-bottom:8px;">${num}. ${esc(q.label)}${reqMark}</div>
+            <div class="smm-pesq-qtitle">${num}. ${esc(q.label)}${reqMark}</div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              ${opts.map(op => `<button type="button" data-pq-ans="${esc(q.id)}" data-pq-val="${esc(op)}" style="flex:1 1 90px;min-height:44px;border-radius:9px;border:1.5px solid ${val === op ? cfg.accentColor : 'rgba(148,163,184,0.28)'};background:${val === op ? 'rgba(14,165,233,0.22)' : 'rgba(15,23,42,0.4)'};color:#f8fafc;font-weight:700;cursor:pointer;padding:6px 10px;">${esc(op)}</button>`).join('')}
+              ${opts.map(op => `<button type="button" data-pq-ans="${esc(q.id)}" data-pq-val="${esc(op)}" class="smm-pesq-choice ${val === op ? 'is-active' : ''}" style="flex:1 1 90px;min-height:44px;border-radius:9px;padding:6px 10px;${val === op ? `border-color:${esc(cfg.accentColor)};` : ''}">${esc(op)}</button>`).join('')}
             </div>
           </div>`;
         }
@@ -1350,7 +1481,7 @@
         </div>`;
       }).join('');
 
-      host.innerHTML = `<div class="adest-pub-shell"><div class="adest-pub-card" style="max-width:560px;margin:0 auto;border-top:4px solid ${esc(cfg.accentColor)};">
+      host.innerHTML = `<div class="adest-pub-shell"><div class="adest-pub-card smm-pesq-card" style="max-width:560px;margin:0 auto;border-top:4px solid ${esc(cfg.accentColor)};">
         <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
           <img class="crest-ch122-img" style="width:52px;height:52px;" src="assets/icons/icon-192.png" alt="Brasão CH-12.2" />
           <div>
@@ -1358,7 +1489,7 @@
             <h2 style="margin:2px 0 0;font-size:1.1rem;">${esc(cfg.title)}</h2>
           </div>
         </div>
-        <p style="margin:0 0 12px;font-size:0.83rem;color:#cbd5e1;line-height:1.45;">${esc(cfg.subtitle)}</p>
+        <p class="smm-pesq-sub">${esc(cfg.subtitle)}</p>
         ${infoBlock}
         ${qBlocks}
         <button type="button" id="btnEnviarPesquisaPubV53" class="adest-pub-btn" style="width:100%;padding:14px;background:#10b981;color:#042f2e;font-weight:900;border-radius:10px;border:0;cursor:pointer;">📤 Enviar Avaliação</button>
@@ -1390,6 +1521,8 @@
         render();
       }));
       host.querySelector('#btnEnviarPesquisaPubV53')?.addEventListener('click', async () => {
+        const btnSend = host.querySelector('#btnEnviarPesquisaPubV53');
+        if (btnSend && btnSend.disabled) return;
         captureInputs();
         if (!isIndividual && cfg.askRequesterOnGeneral && !String(genRequester || '').trim()) {
           toast('⚠️ Informe seu Nome / OM / Organização antes de enviar.');
@@ -1408,9 +1541,44 @@
         const obs = txtQ ? String(answers[txtQ.id] || '').trim() : '';
         const respondedAt = new Date().toISOString();
 
-        if (isIndividual) {
+        if (!global.cloudSyncCfg?.url && typeof global.carregarConfigCloudSync === 'function') {
+          try { global.cloudSyncCfg = global.carregarConfigCloudSync(); } catch (_) {}
+        }
+
+        if (btnSend) { btnSend.disabled = true; btnSend.textContent = '⏳ Registrando avaliação...'; }
+        try {
+          if (isIndividual) {
+            const payload = {
+              ...env,
+              rating,
+              prazoOk,
+              comment: obs,
+              answers,
+              respondedAt
+            };
+            if (typeof global.chamarRpcSupabase === 'function') {
+              const rpc = await global.chamarRpcSupabase('smm_save_public_sheet', { p_room_id: token, p_state_json: payload });
+              if (!rpc?.ok) {
+                toast(`⚠️ Falha ao registrar resposta: ${rpc?.error || `HTTP ${rpc?.status || 0}`}`);
+                return;
+              }
+            }
+            try { new BroadcastChannel('smm_pesq_sync_v53').postMessage({ type: 'NEW_RESPONSE', roomId: token, at: respondedAt }); } catch (_) {}
+            render(cfg.thankYouTitle);
+            return;
+          }
+
+          const respId = `${PESQ_PREFIX}r-${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+          const perStr = (genPeriodFrom || genPeriodTo) ? `${genPeriodFrom || '...'} a ${genPeriodTo || '...'}` : '';
           const payload = {
-            ...env,
+            kind: 'PESQUISA_RESPOSTA_GERAL',
+            respId,
+            linkSlug: linkSlug || cfg.slug,
+            requester: String(genRequester || 'Cliente SMM').trim(),
+            products: Array.from(genProds),
+            period: perStr,
+            periodFrom: genPeriodFrom,
+            periodTo: genPeriodTo,
             rating,
             prazoOk,
             comment: obs,
@@ -1418,63 +1586,42 @@
             respondedAt
           };
           if (typeof global.chamarRpcSupabase === 'function') {
-            const rpc = await global.chamarRpcSupabase('smm_save_public_sheet', { p_room_id: token, p_state_json: payload });
-            if (!rpc?.ok) {
-              toast(`⚠️ Falha ao registrar resposta: ${rpc?.error || 'tente novamente'}`);
+            const rpcR = await global.chamarRpcSupabase('smm_save_public_sheet', { p_room_id: respId, p_state_json: payload });
+            if (!rpcR?.ok) {
+              toast(`⚠️ Falha ao registrar resposta: ${rpcR?.error || `HTTP ${rpcR?.status || 0}`}`);
               return;
             }
+            try {
+              const rInb = await global.chamarRpcSupabase('smm_get_public_sheet', { p_room_id: PESQ_INBOX_ROOM });
+              const prevItems = Array.isArray(rInb?.data?.items) ? rInb.data.items : [];
+              const nextItems = prevItems.filter(x => x && x.respId !== respId);
+              nextItems.unshift({
+                respId,
+                linkSlug: payload.linkSlug,
+                requester: payload.requester,
+                products: payload.products,
+                period: payload.period,
+                periodFrom: payload.periodFrom,
+                periodTo: payload.periodTo,
+                rating: payload.rating,
+                prazoOk: payload.prazoOk,
+                comment: payload.comment,
+                respondedAt
+              });
+              await global.chamarRpcSupabase('smm_save_public_sheet', {
+                p_room_id: PESQ_INBOX_ROOM,
+                p_state_json: { kind: 'PESQUISA_INBOX', updatedAt: respondedAt, items: nextItems.slice(0, 500) }
+              });
+            } catch (_) {}
           }
+          try { new BroadcastChannel('smm_pesq_sync_v53').postMessage({ type: 'NEW_RESPONSE', roomId: respId, at: respondedAt }); } catch (_) {}
           render(cfg.thankYouTitle);
-          return;
-        }
-
-        const respId = `${PESQ_PREFIX}r-${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
-        const perStr = (genPeriodFrom || genPeriodTo) ? `${genPeriodFrom || '...'} a ${genPeriodTo || '...'}` : '';
-        const payload = {
-          kind: 'PESQUISA_RESPOSTA_GERAL',
-          respId,
-          linkSlug: linkSlug || cfg.slug,
-          requester: String(genRequester || 'Cliente SMM').trim(),
-          products: Array.from(genProds),
-          period: perStr,
-          periodFrom: genPeriodFrom,
-          periodTo: genPeriodTo,
-          rating,
-          prazoOk,
-          comment: obs,
-          answers,
-          respondedAt
-        };
-        if (typeof global.chamarRpcSupabase === 'function') {
-          const rpcR = await global.chamarRpcSupabase('smm_save_public_sheet', { p_room_id: respId, p_state_json: payload });
-          if (!rpcR?.ok) {
-            toast(`⚠️ Falha ao registrar resposta: ${rpcR?.error || 'tente novamente'}`);
-            return;
+        } finally {
+          if (btnSend && btnSend.isConnected) {
+            btnSend.disabled = false;
+            btnSend.textContent = '📤 Enviar Avaliação';
           }
-          try {
-            const rInb = await global.chamarRpcSupabase('smm_get_public_sheet', { p_room_id: PESQ_INBOX_ROOM });
-            const prevItems = Array.isArray(rInb?.data?.items) ? rInb.data.items : [];
-            const nextItems = prevItems.filter(x => x && x.respId !== respId);
-            nextItems.unshift({
-              respId,
-              linkSlug: payload.linkSlug,
-              requester: payload.requester,
-              products: payload.products,
-              period: payload.period,
-              periodFrom: payload.periodFrom,
-              periodTo: payload.periodTo,
-              rating: payload.rating,
-              prazoOk: payload.prazoOk,
-              comment: payload.comment,
-              respondedAt
-            });
-            await global.chamarRpcSupabase('smm_save_public_sheet', {
-              p_room_id: PESQ_INBOX_ROOM,
-              p_state_json: { kind: 'PESQUISA_INBOX', updatedAt: respondedAt, items: nextItems.slice(0, 500) }
-            });
-          } catch (_) {}
         }
-        render(cfg.thankYouTitle);
       });
     };
     render();
@@ -1505,6 +1652,13 @@
   }
 
   function abrirPreviaFichaOficialAtendimentoV53(cicloAno = 'ALL', triFiltro = 'ALL') {
+    if (typeof global.abrirPreviaFichaIdOficialSMM === 'function') {
+      const cur = obterCicloETriAtualSGQV53();
+      const anoNum = (cicloAno && cicloAno !== 'ALL' && Number.isFinite(Number(cicloAno))) ? Number(cicloAno) : cur.cicloAtual;
+      const parsedTri = triFiltro && triFiltro !== 'ALL' ? Number(String(triFiltro).replace(/\D/g, '')) : 0;
+      const triNum = (parsedTri >= 1 && parsedTri <= 4) ? parsedTri : (cur.triAtualNum || 1);
+      return global.abrirPreviaFichaIdOficialSMM('IATEND', anoNum, triNum);
+    }
     const sec = getSecData();
     const sla = obterSlaDiasUteisAtendV53();
     const all = Array.isArray(sec?.clientStats) ? sec.clientStats : [];
@@ -1972,6 +2126,10 @@
   }
 
   const exportsMap = {
+    obterBasePublicaLinksSMMV53,
+    copiarLinkMascaradoHtmlV53,
+    copiarEmailComLinksMascaradosV53,
+    abrirGuiaDominioProprioV53,
     obterCicloETriAtualSGQV53,
     obterTrimestresDisponiveisCicloSGQV53,
     obterMesesDisponiveisCicloSGQV53,
@@ -2030,4 +2188,14 @@
   };
   Object.assign(global, exportsMap);
   if (typeof globalThis !== 'undefined') Object.assign(globalThis, exportsMap);
+  if (typeof BroadcastChannel === 'function' && typeof window !== 'undefined' && !/[?&]pesquisa=1/i.test(window.location.search || '') && !/\/pesquisa(\/|$)/i.test(window.location.pathname || '')) {
+    try {
+      const bc = new BroadcastChannel('smm_pesq_sync_v53');
+      bc.onmessage = ev => {
+        if (ev?.data?.type === 'NEW_RESPONSE') {
+          sincronizarRespostasPesquisaAtendimentoV53(true).catch(() => {});
+        }
+      };
+    } catch (_) {}
+  }
 })(typeof window !== 'undefined' ? window : globalThis);
