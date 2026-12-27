@@ -5045,7 +5045,9 @@
         return eff.startsWith(per) || eff === dtPrevEnd || eff === dtNextStart;
       });
       const shipFiles = selShipSet ? shipFilesAll.filter(f => selShipSet.has(f.id)) : shipFilesAll;
-      const detFilesMesAll = (sectionData.files || []).filter(f => f && f.category === 'detalhe' && refDateEfetivoArquivoSMM(f).startsWith(per));
+      const detByHelperAv = typeof _encontrarArquivosDetalheMesSMM === 'function' ? _encontrarArquivosDetalheMesSMM(per) : [];
+      const detHelperAvIds = new Set(detByHelperAv.map(d => d?.id).filter(Boolean));
+      const detFilesMesAll = (sectionData.files || []).filter(f => f && f.category === 'detalhe' && (refDateEfetivoArquivoSMM(f).startsWith(per) || detHelperAvIds.has(f.id)));
       const detFilesMes = selDetSet ? detFilesMesAll.filter(f => selDetSet.has(f.id)) : detFilesMesAll;
       const curFileSigs = {};
       avisosFiles.forEach(f => { curFileSigs[f.fileName] = gerarSigArquivoCompV45(f); });
@@ -5366,6 +5368,24 @@
           || 'Supervisor';
 
         const confAv = _v52MontarAuditoriaConfiancaComp(sensoresResumo, pront, ch11List.length);
+        const shipEmptyAv = shipHidratados.filter(s => !String(s?.text || '').trim());
+        const avEmpty = avisosHidratados.filter(a => !String(a?.text || '').trim());
+        shipEmptyAv.forEach(s => {
+          arquivosIgnorados.push({ fileName: s.fileName, motivo: 'SHIP sem texto após hidratação (verificar binário)' });
+        });
+        if (shipEmptyAv.length) confAv.alertasConfianca.push(`${shipEmptyAv.length} arquivo(s) SHIP estavam sem texto na nuvem.`);
+        if (avEmpty.length) confAv.alertasConfianca.push(`${avEmpty.length} aviso(s) estavam sem texto legível após hidratação.`);
+        const coberturaArquivos4GruposAv = {
+          primarioLabel: 'Avisos de Mau Tempo',
+          primarioTotal: avisosFiles.length,
+          primarioUsados: arquivosUsados.filter(u => u.cat === 'AVISO').length,
+          shipTotal: shipFiles.length,
+          shipComTexto: shipHidratados.length - shipEmptyAv.length,
+          shipObs: shipObs.length,
+          detalheTotal: detInfo?.sourceFiles?.length || detFilesMes.length,
+          detalheDiasPrevisor: detInfo?.previsorDaysCount || 0,
+          detalheDiasAnalista: detInfo?.equipeDaysCount || 0
+        };
         const receipt = {
           periodo: per,
           periodoLabel: perBr,
@@ -5386,6 +5406,7 @@
           sensoresResumo,
           coberturaInSituPct: confAv.coberturaInSituPct,
           alertasConfianca: confAv.alertasConfianca,
+          coberturaArquivos4Grupos: coberturaArquivos4GruposAv,
           diasFaltantes: { ship: pront?.grupo2?.missingDays || [], boletins: [] },
           arquivosUsados,
           arquivosIgnorados,
@@ -5786,7 +5807,9 @@
         return eff.startsWith(per) || eff === dtMPrev1 || eff === dtMNext1;
       });
       const shipFiles = selShipMmSet ? shipFilesAllMm.filter(f => selShipMmSet.has(f.id)) : shipFilesAllMm;
-      const detFilesMesMm = (sectionData.files || []).filter(f => f && f.category === 'detalhe' && refDateEfetivoArquivoSMM(f).startsWith(per));
+      const detByHelperMm = typeof _encontrarArquivosDetalheMesSMM === 'function' ? _encontrarArquivosDetalheMesSMM(per) : [];
+      const detHelperMmIds = new Set(detByHelperMm.map(d => d?.id).filter(Boolean));
+      const detFilesMesMm = (sectionData.files || []).filter(f => f && f.category === 'detalhe' && (refDateEfetivoArquivoSMM(f).startsWith(per) || detHelperMmIds.has(f.id)));
       const curBundleSigMm = `${gerarSigLoteCompV45(metFilesContext)}##${gerarSigLoteCompV45(shipFiles)}##${gerarSigLoteCompV45(detFilesMesMm)}`;
       const engExpectedMm = typeof SMM_V44_ENGINE_VERSION !== 'undefined' ? SMM_V44_ENGINE_VERSION : '43.2';
       const prevRunMm = (!opts.forceFull && !selIdSetMm)
@@ -5984,6 +6007,24 @@
           || 'Supervisor';
 
         const confMm = _v52MontarAuditoriaConfiancaComp(sensoresResumo, pront, ch11MmCount);
+        const shipEmptyMm = shipHidratados.filter(s => !String(s?.text || '').trim());
+        const metEmptyMm = metHidratados.filter(m => !String(m?.text || '').trim());
+        shipEmptyMm.forEach(s => {
+          arquivosIgnorados.push({ fileName: s.fileName, motivo: 'SHIP sem texto após hidratação (verificar binário)' });
+        });
+        if (shipEmptyMm.length) confMm.alertasConfianca.push(`${shipEmptyMm.length} arquivo(s) SHIP estavam sem texto na nuvem.`);
+        if (metEmptyMm.length) confMm.alertasConfianca.push(`${metEmptyMm.length} boletim(ns) Meteoromarinha estavam sem texto após hidratação.`);
+        const coberturaArquivos4GruposMm = {
+          primarioLabel: 'Meteoromarinha (+D-1/D-2)',
+          primarioTotal: metFilesContext.length,
+          primarioUsados: arquivosUsados.filter(u => u.cat === 'METEORO').length,
+          shipTotal: shipFiles.length,
+          shipComTexto: shipHidratados.length - shipEmptyMm.length,
+          shipObs: shipObs.length,
+          detalheTotal: detInfo?.sourceFiles?.length || detFilesMesMm.length,
+          detalheDiasPrevisor: detInfo?.previsorDaysCount || 0,
+          detalheDiasAnalista: detInfo?.equipeDaysCount || 0
+        };
         const receipt = {
           periodo: per,
           periodoLabel: perBr,
@@ -6007,6 +6048,7 @@
           sensoresResumo,
           coberturaInSituPct: confMm.coberturaInSituPct,
           alertasConfianca: confMm.alertasConfianca,
+          coberturaArquivos4Grupos: coberturaArquivos4GruposMm,
           diasFaltantes: { boletins: pront?.grupo1?.missingDays || [], ship: pront?.grupo2?.missingDays || [] },
           arquivosUsados,
           arquivosIgnorados,

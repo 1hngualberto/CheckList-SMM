@@ -49,6 +49,50 @@ const smmTopBarTimers = new Map();
 const smmHudTasks = new Map();
 const smmActiveLockedCalls = new Set();
 let smmHudTickTimer = null;
+let smmHudMinimized = false;
+let smmBgNoticeTimer = null;
+
+function cancelarTarefaHudProgressoSMM(taskId) {
+  const t = smmHudTasks.get(String(taskId || ''));
+  if (!t || typeof t.cancelFn !== 'function') return;
+  try {
+    t.step = 'Cancelando operação...';
+    renderizarHudProgressoSMM();
+    t.cancelFn();
+  } catch (_) {}
+}
+
+function alternarMinimizarHudProgressoSMM(forceVal) {
+  smmHudMinimized = forceVal !== undefined ? Boolean(forceVal) : !smmHudMinimized;
+  renderizarHudProgressoSMM();
+}
+
+function notificarConclusaoSegundoPlanoSMM(opts = {}) {
+  if (typeof document === 'undefined' || !document.body) return;
+  let host = document.getElementById('smmBgFinishBannerV52');
+  if (!host) {
+    host = document.createElement('div');
+    host.id = 'smmBgFinishBannerV52';
+    host.className = 'smm-bg-finish-banner';
+    document.body.appendChild(host);
+  }
+  const hasAct = typeof opts.onAction === 'function';
+  globalThis.__smmBgFinishActionV52 = hasAct ? opts.onAction : null;
+  host.innerHTML = `
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
+      <div style="min-width:0;">
+        <strong style="font-size:0.80rem;color:var(--success);">${smmEsc(opts.title || '✅ Tarefa concluída')}</strong>
+        <div style="font-size:0.74rem;color:var(--text);margin-top:2px;">${smmEsc(opts.message || '')}</div>
+      </div>
+      <button type="button" class="btn btn-xs btn-ghost" onclick="document.getElementById('smmBgFinishBannerV52')?.classList.remove('open')">✕</button>
+    </div>
+    ${hasAct ? `<div style="display:flex;justify-content:flex-end;margin-top:6px;"><button type="button" class="btn btn-xs btn-primary" onclick="const fn=globalThis.__smmBgFinishActionV52;document.getElementById('smmBgFinishBannerV52')?.classList.remove('open');if(typeof fn==='function')fn();">↗ ${smmEsc(opts.actionLabel || 'Abrir resultado')}</button></div>` : ''}`;
+  host.classList.add('open');
+  if (smmBgNoticeTimer) clearTimeout(smmBgNoticeTimer);
+  smmBgNoticeTimer = setTimeout(() => {
+    host?.classList.remove('open');
+  }, 14000);
+}
 
 function iniciarBarraTopoSMM(taskId = 'default') {
   const key = String(taskId || 'default');
@@ -100,14 +144,45 @@ function renderizarHudProgressoSMM() {
   const elapsedSec = ((Date.now() - active.startedAt) / 1000).toFixed(1);
   const countTxt = hasTot ? `${cur} de ${active.total}` : 'Processando em segundo plano...';
   const extraTxt = entries.length > 1 ? ` (+${entries.length - 1} em fila)` : '';
+  const cancelBtn = typeof active.cancelFn === 'function'
+    ? `<button type="button" class="btn btn-xs btn-danger" style="padding:1px 7px;font-size:0.68rem;" onclick="cancelarTarefaHudProgressoSMM('${smmEsc(active.id)}')">⏹ Cancelar</button>`
+    : '';
+  const minBtn = `<button type="button" class="btn btn-xs btn-ghost" style="padding:1px 6px;font-size:0.68rem;" onclick="alternarMinimizarHudProgressoSMM()" title="${smmHudMinimized ? 'Expandir barra' : 'Recolher barra'}">${smmHudMinimized ? '▴' : '—'}</button>`;
+
+  if (smmHudMinimized) {
+    hud.classList.add('is-minimized');
+    hud.innerHTML = `
+      <div class="smm-hud-head" style="gap:6px;">
+        <div class="smm-hud-title" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+          <span class="smm-hud-spinner" aria-hidden="true"></span>
+          <span>${smmEsc(active.title || 'Processando...')}</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+          <span class="smm-hud-pct">${pct !== null ? `${pct}%` : `${elapsedSec}s`}</span>
+          ${cancelBtn}
+          ${minBtn}
+        </div>
+      </div>
+      <div class="smm-hud-track">
+        <div class="smm-hud-bar${pct === null ? ' indeterminate' : ''}" style="${pct !== null ? `width:${pct}%;` : ''}"></div>
+      </div>`;
+    hud.classList.add('open');
+    hud.setAttribute('aria-hidden', 'false');
+    return;
+  }
+  hud.classList.remove('is-minimized');
 
   hud.innerHTML = `
     <div class="smm-hud-head">
-      <div class="smm-hud-title">
+      <div class="smm-hud-title" style="min-width:0;">
         <span class="smm-hud-spinner" aria-hidden="true"></span>
-        <span>${smmEsc(active.title || 'Processando...')}</span>
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${smmEsc(active.title || 'Processando...')}</span>
       </div>
-      <span class="smm-hud-pct">${pct !== null ? `${pct}%` : '⏳'}</span>
+      <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+        <span class="smm-hud-pct">${pct !== null ? `${pct}%` : '⏳'}</span>
+        ${cancelBtn}
+        ${minBtn}
+      </div>
     </div>
     <div class="smm-hud-step" title="${smmEsc(active.step || '')}">${smmEsc(active.step || 'Executando operação...')}</div>
     <div class="smm-hud-track">
@@ -115,7 +190,7 @@ function renderizarHudProgressoSMM() {
     </div>
     <div class="smm-hud-foot">
       <span>${smmEsc(countTxt + extraTxt)}</span>
-      <span class="mono">${elapsedSec}s • Aguarde concluir</span>
+      <span class="mono">${elapsedSec}s • Você pode navegar entre as abas</span>
     </div>`;
   hud.classList.add('open');
   hud.setAttribute('aria-hidden', 'false');
@@ -129,6 +204,7 @@ function iniciarHudProgressoSMM(taskId = 'task', opts = {}) {
     step: opts.step || 'Iniciando...',
     current: Number(opts.current || 0),
     total: Number(opts.total || 0),
+    cancelFn: typeof opts.cancelFn === 'function' ? opts.cancelFn : null,
     startedAt: Date.now()
   });
   iniciarBarraTopoSMM('hud_' + key);
@@ -149,6 +225,7 @@ function atualizarHudProgressoSMM(taskId = 'task', opts = {}) {
   if (opts.step !== undefined) cur.step = opts.step;
   if (opts.current !== undefined) cur.current = Number(opts.current);
   if (opts.total !== undefined) cur.total = Number(opts.total);
+  if (typeof opts.cancelFn === 'function') cur.cancelFn = opts.cancelFn;
   renderizarHudProgressoSMM();
 }
 
@@ -223,15 +300,30 @@ function instalarWrappersProgressoSMM() {
     ['salvarChaveGeminiSecao', { mode: 'top', lockSameCall: true }],
     ['testarConexaoGeminiSMM', { mode: 'top', lockSameCall: true }],
     ['carregarDiagnosticoAuditStorage', { mode: 'top', lockSameCall: false }],
-    ['sugerirLinhaAuditoriaComIA', { mode: 'top', lockSameCall: false }],
+    ['sugerirLinhaAuditoriaComIA', { mode: 'hud', title: '✨ IA Gemini — Auditoria de Incorreto', step: 'Analisando justificativa e evidência...', lockSameCall: false }],
     ['sugerirLoteAuditoriaComIA', { mode: 'hud', title: '✨ IA Gemini — Auditoria em Lote', step: 'Analisando itens selecionados...', lockSameCall: true }],
     ['gerarResumoExecutivoComandoIA', { mode: 'hud', title: '✨ Resumo Executivo IA', step: 'Consolidando dados do Comando...', lockSameCall: true }],
     ['gerarResumoPassagemTurnoIA', { mode: 'hud', title: '✨ Resumo de Passagem IA', step: 'Montando síntese do turno...', lockSameCall: true }],
     ['importarOsAutomaticaRapida', { mode: 'hud', title: '📄 Leitor Automático de OS', step: 'Extraindo texto / OCR da OS...', lockSameCall: true }],
     ['importarOsNoModal', { mode: 'hud', title: '📄 Leitor Automático de OS', step: 'Processando documento anexo...', lockSameCall: true }],
     ['sincronizarPastasLocaisPC', { mode: 'hud', title: '🖥️ Pastas do PC', step: 'Varrendo pastas e subpastas...', lockSameCall: false }],
+    ['sincronizarTodasPastasPC', { mode: 'hud', title: '🖥️ Sincronizando Pastas do PC', step: 'Atualizando acervo local/nuvem...', lockSameCall: false }],
     ['importarPastaFallbackSlot', { mode: 'hud', title: '📁 Importação de Pasta & Subpastas', step: 'Lendo estrutura de pastas...', lockSameCall: false }],
-    ['executarMigracaoStorageSMM', { mode: 'hud', title: '☁️ Migração Supabase Storage', step: 'Movendo anexos para buckets...', lockSameCall: true }]
+    ['executarMigracaoStorageSMM', { mode: 'hud', title: '☁️ Migração Supabase Storage', step: 'Movendo anexos para buckets...', lockSameCall: true }],
+    ['salvarAuditoriaImediataV50', { mode: 'hud', title: '💾 Salvando Auditoria', step: 'Recalculando SGQ e sincronizando...', lockSameCall: true }],
+    ['rodarComparacaoNovamentePosAuditoriaV50', { mode: 'hud', title: '🔄 Reprocessando Comparação', step: 'Preservando revisões e recalculando...', lockSameCall: true }],
+    ['gerarRelatorioSubMouraXlsx', { mode: 'hud', title: '📊 Planilha Sub Moura (.XLSX)', step: 'Montando planilhas e gráficos...', lockSameCall: true }],
+    ['gerarPlanilhaSubMouraOds', { mode: 'hud', title: '📊 Planilha Sub Moura (.ODS)', step: 'Montando documento ODF...', lockSameCall: true }],
+    ['baixarOdtControleTransmissoesV43', { mode: 'hud', title: '📄 Controle de Transmissões (.ODT)', step: 'Gerando documento oficial ODT...', lockSameCall: true }],
+    ['baixarOdtSinaisBandeiraV43', { mode: 'hud', title: '🚩 Sinais de Bandeira (.ODT)', step: 'Rasterizando bandeiras e gerando ODT...', lockSameCall: true }],
+    ['gerarPacoteZipAtendimento', { mode: 'hud', title: '📦 Pacote Atendimento (.ZIP)', step: 'Empacotando arquivos do atendimento...', lockSameCall: true }],
+    ['baixarZipArquivosSelecionados', { mode: 'hud', title: '📦 Download em Lote (.ZIP)', step: 'Compactando arquivos selecionados...', lockSameCall: true }],
+    ['reconciliarDatasAcervoPorNomeSMM', { mode: 'hud', title: '📅 Reconciliando Datas do Acervo', step: 'Analisando nomes oficiais e atualizando...', lockSameCall: true }],
+    ['abrirVisualizadorArquivoSecaoV45', { mode: 'hud', title: '👁️ Carregando Visualizador', step: 'Buscando arquivo na nuvem / R2 / Drive...', lockSameCall: false }],
+    ['reindexarArquivosDaNuvemSecao', { mode: 'hud', title: '🚑 Recuperação da Nuvem', step: 'Reindexando acervo remoto...', lockSameCall: true }],
+    ['testarApiCh11UiV52', { mode: 'hud', title: '🛟 Testando API CH-11', step: 'Consultando PNBOIA / REMObs...', lockSameCall: true }],
+    ['testarDriveBridgeUiV51', { mode: 'hud', title: '☁️ Testando Google Drive 5 TB', step: 'Validando Web App Bridge...', lockSameCall: true }],
+    ['executarExtracaoDetalheModalSMM', { mode: 'hud', title: '📋 Extraindo Detalhe de Serviço', step: 'Lendo escala de Previsores/Analistas...', lockSameCall: true }]
   ];
   specs.forEach(([name, cfg]) => envolverFuncaoAssincronaComProgressoSMM(name, cfg));
 }
@@ -2101,4 +2193,9 @@ function inicializarModuloUxV41() {
 
 if (typeof document !== 'undefined') {
   setTimeout(inicializarModuloUxV41, 0);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => setTimeout(instalarWrappersProgressoSMM, 50));
+  } else {
+    setTimeout(instalarWrappersProgressoSMM, 150);
+  }
 }

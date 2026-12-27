@@ -602,6 +602,15 @@
     if (Array.isArray(opts.foldersList) && opts.foldersList.length) {
       registrarLogComparacaoV50(`📁 Pastas na fila: ${opts.foldersList.join(', ')}`, 'muted');
     }
+    if (typeof global.iniciarHudProgressoSMM === 'function') {
+      global.iniciarHudProgressoSMM('comp_monitor_v50', {
+        title: monitorState.titulo || 'Comparação SGQ',
+        step: monitorState.step || 'Iniciando comparação...',
+        current: 2,
+        total: 100,
+        cancelFn: solicitarParadaComparacaoV50
+      });
+    }
 
     if (colabTickTimer) clearInterval(colabTickTimer);
     colabTickTimer = setInterval(() => {
@@ -635,6 +644,18 @@
     if (patch.diagPatch && typeof patch.diagPatch === 'object') {
       monitorState.diag = { ...monitorState.diag, ...patch.diagPatch };
     }
+    if (typeof global.atualizarHudProgressoSMM === 'function') {
+      const stepHud = monitorState.folderTotal > 0
+        ? `[Pasta ${Math.min(monitorState.folderIdx || 1, monitorState.folderTotal)}/${monitorState.folderTotal}${monitorState.folderLabel ? ` ${monitorState.folderLabel}` : ''}] ${monitorState.step}`
+        : monitorState.step;
+      global.atualizarHudProgressoSMM('comp_monitor_v50', {
+        title: monitorState.titulo || 'Comparação SGQ',
+        step: stepHud,
+        current: monitorState.pct || 0,
+        total: 100,
+        cancelFn: solicitarParadaComparacaoV50
+      });
+    }
     renderizarMonitorDOM();
   }
 
@@ -661,6 +682,9 @@
     const dur = fmtDuracao(monitorState.finishedAt - (monitorState.startedAt || monitorState.finishedAt));
     const lvl = monitorState.status === 'done' ? 'ok' : (monitorState.status === 'cancelled' ? 'warn' : 'err');
     registrarLogComparacaoV50(`${monitorState.summary || 'Execução finalizada'} (duração total: ${dur})`, lvl);
+    if (typeof global.finalizarHudProgressoSMM === 'function') {
+      global.finalizarHudProgressoSMM('comp_monitor_v50');
+    }
     renderizarMonitorDOM();
   }
 
@@ -1241,15 +1265,15 @@
       <div class="smm-quick-audit-modal">
         <div class="smm-quick-audit-head">
           <div>
-            <div id="smmQaTitleV50" style="font-weight:800;font-size:0.96rem;color:#f8fafc;">🔎 Auditoria Imediata</div>
-            <div id="smmQaSubV50" style="font-size:0.74rem;color:#94a3b8;margin-top:2px;"></div>
+            <div id="smmQaTitleV50" style="font-weight:800;font-size:0.96rem;color:var(--text);">🔎 Auditoria Imediata</div>
+            <div id="smmQaSubV50" style="font-size:0.74rem;color:var(--text-muted);margin-top:2px;"></div>
           </div>
           <button type="button" class="btn btn-xs" onclick="fecharModalAuditoriaErroImediatoV50()">✕</button>
         </div>
         <div id="smmQaAuthBannerV50" class="smm-qa-auth-banner"></div>
         <div id="smmQaDetailsGridV50" class="smm-qa-details-grid"></div>
         <div class="smm-qa-section">
-          <div style="font-size:0.74rem;font-weight:800;color:#cbd5e1;margin-bottom:6px;">Selecione a Classificação / Confirmação:</div>
+          <div style="font-size:0.74rem;font-weight:800;color:var(--text);margin-bottom:6px;">Selecione a Classificação / Confirmação:</div>
           <div id="smmQaClsBtnsV50" class="smm-qa-cls-btns">
             <button type="button" class="smm-qa-cls-btn" data-cls="INCORRETO" onclick="selecionarClsAuditoriaImediataV50('INCORRETO')">❌ Confirmar Incorreto</button>
             <button type="button" class="smm-qa-cls-btn" data-cls="CORRETO" onclick="selecionarClsAuditoriaImediataV50('CORRETO')">✅ Correto</button>
@@ -1386,11 +1410,30 @@
 
     const clsInicial = (it.classificacaoRevisada || 'INCORRETO').toUpperCase();
     selecionarClsAuditoriaImediataV50(clsInicial);
+    _posAbrirQuickAuditAplicarDraftV52(it.id);
     bd.classList.add('open');
   }
 
   function fecharModalAuditoriaErroImediatoV50() {
     document.getElementById('smmQuickAuditBackdropV50')?.classList.remove('open');
+  }
+
+  const smmQuickAuditIaDraftsV52 = new Map();
+  let smmQuickAuditIaReqSeqV52 = 0;
+
+  function _aplicarRascunhoIaQuickAuditDOMV52(obj) {
+    if (!obj || typeof obj !== 'object') return;
+    if (obj.classificacao_sugerida) selecionarClsAuditoriaImediataV50(obj.classificacao_sugerida);
+    const jusEl = document.getElementById('smmQaJusV50');
+    const eviEl = document.getElementById('smmQaEviV50');
+    if (jusEl && obj.justificativa_tecnica) jusEl.value = String(obj.justificativa_tecnica).slice(0, 260);
+    if (eviEl && obj.evidencia_recomendada) eviEl.value = String(obj.evidencia_recomendada).slice(0, 120);
+  }
+
+  function _posAbrirQuickAuditAplicarDraftV52(itId) {
+    const draft = smmQuickAuditIaDraftsV52.get(itId);
+    if (!draft) return;
+    _aplicarRascunhoIaQuickAuditDOMV52(draft);
   }
 
   async function sugerirQuickAuditComIAV50() {
@@ -1401,10 +1444,35 @@
       toast('⚠️ Módulo de IA Gemini não carregado.');
       return;
     }
+    const ctxSnap = {
+      modulo: quickAuditCtx.modulo || it.modulo || 'METEOROMARINHA',
+      runId: quickAuditCtx.runId || it.runId || '',
+      rowIdx: quickAuditCtx.rowIdx,
+      paramSigla: quickAuditCtx.paramSigla || '',
+      itemId: it.id,
+      tituloCurto: it.parametro || it.numAviso || it.area || 'Item'
+    };
+    const reqToken = ++smmQuickAuditIaReqSeqV52;
+    let cancelledByUser = false;
+    const hudId = 'ia_quick_audit_' + ctxSnap.itemId;
     const btn = document.getElementById('btnQaSuggestAiV50');
-    if (btn) { btn.disabled = true; btn.textContent = '⏳ Analisando...'; }
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Analisando em 2º plano...'; }
+    if (typeof global.iniciarHudProgressoSMM === 'function') {
+      global.iniciarHudProgressoSMM(hudId, {
+        title: `✨ IA Gemini — ${ctxSnap.tituloCurto}`,
+        step: 'Analisando previsão vs. observações (você pode navegar pelas abas)...',
+        current: 0,
+        total: 0,
+        cancelFn: () => {
+          cancelledByUser = true;
+          if (typeof global.finalizarHudProgressoSMM === 'function') global.finalizarHudProgressoSMM(hudId);
+          toast('⏹ Análise com IA cancelada.');
+        }
+      });
+    }
     try {
       const res = await global.gerarSugestaoItemAuditoriaIA(it);
+      if (cancelledByUser || reqToken !== smmQuickAuditIaReqSeqV52) return;
       if (!res?.ok) {
         if (res?.needsKey && typeof global.orientarConfiguracaoGeminiSMM === 'function') {
           global.orientarConfiguracaoGeminiSMM(res.error);
@@ -1414,14 +1482,27 @@
         return;
       }
       const obj = res.json || {};
-      if (obj.classificacao_sugerida) selecionarClsAuditoriaImediataV50(obj.classificacao_sugerida);
-      const jusEl = document.getElementById('smmQaJusV50');
-      const eviEl = document.getElementById('smmQaEviV50');
-      if (jusEl && obj.justificativa_tecnica) jusEl.value = String(obj.justificativa_tecnica).slice(0, 260);
-      if (eviEl && obj.evidencia_recomendada) eviEl.value = String(obj.evidencia_recomendada).slice(0, 120);
-      toast(`✨ Sugestão IA preenchida (${obj.classificacao_sugerida || 'OK'}) — revise e clique em Confirmar / Salvar!`);
+      smmQuickAuditIaDraftsV52.set(ctxSnap.itemId, obj);
+      const modalOpen = Boolean(document.getElementById('smmQuickAuditBackdropV50')?.classList.contains('open'));
+      const sameItem = quickAuditCtx.itemId === ctxSnap.itemId;
+      if (modalOpen && sameItem) {
+        _aplicarRascunhoIaQuickAuditDOMV52(obj);
+        toast(`✨ Sugestão IA preenchida (${obj.classificacao_sugerida || 'OK'}) — revise e clique em Confirmar / Salvar!`);
+      } else if (typeof global.notificarConclusaoSegundoPlanoSMM === 'function') {
+        global.notificarConclusaoSegundoPlanoSMM({
+          title: `✨ IA concluiu — ${ctxSnap.tituloCurto}`,
+          message: `Sugestão pronta: ${obj.classificacao_sugerida || 'OK'}. Clique para abrir a Auditoria já preenchida.`,
+          actionLabel: 'Abrir Auditoria',
+          onAction: () => {
+            abrirModalAuditoriaErroImediatoV50(ctxSnap.modulo, ctxSnap.runId, ctxSnap.rowIdx, ctxSnap.paramSigla, ctxSnap.itemId);
+            _posAbrirQuickAuditAplicarDraftV52(ctxSnap.itemId);
+          }
+        });
+      }
     } finally {
-      if (btn) { btn.disabled = false; btn.textContent = '✨ Sugerir c/ IA'; }
+      if (typeof global.finalizarHudProgressoSMM === 'function') global.finalizarHudProgressoSMM(hudId);
+      const curBtn = document.getElementById('btnQaSuggestAiV50');
+      if (curBtn) { curBtn.disabled = false; curBtn.textContent = '✨ Sugerir c/ IA'; }
     }
   }
 
@@ -1548,6 +1629,7 @@
   global.fecharModalAuditoriaErroImediatoV50 = fecharModalAuditoriaErroImediatoV50;
   global.selecionarClsAuditoriaImediataV50 = selecionarClsAuditoriaImediataV50;
   global.sugerirQuickAuditComIAV50 = sugerirQuickAuditComIAV50;
+  global.smmQuickAuditIaDraftsV52 = smmQuickAuditIaDraftsV52;
   global.salvarAuditoriaImediataV50 = salvarAuditoriaImediataV50;
   global.reverterQuickAuditV50 = reverterQuickAuditV50;
   global.rodarComparacaoNovamentePosAuditoriaV50 = rodarComparacaoNovamentePosAuditoriaV50;

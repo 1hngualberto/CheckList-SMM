@@ -1296,8 +1296,9 @@
     const fixedRows = scheduled.map(t => {
       const status = stMap[t.id]?.status || 'pending';
       const done = status === 'done' || status === 'na';
+      const noTime = Boolean(t.noTime || !String(t.time || '').trim());
       return `<div class="smm-fs-row ${done ? 'is-row-done' : ''}">
-        <span class="smm-fs-time">${esc(t.time)}</span>
+        <span class="smm-fs-time">${noTime ? 'Livre' : esc(t.time)}</span>
         <div class="smm-fs-info"><strong>${esc(t.title)}</strong><small>${esc(t.desc || '')}</small></div>
         <button type="button" class="smm-chk-btn smm-chk-btn-lg ${done ? 'is-checked' : ''}" onclick="marcarTarefaAgendada('${esc(t.id)}', '${done ? 'pending' : 'done'}'); setTimeout(renderizarFullscreenChecklistV45, 30);">
           ${done ? '✓ CONCLUÍDA' : 'MARCAR FEITA'}
@@ -1668,17 +1669,96 @@
     });
   }
 
-  function abrirModalPersonalizarChecklistV46() {
+  let customModalTabV52 = 'fainas';
+  let customDragIdV52 = null;
+
+  function alternarAbaPersonalizarChecklistV52(tab) {
+    customModalTabV52 = tab === 'meteoro' ? 'meteoro' : 'fainas';
+    abrirModalPersonalizarChecklistV46(customModalTabV52);
+  }
+
+  function abrirModalPersonalizarChecklistV46(initialTab) {
     const modal = document.getElementById('smmChecklistCustomModal');
     const body = document.getElementById('smmChecklistCustomBody');
     if (!modal || !body) return;
+    if (initialTab === 'fainas' || initialTab === 'meteoro') customModalTabV52 = initialTab;
     const st = getSmmStateV45();
     const cfg = typeof global.getSmmCustomChecklistCfgV46 === 'function'
       ? global.getSmmCustomChecklistCfgV46()
-      : (st?.settings?.customChecklistV46 || { hidden: {}, renamed: {}, added: {} });
+      : (st?.settings?.customChecklistV46 || { hidden: {}, renamed: {}, added: {}, mmOrder: [], mmOverrides: {}, taskOrder: [] });
     const hiddenMap = cfg.hidden || {};
     const customList = Array.isArray(st?.customTasks) ? st.customTasks : [];
     const esc = global.escapeHtml || (s => String(s || ''));
+    const allOrdered = getSmmScheduledTasksV45();
+
+    const tabsBar = `
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;border-bottom:1px solid var(--border);padding-bottom:8px;">
+        <button type="button" class="btn btn-sm ${customModalTabV52 === 'fainas' ? 'btn-primary' : 'btn-ghost'}" onclick="alternarAbaPersonalizarChecklistV52('fainas')">📋 Fainas do Checklist (${allOrdered.length})</button>
+        <button type="button" class="btn btn-sm ${customModalTabV52 === 'meteoro' ? 'btn-primary' : 'btn-ghost'}" onclick="alternarAbaPersonalizarChecklistV52('meteoro')">🌊 Etapas Meteoromarinha Diário (12Z &amp; 00Z)</button>
+      </div>`;
+
+    if (customModalTabV52 === 'meteoro') {
+      const baseMm = Array.isArray(global.METEOROMARINHA_STEPS) ? global.METEOROMARINHA_STEPS : [];
+      const addedMm = Array.isArray(cfg.added?.mm) ? cfg.added.mm : [];
+      const mmMerged = [...baseMm.map(s => ({ ...s, isExtra: false })), ...addedMm.map(s => ({ ...s, isExtra: true }))];
+      const mmOrder = Array.isArray(cfg.mmOrder) ? cfg.mmOrder : [];
+      const idxMm = new Map(mmOrder.map((id, i) => [id, i]));
+      mmMerged.sort((a, b) => (idxMm.has(a.id) ? idxMm.get(a.id) : 9999) - (idxMm.has(b.id) ? idxMm.get(b.id) : 9999));
+
+      const rowsHtml = mmMerged.map((s, idx) => {
+        const ov = (cfg.mmOverrides && cfg.mmOverrides[s.id]) || {};
+        const lblVal = ov.label || cfg.renamed?.[`mm:${s.id}`] || s.label || '';
+        const modeVal = (ov.mode === 'auto' || ov.mode === 'manual') ? ov.mode : (s.mode || 'manual');
+        const hintVal = ov.hint !== undefined ? ov.hint : (s.hint || '');
+        const visible = !hiddenMap[`mm:${s.id}`];
+        const port18Tag = s.id === 'port18_sigad' ? '<span class="badge badge-info" title="PORT 18 aparece somente na Rodada 12Z">Só 12Z</span>' : '';
+        return `
+          <div draggable="true" data-mm-id="${esc(s.id)}"
+               ondragstart="window._smmMmDragId='${esc(s.id)}'"
+               ondragover="event.preventDefault()"
+               ondrop="event.preventDefault();if(window._smmMmDragId)reordenarEtapaMeteoroV52(window._smmMmDragId,'${esc(s.id)}')"
+               style="display:grid;grid-template-columns:24px 28px 1.2fr 92px 1.2fr auto;gap:6px;align-items:center;padding:6px 8px;border:1px solid var(--border);border-radius:8px;background:var(--bg-subtle);">
+            <span title="Arraste para reordenar" style="cursor:grab;color:var(--text-dim);text-align:center;font-weight:800;">⠿</span>
+            <input type="checkbox" ${visible ? 'checked' : ''} title="Ativar / Ocultar etapa" onchange="alternarVisibilidadeEtapaMeteoroV52('${esc(s.id)}', this.checked)" />
+            <div style="display:flex;flex-direction:column;gap:2px;min-width:0;">
+              <input type="text" value="${esc(lblVal)}" placeholder="Nome da etapa" onchange="atualizarEtapaMeteoroV52('${esc(s.id)}',{label:this.value})" style="width:100%;font-weight:700;font-size:0.78rem;" />
+              <div style="display:flex;gap:4px;align-items:center;">
+                <span class="mono" style="font-size:0.65rem;color:var(--text-dim);">#${idx + 1}</span>
+                ${port18Tag}
+                ${s.isExtra ? '<span class="badge badge-success">Personalizada</span>' : ''}
+              </div>
+            </div>
+            <select onchange="atualizarEtapaMeteoroV52('${esc(s.id)}',{mode:this.value})" style="font-size:0.74rem;font-weight:700;">
+              <option value="manual" ${modeVal === 'manual' ? 'selected' : ''}>MAN</option>
+              <option value="auto" ${modeVal === 'auto' ? 'selected' : ''}>AUT</option>
+            </select>
+            <input type="text" value="${esc(hintVal)}" placeholder="Dica / orientação ao passar o mouse" onchange="atualizarEtapaMeteoroV52('${esc(s.id)}',{hint:this.value})" style="width:100%;font-size:0.74rem;" />
+            <div style="display:flex;gap:3px;">
+              <button type="button" class="btn btn-xs btn-ghost" onclick="moverEtapaMeteoroV52('${esc(s.id)}',-1)" title="Subir">↑</button>
+              <button type="button" class="btn btn-xs btn-ghost" onclick="moverEtapaMeteoroV52('${esc(s.id)}',1)" title="Descer">↓</button>
+              ${s.isExtra ? `<button type="button" class="btn btn-xs btn-danger" onclick="removerEtapaMeteoroCustomV52('${esc(s.id)}')" title="Excluir etapa">🗑️</button>` : ''}
+            </div>
+          </div>`;
+      }).join('');
+
+      body.innerHTML = `${tabsBar}
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:var(--accent-soft);border:1px solid var(--accent-border);border-radius:8px;padding:8px 10px;">
+            <span style="font-size:0.76rem;color:var(--text);"><b>Sincronização 12Z &amp; 00Z:</b> toda alteração feita aqui (renomear, ocultar, Manual/Automático, reordenar ou incluir etapa) vale automaticamente para as rodadas <b>12Z (Diurna)</b> e <b>00Z (Noturna)</b>, mantendo <i>PORT 18</i> exclusivo da 12Z.</span>
+            <button type="button" class="btn btn-xs btn-warn" onclick="restaurarEtapasMeteoroPadraoV52()">↺ Restaurar Padrão</button>
+          </div>
+          <div style="display:grid;grid-template-columns:1.3fr 100px 1.3fr auto;gap:6px;align-items:end;padding:9px 10px;border:1px solid var(--success-border);background:var(--success-soft);border-radius:8px;">
+            <div class="field"><label for="mmCustAddLabelV52">Nova Etapa (12Z &amp; 00Z) *</label><input id="mmCustAddLabelV52" type="text" placeholder="Ex.: Conferir bóias PNBOIA / Boia RJ" /></div>
+            <div class="field"><label for="mmCustAddModeV52">Tipo</label><select id="mmCustAddModeV52"><option value="manual">MAN</option><option value="auto">AUT</option></select></div>
+            <div class="field"><label for="mmCustAddHintV52">Dica (opc.)</label><input id="mmCustAddHintV52" type="text" placeholder="Instrução exibida no cursor..." /></div>
+            <button type="button" class="btn btn-sm btn-success" onclick="adicionarEtapaMeteoroCustomV52()">➕ Adicionar</button>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:5px;max-height:360px;overflow:auto;">${rowsHtml}</div>
+        </div>`;
+      modal.classList.add('open');
+      return;
+    }
+
     const baseTasks = Array.isArray(global.DEFAULT_SCHEDULED_TASKS) ? global.DEFAULT_SCHEDULED_TASKS : [];
     const baseHtml = baseTasks.map(t => {
       const hidden = Boolean(hiddenMap[`fixed:${t.id}`]);
@@ -1687,31 +1767,165 @@
         <input type="checkbox" ${hidden ? '' : 'checked'} onchange="alternarVisibilidadeFainaPadraoV46('${esc(t.id)}', this.checked)" />
       </label>`;
     }).join('');
-    const customHtml = customList.map((t, idx) => `
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid rgba(56,189,248,0.35);border-radius:7px;background:rgba(14,165,233,0.08);">
-        <span style="font-size:0.77rem;"><strong class="mono">${esc(t.time)}</strong> — ${esc(t.title)} ${t.desc ? `<small style="color:var(--text-muted);">(${esc(t.desc)})</small>` : ''}</span>
+    const customHtml = customList.map((t, idx) => {
+      const noT = Boolean(t.noTime || !String(t.time || '').trim());
+      return `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid var(--accent-border);border-radius:7px;background:var(--accent-soft);">
+        <span style="font-size:0.77rem;"><strong class="mono">${noT ? 'Livre' : esc(t.time)}</strong> — ${esc(t.title)} ${t.desc ? `<small style="color:var(--text-muted);">(${esc(t.desc)})</small>` : ''}</span>
         <button type="button" class="btn btn-xs btn-danger" onclick="removerFainaCustomizadaV46(${idx})">🗑️</button>
-      </div>`).join('') || '<div style="font-size:0.74rem;color:var(--text-muted);">Nenhuma faina personalizada adicionada ainda.</div>';
+      </div>`;
+    }).join('') || '<div style="font-size:0.74rem;color:var(--text-muted);">Nenhuma faina personalizada adicionada ainda.</div>';
 
-    body.innerHTML = `
+    const orderHtml = allOrdered.map((t, idx) => {
+      const noT = Boolean(t.noTime || !String(t.time || '').trim());
+      return `<div draggable="true" ondragstart="window._smmTaskCfgDragId='${esc(t.id)}'" ondragover="event.preventDefault()" ondrop="event.preventDefault();if(window._smmTaskCfgDragId&&typeof reordenarFainaChecklistV52==='function'){reordenarFainaChecklistV52(window._smmTaskCfgDragId,'${esc(t.id)}');abrirModalPersonalizarChecklistV46('fainas');}" style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 8px;border:1px solid var(--border);border-radius:6px;background:var(--bg-subtle);cursor:grab;font-size:0.75rem;">
+        <span>⠿ <b class="mono">${noT ? 'Livre' : esc(t.time)}</b> — ${esc(t.title)}</span>
+        <span class="mono" style="font-size:0.68rem;color:var(--text-dim);">#${idx + 1}</span>
+      </div>`;
+    }).join('');
+
+    body.innerHTML = `${tabsBar}
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
         <div style="display:flex;flex-direction:column;gap:8px;">
           <strong style="font-size:0.80rem;color:var(--accent);">1. Tarefas Fixas do Checklist (Ativar / Ocultar)</strong>
-          <div style="display:flex;flex-direction:column;gap:5px;max-height:330px;overflow:auto;">${baseHtml}</div>
+          <div style="display:flex;flex-direction:column;gap:5px;max-height:210px;overflow:auto;">${baseHtml}</div>
+          <strong style="font-size:0.78rem;color:var(--accent);margin-top:4px;">3. Ordem no Checklist (Arraste para posicionar)</strong>
+          <div style="display:flex;flex-direction:column;gap:4px;max-height:175px;overflow:auto;">${orderHtml}</div>
         </div>
         <div style="display:flex;flex-direction:column;gap:8px;">
-          <strong style="font-size:0.80rem;color:#34d399;">2. Adicionar Nova Tarefa Personalizada</strong>
+          <strong style="font-size:0.80rem;color:var(--success);">2. Adicionar Nova Tarefa (Com ou Sem Horário)</strong>
+          <label style="display:flex;align-items:center;gap:6px;font-size:0.75rem;cursor:pointer;">
+            <input id="chkCustNoTime" type="checkbox" onchange="const t=document.getElementById('chkCustTime');if(t){t.disabled=this.checked;t.style.opacity=this.checked?'0.45':'1';if(this.checked)t.value='';}" />
+            <span>Sem horário específico (Livre — pode arrastar para qualquer posição)</span>
+          </label>
           <div style="display:grid;grid-template-columns:92px 1fr;gap:6px;">
-            <div class="field"><label>Hora</label><input id="chkCustTime" class="mono" type="text" placeholder="14:00" maxlength="5" /></div>
+            <div class="field"><label>Hora (opc.)</label><input id="chkCustTime" class="mono" type="time" value="14:00" /></div>
             <div class="field"><label>Título *</label><input id="chkCustTitle" type="text" placeholder="Ex.: Conferir boia Cabo Frio" /></div>
           </div>
           <div class="field"><label>Descrição / Orientação (opc.)</label><input id="chkCustDesc" type="text" placeholder="Reflete automaticamente no Checklist e no HTML completo" /></div>
           <button type="button" class="btn btn-sm btn-success" onclick="adicionarFainaCustomizadaV46()">➕ Incluir no Checklist</button>
           <strong style="font-size:0.78rem;color:var(--text-muted);margin-top:6px;">Tarefas Personalizadas (${customList.length})</strong>
-          <div style="display:flex;flex-direction:column;gap:5px;max-height:190px;overflow:auto;">${customHtml}</div>
+          <div style="display:flex;flex-direction:column;gap:5px;max-height:170px;overflow:auto;">${customHtml}</div>
         </div>
       </div>`;
     modal.classList.add('open');
+  }
+
+  function _sincronizarPosEdicaoMeteoroV52(reopenModal = false) {
+    if (typeof global.salvarEstado === 'function') global.salvarEstado();
+    if (typeof global.renderizarTudo === 'function') global.renderizarTudo();
+    renderizarFullscreenChecklistV45();
+    if (reopenModal) abrirModalPersonalizarChecklistV46('meteoro');
+  }
+
+  function atualizarEtapaMeteoroV52(stepId, patch = {}) {
+    const st = getSmmStateV45();
+    if (!st || !stepId) return;
+    if (!st.settings) st.settings = {};
+    const cfg = typeof global.getSmmCustomChecklistCfgV46 === 'function'
+      ? global.getSmmCustomChecklistCfgV46()
+      : (st.settings.customChecklistV46 || (st.settings.customChecklistV46 = { hidden: {}, renamed: {}, added: {}, mmOrder: [], mmOverrides: {} }));
+    if (!cfg.mmOverrides) cfg.mmOverrides = {};
+    cfg.mmOverrides[stepId] = { ...(cfg.mmOverrides[stepId] || {}), ...patch };
+    if (patch.label !== undefined && Array.isArray(cfg.added?.mm)) {
+      const ex = cfg.added.mm.find(x => x && x.id === stepId);
+      if (ex) {
+        if (patch.label) ex.label = String(patch.label).trim();
+        if (patch.mode) ex.mode = patch.mode;
+        if (patch.hint !== undefined) ex.hint = patch.hint;
+      }
+    }
+    _sincronizarPosEdicaoMeteoroV52(false);
+    if (typeof global.mostrarToast === 'function') global.mostrarToast('✅ Etapa Meteoromarinha atualizada em 12Z e 00Z!');
+  }
+
+  function alternarVisibilidadeEtapaMeteoroV52(stepId, visible) {
+    const st = getSmmStateV45();
+    if (!st || !stepId) return;
+    const cfg = typeof global.getSmmCustomChecklistCfgV46 === 'function' ? global.getSmmCustomChecklistCfgV46() : null;
+    if (!cfg) return;
+    if (!cfg.hidden) cfg.hidden = {};
+    if (visible) delete cfg.hidden[`mm:${stepId}`];
+    else cfg.hidden[`mm:${stepId}`] = true;
+    _sincronizarPosEdicaoMeteoroV52(true);
+  }
+
+  function _obterListaOrdenadaTodosIdsMeteoroV52() {
+    const cfg = typeof global.getSmmCustomChecklistCfgV46 === 'function' ? global.getSmmCustomChecklistCfgV46() : {};
+    const baseMm = Array.isArray(global.METEOROMARINHA_STEPS) ? global.METEOROMARINHA_STEPS : [];
+    const addedMm = Array.isArray(cfg.added?.mm) ? cfg.added.mm : [];
+    const allIds = [...baseMm.map(s => s.id), ...addedMm.map(s => s.id)];
+    const curOrder = Array.isArray(cfg.mmOrder) ? cfg.mmOrder : [];
+    const idxMap = new Map(curOrder.map((id, i) => [id, i]));
+    return allIds.sort((a, b) => (idxMap.has(a) ? idxMap.get(a) : 9999) - (idxMap.has(b) ? idxMap.get(b) : 9999));
+  }
+
+  function reordenarEtapaMeteoroV52(dragId, targetId) {
+    if (!dragId || !targetId || dragId === targetId) return;
+    const cfg = typeof global.getSmmCustomChecklistCfgV46 === 'function' ? global.getSmmCustomChecklistCfgV46() : null;
+    if (!cfg) return;
+    const ids = _obterListaOrdenadaTodosIdsMeteoroV52();
+    const fromIdx = ids.indexOf(dragId);
+    const toIdx = ids.indexOf(targetId);
+    if (fromIdx < 0 || toIdx < 0) return;
+    const [m] = ids.splice(fromIdx, 1);
+    ids.splice(toIdx, 0, m);
+    cfg.mmOrder = ids;
+    _sincronizarPosEdicaoMeteoroV52(true);
+  }
+
+  function moverEtapaMeteoroV52(stepId, delta) {
+    const cfg = typeof global.getSmmCustomChecklistCfgV46 === 'function' ? global.getSmmCustomChecklistCfgV46() : null;
+    if (!cfg) return;
+    const ids = _obterListaOrdenadaTodosIdsMeteoroV52();
+    const cur = ids.indexOf(stepId);
+    const nxt = cur + Number(delta || 0);
+    if (cur < 0 || nxt < 0 || nxt >= ids.length) return;
+    const [m] = ids.splice(cur, 1);
+    ids.splice(nxt, 0, m);
+    cfg.mmOrder = ids;
+    _sincronizarPosEdicaoMeteoroV52(true);
+  }
+
+  function adicionarEtapaMeteoroCustomV52() {
+    const label = (document.getElementById('mmCustAddLabelV52')?.value || '').trim();
+    const mode = document.getElementById('mmCustAddModeV52')?.value === 'auto' ? 'auto' : 'manual';
+    const hint = (document.getElementById('mmCustAddHintV52')?.value || '').trim();
+    if (!label) {
+      if (typeof global.mostrarToast === 'function') global.mostrarToast('⚠️ Informe o título da nova etapa do Meteoromarinha.');
+      return;
+    }
+    const cfg = typeof global.getSmmCustomChecklistCfgV46 === 'function' ? global.getSmmCustomChecklistCfgV46() : null;
+    if (!cfg) return;
+    if (!cfg.added) cfg.added = {};
+    if (!Array.isArray(cfg.added.mm)) cfg.added.mm = [];
+    const id = 'mm_cust_' + Date.now();
+    cfg.added.mm.push({ id, mode, label, hint: hint || label, sub: false });
+    if (Array.isArray(cfg.mmOrder) && cfg.mmOrder.length) cfg.mmOrder.push(id);
+    _sincronizarPosEdicaoMeteoroV52(true);
+    if (typeof global.mostrarToast === 'function') global.mostrarToast('✅ Etapa adicionada nas rodadas 12Z e 00Z!');
+  }
+
+  function removerEtapaMeteoroCustomV52(stepId) {
+    const cfg = typeof global.getSmmCustomChecklistCfgV46 === 'function' ? global.getSmmCustomChecklistCfgV46() : null;
+    if (!cfg || !Array.isArray(cfg.added?.mm)) return;
+    cfg.added.mm = cfg.added.mm.filter(x => x && x.id !== stepId);
+    if (cfg.hidden) delete cfg.hidden[`mm:${stepId}`];
+    if (cfg.mmOverrides) delete cfg.mmOverrides[stepId];
+    if (Array.isArray(cfg.mmOrder)) cfg.mmOrder = cfg.mmOrder.filter(id => id !== stepId);
+    _sincronizarPosEdicaoMeteoroV52(true);
+  }
+
+  function restaurarEtapasMeteoroPadraoV52() {
+    const cfg = typeof global.getSmmCustomChecklistCfgV46 === 'function' ? global.getSmmCustomChecklistCfgV46() : null;
+    if (!cfg) return;
+    cfg.mmOrder = [];
+    cfg.mmOverrides = {};
+    if (cfg.added) cfg.added.mm = [];
+    if (cfg.hidden) Object.keys(cfg.hidden).forEach(k => { if (k.startsWith('mm:')) delete cfg.hidden[k]; });
+    if (cfg.renamed) Object.keys(cfg.renamed).forEach(k => { if (k.startsWith('mm:')) delete cfg.renamed[k]; });
+    _sincronizarPosEdicaoMeteoroV52(true);
+    if (typeof global.mostrarToast === 'function') global.mostrarToast('↺ Etapas do Meteoromarinha (12Z & 00Z) restauradas para o padrão!');
   }
 
   function alternarVisibilidadeFainaPadraoV46(taskId, visible) {
@@ -1730,7 +1944,10 @@
   }
 
   function adicionarFainaCustomizadaV46() {
-    const time = (document.getElementById('chkCustTime')?.value || '00:00').trim();
+    const noTime = Boolean(document.getElementById('chkCustNoTime')?.checked);
+    const timeRaw = (document.getElementById('chkCustTime')?.value || '').trim();
+    const time = (noTime || !timeRaw) ? '' : timeRaw;
+    const isNoTime = noTime || !time;
     const title = (document.getElementById('chkCustTitle')?.value || '').trim();
     const desc = (document.getElementById('chkCustDesc')?.value || '').trim();
     if (!title) {
@@ -1740,22 +1957,30 @@
     const st = getSmmStateV45();
     if (!st) return;
     if (!Array.isArray(st.customTasks)) st.customTasks = [];
-    st.customTasks.push({ id: 'cust_' + Date.now(), time, title, desc, alertEnabled: true });
+    const newId = 'cust_' + Date.now();
+    st.customTasks.push({ id: newId, time, noTime: isNoTime, title, desc, alertEnabled: !isNoTime });
+    const cfg = typeof global.getSmmCustomChecklistCfgV46 === 'function' ? global.getSmmCustomChecklistCfgV46() : null;
+    if (cfg && Array.isArray(cfg.taskOrder) && cfg.taskOrder.length) cfg.taskOrder.push(newId);
     if (typeof global.salvarEstado === 'function') global.salvarEstado();
     if (typeof global.renderizarTudo === 'function') global.renderizarTudo();
     renderizarFullscreenChecklistV45();
-    abrirModalPersonalizarChecklistV46();
+    abrirModalPersonalizarChecklistV46('fainas');
     if (typeof global.mostrarToast === 'function') global.mostrarToast('✅ Tarefa adicionada ao Checklist e ao HTML avulso!');
   }
 
   function removerFainaCustomizadaV46(idx) {
     const st = getSmmStateV45();
     if (!Array.isArray(st?.customTasks)) return;
+    const removed = st.customTasks[idx];
     st.customTasks.splice(idx, 1);
+    const cfg = typeof global.getSmmCustomChecklistCfgV46 === 'function' ? global.getSmmCustomChecklistCfgV46() : null;
+    if (removed?.id && cfg && Array.isArray(cfg.taskOrder)) {
+      cfg.taskOrder = cfg.taskOrder.filter(x => x !== removed.id);
+    }
     if (typeof global.salvarEstado === 'function') global.salvarEstado();
     if (typeof global.renderizarTudo === 'function') global.renderizarTudo();
     renderizarFullscreenChecklistV45();
-    abrirModalPersonalizarChecklistV46();
+    abrirModalPersonalizarChecklistV46('fainas');
   }
 
   function montarScriptChecklistStandaloneV46(jsonPayload) {
@@ -1820,7 +2045,7 @@
       '  const dockHtml = buildBpmeDockHtml();',
       '  document.getElementById("dockTopHost").innerHTML = dockLayout.zone === "dock-top" ? dockHtml : "";',
       '  document.getElementById("dockBottomHost").innerHTML = (dockLayout.zone === "dock-bottom" || dockLayout.zone === "floating") ? dockHtml : "";',
-      '  document.getElementById("colFixa").innerHTML = (dockLayout.zone==="dock-col-left" ? dockHtml : "") + (state.scheduled || []).map(t => \'<div class="row \'+(t.done?"is-row-done":"")+\'"><span class="tm">\'+esc(t.time)+\'</span><div class="ttl"><strong>\'+esc(t.title)+\'</strong></div><button class="btn-push \'+(t.done?"is-checked":"")+\'" onclick="toggleTask(\\\'\'+esc(t.id)+\'\\\')">\'+(t.done?"✓ FEITO":"MARCAR")+\'</button></div>\').join("");',
+      '  document.getElementById("colFixa").innerHTML = (dockLayout.zone==="dock-col-left" ? dockHtml : "") + (state.scheduled || []).map(t => \'<div class="row \'+(t.done?"is-row-done":"")+\'"><span class="tm">\'+esc(t.time || "Livre")+\'</span><div class="ttl"><strong>\'+esc(t.title)+\'</strong></div><button class="btn-push \'+(t.done?"is-checked":"")+\'" onclick="toggleTask(\\\'\'+esc(t.id)+\'\\\')">\'+(t.done?"✓ FEITO":"MARCAR")+\'</button></div>\').join("");',
       '  const shBar = \'<div class="shift-bar"><button class="shift-btn \'+(state.shift==="diurno"?"on":"")+\'" onclick="setShift(\\\'diurno\\\')">☀️ Diurno (Met. 12h)</button><button class="shift-btn \'+(state.shift==="noturno"?"on":"")+\'" onclick="setShift(\\\'noturno\\\')">🌙 Noturno (Met. 00h)</button></div>\';',
       '  const mmFiltered = (state.mmRounds || []).map((r, ri) => ({ r, ri })).filter(item => { const nm = String(item.r.name || item.r.id || "").toLowerCase(); return state.shift === "diurno" ? (nm.includes("12z") || nm.includes("18") || !nm.includes("00z")) : (nm.includes("00z") || (!nm.includes("12z") && !nm.includes("18"))); });',
       '  const mmHtml = mmFiltered.map(({ r, ri }) => {',
@@ -2156,6 +2381,14 @@
   global.renderizarFullscreenChecklistV45 = renderizarFullscreenChecklistV45;
   global.baixarChecklistHtmlSeparadoV45 = baixarChecklistHtmlSeparadoV45;
   global.abrirModalPersonalizarChecklistV46 = abrirModalPersonalizarChecklistV46;
+  global.alternarAbaPersonalizarChecklistV52 = alternarAbaPersonalizarChecklistV52;
+  global.atualizarEtapaMeteoroV52 = atualizarEtapaMeteoroV52;
+  global.alternarVisibilidadeEtapaMeteoroV52 = alternarVisibilidadeEtapaMeteoroV52;
+  global.reordenarEtapaMeteoroV52 = reordenarEtapaMeteoroV52;
+  global.moverEtapaMeteoroV52 = moverEtapaMeteoroV52;
+  global.adicionarEtapaMeteoroCustomV52 = adicionarEtapaMeteoroCustomV52;
+  global.removerEtapaMeteoroCustomV52 = removerEtapaMeteoroCustomV52;
+  global.restaurarEtapasMeteoroPadraoV52 = restaurarEtapasMeteoroPadraoV52;
   global.alternarVisibilidadeFainaPadraoV46 = alternarVisibilidadeFainaPadraoV46;
   global.adicionarFainaCustomizadaV46 = adicionarFainaCustomizadaV46;
   global.removerFainaCustomizadaV46 = removerFainaCustomizadaV46;

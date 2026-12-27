@@ -1416,22 +1416,51 @@
     } catch (_) {}
   }
 
+  function _effDateV49(f) {
+    if (!f || typeof f !== 'object') return '';
+    return typeof global.refDateEfetivoArquivoSMM === 'function'
+      ? global.refDateEfetivoArquivoSMM(f)
+      : String(f.refDate || '').slice(0, 10);
+  }
+
+  function _filtrarDetalhesMesV52(files, ym) {
+    if (!ym) return (files || []).filter(f => f && f.category === 'detalhe');
+    const byHelper = typeof global._encontrarArquivosDetalheMesSMM === 'function'
+      ? global._encontrarArquivosDetalheMesSMM(ym)
+      : [];
+    const byHelperIds = new Set((byHelper || []).map(x => x?.id).filter(Boolean));
+    return (files || []).filter(f => {
+      if (!f || f.category !== 'detalhe') return false;
+      if (_effDateV49(f).startsWith(ym)) return true;
+      return byHelperIds.has(f.id);
+    });
+  }
+
   function filtrarArquivosPastaCompV49(tipo, ym, filesOverride = null) {
     const files = Array.isArray(filesOverride) ? filesOverride : (getSecDataV48().files || []);
     const mainCat = tipo === 'METEOROMARINHA' ? 'meteoromarinha' : 'avisos';
     let dtPrev1 = '';
     let dtPrev2 = '';
-    if (tipo === 'METEOROMARINHA' && /^\d{4}-\d{2}$/.test(String(ym || ''))) {
+    let dtNext1 = '';
+    if (/^\d{4}-\d{2}$/.test(String(ym || ''))) {
       const [yy, mm] = String(ym).split('-').map(n => parseInt(n, 10));
       dtPrev1 = new Date(Date.UTC(yy, mm - 1, 0)).toISOString().slice(0, 10);
       dtPrev2 = new Date(Date.UTC(yy, mm - 1, -1)).toISOString().slice(0, 10);
+      dtNext1 = new Date(Date.UTC(yy, mm, 1)).toISOString().slice(0, 10);
     }
+    const detMesIds = new Set(_filtrarDetalhesMesV52(files, ym).map(d => d.id));
     return files.filter(f => {
       if (!f || ehArquivoModeloOuTesteV49(f)) return false;
-      const rd = String(f.refDate || '');
+      const rd = _effDateV49(f);
       const fym = rd.slice(0, 7);
-      if (fym === ym) {
-        return f.category === mainCat || f.category === 'ship' || f.category === 'detalhe';
+      if (fym === ym && (f.category === mainCat || f.category === 'ship' || f.category === 'detalhe')) {
+        return true;
+      }
+      if (f.category === 'ship' && (rd === dtPrev1 || rd === dtNext1)) {
+        return true;
+      }
+      if (f.category === 'detalhe' && detMesIds.has(f.id)) {
+        return true;
       }
       if (tipo === 'METEOROMARINHA' && f.category === 'meteoromarinha' && (rd === dtPrev1 || rd === dtPrev2)) {
         return true;
@@ -1442,10 +1471,11 @@
 
   function calcularHashPastaCompV49(tipo, ym, filesOverride = null) {
     const rel = filtrarArquivosPastaCompV49(tipo, ym, filesOverride);
+    const engVer = String(global.SMM_V44_ENGINE_VERSION || '44.2');
     const sig = rel
-      .map(f => `${f.category}|${String(f.fileName || '').trim().toUpperCase()}|${Number(f.size || 0)}|${f.contentHash || ''}`)
+      .map(f => `${f.category}|${String(f.fileName || '').trim().toUpperCase()}|${_effDateV49(f)}|${Number(f.size || 0)}|${f.contentHash || ''}`)
       .sort()
-      .join('||') + '||v44c';
+      .join('||') + `||v${engVer}`;
     let h = 2166136261;
     for (let i = 0; i < sig.length; i++) {
       h ^= sig.charCodeAt(i);
@@ -1604,9 +1634,9 @@
           <span>📁 Ano ${esc(y)} (${yMonths.length} mês/meses)</span>
         </label>
         ${yMonths.map(ym => {
-          const mMain = files.filter(f => f.category === mainCat && String(f.refDate || '').startsWith(ym));
-          const mShip = files.filter(f => f.category === 'ship' && String(f.refDate || '').startsWith(ym));
-          const mDet = files.filter(f => f.category === 'detalhe' && String(f.refDate || '').startsWith(ym));
+          const mMain = files.filter(f => f.category === mainCat && _effDateV49(f).startsWith(ym));
+          const mShip = files.filter(f => f.category === 'ship' && _effDateV49(f).startsWith(ym));
+          const mDet = _filtrarDetalhesMesV52(files, ym);
           const cacheInfo = obterInfoCachePastaCompV49(compModalTipoV49, ym, files);
           const dot = cacheInfo.cached ? '🟢 Em cache v44' : (mMain.length ? '🟡 Novo/Alterado' : '⚪ Sem base');
           const isExp = exp.has(ym);
@@ -1709,9 +1739,17 @@
       const ymBr = ym.split('-').reverse().join('/');
       const pctBase = Math.round((i / Math.max(1, months.length)) * 90) + 5;
       const cacheInfo = obterInfoCachePastaCompV49(key, ym, files);
-      const mMain = files.filter(f => f.category === mainCat && String(f.refDate || '').startsWith(ym));
-      const mShip = files.filter(f => f.category === 'ship' && String(f.refDate || '').startsWith(ym));
-      const mDet = files.filter(f => f.category === 'detalhe' && String(f.refDate || '').startsWith(ym));
+      const [yyC, mmC] = /^\d{4}-\d{2}$/.test(ym) ? ym.split('-').map(n => parseInt(n, 10)) : [0, 0];
+      const dPrev1 = yyC ? new Date(Date.UTC(yyC, mmC - 1, 0)).toISOString().slice(0, 10) : '';
+      const dPrev2 = yyC ? new Date(Date.UTC(yyC, mmC - 1, -1)).toISOString().slice(0, 10) : '';
+      const dNext1 = yyC ? new Date(Date.UTC(yyC, mmC, 1)).toISOString().slice(0, 10) : '';
+      const mMain = files.filter(f => f.category === mainCat && _effDateV49(f).startsWith(ym));
+      const mShip = files.filter(f => {
+        if (f.category !== 'ship') return false;
+        const rd = _effDateV49(f);
+        return rd.startsWith(ym) || (dPrev1 && rd === dPrev1) || (dNext1 && rd === dNext1);
+      });
+      const mDet = _filtrarDetalhesMesV52(files, ym);
 
       if (!mMain.length) {
         pending.push(`${ymBr} (sem ${mainCat})`);
@@ -1763,11 +1801,12 @@
       renderizarSeletorArquivosCompV48(key);
 
       let contextMet = [];
-      if (key === 'METEOROMARINHA' && /^\d{4}-\d{2}$/.test(ym)) {
-        const [yy, mm] = ym.split('-').map(n => parseInt(n, 10));
-        const d1 = new Date(Date.UTC(yy, mm - 1, 0)).toISOString().slice(0, 10);
-        const d2 = new Date(Date.UTC(yy, mm - 1, -1)).toISOString().slice(0, 10);
-        contextMet = files.filter(f => f.category === 'meteoromarinha' && (f.refDate === d1 || f.refDate === d2));
+      if (key === 'METEOROMARINHA' && dPrev1) {
+        contextMet = files.filter(f => {
+          if (f.category !== 'meteoromarinha') return false;
+          const rd = _effDateV49(f);
+          return rd === dPrev1 || rd === dPrev2;
+        });
       }
       const opts = {
         periodo: ym,
@@ -1852,16 +1891,27 @@
     const perInp = document.getElementById(key === 'METEOROMARINHA' ? 'secMeteoroPeriod' : 'secAvisosPeriod');
     if (perInp && st.period) perInp.value = st.period;
 
-    const mainList = files.filter(f => f && f.category === mainCat && !f.isTemplate && (!st.period || String(f.refDate || '').startsWith(st.period)));
+    const mainList = files.filter(f => f && f.category === mainCat && !f.isTemplate && (!st.period || _effDateV49(f).startsWith(st.period)));
     let contextMet = [];
-    if (key === 'METEOROMARINHA' && /^\d{4}-\d{2}$/.test(st.period)) {
+    let shipContextDates = new Set();
+    if (/^\d{4}-\d{2}$/.test(st.period)) {
       const [yy, mm] = st.period.split('-').map(n => parseInt(n, 10));
       const dtPrev1 = new Date(Date.UTC(yy, mm - 1, 0)).toISOString().slice(0, 10);
       const dtPrev2 = new Date(Date.UTC(yy, mm - 1, -1)).toISOString().slice(0, 10);
-      contextMet = files.filter(f => f && f.category === 'meteoromarinha' && !f.isTemplate && (f.refDate === dtPrev1 || f.refDate === dtPrev2));
+      const dtNext1 = new Date(Date.UTC(yy, mm, 1)).toISOString().slice(0, 10);
+      shipContextDates.add(dtPrev1);
+      shipContextDates.add(dtNext1);
+      if (key === 'METEOROMARINHA') {
+        contextMet = files.filter(f => f && f.category === 'meteoromarinha' && !f.isTemplate && (_effDateV49(f) === dtPrev1 || _effDateV49(f) === dtPrev2));
+      }
     }
-    const shipList = files.filter(f => f && f.category === 'ship' && (!st.period || String(f.refDate || '').startsWith(st.period)));
-    const detList = files.filter(f => f && f.category === 'detalhe' && (!st.period || String(f.refDate || '').startsWith(st.period)));
+    const shipList = files.filter(f => {
+      if (!f || f.category !== 'ship') return false;
+      if (!st.period) return true;
+      const rd = _effDateV49(f);
+      return rd.startsWith(st.period) || shipContextDates.has(rd);
+    });
+    const detList = _filtrarDetalhesMesV52(files, st.period);
 
     st.selectedIds = new Set([...mainList, ...contextMet].map(f => f.id));
     st.shipIds = new Set(shipList.map(f => f.id));
@@ -1874,13 +1924,13 @@
     const metFiles = files.filter(f => f && f.category === 'meteoromarinha' && !f.isTemplate);
     const byDate12 = new Map();
     metFiles.forEach(f => {
-      const dt = String(f.refDate || '').slice(0, 10);
+      const dt = _effDateV49(f);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(dt)) return;
       const is00z = /00z|0000|M\d{6}00/i.test(String(f.fileName || '') + ' ' + String(f.detectedMeta || ''));
       const prev = byDate12.get(dt);
       if (!prev || (!is00z && /00z|0000|M\d{6}00/i.test(prev.fileName))) byDate12.set(dt, f);
     });
-    const daysInMonth = Array.from(new Set(metFiles.filter(f => !periodo || String(f.refDate || '').startsWith(periodo)).map(f => String(f.refDate || '').slice(0, 10)))).sort();
+    const daysInMonth = Array.from(new Set(metFiles.filter(f => !periodo || _effDateV49(f).startsWith(periodo)).map(f => _effDateV49(f)))).sort();
     return daysInMonth.map(dtAlvo => {
       const dObj = new Date(dtAlvo + 'T12:00:00Z');
       const d1 = new Date(dObj.getTime() - 86400000).toISOString().slice(0, 10);
@@ -2268,10 +2318,12 @@
     const files = (Array.isArray(getSecDataV48().files) ? getSecDataV48().files : []).filter(f => f && !ehArquivoModeloOuTesteV49(f));
     const mainCat = key === 'METEOROMARINHA' ? 'meteoromarinha' : 'avisos';
     const selMonths = mst.selectedMonths.size ? Array.from(mst.selectedMonths).sort() : (st.period ? [st.period] : []);
-    const inSelMonths = f => !selMonths.length || selMonths.some(ym => String(f.refDate || '').startsWith(ym));
+    const inSelMonths = f => !selMonths.length || selMonths.some(ym => _effDateV49(f).startsWith(ym));
     const mainFiles = files.filter(f => f.category === mainCat && inSelMonths(f));
     const shipFiles = files.filter(f => f.category === 'ship' && inSelMonths(f));
-    const detFiles = files.filter(f => f.category === 'detalhe' && inSelMonths(f));
+    const detFiles = selMonths.length
+      ? files.filter(f => f.category === 'detalhe' && selMonths.some(ym => _filtrarDetalhesMesV52([f], ym).length > 0))
+      : files.filter(f => f.category === 'detalhe');
     const pref = key === 'METEOROMARINHA' ? 'meteoro' : 'avisos';
     const menuId = `secCompMenu_${pref}_V49`;
 
@@ -2287,7 +2339,7 @@
       const prevSkip = [], prevProc = [], prevPend = [];
       selMonths.forEach(ym => {
         const ymBr = ym.split('-').reverse().join('/');
-        const mHas = files.some(f => f.category === mainCat && String(f.refDate || '').startsWith(ym));
+        const mHas = files.some(f => f.category === mainCat && _effDateV49(f).startsWith(ym));
         if (!mHas) {
           prevPend.push(`${ymBr} (sem ${mainCat})`);
         } else {

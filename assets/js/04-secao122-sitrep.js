@@ -3007,9 +3007,25 @@ function baixarJson(){
 
     function exibirAlertaPerigoMeteoNaTela(perigos, defesaCivilCrit = []) {
       if ((!perigos || !perigos.length) && (!defesaCivilCrit || !defesaCivilCrit.length)) return;
+      // Deduplica METARs e alertas da Defesa Civil / INMET antes de renderizar
+      const seenPer = new Set();
+      const perigosUniq = (perigos || []).filter(p => {
+        const k = String(p?.raw || `${p?.station}|${(p?.motivos || []).join(',')}`).trim();
+        if (!k || seenPer.has(k)) return false;
+        seenPer.add(k);
+        return true;
+      });
+      const seenDc = new Set();
+      const dcUniq = (defesaCivilCrit || []).filter(d => {
+        const k = `${String(d?.descricao || '').trim().toUpperCase()}|${String(d?.municipios || '').trim().toUpperCase()}|${String(d?.vigencia || '').trim().toUpperCase()}`;
+        if (seenDc.has(k)) return false;
+        seenDc.add(k);
+        return true;
+      });
+
       const hashStr = [
-        ...(perigos || []).map(p => p.raw),
-        ...(defesaCivilCrit || []).map(d => `${d.id || d.descricao || ''}|${d.inicio || ''}`)
+        ...perigosUniq.map(p => p.raw),
+        ...dcUniq.map(d => `${d.id || d.descricao || ''}|${d.vigencia || d.inicio || ''}`)
       ].join('||');
       try {
         if (sessionStorage.getItem(METEO_DANGER_ACK_KEY) === hashStr) return;
@@ -3018,20 +3034,20 @@ function baixarJson(){
       const body = document.getElementById('meteoDangerBody');
       if (!body) return;
 
-      const metarHtml = (perigos || []).map(p => `
-        <div style="background:rgba(239,68,68,0.12);border:1.5px solid rgba(239,68,68,0.55);border-radius:8px;padding:9px 11px;">
-          <div style="font-weight:800;color:#fca5a5;font-size:0.86rem;">✈️ ${escapeHtml(p.station)} — ${escapeHtml(p.motivos.join(' • '))}</div>
-          <code style="display:block;margin-top:5px;font-size:0.78rem;color:#fff;background:rgba(15,23,42,0.75);padding:6px 8px;border-radius:6px;word-break:break-word;">${escapeHtml(p.raw)}</code>
+      const metarHtml = perigosUniq.map(p => `
+        <div class="smm-danger-alert-card">
+          <div class="smm-alert-card-title">✈️ ${escapeHtml(p.station)} — ${escapeHtml(p.motivos.join(' • '))}</div>
+          <code class="smm-metar-code-pill">${escapeHtml(p.raw)}</code>
         </div>`).join('');
 
-      const dcHtml = (defesaCivilCrit || []).map(d => `
-        <div style="background:rgba(245,158,11,0.14);border:1.5px solid rgba(245,158,11,0.55);border-radius:8px;padding:9px 11px;">
-          <div style="font-weight:800;color:#fde68a;font-size:0.86rem;">🚨 Defesa Civil / INMET (${escapeHtml(d.severidade || 'Alerta')}) — ${escapeHtml(d.descricao || 'Evento Severo RJ')}</div>
-          <div style="font-size:0.76rem;color:#e2e8f0;margin-top:3px;">${escapeHtml(d.municipios || 'Rio de Janeiro / Niterói')} • Vigência: ${escapeHtml(d.vigencia || '')}</div>
+      const dcHtml = dcUniq.map(d => `
+        <div class="smm-warn-alert-card">
+          <div class="smm-alert-card-title">🚨 Defesa Civil / INMET (${escapeHtml(d.severidade || 'Alerta')}) — ${escapeHtml(d.descricao || 'Evento Severo RJ')}</div>
+          <div class="smm-alert-card-sub">${escapeHtml(d.municipios || 'Rio de Janeiro / Niterói')} • Vigência: ${escapeHtml(d.vigencia || '')}</div>
         </div>`).join('');
 
       body.innerHTML = `
-        <div style="font-size:0.82rem;color:var(--text);">
+        <div style="font-size:0.84rem;color:var(--text);">
           O monitoramento automático identificou <b>situação de perigo meteorológico</b> na área do Rio de Janeiro / Baía de Guanabara. Avalie emissão/atualização de <b>Alerta CNPA</b> ou <b>Aviso de Mau Tempo</b>:
         </div>
         ${metarHtml}
@@ -3105,7 +3121,14 @@ function baixarJson(){
         const r = await fetch('https://apiprevmet3.inmet.gov.br/avisos/ativos');
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         const data = await r.json();
-        const all = [...(data?.hoje || []), ...(data?.futuro || [])];
+        const allRaw = [...(data?.hoje || []), ...(data?.futuro || [])];
+        const seenAllDc = new Set();
+        const all = allRaw.filter(av => {
+          const k = `${String(av?.descricao || '').trim().toUpperCase()}|${String(av?.data_inicio || '').trim()}|${String(av?.hora_inicio || '').trim()}|${String(av?.data_fim || '').trim()}|${String(av?.hora_fim || '').trim()}`;
+          if (seenAllDc.has(k)) return false;
+          seenAllDc.add(k);
+          return true;
+        });
         const rjAlerts = all.filter(av => {
           const hay = normTxtSemAcento(`${av.estados || ''} ${av.municipios || ''} ${av.regioes || ''}`).toUpperCase();
           return hay.includes('RIO DE JANEIRO') || hay.includes('NITEROI') || hay.includes('(RJ)') || /\bRJ\b/.test(hay);
@@ -3125,8 +3148,8 @@ function baixarJson(){
               const sev = String(av.severidade || 'Alerta');
               const isCrit = /grande\s+perigo|vermelho/i.test(`${sev} ${av.aviso_cor}`);
               const isOrg = !isCrit && /perigo(?!\s+potencial)|laranja/i.test(`${sev} ${av.aviso_cor}`);
-              const col = isCrit ? '#ef4444' : (isOrg ? '#f59e0b' : '#eab308');
-              const bg = isCrit ? 'rgba(239,68,68,0.13)' : (isOrg ? 'rgba(245,158,11,0.13)' : 'rgba(234,179,8,0.11)');
+              const col = isCrit ? 'var(--danger)' : 'var(--warn)';
+              const bg = isCrit ? 'var(--danger-soft)' : 'var(--warn-soft)';
               const hitNitRj = /niteroi|rio de janeiro/i.test(normTxtSemAcento(av.municipios || ''));
               const vig = `${av.data_inicio || ''} ${av.hora_inicio || ''} até ${av.data_fim || ''} ${av.hora_fim || ''}`.trim();
               if (isCrit || (isOrg && hitNitRj)) {

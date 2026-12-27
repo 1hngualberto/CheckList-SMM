@@ -508,11 +508,15 @@
     }
     if (typeof window !== 'undefined') {
       window.DEFAULT_SCHEDULED_TASKS = DEFAULT_SCHEDULED_TASKS;
+      window.METEOROMARINHA_STEPS = METEOROMARINHA_STEPS;
       window.EVENT_TEMPLATES = EVENT_TEMPLATES;
       window.getSmmStateV45 = () => state;
       window.getSmmScheduledTasksV45 = () => getAllScheduledTasks();
-      window.getSmmMeteoroStepsV45 = (r) => getSmmMeteoroStepsForRoundV46(r);
+      window.getSmmMeteoroStepsV45 = getSmmMeteoroStepsForRoundV46;
       window.getSmmCustomChecklistCfgV46 = () => getCustomChecklistCfgV46();
+      window.ehFainaSemHorarioSMM = ehFainaSemHorarioSMM;
+      window.reordenarFainaChecklistV52 = reordenarFainaChecklistV52;
+      window.alternarCampoHoraNovaFainaV52 = alternarCampoHoraNovaFainaV52;
       window.atualizarTxMetaCampoV46 = (campo, val) => {
         if (!state.txMeta) state.txMeta = {};
         const key = String(campo || '').trim();
@@ -589,12 +593,24 @@
       return nm.includes('18') && (nm.includes('PORT') || nm.includes('EMENDA') || nm.includes('EXT'));
     }
 
+    function ehFainaSemHorarioSMM(task) {
+      return Boolean(task?.noTime || !String(task?.time || '').trim());
+    }
+
     function getCustomChecklistCfgV46() {
-      if (!state || !state.settings) return { hidden: {}, renamed: {}, added: {} };
+      const def = { hidden: {}, renamed: {}, added: {}, mmOrder: [], mmOverrides: {}, taskOrder: [] };
+      if (!state || !state.settings) return def;
       if (!state.settings.customChecklistV46 || typeof state.settings.customChecklistV46 !== 'object') {
-        state.settings.customChecklistV46 = { hidden: {}, renamed: {}, added: {} };
+        state.settings.customChecklistV46 = { ...def };
       }
-      return state.settings.customChecklistV46;
+      const c = state.settings.customChecklistV46;
+      if (!c.hidden || typeof c.hidden !== 'object') c.hidden = {};
+      if (!c.renamed || typeof c.renamed !== 'object') c.renamed = {};
+      if (!c.added || typeof c.added !== 'object') c.added = {};
+      if (!Array.isArray(c.mmOrder)) c.mmOrder = [];
+      if (!c.mmOverrides || typeof c.mmOverrides !== 'object') c.mmOverrides = {};
+      if (!Array.isArray(c.taskOrder)) c.taskOrder = [];
+      return c;
     }
 
     function getAllScheduledTasks() {
@@ -609,8 +625,45 @@
           isCustom: false
         };
       });
-      return [...base, ...(state.customTasks || []).map(t => ({ ...t, isCustom: true }))]
-        .sort((a, b) => relativeShiftMinutes(a.time) - relativeShiftMinutes(b.time));
+      const customs = (state.customTasks || []).map(t => ({
+        ...t,
+        noTime: ehFainaSemHorarioSMM(t),
+        time: ehFainaSemHorarioSMM(t) ? '' : String(t.time || ''),
+        isCustom: true
+      }));
+      const combined = [...base, ...customs];
+      const order = Array.isArray(cfg.taskOrder) ? cfg.taskOrder : [];
+      const orderIdx = new Map(order.map((id, i) => [id, i]));
+      return combined.sort((a, b) => {
+        const ia = orderIdx.has(a.id) ? orderIdx.get(a.id) : null;
+        const ib = orderIdx.has(b.id) ? orderIdx.get(b.id) : null;
+        if (ia !== null && ib !== null) return ia - ib;
+        if (ia !== null) return -1;
+        if (ib !== null) return 1;
+        const noA = ehFainaSemHorarioSMM(a);
+        const noB = ehFainaSemHorarioSMM(b);
+        if (noA && !noB) return 1;
+        if (!noA && noB) return -1;
+        if (noA && noB) return String(a.id).localeCompare(String(b.id));
+        return relativeShiftMinutes(a.time) - relativeShiftMinutes(b.time);
+      });
+    }
+
+    function reordenarFainaChecklistV52(dragId, targetId) {
+      if (!dragId || !targetId || dragId === targetId) return false;
+      const cfg = getCustomChecklistCfgV46();
+      const orderedIds = getAllScheduledTasks().map(t => t.id);
+      const fromIdx = orderedIds.indexOf(dragId);
+      const toIdx = orderedIds.indexOf(targetId);
+      if (fromIdx < 0 || toIdx < 0) return false;
+      const [moved] = orderedIds.splice(fromIdx, 1);
+      orderedIds.splice(toIdx, 0, moved);
+      cfg.taskOrder = orderedIds;
+      salvarEstado();
+      renderizarFainasProgramadas();
+      atualizarContadoresTopo();
+      if (typeof renderizarFullscreenChecklistV45 === 'function') renderizarFullscreenChecklistV45();
+      return true;
     }
 
     function getSmmMeteoroStepsForRoundV46(round) {
@@ -618,17 +671,34 @@
       const isP18 = ehRodadaPort18V46(round);
       const is00z = round?.id === 'mm_00z' || /00z/i.test(String(round?.name || round?.id || ''));
       const port18Skip = new Set(['safetynet', 'safetynet_planilha', 'iridium', 'iridium_planilha']);
+      const overrides = cfg.mmOverrides || {};
+      const applyMeta = s => {
+        const ov = overrides[s.id] || {};
+        const defaultLabel = s.id === 'port18_sigad' ? 'PORT 18 via SIGAD (Manhã — sem SafetyNET/SafetyCAST)' : s.label;
+        const lbl = ov.label || cfg.renamed?.[`mm:${s.id}`] || defaultLabel;
+        const mode = (ov.mode === 'auto' || ov.mode === 'manual') ? ov.mode : (s.mode || 'manual');
+        const hint = ov.hint !== undefined ? String(ov.hint) : (s.hint || '');
+        const sub = ov.sub !== undefined ? Boolean(ov.sub) : Boolean(s.sub);
+        return { ...s, label: lbl, mode, hint, sub };
+      };
       const base = METEOROMARINHA_STEPS.filter(s => {
         if (isP18 && port18Skip.has(s.id)) return false;
         if (is00z && s.id === 'port18_sigad') return false;
         if (cfg.hidden?.[`mm:${s.id}`]) return false;
         return true;
-      }).map(s => ({
-        ...s,
-        label: cfg.renamed?.[`mm:${s.id}`] || (s.id === 'port18_sigad' ? 'PORT 18 via SIGAD (Manhã — sem SafetyNET/SafetyCAST)' : s.label)
-      }));
-      const added = Array.isArray(cfg.added?.mm) ? cfg.added.mm.filter(x => !cfg.hidden?.[`mm:${x.id}`]) : [];
-      return [...base, ...added];
+      }).map(applyMeta);
+      const added = (Array.isArray(cfg.added?.mm) ? cfg.added.mm : [])
+        .filter(x => x && !cfg.hidden?.[`mm:${x.id}`])
+        .map(applyMeta);
+      const all = [...base, ...added];
+      const mmOrder = Array.isArray(cfg.mmOrder) ? cfg.mmOrder : [];
+      if (!mmOrder.length) return all;
+      const idxMap = new Map(mmOrder.map((id, i) => [id, i]));
+      return all.sort((a, b) => {
+        const ia = idxMap.has(a.id) ? idxMap.get(a.id) : 9999;
+        const ib = idxMap.has(b.id) ? idxMap.get(b.id) : 9999;
+        return ia - ib;
+      });
     }
 
     function getSmmEventStepsV46(eventType) {
@@ -726,7 +796,7 @@
       const next = cur === 'dark' ? THEME_ORDER[0] : THEME_ORDER[1];
       state.settings.theme = next.id;
       try { localStorage.setItem(SMM_THEME_STORAGE_KEY, next.id); } catch (_) {}
-      salvarEstado(); aplicarTemaUI();
+      aplicarTemaUI(); salvarEstado();
       mostrarToast(`🎨 Tema: ${next.label}`);
     }
     function alternarModoTV() {
@@ -873,6 +943,7 @@
     function verificarAlertasAgendados() {
       const now = new Date(), nowMs = now.getTime(), curRel = nowShiftMinutes(now);
       getAllScheduledTasks().forEach(task => {
+        if (ehFainaSemHorarioSMM(task)) return;
         const st = state.taskStates[task.id];
         if (!st || st.status !== 'pending' || !task.alertEnabled || !isTaskActiveToday(task, now)) return;
         if (st.snoozeUntil) {
@@ -1333,7 +1404,7 @@
       if (typeof noteOverride === 'string') st.note = noteOverride;
       if (status === 'done') {
         st.completedAt = formatTimeHM(new Date());
-        registrarLog(`[${task.time}] ${task.title} — ${task.verb || 'OK'}`);
+        registrarLog(`[${(task.noTime || !task.time) ? 'LIVRE' : task.time}] ${task.title} — ${task.verb || 'OK'}`);
         if (id === 'cnpa_anterior' && state.prevCnpaToCompare?.length) state.prevCnpaToCompare.forEach(c => { c.compared = true; });
         tocarSomConfirmacao();
       } else if (status === 'na') { st.completedAt = formatTimeHM(new Date()); }
@@ -1357,14 +1428,14 @@
       if (!task || !st) return;
       const ate = new Date(Date.now() + m * 60000);
       st.snoozeUntil = ate.getTime();
-      registrarLog(`[${task.time}] ${task.title} — Adiada até ${formatTimeHM(ate)}`);
+      registrarLog(`[${ehFainaSemHorarioSMM(task) ? 'LIVRE' : task.time}] ${task.title} — Adiada até ${formatTimeHM(ate)}`);
       salvarEstado(); renderizarTudo(); mostrarToast(`⏰ Adiada para ${formatTimeHM(ate)}`);
     }
 
     function editarNotaTarefa(id) {
       const task = getAllScheduledTasks().find(t => t.id === id), st = state.taskStates[id];
       if (!task || !st) return;
-      abrirInlineInput(`📝 Observação — ${task.time}`, task.title, st.note || '', 'Digite uma observação rápida...', novo => {
+      abrirInlineInput(`📝 Observação — ${ehFainaSemHorarioSMM(task) ? 'Sem horário' : task.time}`, task.title, st.note || '', 'Digite uma observação rápida...', novo => {
         st.note = novo; salvarEstado(); renderizarTudo();
       });
     }
@@ -1374,22 +1445,54 @@
       abrirConfirmacao('🗑️ Remover Faina', 'Deseja remover esta faina personalizada do checklist?', () => {
         state.customTasks = state.customTasks.filter(t => t.id !== id);
         delete state.taskStates[id];
+        const cfg = getCustomChecklistCfgV46();
+        if (Array.isArray(cfg.taskOrder)) cfg.taskOrder = cfg.taskOrder.filter(x => x !== id);
         salvarEstado(); renderizarTudo();
       }, 'Remover', true);
     }
     function definirFiltro(f, btn) { currentFilter = f; btn.parentElement.querySelectorAll('.pill-btn').forEach(b => b.classList.remove('active')); btn.classList.add('active'); renderizarFainasProgramadas(); }
+    function alternarCampoHoraNovaFainaV52(hasTime) {
+      const tEl = document.getElementById('newTaskTime');
+      if (!tEl) return;
+      tEl.disabled = !hasTime;
+      tEl.style.opacity = hasTime ? '1' : '0.45';
+      if (hasTime && !tEl.value) tEl.value = formatTimeHM(new Date(Date.now() + 15 * 60000));
+    }
     function abrirModalNovaFaina() {
-      document.getElementById('newTaskTime').value = formatTimeHM(new Date(Date.now() + 15 * 60000));
+      const chk = document.getElementById('newTaskHasTime');
+      if (chk) chk.checked = true;
+      const tEl = document.getElementById('newTaskTime');
+      if (tEl) { tEl.disabled = false; tEl.style.opacity = '1'; tEl.value = formatTimeHM(new Date(Date.now() + 15 * 60000)); }
       document.getElementById('newTaskTitle').value = ''; document.getElementById('newTaskDesc').value = '';
       document.getElementById('newTaskBackdrop').classList.add('open');
     }
     function salvarNovaFainaRapida() {
-      const time = document.getElementById('newTaskTime').value, title = document.getElementById('newTaskTitle').value.trim();
-      if (!time || !title) { mostrarToast('⚠️ Preencha horário e título.'); return; }
+      const chk = document.getElementById('newTaskHasTime');
+      const hasTime = chk ? Boolean(chk.checked) : true;
+      const time = hasTime ? String(document.getElementById('newTaskTime')?.value || '').trim() : '';
+      const title = document.getElementById('newTaskTitle').value.trim();
+      if (!title) { mostrarToast('⚠️ Preencha o título da faina.'); return; }
+      if (hasTime && !time) { mostrarToast('⚠️ Informe o horário ou desmarque "Com horário específico".'); return; }
       const id = 'custom_' + Date.now();
-      state.customTasks.push({ id, time, title, desc: document.getElementById('newTaskDesc').value.trim(), verb: document.getElementById('newTaskVerb').value, category: 'Extra', daysOfWeek: null, alertEnabled: true });
+      const noTime = !hasTime || !time;
+      state.customTasks.push({
+        id,
+        time: noTime ? '' : time,
+        noTime,
+        title,
+        desc: document.getElementById('newTaskDesc').value.trim(),
+        verb: document.getElementById('newTaskVerb').value,
+        category: noTime ? 'Livre' : 'Extra',
+        daysOfWeek: null,
+        alertEnabled: !noTime
+      });
       state.taskStates[id] = { status: 'pending', completedAt: null, note: '', snoozeUntil: null, alertedKey: null, forceActiveToday: false };
+      const cfg = getCustomChecklistCfgV46();
+      if (Array.isArray(cfg.taskOrder) && cfg.taskOrder.length) {
+        cfg.taskOrder.push(id);
+      }
       salvarEstado(); fecharModal('newTaskBackdrop'); renderizarTudo();
+      mostrarToast(noTime ? '✅ Faina sem horário adicionada (arraste para posicionar)!' : '✅ Faina agendada adicionada!');
     }
 
     function renderizarFainasProgramadas() {
@@ -1421,13 +1524,16 @@
 
       getAllScheduledTasks().forEach(task => {
         const st = state.taskStates[task.id] || { status: 'pending' };
+        const noTime = ehFainaSemHorarioSMM(task);
         const activeToday = isTaskActiveToday(task, now);
         if (activeToday) { activeCount++; if (st.status === 'done' || st.status === 'na') doneCount++; }
         if (currentFilter === 'pending' && (st.status !== 'pending' || !activeToday)) return;
         if (currentFilter === 'done' && st.status === 'pending') return;
 
-        const diff = relativeShiftMinutes(task.time) - curRel;
-        let cls = 'state-wait', badge = `<span class="badge badge-info">${formatCountdown(diff)}</span>`;
+        const diff = noTime ? 9999 : (relativeShiftMinutes(task.time) - curRel);
+        let cls = 'state-wait', badge = noTime
+          ? `<span class="badge badge-info">📌 Sem horário</span>`
+          : `<span class="badge badge-info">${formatCountdown(diff)}</span>`;
         if (!activeToday) {
           cls = 'state-inactive';
           badge = task.conditionalCnpa
@@ -1437,8 +1543,8 @@
         else if (st.status === 'done') { cls = 'state-done'; badge = `<span class="badge badge-success">✓ ${st.completedAt || ''}</span>`; }
         else if (st.status === 'na') { cls = 'state-na'; badge = `<span class="badge badge-muted">N/A</span>`; }
         else if (st.snoozeUntil && st.snoozeUntil > nowMs) { cls = 'state-snoozed'; badge = `<span class="badge badge-purple">⏰ ${formatTimeHM(new Date(st.snoozeUntil))}</span>`; }
-        else if (diff <= 0) { cls = 'state-due'; badge = `<span class="badge badge-danger">${diff === 0 ? 'AGORA' : `-${Math.abs(diff)}m`}</span>`; }
-        else if (diff <= 20) { cls = 'state-soon'; badge = `<span class="badge badge-warn">${diff}m</span>`; }
+        else if (!noTime && diff <= 0) { cls = 'state-due'; badge = `<span class="badge badge-danger">${diff === 0 ? 'AGORA' : `-${Math.abs(diff)}m`}</span>`; }
+        else if (!noTime && diff <= 20) { cls = 'state-soon'; badge = `<span class="badge badge-warn">${diff}m</span>`; }
 
         const isRowDone = st.status === 'done' || st.status === 'na';
         let acts = !activeToday
@@ -1453,8 +1559,14 @@
         if (task.isCustom) acts += `<button class="btn btn-xs btn-ghost" onclick="removerFainaCustom('${task.id}')">🗑️</button>`;
 
         parts.push(`
-          <div class="task-row ${cls} ${isRowDone ? 'is-row-done' : ''}" title="${escapeHtml(task.desc)}">
-            <div class="task-hhmm">${escapeHtml(task.time)}</div>
+          <div class="task-row ${cls} ${isRowDone ? 'is-row-done' : ''}" draggable="true" data-task-id="${escapeHtml(task.id)}"
+               ondragstart="window._smmDragTaskId='${escapeHtml(task.id)}';this.classList.add('is-dragging')"
+               ondragend="window._smmDragTaskId=null;document.querySelectorAll('.task-row.is-dragging,.task-row.is-drag-over').forEach(el=>el.classList.remove('is-dragging','is-drag-over'))"
+               ondragover="event.preventDefault();if(window._smmDragTaskId&&window._smmDragTaskId!=='${escapeHtml(task.id)}')this.classList.add('is-drag-over')"
+               ondragleave="this.classList.remove('is-drag-over')"
+               ondrop="event.preventDefault();this.classList.remove('is-drag-over');if(window._smmDragTaskId&&typeof reordenarFainaChecklistV52==='function')reordenarFainaChecklistV52(window._smmDragTaskId,'${escapeHtml(task.id)}')"
+               title="${escapeHtml(task.desc)}">
+            <div class="task-hhmm ${noTime ? 'is-free' : ''}" title="Arraste para reposicionar no Checklist"><span class="smm-drag-handle">⠿</span><span>${noTime ? 'Livre' : escapeHtml(task.time)}</span></div>
             <div class="task-main">
               <div class="task-title-line">
                 <span class="task-name">${escapeHtml(task.title)}</span>
@@ -4158,12 +4270,15 @@
 
     function alternarEtapaMM(rId, sId) {
       const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
-      const r = state.mmRounds.find(x => x.id === rId), def = METEOROMARINHA_STEPS.find(s => s.id === sId);
+      const r = state.mmRounds.find(x => x.id === rId);
+      const stepsRoundOk = getSmmMeteoroStepsForRoundV46(r);
+      const def = stepsRoundOk.find(s => s.id === sId) || METEOROMARINHA_STEPS.find(s => s.id === sId);
       if (!r || !def) return;
+      if (!r.checks) r.checks = {};
+      if (!r.checks[sId]) r.checks[sId] = { done: false, at: null };
       const ck = r.checks[sId];
       ck.done = !ck.done; ck.at = ck.done ? formatTimeZulu(new Date()) : null;
       if (ck.done && !r.readyAt) r.readyAt = formatTimeHM(new Date());
-      const stepsRoundOk = getSmmMeteoroStepsForRoundV46(r);
       const ok = stepsRoundOk.filter(s => r.checks[s.id]?.done).length;
       r.completedAt = stepsRoundOk.length && ok === stepsRoundOk.length ? formatTimeZulu(new Date()) : null;
       if (ck.done) {
@@ -5598,7 +5713,10 @@
       const notas = state.events.filter(e => e.type === 'nota_imprensa');
       const pendTasks = getAllScheduledTasks().filter(t => isTaskActiveToday(t) && (state.taskStates[t.id]?.status || 'pending') === 'pending');
       const secomPend = state.bpmes.filter(b => b.cat !== 'AGUARDANDO' && canalUsaRecim(b.canal) && b.recimTimeZ && !b.secomDateTime.trim());
-      const mmStats = state.mmRounds.map(r => `${r.name}: ${METEOROMARINHA_STEPS.filter(s => r.checks[s.id]?.done).length}/${METEOROMARINHA_STEPS.length}`).join(' • ');
+      const mmStats = state.mmRounds.map(r => {
+        const stepsR = getSmmMeteoroStepsForRoundV46(r);
+        return `${r.name}: ${stepsR.filter(s => r.checks[s.id]?.done).length}/${stepsR.length}`;
+      }).join(' • ');
       const s08 = `${f.h0800.tempo} · ${f.h0800.dir} · ${f.h0800.int}`;
       const s13 = `${f.h1300.tempo} · ${f.h1300.dir} · ${f.h1300.int}`;
 
@@ -5638,7 +5756,7 @@
           <div class="handover-card ${pendTasks.length ? 'is-warn' : ''}">
             <h4>⏰ FAINAS AINDA PENDENTES (${pendTasks.length})</h4>
             ${pendTasks.length
-              ? `<ul style="margin:0;padding-left:18px;">${pendTasks.map(t => `<li><b>${escapeHtml(t.time)}</b> — ${escapeHtml(t.title)}</li>`).join('')}</ul>`
+              ? `<ul style="margin:0;padding-left:18px;">${pendTasks.map(t => `<li><b>${ehFainaSemHorarioSMM(t) ? 'Livre' : escapeHtml(t.time)}</b> — ${escapeHtml(t.title)}</li>`).join('')}</ul>`
               : '<div style="color:var(--success);font-weight:700;">✅ Todas as fainas ativas do checklist foram concluídas!</div>'}
           </div>
         </div>`;
@@ -5678,8 +5796,9 @@
       const ldmTimes = snap.settings?.ldmTimes || DEFAULT_LDM_TIMES;
       const ldmStr = ldmTimes.map((h, i) => `${h} ${snap.ldmStatus?.[i]?.done ? '[OK]' : '[PEND]'}`).join(' | ');
       const mmLines = (snap.mmRounds || []).map(r => {
-        const doneList = METEOROMARINHA_STEPS.filter(s => r.checks?.[s.id]?.done).map(s => `${s.label} (${r.checks[s.id].at || 'OK'})`);
-        return `  ${r.name}: ${doneList.length}/${METEOROMARINHA_STEPS.length}${r.readyAt ? ` (Pronto ${r.readyAt})` : ''}`;
+        const stepsSnap = getSmmMeteoroStepsForRoundV46(r);
+        const doneList = stepsSnap.filter(s => r.checks?.[s.id]?.done).map(s => `${s.label} (${r.checks[s.id].at || 'OK'})`);
+        return `  ${r.name}: ${doneList.length}/${stepsSnap.length}${r.readyAt ? ` (Pronto ${r.readyAt})` : ''}`;
       });
       return [
         '====================================================================',
@@ -5876,9 +5995,9 @@
         total++;
         const st = state.taskStates[t.id];
         if (st && (st.status === 'done' || st.status === 'na')) done++;
-        else { const diff = relativeShiftMinutes(t.time) - curRel; if (diff <= 0) overdue.push(t); else if (diff < nextDiff) { nextDiff = diff; nextTask = t; } }
+        else if (!ehFainaSemHorarioSMM(t)) { const diff = relativeShiftMinutes(t.time) - curRel; if (diff <= 0) overdue.push(t); else if (diff < nextDiff) { nextDiff = diff; nextTask = t; } }
       });
-      state.mmRounds.forEach(r => METEOROMARINHA_STEPS.forEach(s => { total++; if (r.checks[s.id]?.done) done++; }));
+      state.mmRounds.forEach(r => getSmmMeteoroStepsForRoundV46(r).forEach(s => { total++; if (r.checks[s.id]?.done) done++; }));
       state.events.forEach(e => e.steps.forEach(s => { total++; if (s.done) done++; }));
 
       document.getElementById('badgeTabChecklist').textContent = `${total ? Math.round((done / total) * 100) : 0}%`;
@@ -6492,9 +6611,9 @@
       try { localStorage.setItem(SMM_THEME_STORAGE_KEY, norm); } catch (_) {}
       const thSel = document.getElementById('cfgThemeSelect');
       if (thSel) thSel.value = norm;
-      salvarEstado();
       aplicarTemaUI();
       atualizarBotoesTemaConfig();
+      salvarEstado();
       const curT = THEME_ORDER.find(t => t.id === norm);
       mostrarToast(`🎨 Paleta aplicada: ${curT?.label || norm}`);
     }

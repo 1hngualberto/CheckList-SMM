@@ -1045,6 +1045,15 @@
   .smm-mnav-badge.is-warn { background: var(--warn); color: #18181B; }
   .smm-mnav-badge.is-danger { background: var(--danger); color: #fff; }
 
+  /* Barra de Progresso Global em 2º plano acima da Bottom Nav no Mobile */
+  .smm-task-progress-hud,
+  .smm-bg-finish-banner {
+    left: 10px !important;
+    right: 10px !important;
+    width: auto !important;
+    bottom: calc(68px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
   /* Bottom Sheets no Celular */
   .modal-backdrop.smm-mob-sheet-mode {
     align-items: flex-end !important;

@@ -13,6 +13,7 @@
 // =============================================================================
 
 const SMM_V44_ENGINE_VERSION = '44.2';
+if (typeof globalThis !== 'undefined') globalThis.SMM_V44_ENGINE_VERSION = SMM_V44_ENGINE_VERSION;
 
 const SMM_CH11_CFG_KEY_V52 = 'smm_ch11_api_cfg_v52';
 const SMM_V44_ALTURA_MASTRO_PADRAO_M = 3.5;
@@ -2516,7 +2517,7 @@ async function auditarMesMeteoromarinhaColabV44(boletinsHidratados, periodo, ctx
   // Mapeia boletins por data de emissão (isoDate)
   const porData = new Map();
   (boletinsHidratados || []).forEach(b => {
-    const dt = String(b?.refDate || '').slice(0, 10);
+    const dt = (typeof refDateEfetivoArquivoSMM === 'function' ? refDateEfetivoArquivoSMM(b) : String(b?.refDate || '').slice(0, 10));
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dt)) return;
     if (!porData.has(dt) || String(b.text || '').length > String(porData.get(dt).text || '').length) {
       porData.set(dt, b);

@@ -1635,12 +1635,19 @@ function renderizarReciboRodadaComparacaoSMM(tipo, run) {
     ${sr.metar ? `<span class="smm-sensor-pill">✈️ METAR: ${sr.metar}</span>` : ''}
     ${sr.plataforma ? `<span class="smm-sensor-pill">🛢️ Plataformas @10m: ${sr.plataforma}</span>` : ''}
     ${sr.simcosta ? `<span class="smm-sensor-pill">🛟 SiMCosta: ${sr.simcosta}</span>` : ''}
-    ${sr.contingencia ? `<span class="smm-sensor-pill" style="border-color:rgba(245,158,11,0.45);color:#fde68a;">🌐 Contingência ERA5/OM: ${sr.contingencia}</span>` : ''}
-    ${sr.naoObs ? `<span class="smm-sensor-pill" style="border-color:rgba(148,163,184,0.35);color:#cbd5e1;">⚪ Não Obs.: ${sr.naoObs}</span>` : ''}
-    ${typeof rec.coberturaInSituPct === 'number' ? `<span class="smm-sensor-pill" style="border-color:rgba(14,165,233,0.45);">🎯 Cobertura In Situ: ${rec.coberturaInSituPct}%</span>` : ''}
+    ${sr.contingencia ? `<span class="smm-sensor-pill" style="border-color:var(--warn-border);color:var(--warn);">🌐 Contingência ERA5/OM: ${sr.contingencia}</span>` : ''}
+    ${sr.naoObs ? `<span class="smm-sensor-pill" style="border-color:var(--border-strong);color:var(--text-muted);">⚪ Não Obs.: ${sr.naoObs}</span>` : ''}
+    ${typeof rec.coberturaInSituPct === 'number' ? `<span class="smm-sensor-pill" style="border-color:var(--accent-border);color:var(--accent);">🎯 Cobertura In Situ: ${rec.coberturaInSituPct}%</span>` : ''}
+  </div>` : '';
+  const cov4 = rec.coberturaArquivos4Grupos || null;
+  const cov4Html = cov4 ? `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:5px;font-size:0.71rem;">
+    <strong>📦 Conferência dos 4 Grupos de Arquivos:</strong>
+    <span class="badge ${cov4.primarioUsados > 0 ? 'badge-success' : 'badge-warn'}">${esc(cov4.primarioLabel || 'Boletins')}: ${cov4.primarioUsados}/${cov4.primarioTotal}</span>
+    <span class="badge ${cov4.shipComTexto > 0 ? 'badge-success' : 'badge-warn'}">SHIP: ${cov4.shipComTexto}/${cov4.shipTotal} (${cov4.shipObs} obs.)</span>
+    <span class="badge ${cov4.detalheDiasPrevisor > 0 ? 'badge-success' : 'badge-warn'}">Detalhe: ${cov4.detalheTotal} arq. (${cov4.detalheDiasPrevisor}d Prev.${cov4.detalheDiasAnalista ? ` / ${cov4.detalheDiasAnalista}d An.` : ''})</span>
   </div>` : '';
   const confHtml = Array.isArray(rec.alertasConfianca) && rec.alertasConfianca.length
-    ? `<div style="font-size:0.71rem;color:#b45309;margin-top:4px;">🔎 <b>Auditoria de Confiança:</b> ${rec.alertasConfianca.map(esc).join(' • ')}</div>`
+    ? `<div style="font-size:0.72rem;color:var(--warn);margin-top:4px;font-weight:600;">🔎 <b>Auditoria de Confiança:</b> ${rec.alertasConfianca.map(esc).join(' • ')}</div>`
     : '';
 
   const usedFiles = rec.arquivosUsados || [];
@@ -1650,9 +1657,9 @@ function renderizarReciboRodadaComparacaoSMM(tipo, run) {
   if (missingInfo.boletins?.length) missMsgs.push(`Boletins sem dia: ${missingInfo.boletins.join(', ')}`);
   if (missingInfo.ship?.length) missMsgs.push(`SHIP sem dia: ${missingInfo.ship.join(', ')}`);
 
-  el.innerHTML = `<div class="smm-receipt-box" style="${isLegacyWeb ? 'background:rgba(245,158,11,0.09);border-color:rgba(245,158,11,0.45);' : ''}">
+  el.innerHTML = `<div class="smm-receipt-box" style="${isLegacyWeb ? 'background:var(--warn-soft);border-color:var(--warn-border);' : ''}">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-      <strong style="font-size:0.80rem;color:${isLegacyWeb ? '#fde68a' : '#6ee7b7'};">🧾 Recibo da Rodada — ${esc(rec.periodoLabel || rec.periodo)} (${esc(rec.executadoEmBR || '')}) • ${esc(engLabel)}</strong>
+      <strong style="font-size:0.80rem;color:${isLegacyWeb ? 'var(--warn)' : 'var(--success)'};">🧾 Recibo da Rodada — ${esc(rec.periodoLabel || rec.periodo)} (${esc(rec.executadoEmBR || '')}) • ${esc(engLabel)}</strong>
       <div style="display:flex;gap:6px;flex-wrap:wrap;font-size:0.71rem;align-items:center;">
         <span class="badge badge-success">👤 ${esc(rec.executor || 'Supervisor')}</span>
         ${rec.revisoesPreservadas > 0 ? `<span class="badge badge-info">🛡️ ${rec.revisoesPreservadas} revisão(ões) preservada(s)</span>` : ''}
@@ -1666,13 +1673,14 @@ function renderizarReciboRodadaComparacaoSMM(tipo, run) {
       <span>📋 Detalhe: <b>${esc(rec.detalheResumo || 'Não utilizado')}</b></span>
       <span>📊 Total de linhas geradas: <b>${rec.totalLinhas || 0}</b></span>
     </div>
+    ${cov4Html}
     ${sensorsHtml}
     ${confHtml}
     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:0.72rem;">
       <strong>👨‍✈️ Previsores:</strong> ${prevsChips}
       <span style="color:var(--text-muted);">(${esc(detOriginStr)})</span>
     </div>
-    ${missMsgs.length ? `<div style="font-size:0.71rem;color:#fde68a;margin-top:4px;">⚠️ ${esc(missMsgs.join(' • '))}</div>` : ''}
+    ${missMsgs.length ? `<div style="font-size:0.71rem;color:var(--warn);margin-top:4px;">⚠️ ${esc(missMsgs.join(' • '))}</div>` : ''}
     <details style="margin-top:6px;font-size:0.71rem;">
       <summary style="cursor:pointer;color:var(--accent);font-weight:700;">🔍 Detalhar arquivos usados (${usedFiles.length}) e ignorados (${ignoredFiles.length})</summary>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px;">
