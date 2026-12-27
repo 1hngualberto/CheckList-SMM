@@ -1674,6 +1674,11 @@
         iniciarModoSitrepPublico();
         return;
       }
+      if ((qs.get('pesquisa') || qs.has('pesquisa')) && typeof iniciarModoPesquisaPublicaV53 === 'function') {
+        aplicarBrasaoOficialCH122();
+        iniciarModoPesquisaPublicaV53(qs.get('t') || qs.get('token') || qs.get('pesquisa'));
+        return;
+      }
       aplicarBrasaoOficialCH122();
       reproduzirVinhetaSMM(true);
       carregarEstado();
@@ -1854,6 +1859,8 @@
               auditoriaIncorretos: Array.isArray(p.auditoriaIncorretos) ? p.auditoriaIncorretos : [],
               manualSgq: normalizarManualSgqObj(p.manualSgq),
               aprovacoesComando: Array.isArray(p.aprovacoesComando) ? p.aprovacoesComando : [],
+              encarregadoDelegation: (p.encarregadoDelegation && typeof p.encarregadoDelegation === 'object') ? p.encarregadoDelegation : { delegates: [], allowSupervisorDispatch: false, updatedAt: '' },
+              atendSlaDiasUteis: Number.isFinite(Number(p.atendSlaDiasUteis)) ? Number(p.atendSlaDiasUteis) : 2,
               licoesAprendidas: Array.isArray(p.licoesAprendidas) ? p.licoesAprendidas : [],
               historicoRegras: Array.isArray(p.historicoRegras) ? p.historicoRegras : [],
               pcFoldersRemoteLog: Array.isArray(p.pcFoldersRemoteLog) ? p.pcFoldersRemoteLog : [],
@@ -1900,6 +1907,8 @@
             auditoriaIncorretos: [],
             manualSgq: sectionData.manualSgq || { avisos: {}, meteoro: {} },
             aprovacoesComando: sectionData.aprovacoesComando || [],
+            encarregadoDelegation: sectionData.encarregadoDelegation || { delegates: [], allowSupervisorDispatch: false, updatedAt: '' },
+            atendSlaDiasUteis: Number.isFinite(Number(sectionData.atendSlaDiasUteis)) ? Number(sectionData.atendSlaDiasUteis) : 2,
             licoesAprendidas: sectionData.licoesAprendidas || [],
             historicoRegras: (sectionData.historicoRegras || []).slice(0, 60),
             pcFoldersRemoteLog: sectionData.pcFoldersRemoteLog || [],
@@ -2044,6 +2053,8 @@
               auditoriaIncorretos: auditoriaArr,
               manualSgq: hasRemoteObj ? normalizarManualSgqObj(baseRemote.manualSgq) : (sectionData?.manualSgq || { avisos: {}, meteoro: {} }),
               aprovacoesComando: Array.isArray(baseRemote.aprovacoesComando) ? baseRemote.aprovacoesComando : (sectionData?.aprovacoesComando || []),
+              encarregadoDelegation: (baseRemote.encarregadoDelegation && typeof baseRemote.encarregadoDelegation === 'object') ? baseRemote.encarregadoDelegation : (sectionData?.encarregadoDelegation || { delegates: [], allowSupervisorDispatch: false, updatedAt: '' }),
+              atendSlaDiasUteis: Number.isFinite(Number(baseRemote.atendSlaDiasUteis)) ? Number(baseRemote.atendSlaDiasUteis) : (Number.isFinite(Number(sectionData?.atendSlaDiasUteis)) ? Number(sectionData.atendSlaDiasUteis) : 2),
               licoesAprendidas: Array.isArray(baseRemote.licoesAprendidas) ? baseRemote.licoesAprendidas : (sectionData?.licoesAprendidas || []),
               historicoRegras: Array.isArray(baseRemote.historicoRegras) ? baseRemote.historicoRegras : (sectionData?.historicoRegras || []),
               pcFoldersRemoteLog: Array.isArray(baseRemote.pcFoldersRemoteLog) ? baseRemote.pcFoldersRemoteLog : (sectionData?.pcFoldersRemoteLog || []),
@@ -2079,6 +2090,12 @@
             }
             if (typeof window !== 'undefined' && (r.ok || sqlUsed)) {
               window.__smmSectionCloudLoaded = true;
+            }
+            if (typeof renderizarAlertaEncarregadoPendentesV53 === 'function') {
+              renderizarAlertaEncarregadoPendentesV53();
+            }
+            if (typeof sincronizarRespostasPesquisaAtendimentoV53 === 'function') {
+              sincronizarRespostasPesquisaAtendimentoV53(true).catch(() => {});
             }
             if (sectionData.runs.length && typeof limparPrevisoresEmRodadasSMM === 'function') {
               limparPrevisoresEmRodadasSMM({ dryRun: false });

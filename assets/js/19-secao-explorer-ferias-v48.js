@@ -1035,9 +1035,15 @@
 
       if (isExpandedCat) {
         if (secFilesTreeModeV49 === 'tri') {
-          const triList = ['1º TRI', '2º TRI', '3º TRI', '4º TRI'];
           const triCounts = { '1º TRI': 0, '2º TRI': 0, '3º TRI': 0, '4º TRI': 0 };
           catItems.forEach(u => { if (triCounts[u.tri] !== undefined) triCounts[u.tri]++; });
+          const trisWithData = Object.keys(triCounts).filter(t => triCounts[t] > 0);
+          const triList = typeof global.obterTrimestresDisponiveisCicloSGQV53 === 'function'
+            ? global.obterTrimestresDisponiveisCicloSGQV53(curYr, trisWithData)
+            : ['1º TRI', '2º TRI', '3º TRI', '4º TRI'];
+          if (typeof global.sincronizarSelectTrimestresSGQV53 === 'function') {
+            global.sincronizarSelectTrimestresSGQV53(document.getElementById('secFilterTri'), curYr, trisWithData, 'Todos os trimestres');
+          }
           subHtml = `<div class="smm-tree-sub-list">
             <button type="button" class="smm-tree-sub-btn ${fTri === 'ALL' ? 'is-active' : ''}" onclick="selecionarItemArvoreArquivosV49('${esc(catKey)}','ALL','tri')">
               <span>Todos os trimestres</span><span class="smm-tree-count">${catItems.length}</span>

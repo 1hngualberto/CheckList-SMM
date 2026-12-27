@@ -1487,6 +1487,10 @@
       const sameItem = quickAuditCtx.itemId === ctxSnap.itemId;
       if (modalOpen && sameItem) {
         _aplicarRascunhoIaQuickAuditDOMV52(obj);
+      }
+      if (typeof global.exibirPopupParecerAuditoriaIAV53 === 'function') {
+        global.exibirPopupParecerAuditoriaIAV53(ctxSnap, obj);
+      } else if (modalOpen && sameItem) {
         toast(`✨ Sugestão IA preenchida (${obj.classificacao_sugerida || 'OK'}) — revise e clique em Confirmar / Salvar!`);
       } else if (typeof global.notificarConclusaoSegundoPlanoSMM === 'function') {
         global.notificarConclusaoSegundoPlanoSMM({

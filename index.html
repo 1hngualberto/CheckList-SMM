@@ -27,9 +27,9 @@
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
   <script>(function(){try{var t=localStorage.getItem('smm_theme_v52');if(t!=='dark'&&t!=='light')t='light';document.documentElement.setAttribute('data-theme',t);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#18181B':'#F8FAFC');}catch(_){}})();</script>
-  <link rel="stylesheet" href="assets/css/smm-tokens.css?v=52.1" />
-  <link rel="stylesheet" href="assets/css/smm-styles.css?v=52.1" />
-  <link rel="stylesheet" href="assets/css/smm-shell-v51.css?v=52.1" />
+  <link rel="stylesheet" href="assets/css/smm-tokens.css?v=53.0" />
+  <link rel="stylesheet" href="assets/css/smm-styles.css?v=53.0" />
+  <link rel="stylesheet" href="assets/css/smm-shell-v51.css?v=53.0" />
 </head>
 <body>
 
@@ -2891,7 +2891,7 @@
               <img class="crest-ch122-img" style="width:48px;height:48px;border-width:2px;" alt="Brasão Seção de Previsão CH-12.2" />
               <div>
                 <h4>🎖️ Painel Executivo &amp; Conformidade Preditiva — Seção CH-12.2</h4>
-                <div class="cmd-hero-sub">Visão consolidada para o Comandante • Semáforo de metas, aprovações, produtividade, lições aprendidas e alertas automáticos (100% interno)</div>
+                <div class="cmd-hero-sub">Visão consolidada para o Encarregado(a) &amp; Chefia • Semáforo de metas, aprovações, produtividade, lições aprendidas e alertas automáticos (100% interno)</div>
               </div>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
@@ -2903,7 +2903,7 @@
           </div>
           <div class="sec-inner-tabs" id="secCmdInnerTabs">
             <button type="button" class="sec-inner-tab active" data-cpanel="executivo" onclick="trocarSubPainelComando('executivo')">📊 Visão Executiva</button>
-            <button type="button" class="sec-inner-tab" data-cpanel="aprovacoes" onclick="trocarSubPainelComando('aprovacoes')">✅ Aprovação Comando <span id="secCmdPendAprBadge" class="badge badge-muted" style="display:none;">0</span></button>
+            <button type="button" class="sec-inner-tab" data-cpanel="aprovacoes" onclick="trocarSubPainelComando('aprovacoes')">✅ Aprovação Encarregado(a) <span id="secCmdPendAprBadge" class="badge badge-muted" style="display:none;">0</span></button>
             <button type="button" class="sec-inner-tab" data-cpanel="produtividade" onclick="trocarSubPainelComando('produtividade')">📈 Produtividade</button>
             <button type="button" class="sec-inner-tab" data-cpanel="licoes" onclick="trocarSubPainelComando('licoes')">🧠 Lições Aprendidas <span id="secCmdLicoesBadge" class="badge badge-muted" style="display:none;">0</span></button>
             <button type="button" class="sec-inner-tab" data-cpanel="apresentacao" onclick="trocarSubPainelComando('apresentacao')">📽️ Apresentação Trimestral <span id="secCmdApresBadge" class="badge badge-warn">Lembrete</span></button>
@@ -4128,27 +4128,29 @@
     </div>
   </div>
 
-  <script src="assets/js/00-assets-b64.js?v=52.1"></script>
-  <script src="assets/js/01-core-operacao.js?v=52.1"></script>
-  <script src="assets/js/02-sync-chat-secao.js?v=52.1"></script>
-  <script src="assets/js/03-auditoria-sgq-comando.js?v=52.1"></script>
-  <script src="assets/js/04-secao122-sitrep.js?v=52.1"></script>
-  <script src="assets/js/05-usuarios-nav.js?v=52.1"></script>
-  <script src="assets/js/06-pwa-storage-audit.js?v=52.1"></script>
-  <script src="assets/js/07-collab-merge.js?v=52.1"></script>
-  <script src="assets/js/08-ai-gemini-preditivo.js?v=52.1"></script>
-  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=52.1"></script>
-  <script src="assets/js/11-submoura-sgq-docs.js?v=52.1"></script>
-  <script src="assets/js/12-perf-odt-v43.js?v=52.1"></script>
-  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=52.1"></script>
-  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=52.1"></script>
-  <script src="assets/js/15-comp-motor-colab-v44.js?v=52.1"></script>
-  <script src="assets/js/16-ux-operacional-admin-v45.js?v=52.1"></script>
-  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=52.1"></script>
-  <script src="assets/js/18-ux-clean-v47.js?v=52.1"></script>
-  <script src="assets/js/19-secao-explorer-ferias-v48.js?v=52.1"></script>
-  <script src="assets/js/20-comp-live-monitor-v50.js?v=52.1"></script>
-  <script src="assets/js/21-storage-perf-v50.js?v=52.1"></script>
-  <script src="assets/js/22-shell-mobile-v51.js?v=52.1"></script>
+  <script src="assets/js/00-assets-b64.js?v=53.0"></script>
+  <script src="assets/js/01-core-operacao.js?v=53.0"></script>
+  <script src="assets/js/vendor/apexcharts.min.js?v=53.0"></script>
+  <script src="assets/js/23-sgq-apex-encarregado-v53.js?v=53.0"></script>
+  <script src="assets/js/02-sync-chat-secao.js?v=53.0"></script>
+  <script src="assets/js/03-auditoria-sgq-comando.js?v=53.0"></script>
+  <script src="assets/js/04-secao122-sitrep.js?v=53.0"></script>
+  <script src="assets/js/05-usuarios-nav.js?v=53.0"></script>
+  <script src="assets/js/06-pwa-storage-audit.js?v=53.0"></script>
+  <script src="assets/js/07-collab-merge.js?v=53.0"></script>
+  <script src="assets/js/08-ai-gemini-preditivo.js?v=53.0"></script>
+  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=53.0"></script>
+  <script src="assets/js/11-submoura-sgq-docs.js?v=53.0"></script>
+  <script src="assets/js/12-perf-odt-v43.js?v=53.0"></script>
+  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=53.0"></script>
+  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=53.0"></script>
+  <script src="assets/js/15-comp-motor-colab-v44.js?v=53.0"></script>
+  <script src="assets/js/16-ux-operacional-admin-v45.js?v=53.0"></script>
+  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=53.0"></script>
+  <script src="assets/js/18-ux-clean-v47.js?v=53.0"></script>
+  <script src="assets/js/19-secao-explorer-ferias-v48.js?v=53.0"></script>
+  <script src="assets/js/20-comp-live-monitor-v50.js?v=53.0"></script>
+  <script src="assets/js/21-storage-perf-v50.js?v=53.0"></script>
+  <script src="assets/js/22-shell-mobile-v51.js?v=53.0"></script>
 </body>
 </html>

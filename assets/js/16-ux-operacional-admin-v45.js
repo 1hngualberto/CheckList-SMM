@@ -1018,26 +1018,6 @@
       }
     ];
 
-    const togglesHtml = `
-      <button type="button" class="btn btn-sm ${cards.avisos ? 'btn-primary' : 'btn-ghost'}" onclick="alternarCardMontavelV45('avisos')">
-        ${cards.avisos ? '✓' : '+'} AVISOS (${avisosSteps.length})
-      </button>
-      <button type="button" class="btn btn-sm ${cards.notaImprensa ? 'btn-primary' : 'btn-ghost'}" onclick="alternarCardMontavelV45('notaImprensa')">
-        ${cards.notaImprensa ? '✓' : '+'} IMPRENSA (${notaSteps.length})
-      </button>
-      <button type="button" class="btn btn-sm ${cards.alertaCnpa ? 'btn-primary' : 'btn-ghost'}" onclick="alternarCardMontavelV45('alertaCnpa')">
-        ${cards.alertaCnpa ? '✓' : '+'} CNPA (${cnpaSteps.length})
-      </button>
-      <button type="button" class="btn btn-sm btn-ghost" onclick="abrirModalPersonalizarChecklistV46()" title="Adicionar tarefas próprias ou ocultar tarefas fixas">
-        ⚙️ Personalizar Fainas
-      </button>
-      <button type="button" class="btn btn-sm btn-ghost" onclick="abrirChecklistTelaCheiaV45()" title="Abrir Checklist em Tela Cheia sem rolagem">
-        ${smmIco('maximize', 'smm-pill-svg')} Tela Cheia
-      </button>
-      <button type="button" class="btn btn-sm btn-ghost" onclick="baixarChecklistHtmlSeparadoV45()" title="Baixar arquivo HTML avulso completo sincronizado">
-        ${smmIco('download', 'smm-pill-svg')} Baixar HTML Completo
-      </button>`;
-
     const esc = global.escapeHtml || (s => String(s || ''));
     const activeCards = defs.filter(d => cards[d.key]);
     const cardsHtml = activeCards.map(d => `
@@ -1061,12 +1041,8 @@
         </div>
       </div>`).join('');
 
-    host.innerHTML = `
-      <div class="smm-montavel-bar">
-        <span class="smm-montavel-lbl">Checklist Montável (Parte Fixa + Inclusões do Dia):</span>
-        <div class="smm-montavel-btns">${togglesHtml}</div>
-      </div>
-      ${cardsHtml ? `<div class="smm-montavel-grid">${cardsHtml}</div>` : ''}`;
+    // Anexo 5 (v53.0): remove a barra cinza da tela do Checklist 24h; Personalizar Fainas permanece em Configurações
+    host.innerHTML = cardsHtml ? `<div class="smm-montavel-grid">${cardsHtml}</div>` : '';
   }
 
   let fsTurnoAtivoV47 = (typeof Date !== 'undefined' && new Date().getHours() >= 7 && new Date().getHours() < 19) ? 'diurno' : 'noturno';

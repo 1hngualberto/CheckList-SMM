@@ -1141,9 +1141,9 @@
 
   function initShellMobileV51() {
     if (typeof document === 'undefined') return;
-    // Em rotas públicas (?sitrep=1, ?cadastro=1, ?ficha=, ?adest=, ?modo=checklist), não injeta sidebar/bottom nav
+    // Em rotas públicas (?sitrep=1, ?cadastro=1, ?pesquisa=1, ?ficha=, ?adest=, ?modo=checklist), não injeta sidebar/bottom nav
     const qs = new URLSearchParams(window.location.search || '');
-    if (qs.get('sitrep') === '1' || qs.get('cadastro') === '1' || qs.has('ficha') || qs.has('adest') || qs.get('modo') === 'checklist') {
+    if (qs.get('sitrep') === '1' || qs.get('cadastro') === '1' || qs.get('pesquisa') === '1' || qs.has('pesquisa') || qs.has('ficha') || qs.has('adest') || qs.get('modo') === 'checklist') {
       return;
     }
 

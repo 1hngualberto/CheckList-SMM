@@ -2250,7 +2250,7 @@ function baixarJson(){
       backup: { t: 'Backup & Snapshots', d: 'Exportação e restauração segura de cópias de segurança da base da Seção CH-12.2.' },
       audit: { t: 'Audit Log & Storage', d: 'Trilha de auditoria imutável (quem alterou o quê e quando) e migração de anexos para o bucket privado Supabase Storage.' },
       executivo: { t: 'Visão Executiva', d: 'Semáforo de metas (85% Avisos / 95% Meteoromarinha), projeções preditivas e simulador de fechamento de ciclo.' },
-      aprovacoes: { t: 'Aprovação Comando', d: 'Fluxo de pareceres e validações rápidas submetidas ao Chefe / Comandante.' },
+      aprovacoes: { t: 'Aprovação Encarregado(a)', d: 'Fluxo de pareceres e validações rápidas submetidas ao Encarregado(a) da Seção (topo da lista) ou Oficial delegado / Supervisor autorizado.' },
       produtividade: { t: 'Produtividade', d: 'Volume de avisos, boletins, revisões e atendimentos executados pela equipe no período.' },
       licoes: { t: 'Lições Aprendidas', d: 'Banco de melhorias, não conformidades e aprendizados operacionais acumulados na Seção.' },
       apresentacao: { t: 'Apresentação Trimestral ao Comandante', d: 'Espaço reservado no Painel Comando para montar a apresentação trimestral do Chefe ao Comandante com comparações, gráficos SGQ e metas.' }
@@ -3253,6 +3253,11 @@ function baixarJson(){
 
     function registrarEstatisticaAtendimento(rec) {
       if (!Array.isArray(sectionData.clientStats)) sectionData.clientStats = [];
+      const reqDt = rec.requestDate || rec.date || formatDateISO(new Date());
+      const sntDt = rec.sentDate || rec.date || formatDateISO(new Date());
+      const slaRes = typeof classificarPrazoAtendimentoV53 === 'function'
+        ? classificarPrazoAtendimentoV53(reqDt, sntDt)
+        : { sla: 2, diasUteis: 0, status: 'NO_PRAZO' };
       const notaRaw = rec.avaliacaoCliente === '' || rec.avaliacaoCliente === undefined || rec.avaliacaoCliente === null
         ? null
         : Math.min(5, Math.max(1, Number(rec.avaliacaoCliente)));
@@ -3261,7 +3266,11 @@ function baixarJson(){
         : Math.max(0, Number(rec.tempoRespostaHoras));
       sectionData.clientStats.unshift({
         id: 'att_' + Date.now() + '_' + Math.floor(Math.random() * 999),
-        date: rec.date || formatDateISO(new Date()),
+        date: sntDt,
+        requestDate: reqDt,
+        sentDate: sntDt,
+        businessDays: slaRes.diasUteis,
+        slaLimitDays: slaRes.sla,
         at: new Date().toISOString(),
         requester: String(rec.requester || 'Solicitante não informado').trim(),
         period: rec.period || '',
@@ -3271,10 +3280,12 @@ function baixarJson(){
         zipName: rec.zipName || '',
         mode: rec.mode || 'ZIP',
         notes: rec.notes || '',
-        prazoStatus: rec.prazoStatus || 'NO_PRAZO',
+        prazoStatus: rec.prazoStatus || slaRes.status,
         tempoRespostaHoras: Number.isFinite(horasRaw) ? horasRaw : null,
         avaliacaoCliente: Number.isFinite(notaRaw) ? notaRaw : null,
-        avaliacaoObs: String(rec.avaliacaoObs || '').trim()
+        avaliacaoObs: String(rec.avaliacaoObs || '').trim(),
+        surveyToken: rec.surveyToken || '',
+        surveyStatus: rec.surveyStatus || 'NAO_ENVIADA'
       });
       salvarDadosSecaoNuvem();
       atualizarBadgeStatsAtendimento();
@@ -3286,7 +3297,18 @@ function baixarJson(){
       const it = list.find(x => x.id === attId);
       if (!it) return;
       if (field === 'prazoStatus') it.prazoStatus = value || 'NO_PRAZO';
-      else if (field === 'tempoRespostaHoras') {
+      else if (field === 'requestDate' || field === 'sentDate') {
+        it[field] = String(value || '').slice(0, 10) || it.date;
+        if (field === 'sentDate') it.date = it.sentDate;
+        const slaRes = typeof classificarPrazoAtendimentoV53 === 'function'
+          ? classificarPrazoAtendimentoV53(it.requestDate || it.date, it.sentDate || it.date)
+          : null;
+        if (slaRes) {
+          it.businessDays = slaRes.diasUteis;
+          it.slaLimitDays = slaRes.sla;
+          it.prazoStatus = slaRes.status;
+        }
+      } else if (field === 'tempoRespostaHoras') {
         const n = Number(value);
         it.tempoRespostaHoras = value === '' || !Number.isFinite(n) ? null : Math.max(0, n);
       } else if (field === 'avaliacaoCliente') {
@@ -3302,16 +3324,23 @@ function baixarJson(){
     function adicionarAtendimentoManual() {
       const req = (document.getElementById('attManReq')?.value || '').trim();
       if (!req) { mostrarToast('⚠️ Informe o Solicitante / OM / Protocolo.'); return; }
-      const dt = document.getElementById('attManDate')?.value || formatDateISO(new Date());
+      const reqDate = document.getElementById('attManDate')?.value || formatDateISO(new Date());
+      const sentDate = document.getElementById('attManSentDate')?.value || reqDate;
       const prod = document.getElementById('attManProd')?.value || 'avisos';
       const qtd = Math.max(1, Number(document.getElementById('attManQtd')?.value || 1));
       const notes = (document.getElementById('attManNotes')?.value || '').trim();
-      const prazoStatus = document.getElementById('attManPrazo')?.value || 'NO_PRAZO';
+      const slaAuto = typeof classificarPrazoAtendimentoV53 === 'function'
+        ? classificarPrazoAtendimentoV53(reqDate, sentDate).status
+        : 'NO_PRAZO';
+      const prazoSel = document.getElementById('attManPrazo')?.value || 'AUTO';
+      const prazoStatus = prazoSel === 'AUTO' ? slaAuto : prazoSel;
       const tempoRespostaHoras = document.getElementById('attManHoras')?.value || '';
       const avaliacaoCliente = document.getElementById('attManAval')?.value || '';
       const avaliacaoObs = (document.getElementById('attManAvalObs')?.value || '').trim();
       registrarEstatisticaAtendimento({
-        date: dt,
+        date: sentDate,
+        requestDate: reqDate,
+        sentDate,
         requester: req,
         filesCount: qtd,
         sizeKb: 0,
@@ -3323,7 +3352,7 @@ function baixarJson(){
         avaliacaoCliente,
         avaliacaoObs
       });
-      mostrarToast('✅ Atendimento registrado com Prazo & Avaliação!');
+      mostrarToast('✅ Atendimento registrado com Prazo (dias úteis) & Avaliação!');
     }
 
     function excluirEstatisticaAtendimento(attId) {
@@ -3343,17 +3372,31 @@ function baixarJson(){
       const box = document.getElementById('secCliPanelStats');
       if (!box) return;
       atualizarBadgeStatsAtendimento();
+      const slaDias = typeof obterSlaDiasUteisAtendV53 === 'function' ? obterSlaDiasUteisAtendV53() : 2;
       const all = Array.isArray(sectionData.clientStats) ? sectionData.clientStats : [];
       const fYr = document.getElementById('attStatYear')?.value || 'ALL';
-      const yrs = Array.from(new Set([String(new Date().getFullYear()), ...all.map(x => String(x.date || '').slice(0, 4)).filter(Boolean)])).sort().reverse();
-      const list = all.filter(x => fYr === 'ALL' || String(x.date || '').slice(0, 4) === fYr);
+      const fTriRaw = document.getElementById('attStatTri')?.value || 'ALL';
+      const trisAvail = typeof obterTrimestresDisponiveisCicloSGQV53 === 'function'
+        ? obterTrimestresDisponiveisCicloSGQV53(fYr)
+        : ['1º TRI', '2º TRI', '3º TRI', '4º TRI'];
+      const fTri = (fTriRaw === 'ALL' || trisAvail.includes(fTriRaw)) ? fTriRaw : 'ALL';
+      const yrs = Array.from(new Set([String(new Date().getFullYear()), ...all.map(x => String(x.requestDate || x.date || '').slice(0, 4)).filter(Boolean)])).sort().reverse();
+      const getTriOfRec = x => {
+        const refDt = x.requestDate || x.date || '';
+        const mm = Number(String(refDt).slice(5, 7)) || 1;
+        return mm === 12 || mm <= 2 ? '1º TRI' : mm <= 5 ? '2º TRI' : mm <= 8 ? '3º TRI' : '4º TRI';
+      };
+      const listByYear = all.filter(x => fYr === 'ALL' || String(x.requestDate || x.date || '').slice(0, 4) === fYr);
+      const list = listByYear.filter(x => fTri === 'ALL' || getTriOfRec(x) === fTri);
 
       const totAtt = list.length;
       const totFiles = list.reduce((s, x) => s + (Number(x.filesCount) || 0), 0);
       const uniqueReq = new Set(list.map(x => normTxtSemAcento(x.requester).toUpperCase()).filter(Boolean)).size;
-      const prazoEvaluated = list.filter(x => x.prazoStatus === 'NO_PRAZO' || x.prazoStatus === 'ATRASADO');
-      const noPrazoCnt = prazoEvaluated.filter(x => x.prazoStatus === 'NO_PRAZO').length;
-      const pctNoPrazo = prazoEvaluated.length ? ((noPrazoCnt / prazoEvaluated.length) * 100).toFixed(1) : '—';
+      const noPrazoCnt = list.filter(x => {
+        const st = x.prazoStatus || (typeof classificarPrazoAtendimentoV53 === 'function' ? classificarPrazoAtendimentoV53(x.requestDate || x.date, x.sentDate || x.date, slaDias).status : 'NO_PRAZO');
+        return st === 'NO_PRAZO';
+      }).length;
+      const pctNoPrazo = list.length ? ((noPrazoCnt / list.length) * 100).toFixed(1) : '—';
       const horasArr = list.map(x => Number(x.tempoRespostaHoras)).filter(n => Number.isFinite(n) && n >= 0);
       const mediaHoras = horasArr.length ? (horasArr.reduce((a, b) => a + b, 0) / horasArr.length).toFixed(1) + 'h' : '—';
       const avalArr = list.map(x => Number(x.avaliacaoCliente)).filter(n => Number.isFinite(n) && n >= 1 && n <= 5);
@@ -3368,6 +3411,7 @@ function baixarJson(){
       const attByMonth = months.map(m => list.filter(x => String(x.date || '').slice(5, 7) === m).length);
       const filesByMonth = months.map(m => list.filter(x => String(x.date || '').slice(5, 7) === m).reduce((s, x) => s + (Number(x.filesCount) || 0), 0));
       const prodKeys = Object.keys(typeNames).filter(k => (prodCounts[k] || 0) > 0);
+      const resumoTriMap = typeof resumoTrimestralAtendimentoV53 === 'function' ? resumoTrimestralAtendimentoV53(listByYear, slaDias) : null;
 
       const chMes = renderSvgGroupedBarChart({
         title: `ESTATÍSTICA MENSAL — CENTRAL DE ATENDIMENTO CH-12.2 (${fYr === 'ALL' ? 'TODOS OS ANOS' : fYr})`,
@@ -3387,8 +3431,19 @@ function baixarJson(){
 
       const rows = list.length ? list.map(x => {
         const prodTxt = Object.entries(x.types || {}).map(([k, v]) => `${typeNames[k] || k}: ${v}`).join(' • ') || '—';
+        const reqDt = x.requestDate || x.date || '';
+        const sntDt = x.sentDate || x.date || '';
+        const du = typeof calcularDiasUteisEntreDatasV53 === 'function' ? calcularDiasUteisEntreDatasV53(reqDt, sntDt) : (x.businessDays ?? 0);
+        const stBadgePesq = x.surveyStatus === 'RESPONDIDA'
+          ? '<span class="badge badge-success" style="font-size:0.65rem;">⭐ Respondida</span>'
+          : (x.surveyStatus === 'AGUARDANDO' ? '<span class="badge badge-warn" style="font-size:0.65rem;">⏳ Aguardando cliente</span>' : '');
         return `<tr>
-          <td class="mono">${escapeHtml(formatDateBR(x.date))}</td>
+          <td>
+            <div style="display:flex;flex-direction:column;gap:3px;font-size:0.71rem;">
+              <label>Sol.: <input type="date" class="inline-input mono" style="width:118px;font-size:0.70rem;" value="${escapeHtml(reqDt)}" onchange="atualizarAvaliacaoAtendimentoV46('${x.id}','requestDate',this.value)" /></label>
+              <label>Env.: <input type="date" class="inline-input mono" style="width:118px;font-size:0.70rem;" value="${escapeHtml(sntDt)}" onchange="atualizarAvaliacaoAtendimentoV46('${x.id}','sentDate',this.value)" /></label>
+            </div>
+          </td>
           <td><strong>${escapeHtml(x.requester)}</strong>${x.notes ? `<div style="font-size:0.69rem;color:var(--text-muted);">${escapeHtml(x.notes)}</div>` : ''}</td>
           <td><span class="badge ${x.mode === 'ZIP' ? 'badge-success' : 'badge-info'}">${escapeHtml(x.mode)}</span></td>
           <td style="font-size:0.73rem;">${escapeHtml(prodTxt)}</td>
@@ -3398,29 +3453,63 @@ function baixarJson(){
               <option value="NO_PRAZO" ${(x.prazoStatus || 'NO_PRAZO') === 'NO_PRAZO' ? 'selected' : ''}>✅ No Prazo</option>
               <option value="ATRASADO" ${x.prazoStatus === 'ATRASADO' ? 'selected' : ''}>⏳ Atrasado</option>
             </select>
-            <input class="inline-input mono" style="width:60px;font-size:0.71rem;margin-top:3px;" type="number" min="0" step="0.5" value="${x.tempoRespostaHoras ?? ''}" placeholder="h" title="Tempo de resposta em horas" onchange="atualizarAvaliacaoAtendimentoV46('${x.id}','tempoRespostaHoras',this.value)" />
+            <div style="display:flex;gap:4px;align-items:center;margin-top:3px;">
+              <span class="badge badge-muted mono" style="font-size:0.66rem;" title="Calculado em dias úteis">${du} d.u.</span>
+              <input class="inline-input mono" style="width:54px;font-size:0.71rem;" type="number" min="0" step="0.5" value="${x.tempoRespostaHoras ?? ''}" placeholder="h" title="Tempo de resposta em horas" onchange="atualizarAvaliacaoAtendimentoV46('${x.id}','tempoRespostaHoras',this.value)" />
+            </div>
           </td>
           <td>
-            <select class="inline-input" style="width:82px;font-size:0.72rem;" onchange="atualizarAvaliacaoAtendimentoV46('${x.id}','avaliacaoCliente',this.value)">
-              <option value="">S/ Nota</option>
-              ${[5, 4, 3, 2, 1].map(n => `<option value="${n}" ${Number(x.avaliacaoCliente) === n ? 'selected' : ''}>${n} ★</option>`).join('')}
-            </select>
-            <input class="inline-input" style="width:130px;font-size:0.71rem;margin-top:3px;" type="text" value="${escapeHtml(x.avaliacaoObs || '')}" placeholder="Obs. cliente..." onchange="atualizarAvaliacaoAtendimentoV46('${x.id}','avaliacaoObs',this.value)" />
+            <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
+              <select class="inline-input" style="width:82px;font-size:0.72rem;" onchange="atualizarAvaliacaoAtendimentoV46('${x.id}','avaliacaoCliente',this.value)">
+                <option value="">S/ Nota</option>
+                ${[5, 4, 3, 2, 1].map(n => `<option value="${n}" ${Number(x.avaliacaoCliente) === n ? 'selected' : ''}>${n} ★</option>`).join('')}
+              </select>
+              <button type="button" class="btn btn-xs btn-info" onclick="gerarLinkPesquisaAtendimentoV53('${x.id}')" title="Gerar e copiar link público de pesquisa de satisfação para o cliente">🔗 Pesquisa</button>
+              ${stBadgePesq}
+            </div>
+            <input class="inline-input" style="width:165px;font-size:0.71rem;margin-top:3px;" type="text" value="${escapeHtml(x.avaliacaoObs || '')}" placeholder="Obs. cliente..." onchange="atualizarAvaliacaoAtendimentoV46('${x.id}','avaliacaoObs',this.value)" />
           </td>
           <td><button type="button" class="btn btn-xs btn-danger" onclick="excluirEstatisticaAtendimento('${x.id}')">🗑️</button></td>
         </tr>`;
       }).join('') : `<tr><td colspan="8"><div class="empty-state" style="padding:20px;">Nenhum atendimento contabilizado ainda. Todo pacote <b>.ZIP</b> gerado na aba de Busca é registrado automaticamente aqui (ou lance atendimentos manuais acima).</div></td></tr>`;
 
+      const triTableHtml = resumoTriMap ? `
+        <div class="sgq-section-card" style="padding:10px 12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:6px;">
+            <strong style="font-size:0.82rem;color:#0f172a;">📋 Quadro Trimestral SGQ — Atendimento ao Cliente (Meta: ≤ ${slaDias} dias úteis)</strong>
+            <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="abrirPreviaFichaOficialAtendimentoV53('${escapeHtml(fYr)}','${escapeHtml(fTri)}')">📄 Ficha Oficial (Prévia A4)</button>
+          </div>
+          <div class="excel-doc-wrap">
+            <table class="excel-doc-table" style="width:100%;">
+              <thead><tr><th>INDICADOR / TRIMESTRE</th>${trisAvail.map(t => `<th>${escapeHtml(t)}</th>`).join('')}</tr></thead>
+              <tbody>
+                <tr><td style="text-align:left;font-weight:700;">Solicitações Recebidas</td>${trisAvail.map(t => `<td>${resumoTriMap[t]?.total ?? 0}</td>`).join('')}</tr>
+                <tr><td style="text-align:left;font-weight:700;">Atendidas no Prazo (≤ ${slaDias} d.u.)</td>${trisAvail.map(t => `<td>${resumoTriMap[t]?.noPrazo ?? 0}</td>`).join('')}</tr>
+                <tr><td style="text-align:left;font-weight:700;">% No Prazo</td>${trisAvail.map(t => { const b = resumoTriMap[t]; return `<td><b>${b && b.total ? ((b.noPrazo / b.total) * 100).toFixed(1) + '%' : '—'}</b></td>`; }).join('')}</tr>
+                <tr><td style="text-align:left;font-weight:700;">Satisfação Média (1–5 ★)</td>${trisAvail.map(t => { const b = resumoTriMap[t]; return `<td>${b && b.qtdNotas ? (b.somaNotas / b.qtdNotas).toFixed(2) + ' ★ (' + b.qtdNotas + ')' : '—'}</td>`; }).join('')}</tr>
+              </tbody>
+            </table>
+          </div>
+        </div>` : '';
+
       box.innerHTML = `
         <div class="adest-toolbar">
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
             <strong style="color:var(--accent);font-size:0.86rem;">📊 Estatísticas da Central de Atendimento — Seção CH-12.2</strong>
-            <select id="attStatYear" class="inline-input" style="width:120px;" onchange="renderizarEstatisticasAtendimento()">
+            <select id="attStatYear" class="inline-input" style="width:118px;" onchange="renderizarEstatisticasAtendimento()">
               <option value="ALL" ${fYr === 'ALL' ? 'selected' : ''}>Todos anos</option>
               ${yrs.map(y => `<option value="${y}" ${fYr === y ? 'selected' : ''}>${y}</option>`).join('')}
             </select>
+            <select id="attStatTri" class="inline-input" style="width:138px;" onchange="renderizarEstatisticasAtendimento()">
+              <option value="ALL" ${fTri === 'ALL' ? 'selected' : ''}>Todos trimestres</option>
+              ${trisAvail.map(t => `<option value="${escapeHtml(t)}" ${fTri === t ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('')}
+            </select>
+            <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.74rem;">Prazo (d.u.):
+              <input type="number" class="inline-input mono" style="width:52px;" min="1" max="30" value="${slaDias}" onchange="definirSlaDiasUteisAtendV53(this.value)" title="Prazo máximo em dias úteis para considerar No Prazo" />
+            </label>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-xs btn-info" onclick="sincronizarRespostasPesquisaAtendimentoV53(false)" title="Buscar respostas enviadas pelos clientes no link público">🔄 Sincronizar Pesquisas</button>
             <button type="button" class="btn btn-xs btn-primary" onclick="exportarEstatisticasAtendimentoHTML()">🌐 Relatório HTML / A4</button>
             <button type="button" class="btn btn-xs btn-success" onclick="exportarEstatisticasAtendimentoXlsx()">📊 Planilha .XLSX</button>
           </div>
@@ -3429,31 +3518,34 @@ function baixarJson(){
           <div class="adest-kpi" style="border-top-color:#0284c7;"><span class="adest-kpi-lbl">📦 Atendimentos</span><span class="adest-kpi-val" style="color:#38bdf8;">${totAtt}</span><span class="adest-kpi-sub">Solicitações atendidas</span></div>
           <div class="adest-kpi" style="border-top-color:#10b981;"><span class="adest-kpi-lbl">📄 Arquivos Entregues</span><span class="adest-kpi-val" style="color:#10b981;">${totFiles}</span><span class="adest-kpi-sub">Produtos meteorológicos</span></div>
           <div class="adest-kpi" style="border-top-color:#a855f7;"><span class="adest-kpi-lbl">🏛️ Solicitantes</span><span class="adest-kpi-val" style="color:#c084fc;">${uniqueReq}</span><span class="adest-kpi-sub">OMs / Clientes distintos</span></div>
-          <div class="adest-kpi" style="border-top-color:#22c55e;"><span class="adest-kpi-lbl">⏱️ No Prazo</span><span class="adest-kpi-val" style="color:#4ade80;">${pctNoPrazo === '—' ? '—' : pctNoPrazo + '%'}</span><span class="adest-kpi-sub">Média: ${escapeHtml(mediaHoras)}</span></div>
-          <div class="adest-kpi" style="border-top-color:#f59e0b;"><span class="adest-kpi-lbl">⭐ Avaliação Média</span><span class="adest-kpi-val" style="color:#fbbf24;">${escapeHtml(mediaAval)}</span><span class="adest-kpi-sub">${avalArr.length} avaliação(ões)</span></div>
+          <div class="adest-kpi" style="border-top-color:#22c55e;"><span class="adest-kpi-lbl">⏱️ No Prazo (≤ ${slaDias} d.u.)</span><span class="adest-kpi-val" style="color:#4ade80;">${pctNoPrazo === '—' ? '—' : pctNoPrazo + '%'}</span><span class="adest-kpi-sub">Média: ${escapeHtml(mediaHoras)}</span></div>
+          <div class="adest-kpi" style="border-top-color:#f59e0b;"><span class="adest-kpi-lbl">⭐ Satisfação Média</span><span class="adest-kpi-val" style="color:#fbbf24;">${escapeHtml(mediaAval)}</span><span class="adest-kpi-sub">${avalArr.length} avaliação(ões)</span></div>
         </div>
+        ${triTableHtml}
         <div style="background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:9px 11px;">
-          <strong style="font-size:0.76rem;display:block;margin-bottom:6px;">➕ Registrar Atendimento Manual (com Prazo de Resposta &amp; Avaliação do Cliente)</strong>
-          <div style="display:grid;grid-template-columns:125px 1.2fr 1fr 70px 108px 75px 86px 1fr auto;gap:6px;align-items:end;">
-            <div class="field"><label>Data</label><input id="attManDate" type="date" value="${formatDateISO(new Date())}" /></div>
+          <strong style="font-size:0.76rem;display:block;margin-bottom:6px;">➕ Registrar Atendimento Manual (Prazo automático em dias úteis + Avaliação do Cliente)</strong>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px;align-items:end;">
+            <div class="field"><label>Solicitação</label><input id="attManDate" type="date" value="${formatDateISO(new Date())}" /></div>
+            <div class="field"><label>Envio</label><input id="attManSentDate" type="date" value="${formatDateISO(new Date())}" /></div>
             <div class="field"><label>Solicitante / OM *</label><input id="attManReq" type="text" placeholder="Ex.: Capitania dos Portos..." /></div>
             <div class="field"><label>Produto Principal</label><select id="attManProd">${Object.entries(typeNames).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
             <div class="field"><label>Qtd</label><input id="attManQtd" class="mono" type="number" min="1" value="1" /></div>
-            <div class="field"><label>Prazo</label><select id="attManPrazo"><option value="NO_PRAZO">No Prazo</option><option value="ATRASADO">Atrasado</option></select></div>
+            <div class="field"><label>Prazo</label><select id="attManPrazo"><option value="AUTO">Auto (${slaDias} d.u.)</option><option value="NO_PRAZO">No Prazo</option><option value="ATRASADO">Atrasado</option></select></div>
             <div class="field"><label>Horas</label><input id="attManHoras" class="mono" type="number" min="0" step="0.5" placeholder="2" /></div>
             <div class="field"><label>Nota (1-5)</label><select id="attManAval"><option value="">—</option><option value="5">5 ★</option><option value="4">4 ★</option><option value="3">3 ★</option><option value="2">2 ★</option><option value="1">1 ★</option></select></div>
             <div class="field"><label>Obs. / Feedback</label><input id="attManAvalObs" type="text" placeholder="Retorno do cliente..." /></div>
-            <button type="button" class="btn btn-xs btn-success" style="font-weight:800;height:32px;" onclick="adicionarAtendimentoManual()">➕ Salvar</button>
+            <div class="field"><label>&nbsp;</label><button type="button" class="btn btn-xs btn-success" style="font-weight:800;height:32px;width:100%;" onclick="adicionarAtendimentoManual()">➕ Salvar</button></div>
           </div>
         </div>
         ${chMes}
         ${chProd}
         <div style="border:1px solid var(--border);border-radius:8px;overflow:auto;">
           <table class="data-table">
-            <thead><tr><th>Data</th><th>Solicitante / OM</th><th>Canal</th><th>Produtos Fornecidos</th><th>Qtd</th><th>Prazo / Horas</th><th>Avaliação do Cliente</th><th></th></tr></thead>
+            <thead><tr><th>Solicitação / Envio</th><th>Solicitante / OM</th><th>Canal</th><th>Produtos Fornecidos</th><th>Qtd</th><th>Prazo (d.u.) / Horas</th><th>Avaliação &amp; Pesquisa</th><th></th></tr></thead>
             <tbody>${rows}</tbody>
           </table>
         </div>`;
+      if (typeof hidratarGraficosApexSgqV53 === 'function') hidratarGraficosApexSgqV53(box);
     }
 
     function exportarEstatisticasAtendimentoHTML() {

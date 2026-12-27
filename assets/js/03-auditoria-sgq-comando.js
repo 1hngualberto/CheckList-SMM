@@ -523,7 +523,14 @@
       if (typeof renderizarBannersRodadasLegadasSMM === 'function') renderizarBannersRodadasLegadasSMM();
       const all = sectionData.auditoriaIncorretos || [];
       const fMod = document.getElementById('secAuditModuleFilter')?.value || 'AVISOS';
-      const fTri = document.getElementById('secAuditTriFilter')?.value || 'ALL';
+      const auditTriSel = document.getElementById('secAuditTriFilter');
+      if (auditTriSel && typeof sincronizarSelectTrimestresSGQV53 === 'function') {
+        const anosAudit = Array.from(new Set(all.map(x => Number(String(x.periodo || '').slice(0, 4))).filter(Boolean)));
+        const refAuditAno = anosAudit.length === 1 ? String(anosAudit[0]) : String(new Date().getFullYear());
+        const trisComItens = all.map(x => obterTrimestreItemAuditoria(x)).filter(Boolean);
+        sincronizarSelectTrimestresSGQV53(auditTriSel, refAuditAno, trisComItens, 'Todos trimestres');
+      }
+      const fTri = auditTriSel?.value || 'ALL';
       const fSt = document.getElementById('secAuditStatusFilter')?.value || 'ALL';
       const perSel = document.getElementById('secAuditPeriodFilter');
       const areaSel = document.getElementById('secAuditAreaFilter');
@@ -1494,7 +1501,8 @@
 
     function clonarTabelaLimpaParaExport(node) {
       const clone = node.cloneNode(true);
-      clone.querySelectorAll('.sgq-no-export').forEach(el => el.remove());
+      clone.querySelectorAll('.sgq-no-export, .sgq-apex-wrap, .sgq-parallax-hero, .sgq-parallax-sep').forEach(el => el.remove());
+      clone.querySelectorAll('.is-apex-hidden').forEach(el => el.classList.remove('is-apex-hidden'));
       clone.querySelectorAll('svg').forEach(svg => {
         svg.replaceWith(achatarSvgParaExportacao(svg));
       });
@@ -1768,7 +1776,8 @@
         body += `<text x="193" y="${ly}" font-size="10.8" font-weight="800" fill="#0f172a">${escapeHtml(s.name)}</text>`;
         body += `<text x="193" y="${ly + 12}" font-size="9.8" font-weight="600" fill="#475569">${s.value} (${pct})</text>`;
       });
-      return `<div class="sgq-chart-card" data-sgq-meta="${escapeHtml(JSON.stringify({ origKey: origTitle, title, subtitle: '', seriesNames: slices.map(s => s.name), categories: [] }))}">
+      const apexSpecPie = escapeHtml(JSON.stringify({ kind: 'pie', title, slices, height }));
+      return `<div class="sgq-chart-card" data-apex-spec="${apexSpecPie}" data-sgq-meta="${escapeHtml(JSON.stringify({ origKey: origTitle, title, subtitle: '', seriesNames: slices.map(s => s.name), categories: [] }))}">
         ${renderSvgChartCardHeader(title, '', origTitle)}
         <div class="sgq-chart-svg-wrap"><svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeHtml(title)}">${defs}${body}</svg></div>
       </div>`;
@@ -1903,7 +1912,8 @@
         }
       });
 
-      return `<div class="sgq-chart-card${full ? ' full' : ''}" data-sgq-meta="${escapeHtml(JSON.stringify({ origKey: origTitle, title, subtitle, seriesNames: series.map(s => s.name), categories }))}">
+      const apexSpecGrouped = escapeHtml(JSON.stringify({ kind: 'groupedBar', title, subtitle, categories, series, maxVal, isPercent, metaLine, height, full }));
+      return `<div class="sgq-chart-card${full ? ' full' : ''}" data-apex-spec="${apexSpecGrouped}" data-sgq-meta="${escapeHtml(JSON.stringify({ origKey: origTitle, title, subtitle, seriesNames: series.map(s => s.name), categories }))}">
         ${renderSvgChartCardHeader(title, subtitle, origTitle)}
         <div class="sgq-chart-svg-wrap"><svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeHtml(title)}">${defs}${floor3d}${grid}${bars}${metaOverlay}${xLabels}<line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#64748b" stroke-width="1.2"/></svg></div>
         ${renderSvgLegend(series)}
@@ -2004,7 +2014,8 @@
           xLabels += `<text x="${cx.toFixed(1)}" y="${padT + plotH + 18}" text-anchor="middle" font-size="10.8" font-weight="700" fill="#1e293b">${escapeHtml(shortCat)}</text>`;
         }
       });
-      return `<div class="sgq-chart-card${full ? ' full' : ''}" data-sgq-meta="${escapeHtml(JSON.stringify({ origKey: origTitle, title, subtitle, seriesNames: series.map(s => s.name), categories }))}">
+      const apexSpecStacked = escapeHtml(JSON.stringify({ kind: 'stackedBar', title, subtitle, categories, series, height, full }));
+      return `<div class="sgq-chart-card${full ? ' full' : ''}" data-apex-spec="${apexSpecStacked}" data-sgq-meta="${escapeHtml(JSON.stringify({ origKey: origTitle, title, subtitle, seriesNames: series.map(s => s.name), categories }))}">
         ${renderSvgChartCardHeader(title, subtitle, origTitle)}
         <div class="sgq-chart-svg-wrap"><svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeHtml(title)}">${defs}${floor3d}${grid}${bars}${xLabels}<line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#64748b" stroke-width="1.2"/></svg></div>
         ${renderSvgLegend(series)}
@@ -2059,7 +2070,8 @@
         });
       });
 
-      return `<div class="sgq-chart-card${full ? ' full' : ''}">
+      const apexSpecHoriz = escapeHtml(JSON.stringify({ kind: 'horizontalBar', title, subtitle, categories, series, isPercent, height: H, full }));
+      return `<div class="sgq-chart-card${full ? ' full' : ''}" data-apex-spec="${apexSpecHoriz}" data-sgq-meta="${escapeHtml(JSON.stringify({ origKey: origTitle, title, subtitle, seriesNames: series.map(s => s.name), categories }))}">
         ${renderSvgChartCardHeader(title, subtitle, origTitle)}
         <div class="sgq-chart-svg-wrap"><svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeHtml(title)}">${defs}${grid}${rows}<line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H - padB}" stroke="#64748b" stroke-width="1.2"/></svg></div>
         ${renderSvgLegend(series)}
@@ -2105,7 +2117,8 @@
       });
       const xLabels = categories.map((c, i) => `<text x="${xAt(i).toFixed(1)}" y="${padT + plotH + 19}" text-anchor="middle" font-size="11.2" font-weight="700" fill="#1e293b">${escapeHtml(c)}</text>`).join('');
 
-      return `<div class="sgq-chart-card${full ? ' full' : ''}">
+      const apexSpecLine = escapeHtml(JSON.stringify({ kind: 'line', title, subtitle, categories, series, minVal, maxVal, isPercent: true, metaLine, height, full }));
+      return `<div class="sgq-chart-card${full ? ' full' : ''}" data-apex-spec="${apexSpecLine}" data-sgq-meta="${escapeHtml(JSON.stringify({ origKey: origTitle, title, subtitle, seriesNames: series.map(s => s.name), categories }))}">
         ${renderSvgChartCardHeader(title, subtitle, origTitle)}
         <div class="sgq-chart-svg-wrap"><svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeHtml(title)}">${grid}${lines}${metaOverlay}${xLabels}<line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#64748b" stroke-width="1.2"/></svg></div>
         ${renderSvgLegend(series)}
@@ -2445,10 +2458,31 @@
           + `<span class="badge badge-info" style="font-size:0.72rem;font-weight:700;">${escapeHtml(infoTxt)}</span>`;
       }
       const fYear = secGrafSelectedYear;
-      const fTri = triSel?.value || 'ALL';
-      const fMonth = mSel?.value || 'ALL';
-      if (secGrafModo === 'AVISOS') cont.innerHTML = montarHtmlGraficosAvisos(allBase, fYear, fTri, fMonth);
-      else cont.innerHTML = montarHtmlGraficosMeteoro(allBase, fYear, fTri, fMonth);
+      const trisComDados = Array.from(new Set([
+        ...allBase.filter(x => fYear === 'ALL' || String(x.ciclo) === String(fYear)).map(x => x.tri).filter(Boolean),
+        ...Object.keys(sectionData.manualSgq[modoKey] || {}).filter(k => fYear === 'ALL' || k.startsWith(`${fYear}|`)).map(k => k.split('|')[1]).filter(Boolean)
+      ]));
+      const mesesComDados = Array.from(new Set(
+        allBase.filter(x => fYear === 'ALL' || String(x.ciclo) === String(fYear)).map(x => String(x.mesNum || '').padStart(2, '0')).filter(Boolean)
+      ));
+      const fTri = typeof sincronizarSelectTrimestresSGQV53 === 'function'
+        ? sincronizarSelectTrimestresSGQV53(triSel, fYear, trisComDados, 'Todos trimestres')
+        : (triSel?.value || 'ALL');
+      const fMonth = typeof sincronizarSelectMesesSGQV53 === 'function'
+        ? sincronizarSelectMesesSGQV53(mSel, fYear, fTri, mesesComDados)
+        : (mSel?.value || 'ALL');
+      const heroBannerHtml = `<div class="sgq-parallax-hero sgq-no-export" aria-hidden="false">
+        <img class="sgq-parallax-layer" data-parallax-speed="0.16" src="assets/img/sgq-parallax-hero.svg" alt="" />
+        <div class="sgq-parallax-hero-overlay">
+          <div class="sgq-parallax-hero-kicker">DHN • CHM • SEÇÃO CH-12.2 • PAINEL INTERATIVO SGQ</div>
+          <div class="sgq-parallax-hero-title">${secGrafModo === 'AVISOS' ? 'Indicadores de Desempenho — Avisos de Mau Tempo (IAAMT)' : 'Indicadores de Desempenho — Boletim Meteoromarinha (IAMET)'}</div>
+          <div class="sgq-parallax-hero-sub">${fYear === 'ALL' ? 'Visão consolidada de todos os ciclos' : `Ciclo SGQ ${escapeHtml(fYear)}`} ${fTri !== 'ALL' ? `• ${escapeHtml(fTri)}` : ''} • Gráficos animados em tela (Fichas Oficiais A4/ODT preservadas)</div>
+        </div>
+      </div>`;
+      if (secGrafModo === 'AVISOS') cont.innerHTML = heroBannerHtml + montarHtmlGraficosAvisos(allBase, fYear, fTri, fMonth);
+      else cont.innerHTML = heroBannerHtml + montarHtmlGraficosMeteoro(allBase, fYear, fTri, fMonth);
+      if (typeof hidratarGraficosApexSgqV53 === 'function') hidratarGraficosApexSgqV53(cont);
+      if (typeof inicializarParalaxeSgqV53 === 'function') inicializarParalaxeSgqV53();
       if (typeof sincronizarQuadroTrimestralDestacadoV50 === 'function') sincronizarQuadroTrimestralDestacadoV50();
     }
 
@@ -5276,7 +5310,7 @@
         <div class="cmd-ops-tile"><span class="ot-lbl">✅ Checklist 24h</span><span class="ot-val" style="color:${pctChk >= 80 ? 'var(--success)' : 'var(--accent)'};">${pctChk}%</span><span class="ot-sub">${feitas}/${tasks.length} fainas do turno</span></div>
         <div class="cmd-ops-tile"><span class="ot-lbl">📡 BPMEs Hoje</span><span class="ot-val">${bpmeProntas}/${bpmeCtrl.length}</span><span class="ot-sub">${secomPend ? `${secomPend} recibo(s) SECOM pend.` : 'Recibos em dia'}</span></div>
         <div class="cmd-ops-tile"><span class="ot-lbl">📅 Cobertura Escala</span><span class="ot-val" style="color:${cob < 7 ? 'var(--warn)' : 'var(--success)'};">${cob}/7 dias</span><span class="ot-sub">Próx. 7 dias c/ Previsor</span></div>
-        <div class="cmd-ops-tile"><span class="ot-lbl">🎖️ Aprovações Cmdo</span><span class="ot-val" style="color:${aprPend ? 'var(--warn)' : 'var(--success)'};">${aprPend} pend.</span><span class="ot-sub">${aprOk} aprovada(s) no acervo</span></div>
+        <div class="cmd-ops-tile"><span class="ot-lbl">🎖️ Aprovações Enc.</span><span class="ot-val" style="color:${aprPend ? 'var(--warn)' : 'var(--success)'};">${aprPend} pend.</span><span class="ot-sub">${aprOk} aprovada(s) no acervo</span></div>
         <div class="cmd-ops-tile"><span class="ot-lbl">🧠 Lições Aprendidas</span><span class="ot-val">${licOk}/${licoes.length}</span><span class="ot-sub">Implementadas / registradas</span></div>
         <div class="cmd-ops-tile"><span class="ot-lbl">📌 Mural Interno</span><span class="ot-val">${mur.length} ativo(s)</span><span class="ot-sub">${murFix} fixado(s) no Checklist</span></div>
       </div>`;
@@ -5458,19 +5492,62 @@
         </div>`;
     }
 
-    // --- 22.5 FLUXO DE APROVAÇÃO RÁPIDA PARA O COMANDANTE ---
+    // --- 22.5 FLUXO DE APROVAÇÃO RÁPIDA PARA O ENCARREGADO(A) DA SEÇÃO ---
     function renderizarAprovacoesComando() {
       const box = document.getElementById('secCmdPanelAprovacoes');
       if (!box) return;
       if (!Array.isArray(sectionData.aprovacoesComando)) sectionData.aprovacoesComando = [];
       const lista = sectionData.aprovacoesComando;
+      const titular = typeof obterEncarregadoTitularAutomaticoV53 === 'function' ? obterEncarregadoTitularAutomaticoV53() : null;
+      const perm = typeof obterPermissaoDespachoEncarregadoV53 === 'function'
+        ? obterPermissaoDespachoEncarregadoV53()
+        : { podeDespachar: true, ehTitular: true, titularNome: 'Encarregado(a)', motivo: '' };
+      const podeDelegar = typeof usuarioPodeGerenciarDelegacaoEncarregadoV53 === 'function'
+        ? usuarioPodeGerenciarDelegacaoEncarregadoV53()
+        : true;
+      const delCfg = typeof garantirDelegacaoEncarregadoV53 === 'function'
+        ? garantirDelegacaoEncarregadoV53()
+        : { delegates: [], allowSupervisorDispatch: false };
+      const oficiais = typeof listarOficiaisSecaoV53 === 'function' ? listarOficiaisSecaoV53() : [];
+      const titularTxt = titular
+        ? `${titular.rank || ''} ${titular.nomeGuerra || ''}`.trim()
+        : 'Defina os militares em ordem hierárquica na aba Seção CH-12.2';
+
       const stCls = s => s === 'APROVADO' ? 'st-aprovado' : s === 'REJEITADO' ? 'st-rejeitado' : s === 'AJUSTE' ? 'st-ajuste' : 'st-pendente';
       const stBadge = s => s === 'APROVADO' ? '<span class="badge badge-success">✅ APROVADO</span>'
         : s === 'REJEITADO' ? '<span class="badge badge-danger">❌ REJEITADO</span>'
         : s === 'AJUSTE' ? '<span class="badge badge-purple">↩️ REVISAR</span>'
-        : '<span class="badge badge-warn">⏳ AGUARDANDO CMDO</span>';
+        : '<span class="badge badge-warn">⏳ AGUARDANDO ENCARREGADO(A)</span>';
 
       box.innerHTML = `
+        <div class="gov-card" style="border-color:rgba(2,132,199,0.45);background:rgba(2,132,199,0.08);margin-bottom:10px;">
+          <h5>
+            <span>🎖️ Encarregado(a) da Seção &amp; Delegação de Despachos</span>
+            <span class="badge ${perm.podeDespachar ? 'badge-success' : 'badge-muted'}">${perm.podeDespachar ? '✓ Habilitado p/ despachar' : '🔒 Somente envio'}</span>
+          </h5>
+          <div style="font-size:0.77rem;color:var(--text);line-height:1.45;margin-bottom:8px;">
+            <b>Encarregado(a) Titular (topo da lista da Seção CH-12.2):</b> <span class="badge badge-info">${escapeHtml(titularTxt)}</span>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px;">
+            <select id="encDelOfficialSelectV53" class="inline-input" style="min-width:220px;" ${podeDelegar ? '' : 'disabled'}>
+              <option value="">Selecionar Oficial da Seção p/ delegar...</option>
+              ${oficiais.map(o => `<option value="${escapeHtml(o.id)}">${escapeHtml((o.rank || '') + ' ' + (o.nomeGuerra || ''))}</option>`).join('')}
+            </select>
+            <button type="button" class="btn btn-xs btn-primary" ${podeDelegar ? '' : 'disabled'} onclick="salvarDelegacaoEncarregadoV53('add')">➕ Delegar a Oficial</button>
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.76rem;cursor:pointer;margin-left:auto;">
+              <input type="checkbox" ${delCfg.allowSupervisorDispatch ? 'checked' : ''} ${podeDelegar ? '' : 'disabled'} onchange="alternarAutorizacaoSupervisorEncarregadoV53(this.checked)" />
+              Autorizar Supervisor da Seção a registrar despachos
+            </label>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            ${!delCfg.delegates.length ? `<span style="font-size:0.72rem;color:var(--text-muted);">Nenhum Oficial delegado no momento.</span>` : delCfg.delegates.map((d, idx) => `
+              <span class="badge ${d.active !== false ? 'badge-info' : 'badge-muted'}" style="gap:6px;">
+                ${escapeHtml(d.label || d.name || d.email)}
+                ${podeDelegar ? `<button type="button" class="btn btn-xs btn-ghost" style="padding:0 4px;" onclick="salvarDelegacaoEncarregadoV53('toggle', ${idx})" title="Ativar/Pausar">${d.active !== false ? '⏸️' : '▶️'}</button><button type="button" class="btn btn-xs btn-ghost" style="padding:0 4px;" onclick="salvarDelegacaoEncarregadoV53('remove', ${idx})" title="Remover">✕</button>` : ''}
+              </span>
+            `).join('')}
+          </div>
+        </div>
         <div class="gov-card" style="border-color:rgba(16,185,129,0.5);background:rgba(16,185,129,0.08);margin-bottom:10px;">
           <h5>
             <span>💾 Importar do PC ou Pendrive → Nuvem (disponível no Atendimento ao Cliente)</span>
@@ -5487,14 +5564,14 @@
           </div>
         </div>
         <div class="gov-card">
-          <h5><span>📤 Submeter Item para Aprovação Rápida do Comandante</span><div style="display:flex;gap:5px;flex-wrap:wrap;"><button type="button" class="btn btn-xs btn-info" onclick="preencherAprovacaoCicloAtual()">⚡ Submeter Ciclo SGQ Atual</button><button type="button" class="btn btn-xs" onclick="exportarAtaAprovacoesComandoHTML()">📄 Ata A4 (.HTML)</button></div></h5>
+          <h5><span>📤 Submeter Item para Aprovação do Encarregado(a)</span><div style="display:flex;gap:5px;flex-wrap:wrap;"><button type="button" class="btn btn-xs btn-info" onclick="preencherAprovacaoCicloAtual()">⚡ Submeter Ciclo SGQ Atual</button><button type="button" class="btn btn-xs" onclick="exportarAtaAprovacoesComandoHTML()">📄 Ata A4 (.HTML)</button></div></h5>
           <div class="form-grid" style="grid-template-columns:1.2fr 1fr 0.8fr;margin-bottom:7px;">
             <div class="field"><label>Título do Relatório / Demanda *</label><input id="aprTitleIn" type="text" placeholder="Ex.: Fechamento SGQ 4º TRI 2026" /></div>
             <div class="field"><label>Tipo</label><select id="aprTipoIn"><option value="RELATORIO_SGQ">📊 Relatório SGQ</option><option value="BRIEFING_CMDO">🎖️ Briefing / Nota</option><option value="ALTERACAO_REGRA">📜 Alteração de Regra</option><option value="OUTRO">📌 Outro</option></select></div>
             <div class="field"><label>Solicitante</label><input id="aprSolIn" type="text" value="${escapeHtml(obterAutorPadraoUsuario())}" /></div>
           </div>
           <div class="field" style="margin-bottom:7px;"><label>Resumo executivo / observação para despacho</label><textarea id="aprDescIn" rows="2" placeholder="Síntese objetiva dos índices, justificativa ou documento anexado..."></textarea></div>
-          <div style="display:flex;justify-content:flex-end;"><button type="button" class="btn btn-sm btn-primary" style="font-weight:800;" onclick="criarSolicitacaoAprovacaoComando()">📨 Enviar p/ Fila de Aprovação</button></div>
+          <div style="display:flex;justify-content:flex-end;"><button type="button" class="btn btn-sm btn-primary" style="font-weight:800;" onclick="criarSolicitacaoAprovacaoComando()">📨 Enviar p/ Aprovação do Encarregado(a)</button></div>
         </div>
         <div style="display:flex;flex-direction:column;gap:8px;">
           ${!lista.length ? `<div class="empty-state" style="padding:20px;">Nenhuma solicitação na fila. Clique em <b>⚡ Submeter Ciclo SGQ Atual</b> ou preencha o formulário acima.</div>` : lista.map(it => `
@@ -5511,12 +5588,12 @@
                 <button type="button" class="btn btn-xs btn-ghost" onclick="excluirAprovacaoComando('${it.id}')" title="Excluir">🗑️</button>
               </div>
               ${it.resumo ? `<div style="font-size:0.79rem;white-space:pre-wrap;color:var(--text);">${escapeHtml(it.resumo)}</div>` : ''}
-              ${it.despacho ? `<div style="font-size:0.75rem;background:var(--bg-subtle);border-radius:6px;padding:6px 8px;color:var(--text);"><b>Despacho (${escapeHtml(it.aprovador || 'Comando')} • ${new Date(it.decidedAt || Date.now()).toLocaleString('pt-BR')}):</b> ${escapeHtml(it.despacho)}</div>` : ''}
+              ${it.despacho ? `<div style="font-size:0.75rem;background:var(--bg-subtle);border-radius:6px;padding:6px 8px;color:var(--text);"><b>Despacho (${escapeHtml(it.aprovador || 'Encarregado(a)')} • ${new Date(it.decidedAt || Date.now()).toLocaleString('pt-BR')}):</b> ${escapeHtml(it.despacho)}</div>` : ''}
               <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-                <input id="aprObs_${it.id}" class="inline-input" style="flex:1;min-width:190px;" type="text" placeholder="Parecer / despacho do Comandante (opcional)..." />
-                <button type="button" class="btn btn-xs btn-success" style="font-weight:800;" onclick="decidirAprovacaoComando('${it.id}','APROVADO')">✅ Aprovar</button>
-                <button type="button" class="btn btn-xs btn-warn" onclick="decidirAprovacaoComando('${it.id}','AJUSTE')">↩️ Pedir Ajuste</button>
-                <button type="button" class="btn btn-xs btn-danger" onclick="decidirAprovacaoComando('${it.id}','REJEITADO')">❌ Rejeitar</button>
+                <input id="aprObs_${it.id}" class="inline-input" style="flex:1;min-width:190px;" type="text" placeholder="Parecer / despacho do Encarregado(a) (opcional)..." ${perm.podeDespachar ? '' : 'disabled'} />
+                <button type="button" class="btn btn-xs btn-success" style="font-weight:800;" ${perm.podeDespachar ? '' : `disabled title="${escapeHtml(perm.motivo)}"`} onclick="decidirAprovacaoComando('${it.id}','APROVADO')">✅ Aprovar</button>
+                <button type="button" class="btn btn-xs btn-warn" ${perm.podeDespachar ? '' : `disabled title="${escapeHtml(perm.motivo)}"`} onclick="decidirAprovacaoComando('${it.id}','AJUSTE')">↩️ Pedir Ajuste</button>
+                <button type="button" class="btn btn-xs btn-danger" ${perm.podeDespachar ? '' : `disabled title="${escapeHtml(perm.motivo)}"`} onclick="decidirAprovacaoComando('${it.id}','REJEITADO')">❌ Rejeitar</button>
               </div>
             </div>
           `).join('')}
@@ -5546,21 +5623,33 @@
       await salvarDadosSecaoNuvem();
       atualizarBadgesGovernanca();
       renderizarAprovacoesComando();
-      mostrarToast('📨 Solicitação enviada para aprovação do Comandante!');
+      if (typeof renderizarAlertaEncarregadoPendentesV53 === 'function') renderizarAlertaEncarregadoPendentesV53();
+      mostrarToast('📨 Solicitação enviada para aprovação do Encarregado(a)!');
     }
 
     async function decidirAprovacaoComando(id, novoStatus) {
+      const perm = typeof obterPermissaoDespachoEncarregadoV53 === 'function'
+        ? obterPermissaoDespachoEncarregadoV53()
+        : { podeDespachar: true, papel: 'ENCARREGADO' };
+      if (!perm.podeDespachar) {
+        mostrarToast(`🔒 ${perm.motivo || 'Despacho restrito ao Encarregado(a) ou delegado autorizado.'}`);
+        return;
+      }
       const it = (sectionData.aprovacoesComando || []).find(x => x.id === id);
       if (!it) return;
       const obs = (document.getElementById('aprObs_' + id)?.value || '').trim();
+      const baseDesp = obs || (novoStatus === 'APROVADO' ? 'Ciente e aprovado conforme apresentado.' : (novoStatus === 'AJUSTE' ? 'Solicitados ajustes antes da aprovação final.' : 'Rejeitado.'));
+      const sufixoSup = perm.papel === 'SUPERVISOR_AUTORIZADO' ? ' (despacho autorizado pelo Encarregado(a))' : '';
       it.status = novoStatus;
-      it.despacho = obs || (novoStatus === 'APROVADO' ? 'Ciente e aprovado conforme apresentado.' : (novoStatus === 'AJUSTE' ? 'Solicitados ajustes antes da aprovação final.' : 'Rejeitado.'));
+      it.despacho = baseDesp + sufixoSup;
+      it.autorizadoPeloEncarregado = perm.papel === 'SUPERVISOR_AUTORIZADO';
       it.aprovador = obterAutorPadraoUsuario();
       it.decidedAt = new Date().toISOString();
-      registrarMudancaRegraAuto('Despacho Comando', `${novoStatus}: ${it.title}`, it.despacho, it.aprovador, { save: false });
+      registrarMudancaRegraAuto('Despacho Encarregado(a)', `${novoStatus}: ${it.title}`, it.despacho, it.aprovador, { save: false });
       await salvarDadosSecaoNuvem();
       atualizarBadgesGovernanca();
       renderizarAprovacoesComando();
+      if (typeof renderizarAlertaEncarregadoPendentesV53 === 'function') renderizarAlertaEncarregadoPendentesV53();
       mostrarToast(`🎖️ Status atualizado: ${novoStatus}!`);
     }
 
@@ -5570,14 +5659,15 @@
         await salvarDadosSecaoNuvem();
         atualizarBadgesGovernanca();
         renderizarAprovacoesComando();
+        if (typeof renderizarAlertaEncarregadoPendentesV53 === 'function') renderizarAlertaEncarregadoPendentesV53();
       }, 'Excluir', true);
     }
 
     function exportarAtaAprovacoesComandoHTML() {
       const lista = sectionData.aprovacoesComando || [];
       const rows = lista.map(it => `<tr><td style="border:1px solid #cbd5e1;padding:6px;"><b>${escapeHtml(it.title)}</b><div style="font-size:10px;color:#475569;">${escapeHtml(it.resumo || '')}</div></td><td style="border:1px solid #cbd5e1;padding:6px;text-align:center;">${escapeHtml(it.status)}</td><td style="border:1px solid #cbd5e1;padding:6px;">${escapeHtml(it.solicitante || '')}</td><td style="border:1px solid #cbd5e1;padding:6px;">${escapeHtml(it.despacho || '—')}<div style="font-size:10px;color:#475569;">${it.aprovador ? `${escapeHtml(it.aprovador)} • ${new Date(it.decidedAt).toLocaleString('pt-BR')}` : ''}</div></td></tr>`).join('');
-      const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Ata de Aprovações — CH-12.2</title></head><body style="font-family:Calibri,Arial,sans-serif;padding:24px;max-width:920px;margin:0 auto;"><h1>Ata de Despachos e Aprovações — Seção CH-12.2</h1><p>Emitida em ${new Date().toLocaleString('pt-BR')}</p><table style="width:100%;border-collapse:collapse;font-size:11.5px;"><thead><tr style="background:#1b365d;color:#fff;"><th style="border:1px solid #cbd5e1;padding:6px;text-align:left;">Demanda</th><th style="border:1px solid #cbd5e1;padding:6px;">Status</th><th style="border:1px solid #cbd5e1;padding:6px;">Solicitante</th><th style="border:1px solid #cbd5e1;padding:6px;text-align:left;">Despacho</th></tr></thead><tbody>${rows || '<tr><td colspan="4" style="padding:10px;text-align:center;">Sem registros.</td></tr>'}</tbody></table></body></html>`;
-      baixarArquivo(`ATA_APROVACOES_CH122_${formatDateISO(new Date())}.html`, html, 'text/html;charset=utf-8');
+      const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Ata de Despachos do Encarregado(a) — CH-12.2</title></head><body style="font-family:Calibri,Arial,sans-serif;padding:24px;max-width:920px;margin:0 auto;"><h1>Ata de Despachos e Aprovações do Encarregado(a) — Seção CH-12.2</h1><p>Emitida em ${new Date().toLocaleString('pt-BR')}</p><table style="width:100%;border-collapse:collapse;font-size:11.5px;"><thead><tr style="background:#1b365d;color:#fff;"><th style="border:1px solid #cbd5e1;padding:6px;text-align:left;">Demanda</th><th style="border:1px solid #cbd5e1;padding:6px;">Status</th><th style="border:1px solid #cbd5e1;padding:6px;">Solicitante</th><th style="border:1px solid #cbd5e1;padding:6px;text-align:left;">Despacho</th></tr></thead><tbody>${rows || '<tr><td colspan="4" style="padding:10px;text-align:center;">Sem registros.</td></tr>'}</tbody></table></body></html>`;
+      baixarArquivo(`ATA_DESPACHOS_ENCARREGADO_CH122_${formatDateISO(new Date())}.html`, html, 'text/html;charset=utf-8');
       mostrarToast('📄 Ata de Aprovações (.HTML) baixada!');
     }
 

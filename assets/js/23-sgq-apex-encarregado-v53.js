@@ -1,0 +1,1056 @@
+/* ============================================================================
+   MÓDULO v53.0 — SGQ PARALAXE + APEXCHARTS ANIMADO + ENCARREGADO(A) +
+   ATENDIMENTO (SLA DIAS ÚTEIS & PESQUISA PÚBLICA) + PARECER IA GLOBAL
+   Preserva 100% das 6 Fichas Oficiais SGQ (11-submoura-sgq-docs.js).
+   ============================================================================ */
+(function (global) {
+  'use strict';
+
+  const TRI_LABELS = ['1º TRI', '2º TRI', '3º TRI', '4º TRI'];
+  const TRI_FULL_DESC = {
+    '1º TRI': '1º TRI (DEZ–FEV)',
+    '2º TRI': '2º TRI (MAR–MAI)',
+    '3º TRI': '3º TRI (JUN–AGO)',
+    '4º TRI': '4º TRI (SET–NOV)'
+  };
+  const MESES_CICLO_INFO = [
+    { mm: '12', tri: '1º TRI', label: 'DEZ (12) — 1º Tri' },
+    { mm: '01', tri: '1º TRI', label: 'JAN (01) — 1º Tri' },
+    { mm: '02', tri: '1º TRI', label: 'FEV (02) — 1º Tri' },
+    { mm: '03', tri: '2º TRI', label: 'MAR (03) — 2º Tri' },
+    { mm: '04', tri: '2º TRI', label: 'ABR (04) — 2º Tri' },
+    { mm: '05', tri: '2º TRI', label: 'MAI (05) — 2º Tri' },
+    { mm: '06', tri: '3º TRI', label: 'JUN (06) — 3º Tri' },
+    { mm: '07', tri: '3º TRI', label: 'JUL (07) — 3º Tri' },
+    { mm: '08', tri: '3º TRI', label: 'AGO (08) — 3º Tri' },
+    { mm: '09', tri: '4º TRI', label: 'SET (09) — 4º Tri' },
+    { mm: '10', tri: '4º TRI', label: 'OUT (10) — 4º Tri' },
+    { mm: '11', tri: '4º TRI', label: 'NOV (11) — 4º Tri' }
+  ];
+
+  const PESQ_PREFIX = 'smm-ficha-pesq-';
+  const _apexInstancesV53 = new Map();
+  let _apexUidSeq = 0;
+  let _parallaxBound = false;
+  let _parallaxRaf = 0;
+  let _encAlertDismissedKey = '';
+  let _iaParecerAtual = null;
+
+  function esc(s) {
+    if (typeof global.escapeHtml === 'function') return global.escapeHtml(s);
+    return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] || c));
+  }
+  function toast(msg) {
+    if (typeof global.mostrarToast === 'function') global.mostrarToast(msg);
+  }
+  function getSecData() {
+    if (typeof sectionData !== 'undefined' && sectionData) return sectionData;
+    return global.sectionData || null;
+  }
+
+  // --------------------------------------------------------------------------
+  // 1. TRIMESTRES E MESES SGQ SEM FUTUROS PREMATUROS
+  // --------------------------------------------------------------------------
+
+  /** Calcula ciclo SGQ atual (Dezembro inicia 1º TRI do ciclo ano+1) e trimestre corrente (1..4). */
+  function obterCicloETriAtualSGQV53(nowInput) {
+    const d = nowInput instanceof Date ? nowInput : new Date(nowInput || Date.now());
+    const ano = d.getFullYear();
+    const mes = d.getMonth() + 1;
+    const cicloAtual = mes === 12 ? ano + 1 : ano;
+    const triAtualNum = (mes === 12 || mes === 1 || mes === 2) ? 1
+      : (mes >= 3 && mes <= 5) ? 2
+        : (mes >= 6 && mes <= 8) ? 3 : 4;
+    const ymAtual = `${ano}-${String(mes).padStart(2, '0')}`;
+    return { cicloAtual, triAtualNum, ano, mes, ymAtual };
+  }
+
+  function triLabelToNum(tri) {
+    const idx = TRI_LABELS.indexOf(String(tri || '').trim());
+    return idx >= 0 ? idx + 1 : 0;
+  }
+
+  /** Retorna apenas os trimestres já iniciados para o ciclo informado (mais extras que já possuam dados). */
+  function obterTrimestresDisponiveisCicloSGQV53(cicloAno, extrasComDados = [], nowInput = null) {
+    const raw = String(cicloAno || '').trim().toUpperCase();
+    if (!raw || raw === 'ALL' || !/^\d{4}$/.test(raw)) {
+      return [...TRI_LABELS];
+    }
+    const yr = Number(raw);
+    const { cicloAtual, triAtualNum } = obterCicloETriAtualSGQV53(nowInput);
+    const extrasSet = new Set(Array.isArray(extrasComDados) ? extrasComDados.filter(Boolean) : []);
+    if (yr < cicloAtual) return [...TRI_LABELS];
+    return TRI_LABELS.filter((lbl, idx) => {
+      const n = idx + 1;
+      if (yr === cicloAtual && n <= triAtualNum) return true;
+      return extrasSet.has(lbl);
+    });
+  }
+
+  /** Retorna meses do ciclo já iniciados (ou presentes em extrasMeses), opcionalmente filtrados por trimestre. */
+  function obterMesesDisponiveisCicloSGQV53(cicloAno, triFiltro = 'ALL', extrasMeses = [], nowInput = null) {
+    const raw = String(cicloAno || '').trim().toUpperCase();
+    const { cicloAtual, ymAtual } = obterCicloETriAtualSGQV53(nowInput);
+    const extrasSet = new Set((Array.isArray(extrasMeses) ? extrasMeses : []).map(m => String(m).slice(-2)));
+    const trisPermitidos = new Set(obterTrimestresDisponiveisCicloSGQV53(cicloAno, [], nowInput));
+
+    return MESES_CICLO_INFO.filter(item => {
+      if (triFiltro && triFiltro !== 'ALL' && item.tri !== triFiltro) return false;
+      if (!raw || raw === 'ALL' || !/^\d{4}$/.test(raw)) return true;
+      const yr = Number(raw);
+      if (yr < cicloAtual) return true;
+      if (yr > cicloAtual) return extrasSet.has(item.mm);
+      if (!trisPermitidos.has(item.tri)) return extrasSet.has(item.mm);
+      const realYr = item.mm === '12' ? yr - 1 : yr;
+      const ymItem = `${realYr}-${item.mm}`;
+      return ymItem <= ymAtual || extrasSet.has(item.mm);
+    });
+  }
+
+  function sincronizarSelectTrimestresSGQV53(selectEl, cicloAno, extrasComDados = [], labelTodos = 'Todos trimestres', nowInput = null) {
+    if (!selectEl) return 'ALL';
+    const prev = selectEl.value || 'ALL';
+    const avail = obterTrimestresDisponiveisCicloSGQV53(cicloAno, extrasComDados, nowInput);
+    selectEl.innerHTML = `<option value="ALL">${esc(labelTodos)}</option>`
+      + avail.map(t => `<option value="${esc(t)}">${esc(TRI_FULL_DESC[t] || t)}</option>`).join('');
+    selectEl.value = (prev === 'ALL' || avail.includes(prev)) ? prev : 'ALL';
+    return selectEl.value;
+  }
+
+  function sincronizarSelectMesesSGQV53(selectEl, cicloAno, triFiltro = 'ALL', extrasMeses = [], nowInput = null) {
+    if (!selectEl) return 'ALL';
+    const prev = selectEl.value || 'ALL';
+    const avail = obterMesesDisponiveisCicloSGQV53(cicloAno, triFiltro, extrasMeses, nowInput);
+    selectEl.innerHTML = `<option value="ALL">Todos meses</option>`
+      + avail.map(m => `<option value="${m.mm}">${esc(m.label)}</option>`).join('');
+    selectEl.value = (prev === 'ALL' || avail.some(m => m.mm === prev)) ? prev : 'ALL';
+    return selectEl.value;
+  }
+
+  // --------------------------------------------------------------------------
+  // 2. MOTOR APEXCHARTS ANIMADO + PARALAXE SGQ
+  // --------------------------------------------------------------------------
+
+  function destruirInstanciasApexForaDoDom() {
+    Array.from(_apexInstancesV53.entries()).forEach(([uid, inst]) => {
+      const host = document.querySelector(`[data-apex-uid="${uid}"]`);
+      if (!host) {
+        try { inst.destroy(); } catch (_) {}
+        _apexInstancesV53.delete(uid);
+      }
+    });
+  }
+
+  function montarOpcoesApexV53(spec, themeMode) {
+    const isLight = true; // Cards analíticos SGQ mantêm fundo branco nítido para leitura imediata
+    const labelCol = '#0f172a';
+    const subCol = '#475569';
+    const gridCol = '#e2e8f0';
+    const anim = {
+      enabled: true,
+      easing: 'easeinout',
+      speed: 780,
+      animateGradually: { enabled: true, delay: 95 },
+      dynamicAnimation: { enabled: true, speed: 360 }
+    };
+    const commonFont = { fontFamily: 'Segoe UI, system-ui, sans-serif' };
+    const h = Math.max(210, Number(spec.height) || 265);
+
+    if (spec.kind === 'pie') {
+      const slices = Array.isArray(spec.slices) ? spec.slices : [];
+      const total = slices.reduce((a, s) => a + (Number(s.value) || 0), 0);
+      if (total <= 0) return null;
+      return {
+        chart: { type: 'donut', height: Math.max(195, h), animations: anim, toolbar: { show: false }, ...commonFont },
+        series: slices.map(s => Number(s.value) || 0),
+        labels: slices.map(s => String(s.name || '')),
+        colors: slices.map(s => s.color || '#0284c7'),
+        stroke: { width: 2, colors: ['#ffffff'] },
+        plotOptions: {
+          pie: {
+            donut: {
+              size: '54%',
+              labels: {
+                show: true,
+                total: {
+                  show: true,
+                  label: 'TOTAL',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  color: subCol,
+                  formatter: () => String(total)
+                }
+              }
+            }
+          }
+        },
+        dataLabels: {
+          enabled: true,
+          style: { fontSize: '11px', fontWeight: 700 },
+          formatter: (val, opts) => {
+            const raw = slices[opts.seriesIndex]?.value ?? 0;
+            return raw > 0 ? `${val.toFixed(1)}%` : '';
+          }
+        },
+        legend: {
+          position: 'bottom',
+          fontSize: '11px',
+          fontWeight: 600,
+          labels: { colors: labelCol },
+          formatter: (name, opts) => `${name}: ${slices[opts.seriesIndex]?.value ?? 0}`
+        },
+        tooltip: {
+          theme: isLight ? 'light' : 'dark',
+          y: { formatter: (val) => `${val} (${total > 0 ? ((val / total) * 100).toFixed(1) : '0.0'}%)` }
+        }
+      };
+    }
+
+    const cats = Array.isArray(spec.categories) ? spec.categories : [];
+    const sers = Array.isArray(spec.series) ? spec.series : [];
+    const colors = sers.map(s => s.color || '#0284c7');
+    const isPct = Boolean(spec.isPercent);
+    const metaY = spec.metaLine != null && !isNaN(Number(spec.metaLine)) ? Number(spec.metaLine) : null;
+    const fmtVal = v => {
+      if (v == null || isNaN(v)) return '';
+      const n = Number(v);
+      return isPct ? `${n % 1 === 0 ? n.toFixed(0) : n.toFixed(1)}%` : `${Math.round(n)}`;
+    };
+
+    if (spec.kind === 'line') {
+      return {
+        chart: { type: 'line', height: h, animations: anim, toolbar: { show: false }, zoom: { enabled: false }, ...commonFont },
+        series: sers.map(s => ({ name: s.name, data: (s.values || []).map(v => (v == null || isNaN(v)) ? null : Number(Number(v).toFixed(1))) })),
+        colors,
+        stroke: { curve: 'smooth', width: 3 },
+        markers: { size: 5, strokeColors: '#ffffff', strokeWidth: 2, hover: { size: 7 } },
+        xaxis: { categories: cats, labels: { style: { colors: labelCol, fontSize: '11px', fontWeight: 700 } } },
+        yaxis: {
+          min: spec.minVal != null ? Number(spec.minVal) : 0,
+          max: spec.maxVal != null ? Number(spec.maxVal) : (isPct ? 100 : undefined),
+          labels: { style: { colors: subCol, fontSize: '11px' }, formatter: v => (isPct ? `${Math.round(v)}%` : `${Math.round(v)}`) }
+        },
+        grid: { borderColor: gridCol, strokeDashArray: 3 },
+        dataLabels: { enabled: true, formatter: fmtVal, style: { fontSize: '10px', fontWeight: 700 } },
+        legend: { position: 'bottom', fontSize: '11px', fontWeight: 600, labels: { colors: labelCol } },
+        annotations: metaY != null ? {
+          yaxis: [{
+            y: metaY,
+            borderColor: '#d97706',
+            strokeDashArray: 5,
+            borderWidth: 2,
+            label: {
+              text: `Meta ${metaY}%`,
+              borderColor: '#d97706',
+              style: { color: '#92400e', background: '#fffbeb', fontSize: '10px', fontWeight: 800 }
+            }
+          }]
+        } : undefined,
+        tooltip: { theme: 'light', y: { formatter: fmtVal } }
+      };
+    }
+
+    const isStacked = spec.kind === 'stackedBar';
+    const isHoriz = spec.kind === 'horizontalBar';
+    const rowH = isHoriz ? Math.max(220, cats.length * 36 + 70) : h;
+
+    return {
+      chart: {
+        type: 'bar',
+        height: rowH,
+        stacked: isStacked,
+        animations: anim,
+        toolbar: { show: false },
+        ...commonFont
+      },
+      series: sers.map(s => ({ name: s.name, data: (s.values || []).map(v => (v == null || isNaN(v)) ? 0 : Number(Number(v).toFixed(isPct ? 1 : 0))) })),
+      colors,
+      plotOptions: {
+        bar: {
+          horizontal: isHoriz,
+          borderRadius: 4,
+          columnWidth: cats.length <= 4 ? '46%' : '62%',
+          barHeight: '64%',
+          dataLabels: { position: isStacked ? 'center' : (isHoriz ? 'top' : 'top') }
+        }
+      },
+      dataLabels: {
+        enabled: true,
+        formatter: v => (v > 0 ? fmtVal(v) : ''),
+        offsetY: isStacked || isHoriz ? 0 : -16,
+        offsetX: isHoriz ? 14 : 0,
+        style: { fontSize: '10px', fontWeight: 700, colors: [isStacked ? '#ffffff' : labelCol] }
+      },
+      xaxis: {
+        categories: cats,
+        max: isHoriz && isPct ? 100 : undefined,
+        labels: {
+          rotate: (!isHoriz && cats.length >= 6) ? -25 : 0,
+          trim: true,
+          style: { colors: labelCol, fontSize: '11px', fontWeight: 700 }
+        }
+      },
+      yaxis: isHoriz
+        ? { labels: { style: { colors: labelCol, fontSize: '11px', fontWeight: 700 } } }
+        : {
+          min: 0,
+          max: spec.maxVal != null ? Number(spec.maxVal) : (isPct ? 100 : undefined),
+          labels: { style: { colors: subCol, fontSize: '11px' }, formatter: v => (isPct ? `${Math.round(v)}%` : `${Math.round(v)}`) }
+        },
+      grid: { borderColor: gridCol, strokeDashArray: 3 },
+      legend: { position: 'bottom', fontSize: '11px', fontWeight: 600, labels: { colors: labelCol } },
+      annotations: (!isHoriz && metaY != null) ? {
+        yaxis: [{
+          y: metaY,
+          borderColor: '#d97706',
+          strokeDashArray: 5,
+          borderWidth: 2,
+          label: {
+            text: `Meta ${metaY}%`,
+            borderColor: '#d97706',
+            style: { color: '#92400e', background: '#fffbeb', fontSize: '10px', fontWeight: 800 }
+          }
+        }]
+      } : undefined,
+      tooltip: { theme: 'light', y: { formatter: fmtVal } }
+    };
+  }
+
+  /** Hidrata gráficos de tela marcados com [data-apex-spec] usando ApexCharts com fallback ao SVG 2D plano. */
+  function hidratarGraficosApexSgqV53(containerEl) {
+    destruirInstanciasApexForaDoDom();
+    if (!containerEl || typeof global.ApexCharts !== 'function') return 0;
+
+    const cards = containerEl.querySelectorAll('.sgq-chart-card[data-apex-spec]');
+    let count = 0;
+    cards.forEach(card => {
+      let spec = null;
+      try { spec = JSON.parse(card.getAttribute('data-apex-spec') || 'null'); } catch (_) {}
+      if (!spec) return;
+      const opts = montarOpcoesApexV53(spec);
+      if (!opts) return;
+
+      const svgWrap = card.querySelector('.sgq-chart-svg-wrap');
+      const oldApex = card.querySelector('.sgq-apex-wrap');
+      if (oldApex) {
+        const oldUid = oldApex.getAttribute('data-apex-uid');
+        if (oldUid && _apexInstancesV53.has(oldUid)) {
+          try { _apexInstancesV53.get(oldUid).destroy(); } catch (_) {}
+          _apexInstancesV53.delete(oldUid);
+        }
+        oldApex.remove();
+      }
+
+      const apexHost = document.createElement('div');
+      const uid = 'apx_' + (++_apexUidSeq);
+      apexHost.className = 'sgq-apex-wrap sgq-no-export';
+      apexHost.setAttribute('data-apex-uid', uid);
+      if (svgWrap && svgWrap.parentNode) {
+        svgWrap.classList.add('is-apex-hidden');
+        svgWrap.parentNode.insertBefore(apexHost, svgWrap);
+        const leg = card.querySelector('.sgq-legend');
+        if (leg) leg.classList.add('is-apex-hidden');
+      } else {
+        card.appendChild(apexHost);
+      }
+
+      try {
+        const chart = new global.ApexCharts(apexHost, opts);
+        _apexInstancesV53.set(uid, chart);
+        chart.render();
+        count++;
+      } catch (_) {
+        apexHost.remove();
+        if (svgWrap) svgWrap.classList.remove('is-apex-hidden');
+        const leg = card.querySelector('.sgq-legend');
+        if (leg) leg.classList.remove('is-apex-hidden');
+      }
+    });
+    return count;
+  }
+
+  /** Ativa efeito paralaxe suave nas camadas visuais de #secSubGraficos durante a rolagem. */
+  function inicializarParalaxeSgqV53() {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const atualizar = () => {
+      _parallaxRaf = 0;
+      const host = document.getElementById('secSubGraficos');
+      if (!host || !host.classList.contains('active')) return;
+      const layers = host.querySelectorAll('.sgq-parallax-layer');
+      layers.forEach(el => {
+        const rect = el.parentElement?.getBoundingClientRect?.();
+        if (!rect) return;
+        const speed = parseFloat(el.getAttribute('data-parallax-speed') || '0.18') || 0.18;
+        const offset = Math.max(-42, Math.min(42, -rect.top * speed));
+        el.style.transform = `translate3d(0, ${offset.toFixed(1)}px, 0) scale(1.08)`;
+      });
+    };
+
+    const schedule = () => {
+      if (_parallaxRaf) return;
+      _parallaxRaf = window.requestAnimationFrame(atualizar);
+    };
+
+    if (!_parallaxBound) {
+      _parallaxBound = true;
+      const targets = [window, document.querySelector('.views-host'), document.getElementById('secSubGraficos')].filter(Boolean);
+      targets.forEach(t => t.addEventListener('scroll', schedule, { passive: true }));
+      window.addEventListener('resize', schedule, { passive: true });
+    }
+    schedule();
+  }
+
+  // --------------------------------------------------------------------------
+  // 3. GOVERNANÇA & DELEGAÇÃO DO ENCARREGADO(A)
+  // --------------------------------------------------------------------------
+
+  function garantirDelegacaoEncarregadoV53() {
+    const sec = getSecData();
+    if (!sec) return { delegates: [], allowSupervisorDispatch: false, updatedAt: '' };
+    if (!sec.encarregadoDelegation || typeof sec.encarregadoDelegation !== 'object') {
+      sec.encarregadoDelegation = { delegates: [], allowSupervisorDispatch: false, updatedAt: '' };
+    }
+    if (!Array.isArray(sec.encarregadoDelegation.delegates)) sec.encarregadoDelegation.delegates = [];
+    sec.encarregadoDelegation.allowSupervisorDispatch = Boolean(sec.encarregadoDelegation.allowSupervisorDispatch);
+    return sec.encarregadoDelegation;
+  }
+
+  /** Retorna automaticamente o 1º militar no topo da lista hierárquica da Seção CH-12.2 como Encarregado(a). */
+  function obterEncarregadoTitularAutomaticoV53(sourceList = null) {
+    let ordered = [];
+    if (Array.isArray(sourceList)) {
+      ordered = typeof global.obterPessoasOrdenadasAdest === 'function'
+        ? global.obterPessoasOrdenadasAdest(sourceList)
+        : [...sourceList];
+    } else {
+      ordered = typeof global.obterPessoasOrdenadasAdest === 'function'
+        ? global.obterPessoasOrdenadasAdest()
+        : [...(global.adestData?.people || [])];
+    }
+    const secMembers = ordered.filter(p => p && p.isSectionMember !== false && p.isSectionMember === true);
+    if (secMembers.length) return secMembers[0];
+    return ordered.find(p => p && String(p.circle || '').toLowerCase().includes('ofic')) || ordered[0] || null;
+  }
+
+  function ehOficialPostoOuCirculo(p) {
+    if (!p) return false;
+    const c = String(p.circle || '').toLowerCase();
+    if (c.includes('ofic')) return true;
+    return /^(GM|2[º°]?TEN|1[º°]?TEN|CT|CC|CF|CMG|C\.?ALT|V\.?ALT|ALT)/i.test(String(p.rank || '').trim());
+  }
+
+  function listarOficiaisSecaoV53() {
+    const ordered = typeof global.obterPessoasOrdenadasAdest === 'function'
+      ? global.obterPessoasOrdenadasAdest()
+      : [...(global.adestData?.people || [])];
+    const titular = obterEncarregadoTitularAutomaticoV53(ordered);
+    return ordered.filter(p => p && p.isSectionMember === true && ehOficialPostoOuCirculo(p) && (!titular || p.id !== titular.id));
+  }
+
+  function matchUsuarioComMilitar(sess, m) {
+    if (!sess || !m) return false;
+    const myEmail = String(sess.email || '').trim().toLowerCase();
+    const myName = String(sess.fullName || sess.name || '').trim().toUpperCase();
+    const e1 = String(m.secProfile?.emailZimbra || '').trim().toLowerCase();
+    const e2 = String(m.secProfile?.emailPessoal || '').trim().toLowerCase();
+    const n1 = String(m.nomeGuerra || '').trim().toUpperCase();
+    const n2 = String(m.fullName || '').trim().toUpperCase();
+    if (myEmail && ((e1 && myEmail === e1) || (e2 && myEmail === e2))) return true;
+    if (myName && ((n1 && n1.length >= 3 && myName.includes(n1)) || (n2 && n2.length >= 4 && myName.includes(n2)))) return true;
+    return false;
+  }
+
+  function obterPermissaoDespachoEncarregadoV53() {
+    const sess = global.smmAuthSession;
+    const titular = obterEncarregadoTitularAutomaticoV53();
+    const titularNome = titular ? `${titular.rank || ''} ${titular.nomeGuerra || ''}`.trim() : '1º da lista da Seção';
+    const cfg = garantirDelegacaoEncarregadoV53();
+
+    if (titular && matchUsuarioComMilitar(sess, titular)) {
+      return { podeDespachar: true, ehTitular: true, papel: 'ENCARREGADO', titularNome, motivo: '' };
+    }
+
+    const myEmail = String(sess?.email || '').trim().toLowerCase();
+    const myName = String(sess?.fullName || sess?.name || '').trim().toUpperCase();
+    const delMatch = cfg.delegates.find(d => {
+      if (!d || d.active === false) return false;
+      const de = String(d.email || '').trim().toLowerCase();
+      const dn = String(d.name || '').trim().toUpperCase();
+      return (myEmail && de && myEmail === de) || (myName && dn && dn.length >= 3 && myName.includes(dn));
+    });
+    if (delMatch) {
+      return { podeDespachar: true, ehTitular: false, papel: 'OFICIAL_DELEGADO', titularNome, motivo: '' };
+    }
+
+    const ehSup = typeof global.usuarioAtualPodeAprovarComoSupervisorV46 === 'function' && global.usuarioAtualPodeAprovarComoSupervisorV46();
+    if (ehSup && cfg.allowSupervisorDispatch) {
+      return { podeDespachar: true, ehTitular: false, papel: 'SUPERVISOR_AUTORIZADO', titularNome, motivo: '' };
+    }
+    if (ehSup && !cfg.allowSupervisorDispatch) {
+      return {
+        podeDespachar: false,
+        ehTitular: false,
+        papel: 'SUPERVISOR_SEM_AUTORIZACAO',
+        titularNome,
+        motivo: `Somente o Encarregado(a) (${titularNome}) ou Oficial delegado pode despachar. O Encarregado(a) pode autorizar o Supervisor na caixa de Delegação acima.`
+      };
+    }
+
+    return {
+      podeDespachar: false,
+      ehTitular: false,
+      papel: 'LEITURA',
+      titularNome,
+      motivo: `Despacho restrito ao Encarregado(a) (${titularNome}), Oficial delegado ou Supervisor autorizado.`
+    };
+  }
+
+  function usuarioPodeGerenciarDelegacaoEncarregadoV53() {
+    const perm = obterPermissaoDespachoEncarregadoV53();
+    if (perm.ehTitular) return true;
+    const isAdmin = typeof global.isAdminModeUnlocked === 'function' ? global.isAdminModeUnlocked() : (global.adminModeUnlocked === true);
+    return Boolean(isAdmin);
+  }
+
+  async function salvarDelegacaoEncarregadoV53(action, idx = -1) {
+    if (!usuarioPodeGerenciarDelegacaoEncarregadoV53()) {
+      toast('🔒 Apenas o Encarregado(a) no topo da lista da Seção (ou Modo Admin) pode alterar a delegação.');
+      return;
+    }
+    const cfg = garantirDelegacaoEncarregadoV53();
+    if (action === 'add') {
+      const sel = document.getElementById('encDelOfficialSelectV53');
+      const pid = sel?.value || '';
+      const oficiais = listarOficiaisSecaoV53();
+      const target = oficiais.find(o => o.id === pid);
+      if (!target) {
+        toast('⚠️ Selecione um Oficial da Seção para delegar.');
+        return;
+      }
+      const label = `${target.rank || ''} ${target.nomeGuerra || ''}`.trim();
+      const email = String(target.secProfile?.emailZimbra || target.secProfile?.emailPessoal || '').trim().toLowerCase();
+      if (cfg.delegates.some(d => d.personId === target.id || (email && d.email === email))) {
+        toast('ℹ️ Este Oficial já consta na lista de delegados.');
+        return;
+      }
+      cfg.delegates.push({
+        id: 'encdel_' + Date.now(),
+        personId: target.id,
+        name: String(target.nomeGuerra || '').trim().toUpperCase(),
+        label,
+        email,
+        active: true,
+        addedAt: new Date().toISOString()
+      });
+    } else if (action === 'toggle' && idx >= 0 && cfg.delegates[idx]) {
+      cfg.delegates[idx].active = !cfg.delegates[idx].active;
+    } else if (action === 'remove' && idx >= 0) {
+      cfg.delegates.splice(idx, 1);
+    }
+    cfg.updatedAt = new Date().toISOString();
+    if (typeof global.salvarDadosSecaoNuvem === 'function') await global.salvarDadosSecaoNuvem();
+    if (typeof global.renderizarAprovacoesComando === 'function') global.renderizarAprovacoesComando();
+    renderizarAlertaEncarregadoPendentesV53();
+    toast('🎖️ Delegação do Encarregado(a) atualizada!');
+  }
+
+  async function alternarAutorizacaoSupervisorEncarregadoV53(checked) {
+    if (!usuarioPodeGerenciarDelegacaoEncarregadoV53()) {
+      toast('🔒 Apenas o Encarregado(a) titular (ou Modo Admin) pode autorizar o Supervisor.');
+      if (typeof global.renderizarAprovacoesComando === 'function') global.renderizarAprovacoesComando();
+      return;
+    }
+    const cfg = garantirDelegacaoEncarregadoV53();
+    cfg.allowSupervisorDispatch = Boolean(checked);
+    cfg.updatedAt = new Date().toISOString();
+    if (typeof global.salvarDadosSecaoNuvem === 'function') await global.salvarDadosSecaoNuvem();
+    if (typeof global.renderizarAprovacoesComando === 'function') global.renderizarAprovacoesComando();
+    renderizarAlertaEncarregadoPendentesV53();
+    toast(cfg.allowSupervisorDispatch
+      ? '✅ Supervisor autorizado a registrar despachos em nome do Encarregado(a).'
+      : '🔒 Despachos restritos novamente ao Encarregado(a) e Oficiais delegados.');
+  }
+
+  /** Exibe alerta na tela para o Encarregado(a) / Oficial delegado / Supervisor autorizado quando houver itens pendentes. */
+  function renderizarAlertaEncarregadoPendentesV53() {
+    if (typeof document === 'undefined') return;
+    let host = document.getElementById('smmEncarregadoAlertBannerV53');
+    const sec = getSecData();
+    const pendentes = (sec?.aprovacoesComando || []).filter(x => x && x.status === 'PENDENTE');
+    const perm = obterPermissaoDespachoEncarregadoV53();
+    const key = pendentes.map(p => p.id).join('|');
+
+    if (!pendentes.length || !perm.podeDespachar || (key && key === _encAlertDismissedKey)) {
+      if (host) host.style.display = 'none';
+      return;
+    }
+    if (!host) {
+      host = document.createElement('div');
+      host.id = 'smmEncarregadoAlertBannerV53';
+      host.className = 'smm-encarregado-alert-v53';
+      document.body.appendChild(host);
+    }
+    host.style.display = 'flex';
+    const roleTag = perm.ehTitular ? 'Encarregado(a)' : (perm.papel === 'OFICIAL_DELEGADO' ? 'Oficial Delegado(a)' : 'Supervisor Autorizado');
+    host.innerHTML = `
+      <div class="smm-enc-alert-txt">
+        <strong>🎖️ ${pendentes.length} documento(s) aguardando despacho (${esc(roleTag)})</strong>
+        <span>Último: ${esc(pendentes[0]?.title || 'Demanda SGQ')}</span>
+      </div>
+      <div class="smm-enc-alert-acts">
+        <button type="button" class="btn btn-xs btn-primary" onclick="abrirPainelAprovacoesEncarregadoV53()">📋 Abrir Aprovações</button>
+        <button type="button" class="btn btn-xs btn-ghost" onclick="dispensarAlertaEncarregadoV53('${esc(key)}')" title="Ocultar aviso desta sessão">✕</button>
+      </div>`;
+  }
+
+  function dispensarAlertaEncarregadoV53(key) {
+    _encAlertDismissedKey = String(key || '');
+    const host = document.getElementById('smmEncarregadoAlertBannerV53');
+    if (host) host.style.display = 'none';
+  }
+
+  function abrirPainelAprovacoesEncarregadoV53() {
+    if (typeof global.abrirAreaSecao === 'function' && !document.getElementById('sectionWorkspaceBackdrop')?.classList.contains('open')) {
+      global.abrirAreaSecao('comando');
+    } else if (typeof global.trocarSubAbaSecao === 'function') {
+      global.trocarSubAbaSecao('comando');
+    }
+    if (typeof global.trocarSubAbaComando === 'function') global.trocarSubAbaComando('aprovacoes');
+  }
+
+  // --------------------------------------------------------------------------
+  // 4. ATENDIMENTO AO CLIENTE: DIAS ÚTEIS + PESQUISA PÚBLICA + FICHA A4
+  // --------------------------------------------------------------------------
+
+  function parseIsoDateLocal(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '').trim());
+    if (!m) return null;
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0, 0);
+  }
+
+  /** Calcula dias úteis (seg-sex) decorridos entre a solicitação e o envio. */
+  function calcularDiasUteisEntreDatasV53(isoStart, isoEnd) {
+    const d1 = parseIsoDateLocal(isoStart);
+    const d2 = parseIsoDateLocal(isoEnd || isoStart);
+    if (!d1 || !d2) return 0;
+    if (d2.getTime() <= d1.getTime()) return 0;
+    let count = 0;
+    const cur = new Date(d1.getTime());
+    while (cur.getTime() < d2.getTime()) {
+      cur.setDate(cur.getDate() + 1);
+      const wd = cur.getDay();
+      if (wd !== 0 && wd !== 6) count++;
+    }
+    return count;
+  }
+
+  function obterSlaDiasUteisAtendV53() {
+    const sec = getSecData();
+    const raw = Number(sec?.atendSlaDiasUteis);
+    return Number.isFinite(raw) && raw >= 1 ? Math.round(raw) : 2;
+  }
+
+  async function definirSlaDiasUteisAtendV53(diasRaw) {
+    const sec = getSecData();
+    if (!sec) return 2;
+    const n = Math.max(1, Math.min(30, Math.round(Number(diasRaw) || 2)));
+    sec.atendSlaDiasUteis = n;
+    if (typeof global.salvarDadosSecaoNuvem === 'function') await global.salvarDadosSecaoNuvem();
+    if (typeof global.renderizarEstatisticasAtendimento === 'function') global.renderizarEstatisticasAtendimento();
+    toast(`⏱️ Prazo padrão SGQ atualizado para ${n} dia(s) útil(eis).`);
+    return n;
+  }
+
+  function classificarPrazoAtendimentoV53(requestDate, sentDate, slaDias = null) {
+    const sla = Number.isFinite(Number(slaDias)) && Number(slaDias) >= 1 ? Number(slaDias) : obterSlaDiasUteisAtendV53();
+    const diasUteis = calcularDiasUteisEntreDatasV53(requestDate || sentDate, sentDate || requestDate);
+    return {
+      sla,
+      diasUteis,
+      status: diasUteis <= sla ? 'NO_PRAZO' : 'ATRASADO'
+    };
+  }
+
+  function montarUrlPesquisaPublicaV53(token) {
+    if (typeof window === 'undefined') return `./pesquisa/?t=${encodeURIComponent(token)}`;
+    const base = window.location.href.split('?')[0].split('#')[0].replace(/\/index\.html$/i, '/');
+    const cleanBase = base.endsWith('/') ? base : (base + '/');
+    return `${cleanBase}pesquisa/?t=${encodeURIComponent(token)}`;
+  }
+
+  async function gerarLinkPesquisaAtendimentoV53(attId) {
+    const sec = getSecData();
+    const it = (sec?.clientStats || []).find(x => x && x.id === attId);
+    if (!it) return null;
+    if (!it.surveyToken || !String(it.surveyToken).startsWith(PESQ_PREFIX)) {
+      it.surveyToken = PESQ_PREFIX + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+    }
+    if (!it.surveyStatus || it.surveyStatus === 'NAO_ENVIADA') it.surveyStatus = 'AGUARDANDO';
+
+    const envelope = {
+      kind: 'PESQUISA_ATENDIMENTO',
+      status: 'ABERTA',
+      attId: it.id,
+      requester: it.requester || 'Solicitante',
+      requestDate: it.requestDate || it.date || '',
+      sentDate: it.sentDate || it.date || '',
+      period: it.period || '',
+      slaDias: obterSlaDiasUteisAtendV53(),
+      respondedAt: it.surveyRespondedAt || '',
+      rating: it.avaliacaoCliente || null,
+      prazoOk: it.surveyPrazoPercebido || null,
+      comment: it.avaliacaoObs || ''
+    };
+
+    if (typeof global.chamarRpcSupabase === 'function') {
+      const rpc = await global.chamarRpcSupabase('smm_save_public_sheet', { p_room_id: it.surveyToken, p_state_json: envelope });
+      if (!rpc?.ok) {
+        toast(`⚠️ Link criado localmente, mas houve erro ao publicar pesquisa: ${rpc?.error || 'sem nuvem'}`);
+      }
+    }
+    if (typeof global.salvarDadosSecaoNuvem === 'function') await global.salvarDadosSecaoNuvem();
+    if (typeof global.renderizarEstatisticasAtendimento === 'function') global.renderizarEstatisticasAtendimento();
+
+    const url = montarUrlPesquisaPublicaV53(it.surveyToken);
+    if (navigator?.clipboard?.writeText) {
+      try { await navigator.clipboard.writeText(url); toast('🔗 Link da Pesquisa de Satisfação copiado para enviar ao cliente!'); } catch (_) {}
+    } else {
+      toast('🔗 Link da Pesquisa gerado!');
+    }
+    return url;
+  }
+
+  async function sincronizarRespostasPesquisaAtendimentoV53(silencioso = false) {
+    const sec = getSecData();
+    const list = Array.isArray(sec?.clientStats) ? sec.clientStats : [];
+    const pendentes = list.filter(x => x && String(x.surveyToken || '').startsWith(PESQ_PREFIX) && x.surveyStatus === 'AGUARDANDO');
+    if (!pendentes.length || typeof global.chamarRpcSupabase !== 'function') {
+      if (!silencioso) toast('ℹ️ Nenhuma pesquisa pendente aguardando resposta do cliente.');
+      return 0;
+    }
+    let updated = 0;
+    for (const it of pendentes) {
+      try {
+        const rpc = await global.chamarRpcSupabase('smm_get_public_sheet', { p_room_id: it.surveyToken });
+        const st = rpc?.ok && rpc.data ? rpc.data : null;
+        if (st && st.respondedAt && Number.isFinite(Number(st.rating))) {
+          it.avaliacaoCliente = Math.min(5, Math.max(1, Number(st.rating)));
+          if (st.comment) it.avaliacaoObs = String(st.comment).trim();
+          it.surveyPrazoPercebido = st.prazoOk || null;
+          it.surveyRespondedAt = st.respondedAt;
+          it.surveyStatus = 'RESPONDIDA';
+          updated++;
+          await global.chamarRpcSupabase('smm_save_public_sheet', {
+            p_room_id: it.surveyToken,
+            p_state_json: { ...st, status: 'APROVADA' }
+          }).catch(() => {});
+        }
+      } catch (_) {}
+    }
+    if (updated > 0) {
+      if (typeof global.salvarDadosSecaoNuvem === 'function') await global.salvarDadosSecaoNuvem();
+      if (typeof global.renderizarEstatisticasAtendimento === 'function') global.renderizarEstatisticasAtendimento();
+      toast(`⭐ ${updated} pesquisa(s) de satisfação recebida(s) e registrada(s) no SGQ!`);
+    } else if (!silencioso) {
+      toast('ℹ️ Nenhuma nova resposta de cliente registrada ainda.');
+    }
+    return updated;
+  }
+
+  async function iniciarModoPesquisaPublicaV53(tokenRaw) {
+    const token = String(tokenRaw || '').trim();
+    if (typeof global.cloudSyncCfg === 'undefined' || !global.cloudSyncCfg?.url) {
+      if (typeof global.carregarConfigCloudSync === 'function') global.cloudSyncCfg = global.carregarConfigCloudSync();
+    }
+    document.title = 'Pesquisa de Satisfação — Seção CH-12.2 | CHM';
+    ['smmIntroOverlay', 'pinLockOverlay', 'pinLockBackdrop', 'btnSectionLogin'].forEach(id => {
+      const el = document.getElementById(id); if (el) el.style.display = 'none';
+    });
+    document.querySelectorAll('header.topbar, .views-host, #smmDesktopSidebar, #smmMobileBottomNav').forEach(el => { el.style.display = 'none'; });
+    const host = document.getElementById('adestPublicHost');
+    if (!host) return;
+    host.classList.add('active');
+
+    let env = null;
+    if (token.startsWith(PESQ_PREFIX) && typeof global.chamarRpcSupabase === 'function') {
+      const rpc = await global.chamarRpcSupabase('smm_get_public_sheet', { p_room_id: token });
+      if (rpc?.ok && rpc.data) env = rpc.data;
+    }
+
+    if (!env && token !== 'demo') {
+      host.innerHTML = `<div class="adest-pub-shell"><div class="adest-pub-card" style="text-align:center;padding:28px 18px;">
+        <h2 style="margin:0 0 8px;">Link de Pesquisa Inválido ou Expirado</h2>
+        <p style="color:#cbd5e1;font-size:0.9rem;">Solicite um novo link de avaliação à Seção CH-12.2 (CHM / SMM).</p>
+      </div></div>`;
+      return;
+    }
+
+    if (!env) {
+      env = { requester: 'Solicitante Demonstração', requestDate: new Date().toISOString().slice(0, 10), sentDate: new Date().toISOString().slice(0, 10), status: 'ABERTA' };
+    }
+
+    if (env.respondedAt || String(env.status || '').toUpperCase() === 'APROVADA') {
+      host.innerHTML = `<div class="adest-pub-shell"><div class="adest-pub-card" style="text-align:center;padding:28px 18px;">
+        <div style="font-size:2.2rem;">✅</div>
+        <h2 style="margin:8px 0;">Avaliação já registrada — Muito obrigado!</h2>
+        <p style="color:#cbd5e1;font-size:0.9rem;">Sua nota (${esc(env.rating || 5)} ★) foi enviada para o SGQ da Seção CH-12.2.</p>
+      </div></div>`;
+      return;
+    }
+
+    let selStars = 5;
+    let selPrazo = 'SIM';
+    const render = (doneMsg = '') => {
+      if (doneMsg) {
+        host.innerHTML = `<div class="adest-pub-shell"><div class="adest-pub-card" style="text-align:center;padding:28px 18px;">
+          <div style="font-size:2.4rem;">⭐</div>
+          <h2 style="margin:8px 0;">${esc(doneMsg)}</h2>
+          <p style="color:#cbd5e1;font-size:0.9rem;">A Seção de Previsão CH-12.2 (CHM) agradece sua contribuição para a melhoria contínua do SMM.</p>
+        </div></div>`;
+        return;
+      }
+      host.innerHTML = `<div class="adest-pub-shell"><div class="adest-pub-card" style="max-width:520px;margin:0 auto;">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
+          <img class="crest-ch122-img" style="width:52px;height:52px;" src="assets/icons/icon-192.png" alt="Brasão CH-12.2" />
+          <div>
+            <div style="font-size:0.74rem;font-weight:800;color:#38bdf8;">CHM • SERVIÇO METEOROLÓGICO MARINHO</div>
+            <h2 style="margin:2px 0 0;font-size:1.1rem;">Pesquisa de Satisfação — CH-12.2</h2>
+          </div>
+        </div>
+        <div style="background:rgba(15,23,42,0.55);border:1px solid rgba(148,163,184,0.22);border-radius:10px;padding:10px 12px;margin-bottom:14px;font-size:0.84rem;">
+          <div><strong>Solicitante / OM:</strong> ${esc(env.requester || '—')}</div>
+          <div><strong>Solicitação:</strong> ${esc(env.requestDate || '—')} • <strong>Envio:</strong> ${esc(env.sentDate || '—')}</div>
+        </div>
+        <div style="margin-bottom:14px;">
+          <div style="font-weight:800;font-size:0.9rem;margin-bottom:8px;">1. Como você avalia o atendimento prestado? *</div>
+          <div style="display:flex;gap:8px;justify-content:space-between;">
+            ${[1, 2, 3, 4, 5].map(n => `<button type="button" data-pesq-star="${n}" style="flex:1;min-height:48px;border-radius:10px;border:2px solid ${selStars >= n ? '#f59e0b' : 'rgba(148,163,184,0.28)'};background:${selStars >= n ? 'rgba(245,158,11,0.18)' : 'rgba(15,23,42,0.4)'};color:${selStars >= n ? '#fbbf24' : '#94a3b8'};font-size:1.1rem;font-weight:800;cursor:pointer;">${n} ★</button>`).join('')}
+          </div>
+        </div>
+        <div style="margin-bottom:14px;">
+          <div style="font-weight:800;font-size:0.9rem;margin-bottom:8px;">2. O atendimento ocorreu dentro do prazo esperado?</div>
+          <div style="display:flex;gap:8px;">
+            <button type="button" data-pesq-prazo="SIM" style="flex:1;min-height:42px;border-radius:9px;border:1.5px solid ${selPrazo === 'SIM' ? '#10b981' : 'rgba(148,163,184,0.25)'};background:${selPrazo === 'SIM' ? 'rgba(16,185,129,0.2)' : 'transparent'};color:#f8fafc;font-weight:700;cursor:pointer;">✅ Sim, no prazo</button>
+            <button type="button" data-pesq-prazo="NAO" style="flex:1;min-height:42px;border-radius:9px;border:1.5px solid ${selPrazo === 'NAO' ? '#f87171' : 'rgba(148,163,184,0.25)'};background:${selPrazo === 'NAO' ? 'rgba(248,113,113,0.2)' : 'transparent'};color:#f8fafc;font-weight:700;cursor:pointer;">⏳ Demorou além do esperado</button>
+          </div>
+        </div>
+        <div class="field" style="margin-bottom:14px;">
+          <label for="pesqObsInputV53">3. Comentário ou sugestão (opcional)</label>
+          <textarea id="pesqObsInputV53" class="adest-pub-input" rows="3" placeholder="Qualidade técnica, clareza ou observação sobre o prazo..."></textarea>
+        </div>
+        <button type="button" id="btnEnviarPesquisaPubV53" class="adest-pub-btn" style="width:100%;padding:14px;background:#10b981;color:#042f2e;font-weight:900;border-radius:10px;border:0;cursor:pointer;">📤 Enviar Avaliação</button>
+      </div></div>`;
+
+      host.querySelectorAll('[data-pesq-star]').forEach(b => b.addEventListener('click', () => {
+        selStars = Number(b.getAttribute('data-pesq-star')) || 5;
+        render();
+      }));
+      host.querySelectorAll('[data-pesq-prazo]').forEach(b => b.addEventListener('click', () => {
+        selPrazo = b.getAttribute('data-pesq-prazo') || 'SIM';
+        render();
+      }));
+      host.querySelector('#btnEnviarPesquisaPubV53')?.addEventListener('click', async () => {
+        const obs = String(document.getElementById('pesqObsInputV53')?.value || '').trim();
+        const payload = {
+          ...env,
+          rating: selStars,
+          prazoOk: selPrazo,
+          comment: obs,
+          respondedAt: new Date().toISOString()
+        };
+        if (token.startsWith(PESQ_PREFIX) && typeof global.chamarRpcSupabase === 'function') {
+          const rpc = await global.chamarRpcSupabase('smm_save_public_sheet', { p_room_id: token, p_state_json: payload });
+          if (!rpc?.ok) {
+            toast(`⚠️ Falha ao registrar resposta: ${rpc?.error || 'tente novamente'}`);
+            return;
+          }
+        }
+        render('Avaliação registrada com sucesso!');
+      });
+    };
+    render();
+  }
+
+  function resumoTrimestralAtendimentoV53(list, slaDias) {
+    const map = {};
+    TRI_LABELS.forEach(t => { map[t] = { tri: t, total: 0, noPrazo: 0, atrasado: 0, somaNotas: 0, qtdNotas: 0 }; });
+    (list || []).forEach(x => {
+      const refDt = x.requestDate || x.date || '';
+      const mm = Number(String(refDt).slice(5, 7));
+      const tri = (typeof global.obterTrimestreMesNumero === 'function')
+        ? global.obterTrimestreMesNumero(mm || 1)
+        : (mm === 12 || mm <= 2 ? '1º TRI' : mm <= 5 ? '2º TRI' : mm <= 8 ? '3º TRI' : '4º TRI');
+      const b = map[tri] || map['1º TRI'];
+      b.total++;
+      const cls = x.prazoStatus || classificarPrazoAtendimentoV53(refDt, x.sentDate || x.date, slaDias).status;
+      if (cls === 'ATRASADO') b.atrasado++;
+      else b.noPrazo++;
+      const nota = Number(x.avaliacaoCliente);
+      if (Number.isFinite(nota) && nota >= 1 && nota <= 5) {
+        b.somaNotas += nota;
+        b.qtdNotas++;
+      }
+    });
+    return map;
+  }
+
+  function abrirPreviaFichaOficialAtendimentoV53(cicloAno = 'ALL', triFiltro = 'ALL') {
+    const sec = getSecData();
+    const sla = obterSlaDiasUteisAtendV53();
+    const all = Array.isArray(sec?.clientStats) ? sec.clientStats : [];
+    const list = all.filter(x => {
+      const d = x.requestDate || x.date || '';
+      if (cicloAno !== 'ALL' && typeof global.obterCicloSgqDataISO === 'function') {
+        if (String(global.obterCicloSgqDataISO(d)) !== String(cicloAno)) return false;
+      } else if (cicloAno !== 'ALL' && !String(d).startsWith(String(cicloAno))) {
+        return false;
+      }
+      return true;
+    });
+    const trisVis = obterTrimestresDisponiveisCicloSGQV53(cicloAno);
+    const resumo = resumoTrimestralAtendimentoV53(list, sla);
+    const cols = triFiltro !== 'ALL' ? [triFiltro] : trisVis;
+    const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Ficha Oficial SGQ — Atendimento ao Cliente</title>
+      <style>body{font-family:Calibri,Arial,sans-serif;padding:28px;color:#0f172a;background:#fff;max-width:940px;margin:0 auto;}
+      h1{font-size:17px;text-align:center;margin:0 0 4px;} .sub{text-align:center;font-size:12px;color:#475569;margin-bottom:14px;}
+      table{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:16px;}
+      th,td{border:1px solid #94a3b8;padding:7px 9px;text-align:center;} th{background:#1b365d;color:#fff;} td:first-child{text-align:left;font-weight:700;}
+      @media print{button{display:none!important;}}</style></head><body>
+      <div style="text-align:right;margin-bottom:8px;"><button onclick="window.print()">🖨️ Imprimir / Salvar PDF</button></div>
+      <h1>MARINHA DO BRASIL — CENTRO DE HIDROGRAFIA DA MARINHA (CH-12.2)</h1>
+      <div class="sub">QUADRO OFICIAL SGQ — ATENDIMENTO AO CLIENTE (PRAZO META: ≤ ${sla} DIAS ÚTEIS • CICLO ${esc(cicloAno === 'ALL' ? 'CONSOLIDADO' : cicloAno)})</div>
+      <table><thead><tr><th>INDICADOR / MÉTRICA</th>${cols.map(t => `<th>${esc(TRI_FULL_DESC[t] || t)}</th>`).join('')}</tr></thead><tbody>
+        <tr><td>Solicitações Recebidas</td>${cols.map(t => `<td>${resumo[t]?.total ?? 0}</td>`).join('')}</tr>
+        <tr><td>Atendidas no Prazo (≤ ${sla} d.u.)</td>${cols.map(t => `<td>${resumo[t]?.noPrazo ?? 0}</td>`).join('')}</tr>
+        <tr><td>Fora do Prazo (&gt; ${sla} d.u.)</td>${cols.map(t => `<td>${resumo[t]?.atrasado ?? 0}</td>`).join('')}</tr>
+        <tr><td>Índice de Atendimento no Prazo (%)</td>${cols.map(t => {
+          const b = resumo[t];
+          return `<td>${b && b.total ? ((b.noPrazo / b.total) * 100).toFixed(1) + '%' : '—'}</td>`;
+        }).join('')}</tr>
+        <tr><td>Índice de Satisfação Média (1–5 ★)</td>${cols.map(t => {
+          const b = resumo[t];
+          return `<td>${b && b.qtdNotas ? (b.somaNotas / b.qtdNotas).toFixed(2) + ' ★ (' + b.qtdNotas + ')' : '—'}</td>`;
+        }).join('')}</tr>
+      </tbody></table>
+      <p style="font-size:11px;color:#475569;">Prévia estruturada no padrão SGQ A4 — pronta para receber o modelo oficial definitivo da Seção CH-12.2.</p>
+      </body></html>`;
+    const w = window.open('', '_blank', 'width=980,height=720');
+    if (w) { w.document.write(html); w.document.close(); }
+    else if (typeof global.baixarArquivo === 'function') global.baixarArquivo(`FICHA_ATENDIMENTO_SGQ_${cicloAno}.html`, html, 'text/html;charset=utf-8');
+  }
+
+  // --------------------------------------------------------------------------
+  // 5. POPUP GLOBAL DO PARECER COMPLETO DA IA NA AUDITORIA (ANEXO 6)
+  // --------------------------------------------------------------------------
+
+  function garantirModalParecerIaDOM() {
+    if (typeof document === 'undefined') return null;
+    let bd = document.getElementById('smmIaParecerBackdropV53');
+    if (bd) return bd;
+    bd = document.createElement('div');
+    bd.id = 'smmIaParecerBackdropV53';
+    bd.className = 'smm-ia-parecer-backdrop';
+    bd.innerHTML = `
+      <div class="smm-ia-parecer-modal" role="dialog" aria-modal="true" aria-labelledby="smmIaParecerTitleV53">
+        <div class="smm-ia-parecer-head">
+          <div>
+            <div style="font-size:0.72rem;font-weight:800;color:var(--accent);text-transform:uppercase;">✨ Análise Concluída pela IA Gemini</div>
+            <h3 id="smmIaParecerTitleV53" style="margin:2px 0 0;font-size:1.0rem;">Parecer Técnico — Auditoria</h3>
+          </div>
+          <button type="button" class="modal-close" onclick="fecharPopupParecerAuditoriaIAV53()" aria-label="Fechar">✕</button>
+        </div>
+        <div id="smmIaParecerBodyV53" class="smm-ia-parecer-body"></div>
+        <div class="smm-ia-parecer-foot">
+          <button type="button" class="btn btn-sm btn-ghost" onclick="fecharPopupParecerAuditoriaIAV53()">Fechar</button>
+          <button type="button" class="btn btn-sm btn-primary" style="font-weight:800;" onclick="aplicarParecerIaNaAuditoriaV53()">✅ Aplicar na Auditoria</button>
+        </div>
+      </div>`;
+    bd.addEventListener('click', e => { if (e.target === bd) fecharPopupParecerAuditoriaIAV53(); });
+    document.body.appendChild(bd);
+    return bd;
+  }
+
+  /** Abre o parecer completo da IA acima de qualquer aba ou modal aberto. */
+  function exibirPopupParecerAuditoriaIAV53(ctxSnap, iaObj) {
+    _iaParecerAtual = { ctx: ctxSnap || {}, obj: iaObj || {} };
+    const bd = garantirModalParecerIaDOM();
+    if (!bd) return;
+    const titleEl = document.getElementById('smmIaParecerTitleV53');
+    const bodyEl = document.getElementById('smmIaParecerBodyV53');
+    const cls = String(iaObj?.classificacao_sugerida || 'INCORRETO').toUpperCase();
+    const badgeCls = cls.includes('CORRETO') && !cls.includes('INCORRETO') ? 'badge-success'
+      : (cls.includes('ACEIT') ? 'badge-info' : (cls.includes('NAO') || cls.includes('NÃO') ? 'badge-muted' : 'badge-danger'));
+    if (titleEl) titleEl.textContent = `Parecer IA — ${ctxSnap?.tituloCurto || 'Item Auditado'}`;
+    if (bodyEl) {
+      bodyEl.innerHTML = `
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span style="font-size:0.78rem;color:var(--text-muted);font-weight:700;">Classificação recomendada:</span>
+          <span class="badge ${badgeCls}" style="font-size:0.80rem;">${esc(cls)}</span>
+        </div>
+        <div class="smm-ia-parecer-box">
+          <div class="smm-ia-parecer-lbl">Parecer / Justificativa Técnica Completa</div>
+          <div class="smm-ia-parecer-txt">${esc(iaObj?.justificativa || 'A IA não retornou justificativa detalhada.')}</div>
+        </div>
+        ${iaObj?.evidencia ? `<div class="smm-ia-parecer-box">
+          <div class="smm-ia-parecer-lbl">Evidência / Fonte Comprobatória Sugerida</div>
+          <div class="smm-ia-parecer-txt">${esc(iaObj.evidencia)}</div>
+        </div>` : ''}`;
+    }
+    bd.classList.add('open');
+  }
+
+  function fecharPopupParecerAuditoriaIAV53() {
+    document.getElementById('smmIaParecerBackdropV53')?.classList.remove('open');
+  }
+
+  function aplicarParecerIaNaAuditoriaV53() {
+    const cur = _iaParecerAtual;
+    fecharPopupParecerAuditoriaIAV53();
+    if (!cur?.ctx?.itemId) return;
+    const isOpen = Boolean(document.getElementById('smmQuickAuditBackdropV50')?.classList.contains('open'));
+    if (!isOpen && typeof global.abrirModalAuditoriaErroImediatoV50 === 'function') {
+      global.abrirModalAuditoriaErroImediatoV50(cur.ctx.modulo, cur.ctx.runId, cur.ctx.rowIdx, cur.ctx.paramSigla, cur.ctx.itemId);
+    }
+    if (typeof global._aplicarRascunhoIaQuickAuditDOMV52 === 'function') {
+      global._aplicarRascunhoIaQuickAuditDOMV52(cur.obj);
+    }
+    toast('✨ Parecer da IA aplicado no formulário de Auditoria — clique em Confirmar / Salvar para gravar.');
+  }
+
+  const exportsMap = {
+    obterCicloETriAtualSGQV53,
+    obterTrimestresDisponiveisCicloSGQV53,
+    obterMesesDisponiveisCicloSGQV53,
+    sincronizarSelectTrimestresSGQV53,
+    sincronizarSelectMesesSGQV53,
+    hidratarGraficosApexSgqV53,
+    inicializarParalaxeSgqV53,
+    garantirDelegacaoEncarregadoV53,
+    obterEncarregadoTitularAutomaticoV53,
+    listarOficiaisSecaoV53,
+    obterPermissaoDespachoEncarregadoV53,
+    usuarioPodeGerenciarDelegacaoEncarregadoV53,
+    salvarDelegacaoEncarregadoV53,
+    alternarAutorizacaoSupervisorEncarregadoV53,
+    renderizarAlertaEncarregadoPendentesV53,
+    dispensarAlertaEncarregadoV53,
+    abrirPainelAprovacoesEncarregadoV53,
+    calcularDiasUteisEntreDatasV53,
+    obterSlaDiasUteisAtendV53,
+    definirSlaDiasUteisAtendV53,
+    classificarPrazoAtendimentoV53,
+    montarUrlPesquisaPublicaV53,
+    gerarLinkPesquisaAtendimentoV53,
+    sincronizarRespostasPesquisaAtendimentoV53,
+    iniciarModoPesquisaPublicaV53,
+    resumoTrimestralAtendimentoV53,
+    abrirPreviaFichaOficialAtendimentoV53,
+    exibirPopupParecerAuditoriaIAV53,
+    fecharPopupParecerAuditoriaIAV53,
+    aplicarParecerIaNaAuditoriaV53
+  };
+  Object.assign(global, exportsMap);
+  if (typeof globalThis !== 'undefined') Object.assign(globalThis, exportsMap);
+})(typeof window !== 'undefined' ? window : globalThis);
