@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pesquisa de Satisfação — Seção CH-12.2 | CHM / SMM</title>
+  <meta name="description" content="Avalie o atendimento meteorológico prestado pela Seção de Previsão CH-12.2 (CHM / Serviço Meteorológico Marinho)." />
+  <meta name="theme-color" content="#07172A" />
+  <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+  <noscript><meta http-equiv="refresh" content="0;url=../?pesquisa=1" /></noscript>
+  <style>
+    body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#07172A;color:#F1F5F9;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:20px;}
+    .card{max-width:420px;width:100%;background:#0F233C;border:1px solid rgba(56,189,248,0.45);border-radius:16px;padding:28px 22px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,0.45);}
+    .crest{width:84px;height:84px;border-radius:50%;border:2px solid #D4AF37;object-fit:cover;margin-bottom:12px;}
+    .badge{display:inline-block;background:#0284C7;color:#fff;font-size:12px;font-weight:800;padding:4px 12px;border-radius:999px;letter-spacing:.05em;margin-bottom:10px;}
+    h1{margin:0 0 8px;font-size:20px;}
+    p{margin:0 0 18px;font-size:14px;color:#CBD5E1;line-height:1.45;}
+    a.btn{display:inline-block;background:#10B981;color:#042F2E;text-decoration:none;font-weight:800;padding:11px 18px;border-radius:10px;font-size:14px;}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <img class="crest" src="../assets/icons/icon-192.png" alt="Brasão CH-12.2" />
+    <div><span class="badge">PESQUISA DE SATISFAÇÃO • CH-12.2</span></div>
+    <h1>Avaliação do Atendimento — SMM</h1>
+    <p>Abrindo o formulário rápido de avaliação...</p>
+    <a id="fallbackLink" class="btn" href="../?pesquisa=1">Abrir Pesquisa Agora</a>
+  </div>
+  <script>
+    (function(){
+      var qs = new URLSearchParams(window.location.search || '');
+      var tok = qs.get('t') || qs.get('token') || '';
+      var dest = '../?pesquisa=1' + (tok ? '&t=' + encodeURIComponent(tok) : '') + (window.location.hash || '');
+      var el = document.getElementById('fallbackLink');
+      if (el) el.href = dest;
+      window.location.replace(dest);
+    })();
+  </script>
+</body>
+</html>

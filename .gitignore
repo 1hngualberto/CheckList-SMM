@@ -13,10 +13,17 @@
 !assets/css/*.css
 !assets/js/
 !assets/js/*.js
+!assets/js/vendor/
+!assets/js/vendor/*.js
+!assets/img/
+!assets/img/*.svg
+!assets/img/*.png
 !assets/icons/
 !assets/icons/*.png
 !assets/og/
 !assets/og/*.png
+!pesquisa/
+!pesquisa/index.html
 !sitrep/
 !sitrep/index.html
 !cadastro/
