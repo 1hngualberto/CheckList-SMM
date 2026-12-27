@@ -448,6 +448,36 @@
     return '';
   }
 
+  function bytesParecemTextoLegivelV51(bytes) {
+    if (!bytes || !bytes.length) return false;
+    // Ignora assinaturas conhecidas de imagem/PDF/ZIP/DOC binário
+    if (bytes.length >= 4) {
+      if (bytes[0] === 0x50 && bytes[1] === 0x4B) return false;
+      if (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) return false;
+      if (bytes[0] === 0xD0 && bytes[1] === 0xCF && bytes[2] === 0x11 && bytes[3] === 0xE0) return false;
+      if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4E && bytes[3] === 0x47) return false;
+      if (bytes[0] === 0xFF && bytes[1] === 0xD8 && bytes[2] === 0xFF) return false;
+    }
+    const lim = Math.min(bytes.length, 4096);
+    let nonNull = 0, printable = 0;
+    for (let i = 0; i < lim; i++) {
+      const b = bytes[i];
+      if (b === 0) continue;
+      nonNull++;
+      if (b === 9 || b === 10 || b === 13 || (b >= 32 && b <= 126) || (b >= 160 && b <= 255)) printable++;
+    }
+    return nonNull >= 6 && (printable / nonNull) >= 0.72;
+  }
+
+  function decodificarTextoLimpoV51(bytes) {
+    if (!bytes || !bytes.length) return '';
+    let txt = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+    if (txt.includes('\uFFFD')) {
+      try { txt = new TextDecoder('iso-8859-1').decode(bytes); } catch (_) {}
+    }
+    return txt.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, ' ').replace(/\r\n/g, '\n');
+  }
+
   function detectarMimeArquivoV45(f, bytes) {
     const magic = detectarMagicMimeV46(bytes);
     if (magic) return magic;
@@ -460,7 +490,9 @@
     if (name.endsWith('.gif')) return 'image/gif';
     if (name.endsWith('.tif') || name.endsWith('.tiff')) return 'image/tiff';
     if (name.endsWith('.pdf')) return 'application/pdf';
-    if (name.endsWith('.txt') || name.endsWith('.csv') || name.endsWith('.log')) return 'text/plain;charset=utf-8';
+    if (f?.category === 'ship' || /\.(txt|csv|log|ship|shp|dat|raw|msg|syn|fm13)$/i.test(name) || bytesParecemTextoLegivelV51(bytes)) {
+      return 'text/plain;charset=utf-8';
+    }
     return mime || 'application/octet-stream';
   }
 
@@ -619,14 +651,29 @@
       return;
     }
 
-    if (bytes && (mime.startsWith('text/') || mime.includes('json') || mime.includes('xml'))) {
-      const txt = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
-      currentLightboxUrl = URL.createObjectURL(new Blob([bytes], { type: mime }));
+    if (bytes && (mime.startsWith('text/') || mime.includes('json') || mime.includes('xml') || f.category === 'ship' || bytesParecemTextoLegivelV51(bytes))) {
+      const txt = decodificarTextoLimpoV51(bytes) || String(f.text || '');
+      currentLightboxUrl = URL.createObjectURL(new Blob([bytes], { type: mime || 'text/plain;charset=utf-8' }));
+      currentLightboxFileMeta = { ...f, text: txt };
+      let shipBadgeHtml = '';
+      if (f.category === 'ship' && typeof global.decodificarMensagensShip === 'function') {
+        try {
+          const obsArr = global.decodificarMensagensShip([txt]) || [];
+          shipBadgeHtml = `<span class="badge badge-success">🚢 ${obsArr.length} obs. FM-13 SHIP detectada(s)</span>`;
+        } catch (_) {}
+      }
       bodyEl.innerHTML = `
-        <div style="display:flex;justify-content:flex-end;gap:6px;margin-bottom:6px;">
-          <button type="button" class="btn btn-xs btn-success" onclick="baixarArquivoLightboxV45()">⬇️ Baixar Original</button>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            <span class="badge badge-info">📄 Conteúdo (${Math.max(1, Math.round(bytes.length / 1024))} KB)</span>
+            ${shipBadgeHtml}
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn btn-xs btn-info" onclick="if(typeof copiarTexto==='function')copiarTexto(currentLightboxFileMeta?.text||'','📋 Texto copiado!')">📋 Copiar Texto</button>
+            <button type="button" class="btn btn-xs btn-success" onclick="baixarArquivoLightboxV45()">⬇️ Baixar Original</button>
+          </div>
         </div>
-        <pre class="smm-lb-pre">${esc(txt)}</pre>`;
+        <pre class="smm-lb-pre">${esc(txt || '(Arquivo sem caracteres imprimíveis)')}</pre>`;
       return;
     }
 
@@ -634,14 +681,24 @@
       try {
         const hydratedTxt = await global.garantirTextoCompletoArquivoSecaoSMM(f);
         if (hydratedTxt) {
-          bodyEl.innerHTML = `<pre class="smm-lb-pre">${esc(hydratedTxt)}</pre>`;
+          currentLightboxFileMeta = { ...f, text: hydratedTxt };
+          bodyEl.innerHTML = `
+            <div style="display:flex;justify-content:flex-end;gap:6px;margin-bottom:6px;">
+              <button type="button" class="btn btn-xs btn-info" onclick="if(typeof copiarTexto==='function')copiarTexto(currentLightboxFileMeta?.text||'','📋 Texto copiado!')">📋 Copiar Texto</button>
+            </div>
+            <pre class="smm-lb-pre">${esc(hydratedTxt)}</pre>`;
           return;
         }
       } catch (_) {}
     }
 
     if (f.text) {
-      bodyEl.innerHTML = `<pre class="smm-lb-pre">${esc(f.text)}</pre>`;
+      currentLightboxFileMeta = { ...f };
+      bodyEl.innerHTML = `
+        <div style="display:flex;justify-content:flex-end;gap:6px;margin-bottom:6px;">
+          <button type="button" class="btn btn-xs btn-info" onclick="if(typeof copiarTexto==='function')copiarTexto(currentLightboxFileMeta?.text||'','📋 Texto copiado!')">📋 Copiar Texto</button>
+        </div>
+        <pre class="smm-lb-pre">${esc(f.text)}</pre>`;
       return;
     }
 

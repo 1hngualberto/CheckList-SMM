@@ -203,6 +203,15 @@
     copyBadge('secAdestBadge', 'dsbBadgeAdest');
     copyBadge('secUsersCountBadge', 'dsbBadgeUsers');
     copyBadge('secAgendaBadgeV47', 'dsbBadgeAgenda');
+
+    const dsbLock = document.getElementById('dsbLockBtnV51');
+    const dsbDot = document.getElementById('dsbLockDot');
+    const unl = Boolean((typeof global.sectionUnlocked !== 'undefined' && global.sectionUnlocked) || (typeof global.smmAuthSession !== 'undefined' && global.smmAuthSession?.isSupervisor));
+    if (dsbDot) dsbDot.textContent = unl ? '🟢' : '🔒';
+    if (dsbLock) {
+      const lbl = dsbLock.querySelector('.smm-dsb-lbl');
+      if (lbl) lbl.textContent = unl ? 'Bloquear Seção' : 'Entrar na Seção';
+    }
   }
 
   function construirDesktopShellV51() {

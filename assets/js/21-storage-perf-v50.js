@@ -316,6 +316,9 @@
     if (global.smmAuthSession && global.smmAuthSession.isSupervisor === false) {
       return { ok: false, usedSql: false };
     }
+    if (opts?.metadataOnly || (!_sqlSyncPrimed && !(secData.files || []).length && !(secData.runs || []).length)) {
+      return { ok: false, usedSql: false };
+    }
 
     try {
       const runs = Array.isArray(secData.runs) ? secData.runs : [];

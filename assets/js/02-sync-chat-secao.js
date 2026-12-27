@@ -435,6 +435,10 @@
       });
     }
 
+    if (typeof window !== 'undefined' && typeof window.__smmSectionCloudLoaded !== 'boolean') {
+      window.__smmSectionCloudLoaded = false;
+    }
+
     async function iniciarMotorCloudSync(avisar = false) {
       pararMotorCloudSync();
       cloudSyncCfg = carregarConfigCloudSync();
@@ -443,10 +447,15 @@
         return;
       }
       atualizarIndicadorCloudSyncUI('syncing', 'Conectando à sala da equipe...');
-      await buscarEstadoDaNuvem(avisar);
-      await buscarPdfEscalaDaNuvem(false);
-      await carregarMensagensChat(false);
-      await carregarDadosSecaoNuvem(false);
+      if (typeof renovarTokenSupabaseAuthSePreciso === 'function') {
+        await renovarTokenSupabaseAuthSePreciso(false).catch(() => false);
+      }
+      await Promise.allSettled([
+        buscarEstadoDaNuvem(avisar),
+        carregarDadosSecaoNuvem(false),
+        buscarPdfEscalaDaNuvem(false),
+        carregarMensagensChat(false)
+      ]);
 
       // Polling adaptativo e leve (20s quando WebSocket ativo; 8s em contingência)
       let pollCycleCount = 0;
@@ -1857,12 +1866,13 @@
               verifiedAlertsV50: (p.verifiedAlertsV50 && typeof p.verifiedAlertsV50 === 'object') ? p.verifiedAlertsV50 : {},
               cmdApresentacaoNotes: typeof p.cmdApresentacaoNotes === 'string' ? p.cmdApresentacaoNotes : '',
               aiCfg: (p.aiCfg && typeof p.aiCfg === 'object') ? p.aiCfg : {},
+              driveBridgeCfg: (p.driveBridgeCfg && typeof p.driveBridgeCfg === 'object') ? p.driveBridgeCfg : null,
               updatedAt: p.updatedAt || ''
             };
           }
         }
       } catch (e) {}
-      return { pinHash: DEFAULT_SECTION_PIN_HASH, files: [], runs: [], runsHistoryLog: [], autoCompareMeta: { enabled: false, policyVersion: 2, lastDailyRunDate: '', lastRunAt: '', lastSummary: '', evaluatedFiles: {} }, previsorAliases: {}, detalhesParsedByPeriod: {}, sgqIdForceSystem: {}, filesSharded: false, fileShardYears: [], tasks: [], auditoriaIncorretos: [], manualSgq: { avisos: {}, meteoro: {} }, aprovacoesComando: [], licoesAprendidas: [], historicoRegras: [], pcFoldersRemoteLog: [], pcFoldersRemoteMeta: {}, clientStats: [], sgqLabelOverrides: {}, sgqIdConfig: {}, sgqIdTexts: {}, sgqIdOverrides: {}, verifiedAlertsV50: {}, cmdApresentacaoNotes: '', aiCfg: {}, updatedAt: '' };
+      return { pinHash: DEFAULT_SECTION_PIN_HASH, files: [], runs: [], runsHistoryLog: [], autoCompareMeta: { enabled: false, policyVersion: 2, lastDailyRunDate: '', lastRunAt: '', lastSummary: '', evaluatedFiles: {} }, previsorAliases: {}, detalhesParsedByPeriod: {}, sgqIdForceSystem: {}, filesSharded: false, fileShardYears: [], tasks: [], auditoriaIncorretos: [], manualSgq: { avisos: {}, meteoro: {} }, aprovacoesComando: [], licoesAprendidas: [], historicoRegras: [], pcFoldersRemoteLog: [], pcFoldersRemoteMeta: {}, clientStats: [], sgqLabelOverrides: {}, sgqIdConfig: {}, sgqIdTexts: {}, sgqIdOverrides: {}, verifiedAlertsV50: {}, cmdApresentacaoNotes: '', aiCfg: {}, driveBridgeCfg: null, updatedAt: '' };
     }
 
     function salvarDadosSecaoLocal() {
@@ -1901,6 +1911,7 @@
             verifiedAlertsV50: sectionData.verifiedAlertsV50 || {},
             cmdApresentacaoNotes: sectionData.cmdApresentacaoNotes || '',
             aiCfg: sectionData.aiCfg || {},
+            driveBridgeCfg: sectionData.driveBridgeCfg || null,
             updatedAt: sectionData.updatedAt || ''
           };
           sessionStorage.setItem(SECTION_CACHE_KEY, JSON.stringify(metaOnly));
@@ -1932,45 +1943,45 @@
 
     async function carregarDadosSecaoNuvem(avisar = false) {
       if (!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey) return sectionData;
-      try {
-        const rootUrl = `${cloudSyncCfg.url}/rest/v1/smm_sync_rooms?room_id=eq.${encodeURIComponent(SECTION_ROOM_ID)}&select=room_id,state_json,updated_at`;
-        const r = typeof fetchSupabaseComAuthRetrySMM === 'function'
-          ? await fetchSupabaseComAuthRetrySMM(rootUrl, {}, { 'Accept': 'application/json' })
-          : await fetch(rootUrl, { headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Accept': 'application/json' }) });
-        if (!r.ok) {
-          if ((r.status === 500 || r.status === 504) && typeof carregarShardsArquivosSecaoSMM === 'function') {
-            const shRec = await carregarShardsArquivosSecaoSMM(null);
-            if (shRec.ok && shRec.files.length) {
-              sectionData.files = shRec.files;
-              sectionData.filesSharded = true;
-              sectionData.fileShardYears = shRec.loadedYears;
-              salvarDadosSecaoLocal();
-              const bdgRec = document.getElementById('sectionWsSyncBadge');
-              if (bdgRec) bdgRec.textContent = `☁️ Shards • ${sectionData.files.length} arq.`;
-              atualizarBadgeAnexosServico();
-              if (sectionUnlocked && document.getElementById('sectionWorkspaceBackdrop')?.classList.contains('open')) renderizarWorkspaceSecao();
-            }
+      if (globalThis._smmSectionLoadPromise && !avisar) return globalThis._smmSectionLoadPromise;
+      const runLoad = async () => {
+        try {
+          if (typeof renovarTokenSupabaseAuthSePreciso === 'function') {
+            await renovarTokenSupabaseAuthSePreciso(false).catch(() => false);
           }
-          const msgErr = typeof descreverErroHttpSupabaseSMM === 'function'
-            ? descreverErroHttpSupabaseSMM(r.status, 'Área da Seção')
-            : `⚠️ Falha ao carregar Área da Seção (HTTP ${r.status}).`;
-          if (avisar) mostrarToast(`⚠️ ${msgErr}`);
-          if (typeof adicionarLogPastasPC === 'function') adicionarLogPastasPC(msgErr, 'err');
-          return sectionData;
-        }
-        const rows = await r.json();
-        const remote = rows?.[0]?.state_json;
-        if (remote && typeof remote === 'object' && Object.keys(remote).length) {
-          let mergedFiles = Array.isArray(remote.files) ? remote.files : [];
-          let fileShardYears = Array.isArray(remote.fileShardYears) ? remote.fileShardYears : [];
-          const filesSharded = Boolean(remote.filesSharded);
-          let finalRuns = Array.isArray(remote.runs) ? remote.runs : [];
-          let finalLog = Array.isArray(remote.runsHistoryLog) ? remote.runsHistoryLog : [];
-          let auditoriaArr = Array.isArray(remote.auditoriaIncorretos) ? remote.auditoriaIncorretos : [];
+          const rootUrl = `${cloudSyncCfg.url}/rest/v1/smm_sync_rooms?room_id=eq.${encodeURIComponent(SECTION_ROOM_ID)}&select=room_id,state_json,updated_at`;
+          const r = typeof fetchSupabaseComAuthRetrySMM === 'function'
+            ? await fetchSupabaseComAuthRetrySMM(rootUrl, {}, { 'Accept': 'application/json' })
+            : await fetch(rootUrl, { headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Accept': 'application/json' }) });
+          let remote = null;
+          let rows = [];
+          if (r.ok) {
+            rows = await r.json();
+            remote = rows?.[0]?.state_json || null;
+          } else {
+            const msgErr = typeof descreverErroHttpSupabaseSMM === 'function'
+              ? descreverErroHttpSupabaseSMM(r.status, 'Área da Seção')
+              : `⚠️ Falha ao carregar Área da Seção (HTTP ${r.status}).`;
+            if (avisar) mostrarToast(`⚠️ ${msgErr}`);
+            if (typeof adicionarLogPastasPC === 'function') adicionarLogPastasPC(msgErr, 'err');
+          }
 
           let sqlUsed = false;
+          let sqlRes = null;
           if (typeof carregarSecaoSqlV50 === 'function') {
-            const sqlRes = await carregarSecaoSqlV50();
+            sqlRes = await carregarSecaoSqlV50().catch(() => ({ ok: false }));
+          }
+
+          const hasRemoteObj = Boolean(remote && typeof remote === 'object' && Object.keys(remote).length);
+          if (hasRemoteObj || (sqlRes && sqlRes.ok) || (!r.ok && typeof carregarShardsArquivosSecaoSMM === 'function')) {
+            const baseRemote = hasRemoteObj ? remote : {};
+            let mergedFiles = Array.isArray(baseRemote.files) ? baseRemote.files : [];
+            let fileShardYears = Array.isArray(baseRemote.fileShardYears) ? baseRemote.fileShardYears : [];
+            const filesSharded = Boolean(baseRemote.filesSharded);
+            let finalRuns = Array.isArray(baseRemote.runs) ? baseRemote.runs : [];
+            let finalLog = Array.isArray(baseRemote.runsHistoryLog) ? baseRemote.runsHistoryLog : [];
+            let auditoriaArr = Array.isArray(baseRemote.auditoriaIncorretos) ? baseRemote.auditoriaIncorretos : [];
+
             if (sqlRes?.ok) {
               if (sqlRes.filesOk && sqlRes.files.length) {
                 mergedFiles = sqlRes.files;
@@ -1985,84 +1996,102 @@
                 sqlUsed = true;
               }
             }
-          }
 
-          if (!sqlUsed && filesSharded && typeof carregarShardsArquivosSecaoSMM === 'function') {
-            const shRes = await carregarShardsArquivosSecaoSMM(fileShardYears.length ? fileShardYears : null);
-            if (shRes.ok) {
-              const byKey = new Map();
-              [...shRes.files, ...mergedFiles].forEach(f => {
-                if (!f || typeof f !== 'object') return;
-                const k = f.docKey || f.id || `${f.category}|${f.fileName}|${f.refDate}`;
-                if (!byKey.has(k)) byKey.set(k, f);
-              });
-              mergedFiles = Array.from(byKey.values());
-              if (shRes.loadedYears.length) fileShardYears = shRes.loadedYears;
+            if (!sqlUsed && (filesSharded || !r.ok) && typeof carregarShardsArquivosSecaoSMM === 'function') {
+              const shRes = await carregarShardsArquivosSecaoSMM(fileShardYears.length ? fileShardYears : null);
+              if (shRes.ok) {
+                const byKey = new Map();
+                [...shRes.files, ...mergedFiles].forEach(f => {
+                  if (!f || typeof f !== 'object') return;
+                  const k = f.docKey || f.id || `${f.category}|${f.fileName}|${f.refDate}`;
+                  if (!byKey.has(k)) byKey.set(k, f);
+                });
+                mergedFiles = Array.from(byKey.values());
+                if (shRes.loadedYears.length) fileShardYears = shRes.loadedYears;
+              }
             }
-          }
 
-          if (!sqlUsed && typeof consolidarRodadasSecaoSMM === 'function' && finalRuns.length) {
-            const cons = consolidarRodadasSecaoSMM(finalRuns, auditoriaArr, finalLog);
-            finalRuns = cons.runs;
-            finalLog = cons.runsHistoryLog;
-          }
+            if (!sqlUsed && typeof consolidarRodadasSecaoSMM === 'function' && finalRuns.length) {
+              const cons = consolidarRodadasSecaoSMM(finalRuns, auditoriaArr, finalLog);
+              finalRuns = cons.runs;
+              finalLog = cons.runsHistoryLog;
+            }
 
-          sectionData = {
-            pinHash: (!remote.pinHash || LEGACY_SECTION_PIN_HASHES.has(remote.pinHash)) ? DEFAULT_SECTION_PIN_HASH : remote.pinHash,
-            files: mergedFiles,
-            runs: finalRuns,
-            runsHistoryLog: finalLog,
-            autoCompareMeta: (() => {
-              const rawMeta = (remote.autoCompareMeta && typeof remote.autoCompareMeta === 'object') ? remote.autoCompareMeta : {};
-              const migrated = Number(rawMeta.policyVersion || 0) >= 2;
-              return { enabled: false, policyVersion: 2, lastDailyRunDate: '', lastRunAt: '', lastSummary: '', evaluatedFiles: {}, ...rawMeta, enabled: migrated ? (rawMeta.enabled === true) : false, policyVersion: 2 };
-            })(),
-            previsorAliases: (remote.previsorAliases && typeof remote.previsorAliases === 'object') ? remote.previsorAliases : {},
-            detalhesParsedByPeriod: (remote.detalhesParsedByPeriod && typeof remote.detalhesParsedByPeriod === 'object') ? remote.detalhesParsedByPeriod : {},
-            sgqIdForceSystem: (remote.sgqIdForceSystem && typeof remote.sgqIdForceSystem === 'object') ? remote.sgqIdForceSystem : {},
-            filesSharded,
-            fileShardYears,
-            tasks: Array.isArray(remote.tasks) ? remote.tasks : [],
-            auditoriaIncorretos: auditoriaArr,
-            manualSgq: normalizarManualSgqObj(remote.manualSgq),
-            aprovacoesComando: Array.isArray(remote.aprovacoesComando) ? remote.aprovacoesComando : [],
-            licoesAprendidas: Array.isArray(remote.licoesAprendidas) ? remote.licoesAprendidas : [],
-            historicoRegras: Array.isArray(remote.historicoRegras) ? remote.historicoRegras : [],
-            pcFoldersRemoteLog: Array.isArray(remote.pcFoldersRemoteLog) ? remote.pcFoldersRemoteLog : [],
-            pcFoldersRemoteMeta: (remote.pcFoldersRemoteMeta && typeof remote.pcFoldersRemoteMeta === 'object') ? remote.pcFoldersRemoteMeta : {},
-            clientStats: Array.isArray(remote.clientStats) ? remote.clientStats : [],
-            sgqLabelOverrides: (remote.sgqLabelOverrides && typeof remote.sgqLabelOverrides === 'object') ? remote.sgqLabelOverrides : {},
-            sgqIdConfig: (remote.sgqIdConfig && typeof remote.sgqIdConfig === 'object') ? remote.sgqIdConfig : {},
-            sgqIdTexts: (remote.sgqIdTexts && typeof remote.sgqIdTexts === 'object') ? remote.sgqIdTexts : {},
-            sgqIdOverrides: (remote.sgqIdOverrides && typeof remote.sgqIdOverrides === 'object') ? remote.sgqIdOverrides : {},
-            verifiedAlertsV50: (remote.verifiedAlertsV50 && typeof remote.verifiedAlertsV50 === 'object') ? remote.verifiedAlertsV50 : {},
-            cmdApresentacaoNotes: typeof remote.cmdApresentacaoNotes === 'string' ? remote.cmdApresentacaoNotes : '',
-            aiCfg: (remote.aiCfg && typeof remote.aiCfg === 'object') ? remote.aiCfg : {},
-            updatedAt: rows[0].updated_at || new Date().toISOString()
-          };
-          if (sectionData.runs.length && typeof limparPrevisoresEmRodadasSMM === 'function') {
-            limparPrevisoresEmRodadasSMM({ dryRun: false });
+            const preservedDrive = (baseRemote.driveBridgeCfg && typeof baseRemote.driveBridgeCfg === 'object')
+              ? baseRemote.driveBridgeCfg
+              : (sectionData?.driveBridgeCfg || null);
+            sectionData = {
+              pinHash: (!baseRemote.pinHash || LEGACY_SECTION_PIN_HASHES.has(baseRemote.pinHash)) ? (sectionData?.pinHash || DEFAULT_SECTION_PIN_HASH) : baseRemote.pinHash,
+              files: mergedFiles,
+              runs: finalRuns,
+              runsHistoryLog: finalLog,
+              autoCompareMeta: (() => {
+                const rawMeta = (baseRemote.autoCompareMeta && typeof baseRemote.autoCompareMeta === 'object') ? baseRemote.autoCompareMeta : {};
+                const migrated = Number(rawMeta.policyVersion || 0) >= 2;
+                return { enabled: false, policyVersion: 2, lastDailyRunDate: '', lastRunAt: '', lastSummary: '', evaluatedFiles: {}, ...rawMeta, enabled: migrated ? (rawMeta.enabled === true) : false, policyVersion: 2 };
+              })(),
+              previsorAliases: (baseRemote.previsorAliases && typeof baseRemote.previsorAliases === 'object') ? baseRemote.previsorAliases : (sectionData?.previsorAliases || {}),
+              detalhesParsedByPeriod: (baseRemote.detalhesParsedByPeriod && typeof baseRemote.detalhesParsedByPeriod === 'object') ? baseRemote.detalhesParsedByPeriod : (sectionData?.detalhesParsedByPeriod || {}),
+              sgqIdForceSystem: (baseRemote.sgqIdForceSystem && typeof baseRemote.sgqIdForceSystem === 'object') ? baseRemote.sgqIdForceSystem : (sectionData?.sgqIdForceSystem || {}),
+              filesSharded,
+              fileShardYears,
+              tasks: Array.isArray(baseRemote.tasks) ? baseRemote.tasks : (sectionData?.tasks || []),
+              auditoriaIncorretos: auditoriaArr,
+              manualSgq: hasRemoteObj ? normalizarManualSgqObj(baseRemote.manualSgq) : (sectionData?.manualSgq || { avisos: {}, meteoro: {} }),
+              aprovacoesComando: Array.isArray(baseRemote.aprovacoesComando) ? baseRemote.aprovacoesComando : (sectionData?.aprovacoesComando || []),
+              licoesAprendidas: Array.isArray(baseRemote.licoesAprendidas) ? baseRemote.licoesAprendidas : (sectionData?.licoesAprendidas || []),
+              historicoRegras: Array.isArray(baseRemote.historicoRegras) ? baseRemote.historicoRegras : (sectionData?.historicoRegras || []),
+              pcFoldersRemoteLog: Array.isArray(baseRemote.pcFoldersRemoteLog) ? baseRemote.pcFoldersRemoteLog : (sectionData?.pcFoldersRemoteLog || []),
+              pcFoldersRemoteMeta: (baseRemote.pcFoldersRemoteMeta && typeof baseRemote.pcFoldersRemoteMeta === 'object') ? baseRemote.pcFoldersRemoteMeta : (sectionData?.pcFoldersRemoteMeta || {}),
+              clientStats: Array.isArray(baseRemote.clientStats) ? baseRemote.clientStats : (sectionData?.clientStats || []),
+              sgqLabelOverrides: (baseRemote.sgqLabelOverrides && typeof baseRemote.sgqLabelOverrides === 'object') ? baseRemote.sgqLabelOverrides : (sectionData?.sgqLabelOverrides || {}),
+              sgqIdConfig: (baseRemote.sgqIdConfig && typeof baseRemote.sgqIdConfig === 'object') ? baseRemote.sgqIdConfig : (sectionData?.sgqIdConfig || {}),
+              sgqIdTexts: (baseRemote.sgqIdTexts && typeof baseRemote.sgqIdTexts === 'object') ? baseRemote.sgqIdTexts : (sectionData?.sgqIdTexts || {}),
+              sgqIdOverrides: (baseRemote.sgqIdOverrides && typeof baseRemote.sgqIdOverrides === 'object') ? baseRemote.sgqIdOverrides : (sectionData?.sgqIdOverrides || {}),
+              verifiedAlertsV50: (baseRemote.verifiedAlertsV50 && typeof baseRemote.verifiedAlertsV50 === 'object') ? baseRemote.verifiedAlertsV50 : (sectionData?.verifiedAlertsV50 || {}),
+              cmdApresentacaoNotes: typeof baseRemote.cmdApresentacaoNotes === 'string' ? baseRemote.cmdApresentacaoNotes : (sectionData?.cmdApresentacaoNotes || ''),
+              aiCfg: (baseRemote.aiCfg && typeof baseRemote.aiCfg === 'object') ? baseRemote.aiCfg : (sectionData?.aiCfg || {}),
+              driveBridgeCfg: preservedDrive,
+              updatedAt: rows?.[0]?.updated_at || new Date().toISOString()
+            };
+            if (preservedDrive?.webAppUrl && preservedDrive?.token) {
+              try {
+                if (!localStorage.getItem('smm_drive_bridge_cfg_v51')) {
+                  localStorage.setItem('smm_drive_bridge_cfg_v51', JSON.stringify(preservedDrive));
+                }
+              } catch (_) {}
+            }
+            if (typeof window !== 'undefined' && (r.ok || sqlUsed)) {
+              window.__smmSectionCloudLoaded = true;
+            }
+            if (sectionData.runs.length && typeof limparPrevisoresEmRodadasSMM === 'function') {
+              limparPrevisoresEmRodadasSMM({ dryRun: false });
+            }
+            podarArquivosCnpa3AnosSecaoSMM();
+            salvarDadosSecaoLocal();
+            if (typeof atualizarStatusUiGeminiSMM === 'function') atualizarStatusUiGeminiSMM();
+            if (avisar) mostrarToast(`☁️ Dados da Seção atualizados (${sectionData.files.length} anexo(s), ${sectionData.runs.length} rodada(s), ${sectionData.auditoriaIncorretos.length} auditoria).`);
           }
-          podarArquivosCnpa3AnosSecaoSMM();
-          salvarDadosSecaoLocal();
-          if (typeof atualizarStatusUiGeminiSMM === 'function') atualizarStatusUiGeminiSMM();
-          if (avisar) mostrarToast(`☁️ Dados da Seção atualizados (${sectionData.files.length} anexo(s), ${sectionData.runs.length} rodada(s), ${sectionData.auditoriaIncorretos.length} auditoria).`);
+          const bdg = document.getElementById('sectionWsSyncBadge');
+          if (bdg) bdg.textContent = `☁️ Online • ${sectionData.files.length} arq.`;
+          atualizarBadgeAnexosServico();
+          if (typeof atualizarBotaoSecaoUI === 'function') atualizarBotaoSecaoUI();
+          if (typeof sincronizarEstadoNavV51 === 'function') sincronizarEstadoNavV51();
+          if (typeof atualizarBadgeAuditoriaIncorretos === 'function') atualizarBadgeAuditoriaIncorretos();
+          if (typeof renderizarBannerAutoComparacaoSMM === 'function') renderizarBannerAutoComparacaoSMM();
+          if (typeof atualizarVisibilidadeMonitorPorSessaoV50 === 'function') atualizarVisibilidadeMonitorPorSessaoV50();
+          if ((sectionData.files || []).length === 0 && smmAuthSession?.isSupervisor && typeof verificarAutoRecuperacaoNuvemSMM === 'function') {
+            setTimeout(() => { verificarAutoRecuperacaoNuvemSMM(); }, 600);
+          }
+          if (document.getElementById('serviceUploadBackdrop')?.classList.contains('open')) renderizarListaUploadsServico();
+          if (sectionUnlocked && document.getElementById('sectionWorkspaceBackdrop')?.classList.contains('open')) renderizarWorkspaceSecao();
+        } catch (e) {
+          if (avisar) mostrarToast('⚠️ Sem conexão com a nuvem para recarregar Área da Seção.');
         }
-        const bdg = document.getElementById('sectionWsSyncBadge');
-        if (bdg) bdg.textContent = `☁️ Online • ${sectionData.files.length} arq.`;
-        atualizarBadgeAnexosServico();
-        if (typeof atualizarBadgeAuditoriaIncorretos === 'function') atualizarBadgeAuditoriaIncorretos();
-        if (typeof renderizarBannerAutoComparacaoSMM === 'function') renderizarBannerAutoComparacaoSMM();
-        if (typeof atualizarVisibilidadeMonitorPorSessaoV50 === 'function') atualizarVisibilidadeMonitorPorSessaoV50();
-        if ((sectionData.files || []).length === 0 && smmAuthSession?.isSupervisor && typeof verificarAutoRecuperacaoNuvemSMM === 'function') {
-          setTimeout(() => { verificarAutoRecuperacaoNuvemSMM(); }, 600);
-        }
-        if (document.getElementById('serviceUploadBackdrop')?.classList.contains('open')) renderizarListaUploadsServico();
-        if (sectionUnlocked && document.getElementById('sectionWorkspaceBackdrop')?.classList.contains('open')) renderizarWorkspaceSecao();
-      } catch (e) {
-        if (avisar) mostrarToast('⚠️ Sem conexão com a nuvem para recarregar Área da Seção.');
-      }
-      return sectionData;
+        return sectionData;
+      };
+      globalThis._smmSectionLoadPromise = runLoad().finally(() => { globalThis._smmSectionLoadPromise = null; });
+      return globalThis._smmSectionLoadPromise;
     }
 
     const smmHydratedTextCache = new Map();
@@ -2169,6 +2198,10 @@
     }
 
     async function salvarDadosSecaoNuvem(opts = {}) {
+      if (typeof window !== 'undefined' && !window.__smmSectionCloudLoaded && (!sectionData?.files?.length) && !opts?.forceEmptySave) {
+        console.warn('[SMM Seção] Salvamento adiado: aguardando carga inicial da nuvem para proteger acervo.');
+        return false;
+      }
       sectionData.updatedAt = new Date().toISOString();
       if (!sectionData.autoCompareMeta || typeof sectionData.autoCompareMeta !== 'object') {
         sectionData.autoCompareMeta = { enabled: false, lastDailyRunDate: '', lastRunAt: '', lastSummary: '', evaluatedFiles: {} };
@@ -2653,11 +2686,23 @@
         }
         const ab = await file.arrayBuffer();
         const u8 = new Uint8Array(ab);
+        const isZipOrBinSig = (u8.length >= 4 && ((u8[0] === 0x50 && u8[1] === 0x4B) || (u8[0] === 0x25 && u8[1] === 0x50) || (u8[0] === 0xD0 && u8[1] === 0xCF)));
+        let nonNull = 0, printable = 0;
         const limit = Math.min(u8.length, 4096);
         for (let i = 0; i < limit; i++) {
-          if (u8[i] === 0) {
-            return sanitizarTextoJsonb(`[Arquivo binário (${ext.toUpperCase() || 'BIN'}) salvo na nuvem: ${file.name} (${kb} KB)]`);
-          }
+          const b = u8[i];
+          if (b === 0) continue;
+          nonNull++;
+          if (b === 9 || b === 10 || b === 13 || (b >= 32 && b <= 126) || (b >= 160 && b <= 255)) printable++;
+        }
+        if (!isZipOrBinSig && nonNull >= 8 && (printable / nonNull) >= 0.75) {
+          let txtClean = new TextDecoder('utf-8', { fatal: false }).decode(u8);
+          if (txtClean.includes('\uFFFD')) txtClean = new TextDecoder('iso-8859-1').decode(u8);
+          txtClean = txtClean.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, ' ').trim();
+          if (txtClean) return sanitizarTextoJsonb(txtClean);
+        }
+        if (nonNull < limit || isZipOrBinSig) {
+          return sanitizarTextoJsonb(`[Arquivo binário (${ext.toUpperCase() || 'BIN'}) salvo na nuvem: ${file.name} (${kb} KB)]`);
         }
         return sanitizarTextoJsonb(new TextDecoder('utf-8', { fatal: false }).decode(ab));
       } catch (e) {
@@ -3653,8 +3698,8 @@
       if (typeof atualizarBotoesVoltarUI === 'function') atualizarBotoesVoltarUI();
       if (typeof verificarLembreteApresentacaoComando === 'function') verificarLembreteApresentacaoComando();
       if (typeof renderizarBannerAutoComparacaoSMM === 'function') renderizarBannerAutoComparacaoSMM();
-      if ((sectionData.files || []).length === 0 && smmAuthSession?.isSupervisor && typeof verificarAutoRecuperacaoNuvemSMM === 'function') {
-        setTimeout(() => { verificarAutoRecuperacaoNuvemSMM(); }, 700);
+      if ((typeof window !== 'undefined' && !window.__smmSectionCloudLoaded) || ((sectionData.files || []).length === 0 && smmAuthSession?.access_token)) {
+        carregarDadosSecaoNuvem(false);
       } else if (sectionData?.autoCompareMeta?.enabled === true) {
         setTimeout(() => {
           if (sectionUnlocked && typeof verificarEDispararComparacaoDiariaSMM === 'function') {
@@ -4018,7 +4063,10 @@
       const colSpanTbl = isInsideFolder ? 6 : 7;
 
       if (!filtered.length) {
-        tb.innerHTML = `<tr><td colspan="${colSpanTbl}"><div class="empty-state" style="padding:22px;">Nenhum arquivo nesta pasta ou filtro. Selecione outra categoria à esquerda ou clique em "＋ Importar".</div></td></tr>`;
+        const carregando = typeof window !== 'undefined' && !window.__smmSectionCloudLoaded && smmAuthSession?.access_token;
+        tb.innerHTML = carregando
+          ? `<tr><td colspan="${colSpanTbl}"><div class="empty-state" style="padding:22px;">⏳ Carregando acervo da nuvem (${(sectionData.files || []).length} índice(s))... <button type="button" class="btn btn-xs btn-info" style="margin-left:8px;" onclick="carregarDadosSecaoNuvem(true)">🔄 Recarregar Agora</button></div></td></tr>`
+          : `<tr><td colspan="${colSpanTbl}"><div class="empty-state" style="padding:22px;">Nenhum arquivo nesta pasta ou filtro. Selecione outra categoria à esquerda ou clique em "＋ Importar". <button type="button" class="btn btn-xs btn-ghost" style="margin-left:8px;" onclick="carregarDadosSecaoNuvem(true)">🔄 Atualizar Nuvem</button></div></td></tr>`;
         if (typeof renderizarExplorerBreadcrumbV48 === 'function') renderizarExplorerBreadcrumbV48();
         return;
       }

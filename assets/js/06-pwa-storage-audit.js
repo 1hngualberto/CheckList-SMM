@@ -1418,8 +1418,8 @@ async function salvarConfigDriveBridgeSMM(patch = {}) {
   try { localStorage.setItem(SMM_DRIVE_BRIDGE_LOCAL_KEY, JSON.stringify(next)); } catch (_) {}
   if (typeof sectionData !== 'undefined' && sectionData && typeof sectionData === 'object') {
     sectionData.driveBridgeCfg = next;
-    if (typeof salvarDadosSecaoNuvem === 'function') {
-      await salvarDadosSecaoNuvem({ silent: true, skipConsolidate: true }).catch(() => {});
+    if (typeof window !== 'undefined' && window.__smmSectionCloudLoaded && typeof salvarDadosSecaoNuvem === 'function') {
+      await salvarDadosSecaoNuvem({ silent: true, skipConsolidate: true, metadataOnly: true }).catch(() => {});
     }
   }
   return next;

@@ -276,9 +276,7 @@
   /* --------------------------------------------------------------------------
      4. CENTRAL UNICA DE CONFIGURACOES DA AREA EXCLUSIVA
      -------------------------------------------------------------------------- */
-  function abrirModalConfigSecaoV47() {
-    const modal = document.getElementById('secSettingsModalV47');
-    if (modal) modal.classList.add('open');
+  function atualizarCamposModalConfigSecaoV47() {
     const lblGuide = document.getElementById('secCfgGuideStatusLblV47');
     if (lblGuide && typeof global.obterEstadoModoGuiaSMM === 'function') {
       lblGuide.textContent = global.obterEstadoModoGuiaSMM() ? 'LIGADO' : 'DESLIGADO';
@@ -297,15 +295,21 @@
       const sEl = document.getElementById('cfgDriveAutoSheetsV51');
       const oEl = document.getElementById('cfgDriveOffloadMbV51');
       const bEl = document.getElementById('cfgDriveStatusBadgeV51');
-      if (uEl) uEl.value = dcfg.webAppUrl || '';
-      if (tEl) tEl.value = dcfg.token || '';
+      if (uEl && !uEl.matches(':focus')) uEl.value = dcfg.webAppUrl || '';
+      if (tEl && !tEl.matches(':focus')) tEl.value = dcfg.token || '';
       if (sEl) sEl.checked = dcfg.autoArchiveSheets !== false;
-      if (oEl) oEl.value = String(dcfg.offloadLargeMb || 0);
+      if (oEl && !oEl.matches(':focus')) oEl.value = String(dcfg.offloadLargeMb || 0);
       if (bEl) {
         bEl.textContent = dcfg.enabled ? '🟢 Ativo (5 TB)' : 'Desconectado';
         bEl.className = `badge ${dcfg.enabled ? 'badge-success' : 'badge-muted'}`;
       }
     }
+  }
+
+  function abrirModalConfigSecaoV47() {
+    const modal = document.getElementById('secSettingsModalV47');
+    if (modal) modal.classList.add('open');
+    atualizarCamposModalConfigSecaoV47();
   }
 
   async function salvarConfigDriveBridgeUiV51() {
@@ -321,24 +325,47 @@
       autoArchiveSheets,
       offloadLargeMb
     });
-    abrirModalConfigSecaoV47();
+    // Atualiza apenas os badges/campos se o modal ainda estiver aberto — NUNCA reabre o modal se o usuário já fechou!
+    atualizarCamposModalConfigSecaoV47();
+    const diagEl = document.getElementById('cfgDriveTestDiagV51');
+    if (diagEl && saved.enabled) {
+      diagEl.style.display = 'none';
+    }
     if (typeof global.mostrarToast === 'function') {
       global.mostrarToast(saved.enabled ? '☁️ Ponte Google Drive 5 TB salva e ativada!' : '💾 Configurações da Ponte Drive salvas (preencha URL + Token para ativar).');
     }
   }
 
   async function testarDriveBridgeUiV51() {
+    const bEl = document.getElementById('cfgDriveStatusBadgeV51');
+    const diagEl = document.getElementById('cfgDriveTestDiagV51');
+    if (bEl) { bEl.textContent = '⏳ Testando...'; bEl.className = 'badge badge-warn'; }
+    if (diagEl) { diagEl.style.display = 'none'; diagEl.textContent = ''; }
     await salvarConfigDriveBridgeUiV51();
     if (typeof global.testarConexaoDriveBridgeSMM !== 'function') return;
     if (typeof global.mostrarToast === 'function') global.mostrarToast('⏳ Testando conexão com Google Drive 5 TB...');
     const res = await global.testarConexaoDriveBridgeSMM();
-    const bEl = document.getElementById('cfgDriveStatusBadgeV51');
     if (res?.ok) {
       if (bEl) { bEl.textContent = '🟢 Conectado (5 TB)'; bEl.className = 'badge badge-success'; }
+      if (diagEl) {
+        diagEl.style.display = 'block';
+        diagEl.style.color = 'var(--success, #10b981)';
+        diagEl.textContent = `✅ Conectado à pasta "${res.rootName || 'SMM_CH122_ACERVO'}" no Google Drive (${res.service || 'SMM Bridge'}).`;
+      }
       if (typeof global.mostrarToast === 'function') global.mostrarToast(`✅ Google Drive 5 TB conectado! Pasta: ${res.rootName || 'SMM_CH122_ACERVO'}`);
     } else {
+      const errMsg = String(res?.error || 'verifique URL e Token');
+      let hint = 'Confira se a URL termina em /exec e se o Apps Script foi implantado como App da Web com acesso "Qualquer pessoa".';
+      if (/INVALID_TOKEN/i.test(errMsg)) hint = 'O Token digitado aqui está diferente da propriedade SMM_BRIDGE_TOKEN salva nas Configurações do Projeto no Apps Script.';
+      else if (/Failed to fetch|NetworkError|CORS/i.test(errMsg)) hint = 'Falha CORS/rede ao chamar script.google.com — confira no Apps Script: Implantar → Gerenciar implantações → Executar como "Eu" e Quem pode acessar "Qualquer pessoa" (gere uma Nova implantação se editou propriedades).';
+      else if (/HTTP 40[134]/i.test(errMsg)) hint = 'A implantação não está pública ("Qualquer pessoa") ou a URL /exec está incorreta.';
       if (bEl) { bEl.textContent = '⚠️ Falha no teste'; bEl.className = 'badge badge-danger'; }
-      if (typeof global.mostrarToast === 'function') global.mostrarToast(`❌ Erro ao conectar Drive: ${res?.error || 'verifique URL e Token'}`);
+      if (diagEl) {
+        diagEl.style.display = 'block';
+        diagEl.style.color = 'var(--danger, #f87171)';
+        diagEl.textContent = `❌ Motivo: ${errMsg}. 💡 ${hint}`;
+      }
+      if (typeof global.mostrarToast === 'function') global.mostrarToast(`❌ Erro ao conectar Drive: ${errMsg}`);
     }
   }
 

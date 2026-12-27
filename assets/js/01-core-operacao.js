@@ -270,6 +270,7 @@
             simcostaApiKey: '', simcostaBuoyIds: '',
             ldmTimes: [...DEFAULT_LDM_TIMES], ldmAutoMark: true,
             handoverAlertTime: '06:30', handoverAlertEnabled: true, taskOverrides: {},
+            portAlertOverrides: {}, customPopupAlerts: [],
             ...JSON.parse(JSON.stringify(preserve.settings))
           }
         : {
@@ -277,7 +278,8 @@
             voiceGender: 'female', voiceRate: 1.28, voiceName: '',
             simcostaApiKey: '', simcostaBuoyIds: '',
             ldmTimes: [...DEFAULT_LDM_TIMES], ldmAutoMark: true,
-            handoverAlertTime: '06:30', handoverAlertEnabled: true, taskOverrides: {}
+            handoverAlertTime: '06:30', handoverAlertEnabled: true, taskOverrides: {},
+            portAlertOverrides: {}, customPopupAlerts: []
           };
       if (settings.theme === 'light') settings.theme = 'dhn-light';
       if (!settings.voiceRate || Number(settings.voiceRate) < 0.8) settings.voiceRate = 1.28;
@@ -312,6 +314,8 @@
         prevCnpaToCompare: prevCnpa,
         handoverModalShownKey: null,
         portDeadlineAlerted: {},
+        customPopupAlerted: {},
+        customPopupSnooze: {},
         ldmStatus: {},
         settings,
         customTasks: [],
@@ -423,6 +427,10 @@
           if (typeof state.settings.simcostaApiKey !== 'string') state.settings.simcostaApiKey = '';
           if (typeof state.settings.simcostaBuoyIds !== 'string') state.settings.simcostaBuoyIds = '';
           if (!state.portDeadlineAlerted || typeof state.portDeadlineAlerted !== 'object') state.portDeadlineAlerted = {};
+          if (!state.customPopupAlerted || typeof state.customPopupAlerted !== 'object') state.customPopupAlerted = {};
+          if (!state.customPopupSnooze || typeof state.customPopupSnooze !== 'object') state.customPopupSnooze = {};
+          if (!state.settings.portAlertOverrides || typeof state.settings.portAlertOverrides !== 'object') state.settings.portAlertOverrides = {};
+          if (!Array.isArray(state.settings.customPopupAlerts)) state.settings.customPopupAlerts = [];
           if (!Array.isArray(state.settings.ldmTimes) || state.settings.ldmTimes.length !== 4) state.settings.ldmTimes = [...DEFAULT_LDM_TIMES];
           if (typeof state.settings.ldmAutoMark !== 'boolean') state.settings.ldmAutoMark = true;
           if (!state.settings.handoverAlertTime) state.settings.handoverAlertTime = '06:30';
@@ -827,6 +835,26 @@
     }
     function enviarNotificacaoDesktop(t, c) { if ('Notification' in window && Notification.permission === 'granted') { try { new Notification(t, { body: c }); } catch (e) {} } }
 
+    const DEFAULT_PORT_ALERTS = [
+      { id: 'port12', time: '14:10', roundId: 'mm_12z', stepId: 'port_sigad', label: 'Prazo PORT 12 (até 14:30P / 17:30Z)', desc: 'O envio do PORT 12 ainda não foi marcado no Meteoromarinha. Assim que enviar pelo SIGAD, dê o check no Meteoromarinha.' },
+      { id: 'port18_17h', time: '17:00', roundId: 'mm_12z', stepId: 'port18_sigad', label: 'Enviar PORT 18 via SIGAD (sem SafetyNET/SafetyCAST)', desc: 'Horário previsto para envio do PORT 18 pelo SIGAD. Atenção: no PORT 18 não enviamos SafetyNET nem SafetyCAST.' },
+      { id: 'port18', time: '20:10', roundId: 'mm_12z', stepId: 'port18_sigad', label: 'Reforço Prazo PORT 18 (até 20:30P / 23:30Z)', desc: 'O envio do PORT 18 ainda não foi marcado no Meteoromarinha. Assim que enviar pelo SIGAD, dê o check (sem SafetyNET/SafetyCAST).' },
+      { id: 'port00', time: '02:10', roundId: 'mm_00z', stepId: 'port_sigad', label: 'Prazo PORT 00 (até 02:30P / 05:30Z)', desc: 'O envio do PORT 00 ainda não foi marcado no Meteoromarinha. Assim que enviar pelo SIGAD, dê o check no Meteoromarinha.' }
+    ];
+
+    function getPortAlertsConfiguradosSMM() {
+      const ov = (state && state.settings && state.settings.portAlertOverrides) || {};
+      return DEFAULT_PORT_ALERTS.map(p => {
+        const cur = ov[p.id] || {};
+        const validTime = (typeof cur.time === 'string' && /^\d{2}:\d{2}$/.test(cur.time.trim())) ? cur.time.trim() : p.time;
+        return {
+          ...p,
+          time: validTime,
+          enabled: cur.enabled !== false
+        };
+      });
+    }
+
     function verificarAlertasAgendados() {
       const now = new Date(), nowMs = now.getTime(), curRel = nowShiftMinutes(now);
       getAllScheduledTasks().forEach(task => {
@@ -842,18 +870,16 @@
       });
       verificarLdmAutomatico(now);
       verificarPrazosPortNoMeteoromarinha(now);
+      verificarAlertasPopupCustomizadosSMM(now);
       verificarPainelPassagemAutomatico(now);
     }
 
     function verificarPrazosPortNoMeteoromarinha(now = new Date()) {
       const curRel = nowShiftMinutes(now);
-      const prazos = [
-        { id: 'port12', time: '14:10', roundId: 'mm_12z', stepId: 'port_sigad', label: 'Prazo PORT 12 (até 14:30P / 17:30Z)' },
-        { id: 'port18', time: '20:10', roundId: 'mm_12z', stepId: 'port18_sigad', label: 'Prazo PORT 18 (até 20:30P / 23:30Z)' },
-        { id: 'port00', time: '02:10', roundId: 'mm_00z', stepId: 'port_sigad', label: 'Prazo PORT 00 (até 02:30P / 05:30Z)' }
-      ];
+      const prazos = getPortAlertsConfiguradosSMM();
       if (!state.portDeadlineAlerted) state.portDeadlineAlerted = {};
       prazos.forEach(p => {
+        if (!p.enabled) return;
         const round = (state.mmRounds || []).find(r => r.id === p.roundId);
         if (round?.checks?.[p.stepId]?.done) return;
         const diff = curRel - relativeShiftMinutes(p.time);
@@ -864,6 +890,48 @@
           enfileirarAlerta(`__PORT__:${p.id}:${p.time}:${p.label}`);
         }
       });
+    }
+
+    function verificarAlertasPopupCustomizadosSMM(now = new Date()) {
+      const list = Array.isArray(state?.settings?.customPopupAlerts) ? state.settings.customPopupAlerts : [];
+      if (!list.length) return;
+      if (!state.customPopupAlerted || typeof state.customPopupAlerted !== 'object') state.customPopupAlerted = {};
+      if (!state.customPopupSnooze || typeof state.customPopupSnooze !== 'object') state.customPopupSnooze = {};
+      const nowMs = now.getTime();
+      const curMins = now.getHours() * 60 + now.getMinutes();
+      const localDateKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      const dow = now.getDay();
+      let dirty = false;
+
+      list.forEach(item => {
+        if (!item || item.enabled === false || !item.id) return;
+        const snoozeUntil = Number(state.customPopupSnooze[item.id] || 0);
+        if (snoozeUntil > 0) {
+          if (nowMs >= snoozeUntil) {
+            delete state.customPopupSnooze[item.id];
+            state.customPopupAlerted[item.id] = `sn_${Math.floor(nowMs / 60000)}`;
+            dirty = true;
+            enfileirarAlerta(`__CUSTOM__:${item.id}`);
+          }
+          return;
+        }
+        const rec = item.recurrence || 'daily';
+        if (rec === 'once' && item.date !== localDateKey) return;
+        if (rec === 'weekdays' && Array.isArray(item.weekdays) && item.weekdays.length && !item.weekdays.includes(dow)) return;
+        const timeStr = String(item.time || '').trim();
+        const m = /^(\d{2}):(\d{2})$/.exec(timeStr);
+        if (!m) return;
+        const targetMins = Number(m[1]) * 60 + Number(m[2]);
+        const diff = curMins - targetMins;
+        const key = `${localDateKey}T${timeStr}`;
+        if (diff >= 0 && diff <= 2 && state.customPopupAlerted[item.id] !== key) {
+          state.customPopupAlerted[item.id] = key;
+          dirty = true;
+          enfileirarAlerta(`__CUSTOM__:${item.id}`);
+        }
+      });
+
+      if (dirty) salvarEstado();
     }
 
     function verificarLdmAutomatico(now = new Date(), allowPopup = true) {
@@ -967,17 +1035,37 @@
       }
       if (String(nextId).startsWith('__PORT__:')) {
         const parts = String(nextId).split(':');
+        const portId = parts[1];
         const hhmm = `${parts[2]}:${parts[3]}`;
         const label = parts.slice(4).join(':');
+        const portDef = DEFAULT_PORT_ALERTS.find(p => p.id === portId);
         document.getElementById('alertHeaderLabel').textContent = 'PRAZO METEOROMARINHA (PORT)';
         document.getElementById('alertTimeBig').textContent = hhmm;
         document.getElementById('alertTaskTitle').textContent = `📡 ${label}`;
-        document.getElementById('alertTaskDesc').textContent = 'O envio do PORT ainda não foi marcado no Meteoromarinha. Assim que enviar pelo SIGAD, dê o check lá no Meteoromarinha!';
+        document.getElementById('alertTaskDesc').textContent = portDef?.desc || 'O envio do PORT ainda não foi marcado no Meteoromarinha. Assim que enviar pelo SIGAD, dê o check lá no Meteoromarinha!';
         document.getElementById('btnAlertConfirm').textContent = '✅ Ciente — Conferir no Meteoromarinha';
         document.getElementById('alertNoteInput').value = '';
         document.getElementById('alertBackdrop').classList.add('open');
         atualizarBadgeFilaAlerta(); iniciarRepeticaoSonora(); iniciarPiscaTitulo(label);
         enviarNotificacaoDesktop(`SMM [${hhmm}] — ${label}`, 'Conferir envio do PORT no Meteoromarinha.');
+        return;
+      }
+      if (String(nextId).startsWith('__CUSTOM__:')) {
+        const customId = String(nextId).slice('__CUSTOM__:'.length);
+        const item = (state?.settings?.customPopupAlerts || []).find(a => a.id === customId);
+        if (!item) { activeAlertId = null; exibirProximoAlerta(); return; }
+        const hhmm = item.time || '--:--';
+        document.getElementById('alertHeaderLabel').textContent = 'ALERTA PERSONALIZADO — SMM';
+        document.getElementById('alertTimeBig').textContent = hhmm;
+        document.getElementById('alertTaskTitle').textContent = `🔔 ${item.title || 'Alerta Configurado'}`;
+        document.getElementById('alertTaskDesc').textContent = item.message || 'Lembrete configurado nas preferências de alertas pop-up da seção.';
+        document.getElementById('btnAlertConfirm').textContent = '✅ Ciente / Concluído';
+        document.getElementById('alertNoteInput').value = '';
+        document.getElementById('alertBackdrop').classList.add('open');
+        atualizarBadgeFilaAlerta();
+        if (item.soundEnabled !== false) iniciarRepeticaoSonora();
+        iniciarPiscaTitulo(item.title || 'Alerta SMM');
+        enviarNotificacaoDesktop(`SMM [${hhmm}] — ${item.title || 'Alerta'}`, item.message || 'Lembrete operacional.');
         return;
       }
       const task = getAllScheduledTasks().find(t => t.id === nextId), st = state.taskStates[nextId];
@@ -1002,17 +1090,220 @@
     function confirmarAlertaAtual() {
       const note = document.getElementById('alertNoteInput').value.trim();
       if (activeAlertId === '__TEST__') { tocarSomConfirmacao(); mostrarToast('✅ Teste OK!'); exibirProximoAlerta(); return; }
+      if (String(activeAlertId).startsWith('__CUSTOM__:')) {
+        const customId = String(activeAlertId).slice('__CUSTOM__:'.length);
+        if (state.customPopupSnooze && state.customPopupSnooze[customId]) { delete state.customPopupSnooze[customId]; salvarEstado(); }
+        tocarSomConfirmacao(); mostrarToast('✅ Alerta confirmado.'); exibirProximoAlerta(); return;
+      }
       if (String(activeAlertId).startsWith('__LDM__:') || String(activeAlertId).startsWith('__PORT__:')) { tocarSomConfirmacao(); exibirProximoAlerta(); return; }
       marcarTarefaAgendada(activeAlertId, 'done', note); exibirProximoAlerta();
     }
     function adiarAlertaAtual(m) {
+      if (String(activeAlertId).startsWith('__CUSTOM__:')) {
+        const customId = String(activeAlertId).slice('__CUSTOM__:'.length);
+        if (!state.customPopupSnooze) state.customPopupSnooze = {};
+        state.customPopupSnooze[customId] = Date.now() + (Number(m) || 10) * 60000;
+        salvarEstado();
+        mostrarToast(`⏰ Alerta adiado por ${Number(m) || 10} min.`);
+        exibirProximoAlerta();
+        return;
+      }
       if (activeAlertId === '__TEST__' || String(activeAlertId).startsWith('__LDM__:') || String(activeAlertId).startsWith('__PORT__:')) { mostrarToast(`⏰ Aviso dispensado.`); exibirProximoAlerta(); return; }
       adiarTarefa(activeAlertId, m); exibirProximoAlerta();
     }
     function marcarNAAlertaAtual() {
       const note = document.getElementById('alertNoteInput').value.trim();
+      if (String(activeAlertId).startsWith('__CUSTOM__:')) {
+        const customId = String(activeAlertId).slice('__CUSTOM__:'.length);
+        if (state.customPopupSnooze && state.customPopupSnooze[customId]) { delete state.customPopupSnooze[customId]; salvarEstado(); }
+        exibirProximoAlerta();
+        return;
+      }
       if (activeAlertId === '__TEST__' || String(activeAlertId).startsWith('__LDM__:') || String(activeAlertId).startsWith('__PORT__:')) { exibirProximoAlerta(); return; }
       marcarTarefaAgendada(activeAlertId, 'na', note); exibirProximoAlerta();
+    }
+
+    function escapeHtmlPopupAlertSMM(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function renderizarListaPortAlertsSMM() {
+      const box = document.getElementById('smmPortAlertsConfigList');
+      if (!box) return;
+      const prazos = getPortAlertsConfiguradosSMM();
+      box.innerHTML = prazos.map(p => `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:8px;background:var(--bg-card);border:1px solid var(--border);flex-wrap:wrap;">
+          <label style="display:flex;align-items:center;gap:8px;font-size:.82rem;color:var(--text);cursor:pointer;flex:1;min-width:210px;">
+            <input type="checkbox" data-port-alert-on="${p.id}" ${p.enabled ? 'checked' : ''} onchange="salvarOverridesAlertasPortSMM()" />
+            <span><strong>${escapeHtmlPopupAlertSMM(p.label)}</strong></span>
+          </label>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span style="font-size:.74rem;color:var(--text-muted);">Hora (P):</span>
+            <input type="time" data-port-alert-time="${p.id}" value="${escapeHtmlPopupAlertSMM(p.time)}" onchange="salvarOverridesAlertasPortSMM()"
+              style="padding:4px 8px;border-radius:6px;border:1px solid var(--border);background:var(--bg-card);color:var(--text);font-size:.82rem;" />
+            <button type="button" class="btn btn-xs" style="padding:4px 8px;font-size:.74rem;" onclick="enfileirarAlerta('__PORT__:${p.id}:${p.time}:${escapeHtmlPopupAlertSMM(p.label)}')">🔔 Testar</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function salvarOverridesAlertasPortSMM() {
+      if (!state.settings) state.settings = {};
+      if (!state.settings.portAlertOverrides || typeof state.settings.portAlertOverrides !== 'object') {
+        state.settings.portAlertOverrides = {};
+      }
+      DEFAULT_PORT_ALERTS.forEach(p => {
+        const chk = document.querySelector(`[data-port-alert-on="${p.id}"]`);
+        const inp = document.querySelector(`[data-port-alert-time="${p.id}"]`);
+        const time = (inp && /^\d{2}:\d{2}$/.test(inp.value.trim())) ? inp.value.trim() : p.time;
+        const enabled = chk ? chk.checked : true;
+        state.settings.portAlertOverrides[p.id] = { enabled, time };
+      });
+      salvarEstado();
+      mostrarToast('✅ Alertas de PORT atualizados!');
+    }
+
+    function atualizarVisibilidadeRecorrenciaAlertaSMM() {
+      const rec = document.getElementById('smmCustomAlertRec')?.value || 'daily';
+      const wBox = document.getElementById('smmCustomAlertWeekdaysBox');
+      const dBox = document.getElementById('smmCustomAlertDateBox');
+      if (wBox) wBox.style.display = rec === 'weekdays' ? 'flex' : 'none';
+      if (dBox) dBox.style.display = rec === 'once' ? 'flex' : 'none';
+    }
+
+    function limparFormularioAlertaCustomSMM() {
+      const idEl = document.getElementById('smmCustomAlertEditId');
+      const titleEl = document.getElementById('smmCustomAlertTitle');
+      const timeEl = document.getElementById('smmCustomAlertTime');
+      const recEl = document.getElementById('smmCustomAlertRec');
+      const dateEl = document.getElementById('smmCustomAlertDate');
+      const msgEl = document.getElementById('smmCustomAlertMsg');
+      const soundEl = document.getElementById('smmCustomAlertSound');
+      if (idEl) idEl.value = '';
+      if (titleEl) titleEl.value = '';
+      if (timeEl) timeEl.value = '17:00';
+      if (recEl) recEl.value = 'daily';
+      if (dateEl) dateEl.value = '';
+      if (msgEl) msgEl.value = '';
+      if (soundEl) soundEl.checked = true;
+      document.querySelectorAll('input[name="smmCustomWday"]').forEach(c => { c.checked = ['1','2','3','4','5'].includes(c.value); });
+      atualizarVisibilidadeRecorrenciaAlertaSMM();
+    }
+
+    function renderizarListaAlertasCustomSMM() {
+      const box = document.getElementById('smmCustomAlertsList');
+      if (!box) return;
+      const list = Array.isArray(state?.settings?.customPopupAlerts) ? state.settings.customPopupAlerts : [];
+      if (!list.length) {
+        box.innerHTML = '<div style="padding:12px;border-radius:8px;border:1px dashed var(--border);color:var(--text-muted);font-size:.82rem;text-align:center;">Nenhum alerta pop-up personalizado cadastrado ainda.</div>';
+        return;
+      }
+      const wNames = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+      box.innerHTML = list.map(item => {
+        const recTxt = item.recurrence === 'once'
+          ? `Data única (${escapeHtmlPopupAlertSMM(item.date || '--')})`
+          : item.recurrence === 'weekdays'
+            ? `Dias: ${(item.weekdays || []).map(d => wNames[d] || d).join(', ') || 'nenhum'}`
+            : 'Diário';
+        return `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:8px;background:var(--bg-card);border:1px solid var(--border);flex-wrap:wrap;">
+            <div style="flex:1;min-width:220px;">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <input type="checkbox" ${item.enabled !== false ? 'checked' : ''} onchange="alternarAlertaPopupCustomSMM('${item.id}', this.checked)" />
+                <strong style="color:var(--text);font-size:.86rem;">${escapeHtmlPopupAlertSMM(item.time)} — ${escapeHtmlPopupAlertSMM(item.title)}</strong>
+                <span style="font-size:.72rem;padding:2px 7px;border-radius:99px;background:var(--accent-bg);color:var(--accent);">${recTxt}</span>
+                ${item.soundEnabled === false ? '<span style="font-size:.72rem;color:var(--text-muted);">🔇 Silencioso</span>' : '<span style="font-size:.72rem;color:var(--text-muted);">🔊 Com som</span>'}
+              </div>
+              ${item.message ? `<div style="font-size:.78rem;color:var(--text-muted);margin-top:4px;padding-left:22px;">${escapeHtmlPopupAlertSMM(item.message)}</div>` : ''}
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <button type="button" class="btn btn-xs" style="padding:4px 8px;font-size:.75rem;" onclick="testarAlertaPopupCustomSMM('${item.id}')">🔔 Testar</button>
+              <button type="button" class="btn btn-xs" style="padding:4px 8px;font-size:.75rem;" onclick="editarAlertaPopupCustomSMM('${item.id}')">✏️</button>
+              <button type="button" class="btn btn-xs" style="padding:4px 8px;font-size:.75rem;color:var(--danger);border-color:var(--danger);" onclick="excluirAlertaPopupCustomSMM('${item.id}')">🗑️</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function abrirModalAlertasPopupSMM() {
+      renderizarListaPortAlertsSMM();
+      limparFormularioAlertaCustomSMM();
+      renderizarListaAlertasCustomSMM();
+      document.getElementById('smmPopupAlertsModal')?.classList.add('open');
+    }
+
+    function salvarAlertaPopupCustomSMM() {
+      const title = (document.getElementById('smmCustomAlertTitle')?.value || '').trim();
+      const time = (document.getElementById('smmCustomAlertTime')?.value || '').trim();
+      const rec = document.getElementById('smmCustomAlertRec')?.value || 'daily';
+      const date = (document.getElementById('smmCustomAlertDate')?.value || '').trim();
+      const message = (document.getElementById('smmCustomAlertMsg')?.value || '').trim();
+      const soundEnabled = document.getElementById('smmCustomAlertSound')?.checked !== false;
+      const editId = (document.getElementById('smmCustomAlertEditId')?.value || '').trim();
+      if (!title) { alert('Informe o título do alerta pop-up.'); return; }
+      if (!/^\d{2}:\d{2}$/.test(time)) { alert('Informe um horário válido (HH:MM).'); return; }
+      if (rec === 'once' && !/^\d{4}-\d{2}-\d{2}$/.test(date)) { alert('Selecione a data para alerta de data única.'); return; }
+      const weekdays = Array.from(document.querySelectorAll('input[name="smmCustomWday"]:checked')).map(c => Number(c.value));
+      if (rec === 'weekdays' && !weekdays.length) { alert('Marque ao menos um dia da semana.'); return; }
+
+      if (!state.settings) state.settings = {};
+      if (!Array.isArray(state.settings.customPopupAlerts)) state.settings.customPopupAlerts = [];
+      const payload = {
+        id: editId || ('calert_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
+        title, time, recurrence: rec, weekdays, date, message, soundEnabled, enabled: true
+      };
+      const idx = state.settings.customPopupAlerts.findIndex(a => a.id === payload.id);
+      if (idx >= 0) {
+        payload.enabled = state.settings.customPopupAlerts[idx].enabled !== false;
+        state.settings.customPopupAlerts[idx] = payload;
+      } else {
+        state.settings.customPopupAlerts.push(payload);
+      }
+      if (state.customPopupAlerted && state.customPopupAlerted[payload.id]) delete state.customPopupAlerted[payload.id];
+      if (state.customPopupSnooze && state.customPopupSnooze[payload.id]) delete state.customPopupSnooze[payload.id];
+      salvarEstado();
+      limparFormularioAlertaCustomSMM();
+      renderizarListaAlertasCustomSMM();
+      mostrarToast('🔔 Alerta pop-up salvo!');
+    }
+
+    function alternarAlertaPopupCustomSMM(id, checked) {
+      const item = (state?.settings?.customPopupAlerts || []).find(a => a.id === id);
+      if (!item) return;
+      item.enabled = !!checked;
+      salvarEstado();
+      mostrarToast(checked ? '🔔 Alerta ativado.' : '🔕 Alerta desativado.');
+    }
+
+    function editarAlertaPopupCustomSMM(id) {
+      const item = (state?.settings?.customPopupAlerts || []).find(a => a.id === id);
+      if (!item) return;
+      if (document.getElementById('smmCustomAlertEditId')) document.getElementById('smmCustomAlertEditId').value = item.id;
+      if (document.getElementById('smmCustomAlertTitle')) document.getElementById('smmCustomAlertTitle').value = item.title || '';
+      if (document.getElementById('smmCustomAlertTime')) document.getElementById('smmCustomAlertTime').value = item.time || '17:00';
+      if (document.getElementById('smmCustomAlertRec')) document.getElementById('smmCustomAlertRec').value = item.recurrence || 'daily';
+      if (document.getElementById('smmCustomAlertDate')) document.getElementById('smmCustomAlertDate').value = item.date || '';
+      if (document.getElementById('smmCustomAlertMsg')) document.getElementById('smmCustomAlertMsg').value = item.message || '';
+      if (document.getElementById('smmCustomAlertSound')) document.getElementById('smmCustomAlertSound').checked = item.soundEnabled !== false;
+      const wSet = new Set((item.weekdays || []).map(Number));
+      document.querySelectorAll('input[name="smmCustomWday"]').forEach(c => { c.checked = wSet.has(Number(c.value)); });
+      atualizarVisibilidadeRecorrenciaAlertaSMM();
+    }
+
+    function excluirAlertaPopupCustomSMM(id) {
+      if (!Array.isArray(state?.settings?.customPopupAlerts)) return;
+      if (!confirm('Excluir este alerta pop-up?')) return;
+      state.settings.customPopupAlerts = state.settings.customPopupAlerts.filter(a => a.id !== id);
+      if (state.customPopupAlerted) delete state.customPopupAlerted[id];
+      if (state.customPopupSnooze) delete state.customPopupSnooze[id];
+      salvarEstado();
+      renderizarListaAlertasCustomSMM();
+      mostrarToast('🗑️ Alerta removido.');
+    }
+
+    function testarAlertaPopupCustomSMM(id) {
+      enfileirarAlerta(`__CUSTOM__:${id}`);
     }
     function fecharAlertaSemConcluir() { exibirProximoAlerta(); }
 

@@ -26,9 +26,9 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="assets/css/smm-tokens.css?v=51.1" />
-  <link rel="stylesheet" href="assets/css/smm-styles.css?v=51.1" />
-  <link rel="stylesheet" href="assets/css/smm-shell-v51.css?v=51.1" />
+  <link rel="stylesheet" href="assets/css/smm-tokens.css?v=51.2" />
+  <link rel="stylesheet" href="assets/css/smm-styles.css?v=51.2" />
+  <link rel="stylesheet" href="assets/css/smm-shell-v51.css?v=51.2" />
 </head>
 <body>
 
@@ -1606,6 +1606,7 @@
               <button id="btnTopGuideToggle" type="button" class="btn btn-xs btn-info" style="font-weight:800;" onclick="alternarModoGuiaSMM(!obterEstadoModoGuiaSMM())" title="Ligar ou desligar explicações dos campos e filtros (Modo Guia)">❓ Modo Guia</button>
               <button id="btnTvScale" type="button" class="btn btn-xs btn-info" style="font-weight:800;" onclick="alternarModoTV()" title="Ampliar fontes para TV 42 polegadas">🖥️ Modo TV 42"</button>
               <button type="button" class="btn btn-xs btn-success" style="font-weight:800;" onclick="fecharModal('configBackdrop');abrirModalPersonalizarChecklistV46()">🧩 Personalizar Checklist</button>
+              <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="fecharModal('configBackdrop');abrirModalAlertasPopupSMM()">🔔 Alertas Pop-up &amp; PORT</button>
             </div>
           </div>
           <div class="cfg-theme-grid" id="cfgThemeCards">
@@ -2389,7 +2390,7 @@
             </table>
           </div>
           <div style="font-size:0.72rem;color:var(--text-muted);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
-            <span>Motor v44.0 (paridade Colab): <code>FM-13 SHIP</code> (±6h) + <code>METAR/Plataformas @10m</code> (IEM) + <code>Boias SiMCosta</code> + <code>ERA5/Open-Meteo Marine</code> multi-ponto + regra 5% de áreas. • Interface v51.1</span>
+            <span>Motor v44.0 (paridade Colab): <code>FM-13 SHIP</code> (±6h) + <code>METAR/Plataformas @10m</code> (IEM) + <code>Boias SiMCosta</code> + <code>ERA5/Open-Meteo Marine</code> multi-ponto + regra 5% de áreas. • Interface v51.2</span>
             <a class="btn btn-xs" href="https://colab.research.google.com/drive/1Ry4EEISojrj6UDvjpKseglvt43w4R07W" target="_blank" rel="noreferrer" style="text-decoration:none;">↗ Abrir Notebook Colab Oficial</a>
           </div>
         </div>
@@ -2451,7 +2452,7 @@
             </table>
           </div>
           <div style="font-size:0.72rem;color:var(--text-muted);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
-            <span>Motor v44.0 (paridade Colab): 6 parâmetros SGQ (<code>WW, Vdd, Vff, OndD, OndH, Vis</code>) em 24H/48H + <code>SHIP</code> + <code>METAR @10m</code> + <code>SiMCosta</code> + <code>ERA5/Marine</code> + Detalhe (<code>dt_prev / dt_alvo</code>). • Interface v51.1</span>
+            <span>Motor v44.0 (paridade Colab): 6 parâmetros SGQ (<code>WW, Vdd, Vff, OndD, OndH, Vis</code>) em 24H/48H + <code>SHIP</code> + <code>METAR @10m</code> + <code>SiMCosta</code> + <code>ERA5/Marine</code> + Detalhe (<code>dt_prev / dt_alvo</code>). • Interface v51.2</span>
             <a class="btn btn-xs" href="https://colab.research.google.com/drive/13Wd0dZUSdI9We6ctMm54tTmszsYMDaZ-" target="_blank" rel="noreferrer" style="text-decoration:none;">↗ Abrir Notebook Colab Oficial</a>
           </div>
         </div>
@@ -3861,6 +3862,10 @@
             <div><strong style="font-size:0.84rem;">📝 Autoridade Documentos (Por ordem:)</strong><div style="font-size:0.74rem;color:var(--text-muted);margin-top:3px;">Edite nome, posto e cargo usados por padrão nos Requerimentos de Férias e documentos.</div></div>
             <button type="button" class="btn btn-sm btn-primary" onclick="const cfg=obterConfigAutoridadeDocsV48();const n=prompt('Nome completo da autoridade (Por ordem:):',cfg.porOrdemNome||'');if(n===null)return;const po=prompt('Posto por extenso:',cfg.porOrdemPosto||'Capitão de Corveta');const ca=prompt('Cargo:',cfg.porOrdemCargo||'Superintendente de Administração');salvarConfigAutoridadeDocsV48({porOrdemNome:n.toUpperCase(),porOrdemPosto:po||cfg.porOrdemPosto,porOrdemCargo:ca||cfg.porOrdemCargo});">Editar Autoridade</button>
           </div>
+          <div class="smm-sec-cfg-card">
+            <div><strong style="font-size:0.84rem;">🔔 Alertas Pop-up &amp; Prazos PORT</strong><div style="font-size:0.74rem;color:var(--text-muted);margin-top:3px;">Configure os horários dos PORTs (incl. PORT 18 às 17h) e crie alertas pop-up personalizados com som.</div></div>
+            <button type="button" class="btn btn-sm btn-warn" onclick="fecharModal('secSettingsModalV47');abrirModalAlertasPopupSMM()">Configurar Alertas</button>
+          </div>
           <div class="smm-sec-cfg-card" style="grid-column:1 / -1;border-color:rgba(56,189,248,0.35);">
             <div style="width:100%;">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -3874,19 +3879,84 @@
               </div>
               <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:0.76rem;margin-bottom:8px;">
                 <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input id="cfgDriveAutoSheetsV51" type="checkbox" checked /> Auto-arquivar toda planilha gerada (.XLSX/.ODS/.XLS) no Drive 5 TB</label>
-                <label style="display:inline-flex;align-items:center;gap:5px;">Offload p/ Drive se arquivo &gt;= <input id="cfgDriveOffloadMbV51" type="number" min="0" max="50" style="width:54px;text-align:center;" value="0" /> MB (0 = só planilhas)</label>
+                <label style="display:inline-flex;align-items:center;gap:5px;">Offload p/ Drive se arquivo &gt;= <input id="cfgDriveOffloadMbV51" class="inline-input mono" type="number" min="0" max="50" style="width:64px;text-align:center;background:var(--bg-card);color:var(--text);border:1px solid var(--border-strong);" value="0" /> MB (0 = só planilhas)</label>
               </div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
                 <button type="button" class="btn btn-xs btn-primary" onclick="salvarConfigDriveBridgeUiV51()">💾 Salvar Ponte Drive</button>
                 <button type="button" class="btn btn-xs btn-info" onclick="testarDriveBridgeUiV51()">🧪 Testar Conexão</button>
                 <a class="btn btn-xs btn-ghost" href="google-apps-script/SMM_Drive_Bridge.gs" target="_blank" rel="noopener">📄 Abrir Script .gs</a>
               </div>
+              <div id="cfgDriveTestDiagV51" style="font-size:0.72rem;margin-top:6px;display:none;line-height:1.4;"></div>
             </div>
           </div>
         </div>
       </div>
       <div class="std-modal-foot">
         <button type="button" class="btn btn-primary" onclick="fecharModal('secSettingsModalV47')">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL v51.2: GERENCIADOR DE ALERTAS POP-UP PERSONALIZADOS & PRAZOS PORT -->
+  <div id="smmPopupAlertsModal" class="modal-backdrop" style="z-index:10064;" role="dialog" aria-modal="true" onclick="if(event.target===this)fecharModal('smmPopupAlertsModal')">
+    <div class="std-modal" style="max-width:860px;width:96vw;max-height:92vh;display:flex;flex-direction:column;">
+      <div class="std-modal-head">
+        <h3>🔔 Alertas Pop-up Programados &amp; Prazos PORT</h3>
+        <button type="button" class="btn btn-xs" onclick="fecharModal('smmPopupAlertsModal')">✕</button>
+      </div>
+      <div class="std-modal-body" style="overflow:auto;display:flex;flex-direction:column;gap:12px;">
+        <div style="background:var(--bg-subtle);border:1px solid var(--border);border-radius:9px;padding:10px 12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+            <strong style="font-size:0.84rem;color:var(--accent);">📡 Prazos do Meteoromarinha / PORT (Alertam se ainda não enviados)</strong>
+            <button type="button" class="btn btn-xs btn-primary" onclick="salvarOverridesAlertasPortSMM()">💾 Salvar Horários PORT</button>
+          </div>
+          <div id="smmPortAlertsConfigList" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px;"></div>
+        </div>
+
+        <div style="background:var(--bg-subtle);border:1px solid var(--accent-border);border-radius:9px;padding:10px 12px;">
+          <strong style="font-size:0.84rem;color:#34d399;display:block;margin-bottom:8px;">➕ Criar / Editar Alerta Pop-up Personalizado</strong>
+          <input id="smmCustomAlertEditId" type="hidden" value="" />
+          <div style="display:grid;grid-template-columns:1.5fr 110px 140px;gap:8px;margin-bottom:8px;">
+            <div class="field"><label for="smmCustomAlertTitle">Título do Alerta *</label><input id="smmCustomAlertTitle" type="text" placeholder="Ex.: Conferir Carta Sinótica ou Lembrete PORT 18" /></div>
+            <div class="field"><label for="smmCustomAlertTime">Horário (P) *</label><input id="smmCustomAlertTime" type="time" value="17:00" /></div>
+            <div class="field">
+              <label for="smmCustomAlertRec">Frequência</label>
+              <select id="smmCustomAlertRec" onchange="atualizarVisibilidadeRecorrenciaAlertaSMM()">
+                <option value="daily">Todos os dias</option>
+                <option value="weekdays">Dias da semana</option>
+                <option value="once">Data única</option>
+              </select>
+            </div>
+          </div>
+          <div id="smmCustomAlertWeekdaysBox" style="display:none;gap:8px;flex-wrap:wrap;margin-bottom:8px;font-size:0.76rem;">
+            <label><input type="checkbox" name="smmCustomWday" value="0" /> Dom</label>
+            <label><input type="checkbox" name="smmCustomWday" value="1" checked /> Seg</label>
+            <label><input type="checkbox" name="smmCustomWday" value="2" checked /> Ter</label>
+            <label><input type="checkbox" name="smmCustomWday" value="3" checked /> Qua</label>
+            <label><input type="checkbox" name="smmCustomWday" value="4" checked /> Qui</label>
+            <label><input type="checkbox" name="smmCustomWday" value="5" checked /> Sex</label>
+            <label><input type="checkbox" name="smmCustomWday" value="6" /> Sáb</label>
+          </div>
+          <div id="smmCustomAlertDateBox" style="display:none;margin-bottom:8px;max-width:200px;">
+            <div class="field"><label for="smmCustomAlertDate">Data específica</label><input id="smmCustomAlertDate" type="date" /></div>
+          </div>
+          <div class="field" style="margin-bottom:8px;"><label for="smmCustomAlertMsg">Mensagem exibida no pop-up (opcional)</label><input id="smmCustomAlertMsg" type="text" placeholder="Ex.: Enviar via SIGAD sem SafetyNET/SafetyCAST." /></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.78rem;cursor:pointer;"><input id="smmCustomAlertSound" type="checkbox" checked /> Tocar alarme sonoro junto ao pop-up</label>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn btn-xs btn-ghost" onclick="limparFormularioAlertaCustomSMM()">Limpar</button>
+              <button type="button" class="btn btn-sm btn-success" onclick="salvarAlertaPopupCustomSMM()">💾 Salvar Alerta Pop-up</button>
+            </div>
+          </div>
+        </div>
+
+        <div style="background:var(--bg-subtle);border:1px solid var(--border);border-radius:9px;padding:10px 12px;">
+          <strong style="font-size:0.84rem;display:block;margin-bottom:8px;">📋 Meus Alertas Pop-up Configurados</strong>
+          <div id="smmCustomAlertsList" style="display:flex;flex-direction:column;gap:6px;"></div>
+        </div>
+      </div>
+      <div class="std-modal-foot">
+        <button type="button" class="btn btn-primary" onclick="fecharModal('smmPopupAlertsModal')">Fechar</button>
       </div>
     </div>
   </div>
@@ -4024,27 +4094,27 @@
     </div>
   </div>
 
-  <script src="assets/js/00-assets-b64.js?v=51.1"></script>
-  <script src="assets/js/01-core-operacao.js?v=51.1"></script>
-  <script src="assets/js/02-sync-chat-secao.js?v=51.1"></script>
-  <script src="assets/js/03-auditoria-sgq-comando.js?v=51.1"></script>
-  <script src="assets/js/04-secao122-sitrep.js?v=51.1"></script>
-  <script src="assets/js/05-usuarios-nav.js?v=51.1"></script>
-  <script src="assets/js/06-pwa-storage-audit.js?v=51.1"></script>
-  <script src="assets/js/07-collab-merge.js?v=51.1"></script>
-  <script src="assets/js/08-ai-gemini-preditivo.js?v=51.1"></script>
-  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=51.1"></script>
-  <script src="assets/js/11-submoura-sgq-docs.js?v=51.1"></script>
-  <script src="assets/js/12-perf-odt-v43.js?v=51.1"></script>
-  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=51.1"></script>
-  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=51.1"></script>
-  <script src="assets/js/15-comp-motor-colab-v44.js?v=51.1"></script>
-  <script src="assets/js/16-ux-operacional-admin-v45.js?v=51.1"></script>
-  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=51.1"></script>
-  <script src="assets/js/18-ux-clean-v47.js?v=51.1"></script>
-  <script src="assets/js/19-secao-explorer-ferias-v48.js?v=51.1"></script>
-  <script src="assets/js/20-comp-live-monitor-v50.js?v=51.1"></script>
-  <script src="assets/js/21-storage-perf-v50.js?v=51.1"></script>
-  <script src="assets/js/22-shell-mobile-v51.js?v=51.1"></script>
+  <script src="assets/js/00-assets-b64.js?v=51.2"></script>
+  <script src="assets/js/01-core-operacao.js?v=51.2"></script>
+  <script src="assets/js/02-sync-chat-secao.js?v=51.2"></script>
+  <script src="assets/js/03-auditoria-sgq-comando.js?v=51.2"></script>
+  <script src="assets/js/04-secao122-sitrep.js?v=51.2"></script>
+  <script src="assets/js/05-usuarios-nav.js?v=51.2"></script>
+  <script src="assets/js/06-pwa-storage-audit.js?v=51.2"></script>
+  <script src="assets/js/07-collab-merge.js?v=51.2"></script>
+  <script src="assets/js/08-ai-gemini-preditivo.js?v=51.2"></script>
+  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=51.2"></script>
+  <script src="assets/js/11-submoura-sgq-docs.js?v=51.2"></script>
+  <script src="assets/js/12-perf-odt-v43.js?v=51.2"></script>
+  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=51.2"></script>
+  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=51.2"></script>
+  <script src="assets/js/15-comp-motor-colab-v44.js?v=51.2"></script>
+  <script src="assets/js/16-ux-operacional-admin-v45.js?v=51.2"></script>
+  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=51.2"></script>
+  <script src="assets/js/18-ux-clean-v47.js?v=51.2"></script>
+  <script src="assets/js/19-secao-explorer-ferias-v48.js?v=51.2"></script>
+  <script src="assets/js/20-comp-live-monitor-v50.js?v=51.2"></script>
+  <script src="assets/js/21-storage-perf-v50.js?v=51.2"></script>
+  <script src="assets/js/22-shell-mobile-v51.js?v=51.2"></script>
 </body>
 </html>
