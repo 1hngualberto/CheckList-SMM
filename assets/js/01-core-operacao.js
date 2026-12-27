@@ -1643,7 +1643,7 @@
     const SMM_CNPA_RETENTION_YEARS = 3;
 
     function obterJanelaRetencaoCnpa3AnosSMM(refDate = new Date()) {
-      const anoAtual = refDate instanceof Date && !isNaN(refDate.getTime()) ? refDate.getFullYear() : new Date().getFullYear();
+      const anoAtual = (refDate && typeof refDate.getFullYear === 'function' && typeof refDate.getTime === 'function' && !isNaN(refDate.getTime())) ? refDate.getFullYear() : new Date().getFullYear();
       return {
         anoAtual,
         anoMin: anoAtual - (SMM_CNPA_RETENTION_YEARS - 1),
@@ -1665,9 +1665,94 @@
       return fallbackYear;
     }
 
+    function extrairAnoEDataIsoAlertaCnpaV53(rec, fallbackYear = new Date().getFullYear()) {
+      const ano = extrairAnoRegistroCnpaSMM(rec, fallbackYear);
+      let iso = '';
+      if (rec && /^\d{4}-\d{2}-\d{2}/.test(String(rec.emitidoISO || ''))) {
+        iso = String(rec.emitidoISO).slice(0, 10);
+      } else if (rec && /^(\d{2})\/(\d{2})\/(\d{4})/.test(String(rec.emitidoEm || ''))) {
+        const m = String(rec.emitidoEm).match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+        iso = `${m[3]}-${m[2]}-${m[1]}`;
+      } else if (rec && rec.updatedAt && /^\d{4}-\d{2}-\d{2}/.test(String(rec.updatedAt))) {
+        iso = String(rec.updatedAt).slice(0, 10);
+      }
+      return { ano, iso };
+    }
+
+    function normalizarContadoresCnpaPorAnoV53(arch, refDate = new Date()) {
+      const d = (refDate && typeof refDate.getFullYear === 'function' && typeof refDate.getTime === 'function' && !isNaN(refDate.getTime())) ? refDate : new Date();
+      const anoAtual = d.getFullYear();
+      const rawMap = (arch && arch.lastNumberByYear && typeof arch.lastNumberByYear === 'object') ? arch.lastNumberByYear : {};
+      const byYear = {};
+      Object.entries(rawMap).forEach(([yKey, val]) => {
+        if (/^\d{4}$/.test(String(yKey))) {
+          const n = parseInt(val, 10);
+          if (!isNaN(n) && n >= 0) byYear[String(yKey)] = n;
+        }
+      });
+      // Migra arch.lastNumber legado apenas para o próprio arch.year (jamais vaza para ano novo!)
+      const legacyYr = parseInt(arch?.year, 10);
+      const legacyNum = parseInt(arch?.lastNumber, 10);
+      if (legacyYr >= 1950 && legacyYr <= 2100 && !isNaN(legacyNum) && legacyNum > 0) {
+        const ky = String(legacyYr);
+        byYear[ky] = Math.max(byYear[ky] || 0, legacyNum);
+      }
+      (Array.isArray(arch?.items) ? arch.items : []).forEach(it => {
+        if (!it || typeof it !== 'object') return;
+        const yr = extrairAnoRegistroCnpaSMM(it, anoAtual);
+        const n = parseInt(it.num, 10);
+        if (!isNaN(n) && n > 0) {
+          const ky = String(yr);
+          byYear[ky] = Math.max(byYear[ky] || 0, n);
+        }
+      });
+      return {
+        anoAtual,
+        byYear,
+        currentLast: byYear[String(anoAtual)] || 0
+      };
+    }
+
+    function obterSugestaoNumeroCnpaV53(arch, dataIsoOpt = null, refDate = new Date()) {
+      const d = (refDate && typeof refDate.getFullYear === 'function' && typeof refDate.getTime === 'function' && !isNaN(refDate.getTime())) ? refDate : new Date();
+      const targetIso = /^\d{4}-\d{2}-\d{2}/.test(String(dataIsoOpt || ''))
+        ? String(dataIsoOpt).slice(0, 10)
+        : formatDateISO(d);
+      const anoRef = Number(targetIso.slice(0, 4)) || d.getFullYear();
+      const norm = normalizarContadoresCnpaPorAnoV53(arch, d);
+
+      // Se já houve alerta emitido na mesma data do ano correspondente, mantém a mesma numeração do dia
+      const sameDayRec = (Array.isArray(arch?.items) ? arch.items : []).find(it => {
+        if (!it || typeof it !== 'object') return false;
+        const info = extrairAnoEDataIsoAlertaCnpaV53(it, anoRef);
+        const n = parseInt(it.num, 10);
+        return info.ano === anoRef && info.iso === targetIso && !isNaN(n) && n > 0;
+      });
+      if (sameDayRec) {
+        const sameNum = parseInt(sameDayRec.num, 10);
+        return {
+          num: sameNum,
+          ano: anoRef,
+          mesmoDia: true,
+          controleExistente: sameDayRec.controle || `${sameNum}/${anoRef}`
+        };
+      }
+      const nextNum = (norm.byYear[String(anoRef)] || 0) + 1;
+      return {
+        num: nextNum,
+        ano: anoRef,
+        mesmoDia: false,
+        controleExistente: ''
+      };
+    }
+    if (typeof window !== 'undefined') {
+      window.normalizarContadoresCnpaPorAnoV53 = normalizarContadoresCnpaPorAnoV53;
+      window.obterSugestaoNumeroCnpaV53 = obterSugestaoNumeroCnpaV53;
+    }
+
     function podarAcervoCnpaUltimos3AnosSMM(arch, refDate = new Date()) {
       const { anoAtual, anoMin } = obterJanelaRetencaoCnpa3AnosSMM(refDate);
-      const base = arch && typeof arch === 'object' ? arch : { lastNumber: 68, year: anoAtual, deletedIds: [], items: [] };
+      const base = arch && typeof arch === 'object' ? arch : { lastNumber: 0, lastNumberByYear: {}, year: anoAtual, deletedIds: [], items: [] };
       const delSet = new Set(Array.isArray(base.deletedIds) ? base.deletedIds : []);
       const kept = [];
       const removedIds = [];
@@ -1683,10 +1768,16 @@
         }
         kept.push(it);
       });
+      const norm = normalizarContadoresCnpaPorAnoV53({ ...base, items: kept }, refDate);
+      const prunedByYear = {};
+      Object.entries(norm.byYear).forEach(([yk, v]) => {
+        if (Number(yk) >= anoMin) prunedByYear[yk] = v;
+      });
       return {
         arch: {
-          year: Math.max(parseInt(base.year, 10) || 0, anoAtual),
-          lastNumber: parseInt(base.lastNumber, 10) || 0,
+          year: anoAtual,
+          lastNumber: prunedByYear[String(anoAtual)] || 0,
+          lastNumberByYear: prunedByYear,
           deletedIds: Array.from(delSet).slice(-400),
           items: kept
         },
@@ -1721,6 +1812,7 @@
       return {
         year: arch.year || new Date().getFullYear(),
         lastNumber: parseInt(arch.lastNumber, 10) || 0,
+        lastNumberByYear: (arch.lastNumberByYear && typeof arch.lastNumberByYear === 'object') ? arch.lastNumberByYear : {},
         deletedIds: Array.isArray(arch.deletedIds) ? arch.deletedIds.slice(-300) : [],
         items
       };
@@ -1730,6 +1822,7 @@
       return {
         year: arch.year || new Date().getFullYear(),
         lastNumber: parseInt(arch.lastNumber, 10) || 0,
+        lastNumberByYear: (arch.lastNumberByYear && typeof arch.lastNumberByYear === 'object') ? arch.lastNumberByYear : {},
         deletedIds: Array.isArray(arch.deletedIds) ? arch.deletedIds.slice(-300) : [],
         items: (arch.items || []).map(it => ({
           ...it,
@@ -1739,9 +1832,9 @@
       };
     }
 
-    function mesclarAcervosCnpa(localArch, remoteArch) {
-      const l = localArch && Array.isArray(localArch.items) ? localArch : { lastNumber: 68, year: new Date().getFullYear(), items: [], deletedIds: [] };
-      const r = remoteArch && Array.isArray(remoteArch.items) ? remoteArch : { lastNumber: 0, year: new Date().getFullYear(), items: [], deletedIds: [] };
+    function mesclarAcervosCnpa(localArch, remoteArch, refDate = new Date()) {
+      const l = localArch && Array.isArray(localArch.items) ? localArch : { lastNumber: 0, lastNumberByYear: {}, year: new Date().getFullYear(), items: [], deletedIds: [] };
+      const r = remoteArch && Array.isArray(remoteArch.items) ? remoteArch : { lastNumber: 0, lastNumberByYear: {}, year: new Date().getFullYear(), items: [], deletedIds: [] };
       const delSet = new Set([...(l.deletedIds || []), ...(r.deletedIds || [])]);
       const byId = new Map();
       const ingest = (it) => {
@@ -1762,9 +1855,15 @@
         if (tb !== ta) return tb - ta;
         return (parseInt(b.num, 10) || 0) - (parseInt(a.num, 10) || 0);
       });
-      const anoAtual = Math.max(l.year || 0, r.year || 0, new Date().getFullYear());
-      const lastNumber = Math.max(parseInt(l.lastNumber, 10) || 0, parseInt(r.lastNumber, 10) || 0);
-      return podarAcervoCnpaUltimos3AnosSMM({ year: anoAtual, lastNumber, deletedIds: Array.from(delSet).slice(-400), items }).arch;
+      const nLoc = normalizarContadoresCnpaPorAnoV53(l, refDate).byYear;
+      const nRem = normalizarContadoresCnpaPorAnoV53(r, refDate).byYear;
+      const mergedByYear = {};
+      new Set([...Object.keys(nLoc), ...Object.keys(nRem)]).forEach(yk => {
+        mergedByYear[yk] = Math.max(nLoc[yk] || 0, nRem[yk] || 0);
+      });
+      const anoAtual = (refDate && typeof refDate.getFullYear === 'function' && typeof refDate.getTime === 'function' && !isNaN(refDate.getTime())) ? refDate.getFullYear() : new Date().getFullYear();
+      const lastNumber = mergedByYear[String(anoAtual)] || 0;
+      return podarAcervoCnpaUltimos3AnosSMM({ year: anoAtual, lastNumber, lastNumberByYear: mergedByYear, deletedIds: Array.from(delSet).slice(-400), items }, refDate).arch;
     }
 
     function mesclarMapasHistorico(localMap, remoteMap) {
@@ -1852,7 +1951,7 @@
           return pruned.arch;
         }
       } catch (e) {}
-      return { lastNumber: 68, year: new Date().getFullYear(), deletedIds: [], items: [] };
+      return { lastNumber: 0, lastNumberByYear: {}, year: new Date().getFullYear(), deletedIds: [], items: [] };
     }
 
     function salvarAcervoCnpa(arch) {
@@ -1866,20 +1965,23 @@
       agendarPushCloudSync();
     }
 
-    function obterProximoNumeroCnpa() {
+    function obterProximoNumeroCnpa(dataIsoOpt = null) {
       const arch = carregarAcervoCnpa();
-      const anoAtual = new Date().getFullYear();
-      if (arch.year !== anoAtual) { arch.year = anoAtual; arch.lastNumber = 0; salvarAcervoCnpa(arch); }
-      return (parseInt(arch.lastNumber, 10) || 0) + 1;
+      const sug = obterSugestaoNumeroCnpaV53(arch, dataIsoOpt);
+      return sug.num;
     }
 
     function atualizarContadorCnpaManual(val) {
       const n = parseInt(val, 10);
       if (isNaN(n) || n < 1) return;
       const arch = carregarAcervoCnpa();
+      const anoAtual = new Date().getFullYear();
+      if (!arch.lastNumberByYear || typeof arch.lastNumberByYear !== 'object') arch.lastNumberByYear = {};
+      arch.year = anoAtual;
       arch.lastNumber = n - 1;
+      arch.lastNumberByYear[String(anoAtual)] = n - 1;
       salvarAcervoCnpa(arch);
-      mostrarToast(`🔢 Próximo Alerta CNPA será enumerado como ${n}/${arch.year}.`);
+      mostrarToast(`🔢 Próximo Alerta CNPA será enumerado como ${n}/${anoAtual}.`);
     }
 
     function abrirModalCnpa() {
@@ -1896,11 +1998,34 @@
         if (di && !di.dataset.touched) di.value = hoje;
         if (df && !df.dataset.touched) df.value = amanha;
       });
-      document.getElementById('cnpaNumInput').value = String(obterProximoNumeroCnpa());
-      document.getElementById('cnpaEmitidoInput').value = formatDateBR(formatDateISO(new Date()));
+      const arch = carregarAcervoCnpa();
+      const hojeIso = formatDateISO(new Date());
+      const sug = obterSugestaoNumeroCnpaV53(arch, hojeIso);
+      const numEl = document.getElementById('cnpaNumInput');
+      if (numEl) numEl.value = String(sug.num);
+      const emitEl = document.getElementById('cnpaEmitidoInput');
+      if (emitEl) {
+        emitEl.value = formatDateBR(hojeIso);
+        if (!emitEl.dataset.smmCnpaDateBound) {
+          emitEl.dataset.smmCnpaDateBound = '1';
+          emitEl.addEventListener('change', () => {
+            if (editingCnpaArchId) return;
+            const m = String(emitEl.value || '').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+            if (m) {
+              const iso = `${m[3]}-${m[2]}-${m[1]}`;
+              const sDia = obterSugestaoNumeroCnpaV53(carregarAcervoCnpa(), iso);
+              if (numEl) numEl.value = String(sDia.num);
+              atualizarPreviewArteCnpa();
+            }
+          });
+        }
+      }
       document.getElementById('cnpaDescPlanilha').value = '';
       document.getElementById('cnpaModalBackdrop').classList.add('open');
       atualizarPreviewArteCnpa();
+      if (sug.mesmoDia) {
+        mostrarToast(`ℹ️ Alerta emitido hoje reaproveita o nº ${sug.controleExistente}.`);
+      }
     }
 
     function editarAlertaCnpa(archId) {
@@ -1953,11 +2078,14 @@
     }
 
     function lerDadosFormularioCnpa() {
-      const num = document.getElementById('cnpaNumInput').value.trim() || String(obterProximoNumeroCnpa());
-      const ano = new Date().getFullYear();
-      const emitidoEm = document.getElementById('cnpaEmitidoInput')?.value.trim() || formatDateBR(formatDateISO(new Date()));
+      const emitTxt = (document.getElementById('cnpaEmitidoInput')?.value || '').trim();
+      const mEmit = emitTxt.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+      const emitIso = mEmit ? `${mEmit[3]}-${mEmit[2]}-${mEmit[1]}` : formatDateISO(new Date());
+      const ano = mEmit ? Number(mEmit[3]) : new Date().getFullYear();
+      const num = document.getElementById('cnpaNumInput').value.trim() || String(obterProximoNumeroCnpa(emitIso));
+      const emitidoEm = emitTxt || formatDateBR(emitIso);
       return {
-        num, ano, emitidoEm,
+        num, ano, emitidoEm, emitIso,
         chuva: { on: document.getElementById('cnpaChuvaOn').checked, di: document.getElementById('cnpaChuvaDi').value.trim(), hi: document.getElementById('cnpaChuvaHi').value.trim(), df: document.getElementById('cnpaChuvaDf').value.trim(), hf: document.getElementById('cnpaChuvaHf').value.trim(), int: document.getElementById('cnpaChuvaInt').value.trim() || '25' },
         visibilidade: { on: document.getElementById('cnpaVisibilidadeOn').checked, di: document.getElementById('cnpaVisibilidadeDi').value.trim(), hi: document.getElementById('cnpaVisibilidadeHi').value.trim(), df: document.getElementById('cnpaVisibilidadeDf').value.trim(), hf: document.getElementById('cnpaVisibilidadeHf').value.trim(), int: document.getElementById('cnpaVisibilidadeInt').value.trim() || '1' },
         vento: { on: document.getElementById('cnpaVentoOn').checked, di: document.getElementById('cnpaVentoDi').value.trim(), hi: document.getElementById('cnpaVentoHi').value.trim(), df: document.getElementById('cnpaVentoDf').value.trim(), hf: document.getElementById('cnpaVentoHf').value.trim(), int: document.getElementById('cnpaVentoInt').value.trim() || '33', dir: document.getElementById('cnpaVentoDir').value.trim() || 'sw/s' },
@@ -2470,7 +2598,12 @@
         if (idx >= 0) {
           const oldRec = arch.items[idx];
           const numInt = parseInt(d.num, 10);
-          if (!isNaN(numInt) && numInt > (parseInt(arch.lastNumber, 10) || 0)) arch.lastNumber = numInt;
+          const editYr = String(oldRec.ano || d.ano || new Date().getFullYear());
+          if (!arch.lastNumberByYear || typeof arch.lastNumberByYear !== 'object') arch.lastNumberByYear = {};
+          if (!isNaN(numInt) && numInt > (parseInt(arch.lastNumberByYear[editYr], 10) || 0)) {
+            arch.lastNumberByYear[editYr] = numInt;
+            if (String(new Date().getFullYear()) === editYr) arch.lastNumber = numInt;
+          }
           const novosFenomenos = ativos.map(a => {
             const novoIni = `${a.di} - ${a.hi}`;
             const novoFim = `${a.df} - ${a.hf}`;
@@ -2532,14 +2665,19 @@
       // 2. NOVO ALERTA: grava permanentemente na Planilha & Acervo CNPA (sem limite de 80!)
       const arch = carregarAcervoCnpa();
       const numInt = parseInt(d.num, 10);
-      if (!isNaN(numInt) && numInt > (parseInt(arch.lastNumber, 10) || 0)) arch.lastNumber = numInt;
+      const yrKey = String(d.ano || new Date().getFullYear());
+      if (!arch.lastNumberByYear || typeof arch.lastNumberByYear !== 'object') arch.lastNumberByYear = {};
+      if (!isNaN(numInt) && numInt > (parseInt(arch.lastNumberByYear[yrKey], 10) || 0)) {
+        arch.lastNumberByYear[yrKey] = numInt;
+        if (String(new Date().getFullYear()) === yrKey) arch.lastNumber = numInt;
+      }
       const archRecord = {
         id: 'cnpa_' + Date.now(),
         num: d.num,
         ano: d.ano,
         controle: `${d.num}/${d.ano}`,
         emitidoEm: d.emitidoEm,
-        emitidoISO: formatDateISO(new Date()),
+        emitidoISO: d.emitIso || formatDateISO(new Date()),
         createdAt: formatTimeHM(new Date()),
         updatedAt: new Date().toISOString(),
         descPlanilha: desc,
@@ -2611,7 +2749,7 @@
     function abrirModalAcervoCnpa(focusId, modoPreferido) {
       const arch = carregarAcervoCnpa();
       const nextInp = document.getElementById('cnpaNextNumSetting');
-      if (nextInp) nextInp.value = (parseInt(arch.lastNumber, 10) || 0) + 1;
+      if (nextInp) nextInp.value = obterProximoNumeroCnpa();
       if (focusId) selectedCnpaArchId = focusId;
       if (modoPreferido) cnpaArchiveMode = modoPreferido;
       aplicarModoVisaoCnpaUI();
@@ -3121,9 +3259,10 @@
       const qtdAval = allFens.length - qtdPend;
       const taxaAcerto = qtdAval ? Math.round((qtdConf / qtdAval) * 100) : null;
       const kpiEl = document.getElementById('cnpaKpiStrip');
+      const proxNumCur = obterProximoNumeroCnpa();
       if (kpiEl) {
         kpiEl.innerHTML = `
-          <div class="cnpa-kpi-card is-purple"><div class="cnpa-kpi-label">🚨 Alertas Emitidos</div><div class="cnpa-kpi-val">${arch.items.length}</div><div class="cnpa-kpi-sub">Próx. automático: nº ${(parseInt(arch.lastNumber, 10) || 0) + 1}</div></div>
+          <div class="cnpa-kpi-card is-purple"><div class="cnpa-kpi-label">🚨 Alertas Emitidos</div><div class="cnpa-kpi-val">${arch.items.length}</div><div class="cnpa-kpi-sub">Próx. automático (${arch.year}): nº ${proxNumCur}</div></div>
           <div class="cnpa-kpi-card"><div class="cnpa-kpi-label">📋 Fenômenos</div><div class="cnpa-kpi-val">${allFens.length}</div><div class="cnpa-kpi-sub">Mesmo nº por alerta</div></div>
           <div class="cnpa-kpi-card is-success"><div class="cnpa-kpi-label">✅ Confirmados</div><div class="cnpa-kpi-val">${qtdConf}</div><div class="cnpa-kpi-sub">Sim / Parcial</div></div>
           <div class="cnpa-kpi-card is-warn"><div class="cnpa-kpi-label">⏳ Pendentes</div><div class="cnpa-kpi-val">${qtdPend}</div><div class="cnpa-kpi-sub">Conferir SBRJ / Boias</div></div>
@@ -3294,8 +3433,9 @@
       const spBody = document.getElementById('secCnpaSpreadsheetBody');
       if (!spBody) return;
       const arch = carregarAcervoCnpa();
+      const proxNumSec = obterProximoNumeroCnpa();
       const nextInp = document.getElementById('secCnpaNextNumSetting');
-      if (nextInp && document.activeElement !== nextInp) nextInp.value = (parseInt(arch.lastNumber, 10) || 0) + 1;
+      if (nextInp && document.activeElement !== nextInp) nextInp.value = proxNumSec;
 
       const bGal = document.getElementById('btnSecCnpaViewGaleria');
       const bPlan = document.getElementById('btnSecCnpaViewPlanilha');
@@ -3321,7 +3461,7 @@
       const kpiEl = document.getElementById('secCnpaKpiStrip');
       if (kpiEl) {
         kpiEl.innerHTML = `
-          <div class="cnpa-kpi-card is-purple"><div class="cnpa-kpi-label">🚨 Alertas Emitidos</div><div class="cnpa-kpi-val">${arch.items.length}</div><div class="cnpa-kpi-sub">Próx. automático: nº ${(parseInt(arch.lastNumber, 10) || 0) + 1}</div></div>
+          <div class="cnpa-kpi-card is-purple"><div class="cnpa-kpi-label">🚨 Alertas Emitidos</div><div class="cnpa-kpi-val">${arch.items.length}</div><div class="cnpa-kpi-sub">Próx. automático (${arch.year}): nº ${proxNumSec}</div></div>
           <div class="cnpa-kpi-card"><div class="cnpa-kpi-label">📋 Fenômenos</div><div class="cnpa-kpi-val">${allFens.length}</div><div class="cnpa-kpi-sub">Mesmo nº por alerta</div></div>
           <div class="cnpa-kpi-card is-success"><div class="cnpa-kpi-label">✅ Confirmados</div><div class="cnpa-kpi-val">${qtdConf}</div><div class="cnpa-kpi-sub">Sim / Parcial</div></div>
           <div class="cnpa-kpi-card is-warn"><div class="cnpa-kpi-label">⏳ Pendentes</div><div class="cnpa-kpi-val">${qtdPend}</div><div class="cnpa-kpi-sub">Conferir SBRJ / Boias</div></div>

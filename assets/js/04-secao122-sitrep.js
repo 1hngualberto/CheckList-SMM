@@ -3402,6 +3402,7 @@ function baixarJson(){
       const avalArr = list.map(x => Number(x.avaliacaoCliente)).filter(n => Number.isFinite(n) && n >= 1 && n <= 5);
       const mediaAval = avalArr.length ? (avalArr.reduce((a, b) => a + b, 0) / avalArr.length).toFixed(1) + ' ★' : '—';
       const typeNames = { avisos: 'Avisos Mau Tempo', meteoromarinha: 'Meteoromarinha', carta_sinotica: 'Cartas Sinóticas', cnpa: 'Alertas CNPA', ship: 'Mensagens SHIP', detalhe: 'Detalhes Svc', outro: 'Outros' };
+      const atendProdNames = { avisos: 'Avisos Mau Tempo', meteoromarinha: 'Meteoromarinha', carta_sinotica: 'Cartas Sinóticas', outro: 'Outros' };
       const prodCounts = {};
       list.forEach(x => {
         Object.entries(x.types || {}).forEach(([k, v]) => { prodCounts[k] = (prodCounts[k] || 0) + (Number(v) || 0); });
@@ -3528,7 +3529,7 @@ function baixarJson(){
             <div class="field"><label>Solicitação</label><input id="attManDate" type="date" value="${formatDateISO(new Date())}" /></div>
             <div class="field"><label>Envio</label><input id="attManSentDate" type="date" value="${formatDateISO(new Date())}" /></div>
             <div class="field"><label>Solicitante / OM *</label><input id="attManReq" type="text" placeholder="Ex.: Capitania dos Portos..." /></div>
-            <div class="field"><label>Produto Principal</label><select id="attManProd">${Object.entries(typeNames).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
+            <div class="field"><label>Produto Principal</label><select id="attManProd">${Object.entries(atendProdNames).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
             <div class="field"><label>Qtd</label><input id="attManQtd" class="mono" type="number" min="1" value="1" /></div>
             <div class="field"><label>Prazo</label><select id="attManPrazo"><option value="AUTO">Auto (${slaDias} d.u.)</option><option value="NO_PRAZO">No Prazo</option><option value="ATRASADO">Atrasado</option></select></div>
             <div class="field"><label>Horas</label><input id="attManHoras" class="mono" type="number" min="0" step="0.5" placeholder="2" /></div>

@@ -1230,7 +1230,6 @@
   const ATEND_CAT_CHK_MAP_V49 = {
     avisos: 'secCliChkAvisos',
     meteoromarinha: 'secCliChkMeteoro',
-    ship: 'secCliChkShip',
     carta_sinotica: 'secCliChkCartas'
   };
 
@@ -1312,7 +1311,7 @@
     if (!treeBox) return;
     const esc = getEscV48();
     const rawFiles = Array.isArray(getSecDataV48().files) ? getSecDataV48().files : [];
-    const files = rawFiles.filter(f => f && !ehArquivoModeloOuTesteV49(f) && !['detalhe', 'cnpa', 'alerta_cnpa'].includes(f.category));
+    const files = rawFiles.filter(f => f && !ehArquivoModeloOuTesteV49(f) && !['detalhe', 'cnpa', 'alerta_cnpa', 'ship', 'planilhas'].includes(f.category));
     const anosMap = {};
     const allItems = [];
     const seenAt = new Set();
@@ -1336,7 +1335,6 @@
       ['ALL', '🗄️ Todo o acervo'],
       ['avisos', '⚠️ Avisos'],
       ['meteoromarinha', '🌊 Meteoromarinha'],
-      ['ship', '🚢 Navios / SHIP'],
       ['carta_sinotica', '🗺️ Cartas Sinóticas']
     ];
     if (secAtendCatV49 !== secAtendLastCatV49) {

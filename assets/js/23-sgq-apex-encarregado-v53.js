@@ -1157,6 +1157,202 @@
   }
   instalarModaisExpansiveisUniversaisV53();
 
+  // --------------------------------------------------------------------------
+  // 7. MODELO DE E-MAIL PADRÃO DE RESPOSTA NO ATENDIMENTO AO CLIENTE (v53.2)
+  // --------------------------------------------------------------------------
+  const ATEND_EMAIL_TPL_LS_KEY_V53 = 'smm_atend_email_tpl_v53';
+  const ATEND_EMAIL_TAGS_V53 = [
+    ['{{SOLICITANTE}}', 'Solicitante / OM'],
+    ['{{DATA}}', 'Data de hoje'],
+    ['{{PERIODO}}', 'Período consultado'],
+    ['{{QTD}}', 'Qtd de arquivos'],
+    ['{{LISTA_ARQUIVOS}}', 'Lista numerada dos arquivos'],
+    ['{{LINK_PESQUISA}}', 'Link de Pesquisa de Satisfação']
+  ];
+  const DEFAULT_ATEND_EMAIL_TPL_V53 = {
+    subject: 'MARINHA DO BRASIL — CHM / Seção CH-12.2 | Atendimento ({{SOLICITANTE}})',
+    body: [
+      'Prezado(a) {{SOLICITANTE}},',
+      '',
+      'Em atendimento à solicitação encaminhada, seguem os produtos meteorológicos referentes ao período {{PERIODO}} (total de {{QTD}} arquivo(s)):',
+      '',
+      '{{LISTA_ARQUIVOS}}',
+      '',
+      'Solicitamos a gentileza de registrar sua avaliação sobre o atendimento e o prazo através do link abaixo:',
+      '{{LINK_PESQUISA}}',
+      '',
+      'Atenciosamente,',
+      'Seção de Previsão Meteorológica (CH-12.2) — Centro de Hidrografia da Marinha (CHM)'
+    ].join('\n'),
+    includeSurveyLink: true
+  };
+  let _atendLastFocusedFieldIdV53 = 'atendEmailBodyInV53';
+
+  function obterModeloEmailAtendimentoV53() {
+    const sec = getSecData();
+    let tpl = sec?.atendEmailTemplate && typeof sec.atendEmailTemplate === 'object' ? sec.atendEmailTemplate : null;
+    if (!tpl && typeof localStorage !== 'undefined') {
+      try {
+        const raw = localStorage.getItem(ATEND_EMAIL_TPL_LS_KEY_V53);
+        if (raw) tpl = JSON.parse(raw);
+      } catch (_) {}
+    }
+    return {
+      subject: String(tpl?.subject || DEFAULT_ATEND_EMAIL_TPL_V53.subject),
+      body: String(tpl?.body || DEFAULT_ATEND_EMAIL_TPL_V53.body),
+      includeSurveyLink: tpl?.includeSurveyLink !== false
+    };
+  }
+
+  function montarTextoEmailAtendimentoV53({ solicitante = '', periodo = '', arquivos = [], qtd = null, linkPesquisa = '' } = {}) {
+    const tpl = obterModeloEmailAtendimentoV53();
+    const listaArr = Array.isArray(arquivos) ? arquivos : [];
+    const qtdReal = qtd !== null && qtd !== undefined ? Number(qtd) : listaArr.length;
+    const hojeStr = new Date().toLocaleDateString('pt-BR');
+    const listaTxt = listaArr.length ? listaArr.join('\n') : '(Nenhum arquivo listado)';
+    const linkTxt = (tpl.includeSurveyLink && linkPesquisa)
+      ? String(linkPesquisa)
+      : (tpl.includeSurveyLink ? '(Gere o link em "🔗 Pesquisa" na aba Estatísticas após registrar o atendimento)' : '');
+
+    const rep = str => String(str || '')
+      .replace(/\{\{SOLICITANTE\}\}/g, String(solicitante || 'Solicitante').trim())
+      .replace(/\{\{DATA\}\}/g, hojeStr)
+      .replace(/\{\{PERIODO\}\}/g, String(periodo || 'Período solicitado').trim())
+      .replace(/\{\{QTD\}\}/g, String(qtdReal))
+      .replace(/\{\{LISTA_ARQUIVOS\}\}/g, listaTxt)
+      .replace(/\{\{LINK_PESQUISA\}\}/g, linkTxt);
+
+    const subject = rep(tpl.subject);
+    let body = rep(tpl.body);
+    if (!tpl.includeSurveyLink) {
+      body = body.replace(/\n{3,}/g, '\n\n').trim();
+    }
+    return {
+      subject,
+      body,
+      fullText: `Assunto: ${subject}\n\n${body}`
+    };
+  }
+
+  function inserirVariavelEmailAtendimentoV53(tag) {
+    const el = document.getElementById(_atendLastFocusedFieldIdV53) || document.getElementById('atendEmailBodyInV53');
+    if (!el) return;
+    const start = typeof el.selectionStart === 'number' ? el.selectionStart : el.value.length;
+    const end = typeof el.selectionEnd === 'number' ? el.selectionEnd : el.value.length;
+    const v = el.value || '';
+    el.value = v.slice(0, start) + tag + v.slice(end);
+    el.focus();
+    const pos = start + tag.length;
+    if (typeof el.setSelectionRange === 'function') el.setSelectionRange(pos, pos);
+  }
+
+  function garantirModalConfigEmailAtendimentoDOM() {
+    if (typeof document === 'undefined') return null;
+    let bd = document.getElementById('smmAtendEmailCfgBackdropV53');
+    if (bd) return bd;
+    bd = document.createElement('div');
+    bd.id = 'smmAtendEmailCfgBackdropV53';
+    bd.className = 'modal-backdrop';
+    bd.style.zIndex = '10140';
+    bd.setAttribute('role', 'dialog');
+    bd.setAttribute('aria-modal', 'true');
+    bd.addEventListener('click', ev => { if (ev.target === bd && typeof global.fecharModal === 'function') global.fecharModal('smmAtendEmailCfgBackdropV53'); });
+
+    const tagsHtml = ATEND_EMAIL_TAGS_V53.map(([t, desc]) =>
+      `<button type="button" class="btn btn-xs btn-ghost" style="border:1px solid var(--border-strong);" title="Inserir ${esc(desc)}" onclick="inserirVariavelEmailAtendimentoV53('${esc(t)}')">+ ${esc(t)}</button>`
+    ).join('');
+
+    bd.innerHTML = `
+      <div class="std-modal" style="max-width:780px;width:95vw;max-height:92vh;display:flex;flex-direction:column;">
+        <div class="std-modal-head">
+          <h3>⚙️ Configurar Modelo de E-mail — Atendimento ao Cliente</h3>
+          <button type="button" class="btn btn-xs" onclick="fecharModal('smmAtendEmailCfgBackdropV53')">✕</button>
+        </div>
+        <div class="std-modal-body" style="display:flex;flex-direction:column;gap:10px;overflow:auto;">
+          <div style="font-size:0.77rem;color:var(--text-muted);line-height:1.4;">
+            Defina o <b>Assunto</b> e o <b>Corpo</b> padrão copiados pelo botão <b>Copiar E-mail</b>. Clique em qualquer etiqueta abaixo para inserir no cursor:
+          </div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;">${tagsHtml}</div>
+          <div class="field">
+            <label for="atendEmailSubjInV53">Assunto Padrão</label>
+            <input id="atendEmailSubjInV53" class="inline-input" type="text" onfocus="window._smmAtendEmailFocusV53='atendEmailSubjInV53'" />
+          </div>
+          <div class="field">
+            <label for="atendEmailBodyInV53">Corpo do E-mail Padrão de Resposta</label>
+            <textarea id="atendEmailBodyInV53" class="inline-input" rows="10" style="width:100%;font-size:0.82rem;line-height:1.45;" onfocus="window._smmAtendEmailFocusV53='atendEmailBodyInV53'"></textarea>
+          </div>
+          <label style="display:inline-flex;align-items:center;gap:7px;font-size:0.79rem;cursor:pointer;">
+            <input id="atendEmailSurveyChkV53" type="checkbox" checked />
+            Incluir automaticamente o link da Pesquisa de Satisfação ({{LINK_PESQUISA}}) quando disponível
+          </label>
+        </div>
+        <div class="std-modal-foot" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-xs btn-warn" onclick="restaurarModeloEmailAtendimentoPadraoV53()">↺ Restaurar Padrão</button>
+            <button type="button" class="btn btn-xs btn-info" onclick="copiarPreviaEmailAtendimentoV53()">📋 Copiar Prévia</button>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn btn-sm" onclick="fecharModal('smmAtendEmailCfgBackdropV53')">Fechar</button>
+            <button type="button" class="btn btn-sm btn-primary" style="font-weight:800;" onclick="salvarModeloEmailAtendimentoV53()">💾 Salvar Modelo</button>
+          </div>
+        </div>
+      </div>`;
+    document.body.appendChild(bd);
+    bd.querySelector('#atendEmailSubjInV53')?.addEventListener('focus', () => { _atendLastFocusedFieldIdV53 = 'atendEmailSubjInV53'; });
+    bd.querySelector('#atendEmailBodyInV53')?.addEventListener('focus', () => { _atendLastFocusedFieldIdV53 = 'atendEmailBodyInV53'; });
+    return bd;
+  }
+
+  function abrirModalConfigEmailAtendimentoV53() {
+    const bd = garantirModalConfigEmailAtendimentoDOM();
+    if (!bd) return;
+    const tpl = obterModeloEmailAtendimentoV53();
+    const sEl = document.getElementById('atendEmailSubjInV53');
+    const bEl = document.getElementById('atendEmailBodyInV53');
+    const cEl = document.getElementById('atendEmailSurveyChkV53');
+    if (sEl) sEl.value = tpl.subject;
+    if (bEl) bEl.value = tpl.body;
+    if (cEl) cEl.checked = tpl.includeSurveyLink !== false;
+    bd.classList.add('open');
+    decorarModaisExpansiveisV53(bd);
+  }
+
+  async function salvarModeloEmailAtendimentoV53() {
+    const subject = (document.getElementById('atendEmailSubjInV53')?.value || '').trim() || DEFAULT_ATEND_EMAIL_TPL_V53.subject;
+    const body = (document.getElementById('atendEmailBodyInV53')?.value || '').trim() || DEFAULT_ATEND_EMAIL_TPL_V53.body;
+    const includeSurveyLink = Boolean(document.getElementById('atendEmailSurveyChkV53')?.checked);
+    const tpl = { subject, body, includeSurveyLink, updatedAt: new Date().toISOString() };
+
+    const sec = getSecData();
+    if (sec) sec.atendEmailTemplate = tpl;
+    try { if (typeof localStorage !== 'undefined') localStorage.setItem(ATEND_EMAIL_TPL_LS_KEY_V53, JSON.stringify(tpl)); } catch (_) {}
+    if (typeof global.salvarDadosSecaoNuvem === 'function') await global.salvarDadosSecaoNuvem();
+    if (typeof global.fecharModal === 'function') global.fecharModal('smmAtendEmailCfgBackdropV53');
+    else document.getElementById('smmAtendEmailCfgBackdropV53')?.classList.remove('open');
+    toast('✅ Modelo padrão de e-mail salvo!');
+  }
+
+  function restaurarModeloEmailAtendimentoPadraoV53() {
+    const sEl = document.getElementById('atendEmailSubjInV53');
+    const bEl = document.getElementById('atendEmailBodyInV53');
+    const cEl = document.getElementById('atendEmailSurveyChkV53');
+    if (sEl) sEl.value = DEFAULT_ATEND_EMAIL_TPL_V53.subject;
+    if (bEl) bEl.value = DEFAULT_ATEND_EMAIL_TPL_V53.body;
+    if (cEl) cEl.checked = true;
+    toast('↺ Campos preenchidos com o modelo padrão (clique em Salvar Modelo para gravar).');
+  }
+
+  function copiarPreviaEmailAtendimentoV53() {
+    const res = montarTextoEmailAtendimentoV53({
+      solicitante: 'Capitania dos Portos (Exemplo)',
+      periodo: '01/12/2026 a 15/12/2026',
+      arquivos: ['1. [10/12/2026] Aviso_829_2026.txt (⚠️ Aviso)', '2. [10/12/2026] C26121012.png (🗺️ Carta Sinótica)'],
+      qtd: 2,
+      linkPesquisa: montarUrlPesquisaPublicaV53('demo')
+    });
+    if (typeof global.copiarTexto === 'function') global.copiarTexto(res.fullText, '📧 Prévia do modelo de e-mail copiada!');
+  }
+
   const exportsMap = {
     obterCicloETriAtualSGQV53,
     obterTrimestresDisponiveisCicloSGQV53,
@@ -1190,7 +1386,14 @@
     aplicarParecerIaNaAuditoriaV53,
     alternarExpandirModalV53,
     decorarModaisExpansiveisV53,
-    instalarModaisExpansiveisUniversaisV53
+    instalarModaisExpansiveisUniversaisV53,
+    obterModeloEmailAtendimentoV53,
+    montarTextoEmailAtendimentoV53,
+    inserirVariavelEmailAtendimentoV53,
+    abrirModalConfigEmailAtendimentoV53,
+    salvarModeloEmailAtendimentoV53,
+    restaurarModeloEmailAtendimentoPadraoV53,
+    copiarPreviaEmailAtendimentoV53
   };
   Object.assign(global, exportsMap);
   if (typeof globalThis !== 'undefined') Object.assign(globalThis, exportsMap);

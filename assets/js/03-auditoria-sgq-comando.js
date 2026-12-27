@@ -3777,12 +3777,11 @@
       const dtTo = document.getElementById('secCliDateTo')?.value || '';
       const wantAv = !!document.getElementById('secCliChkAvisos')?.checked;
       const wantMm = !!document.getElementById('secCliChkMeteoro')?.checked;
-      const wantSh = document.getElementById('secCliChkShip') ? !!document.getElementById('secCliChkShip').checked : false;
       const wantCs = !!document.getElementById('secCliChkCartas')?.checked;
       const areaF = document.getElementById('secCliArea')?.value || 'ALL';
       const q = normTxtSemAcento(document.getElementById('secCliSearch')?.value || '');
 
-      const elegiveisCount = (sectionData.files || []).filter(f => f && !['detalhe', 'cnpa', 'alerta_cnpa', 'planilhas'].includes(f.category)).length;
+      const elegiveisCount = (sectionData.files || []).filter(f => f && !['detalhe', 'cnpa', 'alerta_cnpa', 'planilhas', 'ship'].includes(f.category)).length;
       const cntBdg = document.getElementById('secCliNativeCountsBadge');
       if (cntBdg) cntBdg.textContent = `${elegiveisCount} arquivo(s) • ${(sectionData.runs || []).length} rodada(s) no atendimento`;
 
@@ -3800,10 +3799,9 @@
       (sectionData.files || []).forEach(f => {
         if (typeof ehArquivoModeloOuTesteV49 === 'function' && ehArquivoModeloOuTesteV49(f)) return;
         const cat = f.category;
-        if (cat === 'detalhe' || cat === 'cnpa' || cat === 'alerta_cnpa' || cat === 'planilhas') return;
+        if (cat === 'detalhe' || cat === 'cnpa' || cat === 'alerta_cnpa' || cat === 'planilhas' || cat === 'ship') return;
         if (cat === 'avisos' && !wantAv) return;
         if (cat === 'meteoromarinha' && !wantMm) return;
-        if (cat === 'ship' && !wantSh) return;
         if (cat === 'carta_sinotica' && !wantCs) return;
         const realDate = String(f.refDate || '').slice(0, 10);
         if (!inRange(realDate)) return;
@@ -3819,7 +3817,6 @@
         }
         const zipFolder = cat === 'avisos' ? 'AVISOS_DE_MAU_TEMPO'
           : cat === 'meteoromarinha' ? 'METEOROMARINHA'
-          : cat === 'ship' ? 'NAVIOS_SHIP'
           : 'CARTAS_SINOTICAS';
         out.push({
           id: `file_${f.id}`,
@@ -3978,7 +3975,34 @@
         return;
       }
       const solic = (document.getElementById('secCliRequester')?.value || 'Solicitante não informado').trim();
+      const dFrom = (document.getElementById('secCliDateFrom')?.value || '').trim();
+      const dTo = (document.getElementById('secCliDateTo')?.value || '').trim();
+      const periodo = (dFrom || dTo)
+        ? `${dFrom ? formatDateBR(dFrom) : '...'} a ${dTo ? formatDateBR(dTo) : '...'}`
+        : 'Período completo';
       const linhas = base.map((it, idx) => `${idx + 1}. [${it.date ? formatDateBR(it.date) : '—'}] ${it.name} (${it.tipoLbl})`);
+
+      let linkPesquisa = '';
+      if (typeof montarUrlPesquisaPublicaV53 === 'function') {
+        const stats = Array.isArray(sectionData?.clientStats) ? sectionData.clientStats : [];
+        const normSol = normTxtSemAcento(solic).toUpperCase();
+        const match = stats.find(s => s && s.surveyToken && (!normSol || normTxtSemAcento(s.requester || '').toUpperCase() === normSol))
+          || stats.find(s => s && s.surveyToken);
+        if (match?.surveyToken) linkPesquisa = montarUrlPesquisaPublicaV53(match.surveyToken);
+      }
+
+      if (typeof montarTextoEmailAtendimentoV53 === 'function') {
+        const res = montarTextoEmailAtendimentoV53({
+          solicitante: solic,
+          periodo,
+          arquivos: linhas,
+          qtd: base.length,
+          linkPesquisa
+        });
+        copiarTexto(res.fullText, '📧 E-mail padrão formatado copiado!');
+        return;
+      }
+
       const txt = [
         'MARINHA DO BRASIL — CENTRO DE HIDROGRAFIA DA MARINHA (CH-12.2 / SMM)',
         `ATENDIMENTO AO CLIENTE — RESUMO PARA ENVIO (${new Date().toLocaleDateString('pt-BR')})`,
@@ -4022,7 +4046,7 @@
           manifesto.push(`[HIST TXT] ${it.zipPath}`);
           continue;
         }
-        if (it.kind === 'CNPA_RECORD' || it.tipo === 'detalhe' || it.tipo === 'cnpa' || it.tipo === 'alerta_cnpa') {
+        if (it.kind === 'CNPA_RECORD' || it.tipo === 'detalhe' || it.tipo === 'cnpa' || it.tipo === 'alerta_cnpa' || it.tipo === 'ship') {
           continue;
         }
         if (it.kind === 'SUPABASE_FILE') {
