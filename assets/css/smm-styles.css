@@ -8441,7 +8441,92 @@ tr.files-cat-subgroup-row-v49 td {
   .sgq-parallax-sep,
   .sgq-apex-wrap,
   .smm-ia-parecer-backdrop,
-  .smm-encarregado-alert-v53 {
+  .smm-encarregado-alert-v53,
+  .smm-modal-expand-btn-v53 {
     display: none !important;
   }
+}
+
+/* ============================================================================
+   ESTILOS v53.1 — JANELAS/MODAIS EXPANSÍVEIS EM TODO O SISTEMA
+   ============================================================================ */
+.smm-modal-scroll-list {
+  max-height: 54vh;
+  overflow-y: auto;
+}
+.smm-modal-scroll-list.smm-modal-scroll-sub {
+  max-height: 230px;
+}
+
+.smm-modal-head-ctrl-v53 {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.smm-modal-expand-btn-v53 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-subtle);
+  color: var(--text);
+  font-size: 0.80rem;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+.smm-modal-expand-btn-v53:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+@media screen and (min-width: 769px) {
+  .std-modal:not(.section-ws-modal),
+  .alert-modal,
+  .briefing-modal,
+  .cnpa-archive-modal,
+  .smm-quick-search-modal,
+  .smm-ai-help-modal,
+  .smm-mil-dossier-modal,
+  .smm-quick-audit-modal,
+  .smm-ia-parecer-modal,
+  .smm-lb-modal {
+    resize: both;
+    min-width: 340px;
+    min-height: 200px;
+    max-width: 98vw;
+    max-height: 96vh;
+  }
+}
+
+.smm-modal-expanded-v53 {
+  width: 96vw !important;
+  max-width: 96vw !important;
+  height: 94vh !important;
+  max-height: 94vh !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+.smm-modal-expanded-v53 .std-modal-body,
+.smm-modal-expanded-v53 .smm-ia-parecer-body,
+.smm-modal-expanded-v53 .smm-mil-dossier-body,
+.smm-modal-expanded-v53 .smm-qs-results,
+.smm-modal-expanded-v53 .smm-ai-help-body {
+  flex: 1 1 auto !important;
+  max-height: none !important;
+}
+.smm-modal-expanded-v53 .smm-modal-scroll-list,
+.smm-modal-expanded-v53 .smm-modal-scroll-list.smm-modal-scroll-sub {
+  max-height: none !important;
+  overflow-y: visible !important;
 }

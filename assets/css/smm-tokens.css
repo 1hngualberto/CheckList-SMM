@@ -187,12 +187,29 @@ html[data-theme="light"] .topbar {
   color: var(--text-primary);
 }
 
-html[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]),
-html[data-theme="light"] select,
-html[data-theme="light"] textarea {
+html[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not(.sgq-cell-input),
+html[data-theme="light"] select:not(.sgq-cell-input),
+html[data-theme="light"] textarea:not(.sgq-cell-input) {
   background: var(--surface-1);
   color: var(--text-primary);
-  border-color: var(--border-strong);
+  border: 1px solid var(--border-strong);
+  padding: 5px 8px;
+}
+
+html[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not(.sgq-cell-input),
+html[data-theme="dark"] select:not(.sgq-cell-input),
+html[data-theme="dark"] textarea:not(.sgq-cell-input) {
+  background: var(--surface-0);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  padding: 5px 8px;
+  color-scheme: dark;
+}
+
+html[data-theme="dark"] input::placeholder,
+html[data-theme="dark"] textarea::placeholder {
+  color: var(--text-dim);
+  opacity: 1;
 }
 
 html[data-theme="light"] .tx-port-box,

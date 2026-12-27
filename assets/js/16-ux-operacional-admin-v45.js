@@ -1697,18 +1697,18 @@
             <span title="Arraste para reordenar" style="cursor:grab;color:var(--text-dim);text-align:center;font-weight:800;">⠿</span>
             <input type="checkbox" ${visible ? 'checked' : ''} title="Ativar / Ocultar etapa" onchange="alternarVisibilidadeEtapaMeteoroV52('${esc(s.id)}', this.checked)" />
             <div style="display:flex;flex-direction:column;gap:2px;min-width:0;">
-              <input type="text" value="${esc(lblVal)}" placeholder="Nome da etapa" onchange="atualizarEtapaMeteoroV52('${esc(s.id)}',{label:this.value})" style="width:100%;font-weight:700;font-size:0.78rem;" />
+              <input class="inline-input" type="text" value="${esc(lblVal)}" placeholder="Nome da etapa" onchange="atualizarEtapaMeteoroV52('${esc(s.id)}',{label:this.value})" style="width:100%;font-weight:700;font-size:0.78rem;" />
               <div style="display:flex;gap:4px;align-items:center;">
                 <span class="mono" style="font-size:0.65rem;color:var(--text-dim);">#${idx + 1}</span>
                 ${port18Tag}
                 ${s.isExtra ? '<span class="badge badge-success">Personalizada</span>' : ''}
               </div>
             </div>
-            <select onchange="atualizarEtapaMeteoroV52('${esc(s.id)}',{mode:this.value})" style="font-size:0.74rem;font-weight:700;">
+            <select class="inline-input" onchange="atualizarEtapaMeteoroV52('${esc(s.id)}',{mode:this.value})" style="font-size:0.74rem;font-weight:700;">
               <option value="manual" ${modeVal === 'manual' ? 'selected' : ''}>MAN</option>
               <option value="auto" ${modeVal === 'auto' ? 'selected' : ''}>AUT</option>
             </select>
-            <input type="text" value="${esc(hintVal)}" placeholder="Dica / orientação ao passar o mouse" onchange="atualizarEtapaMeteoroV52('${esc(s.id)}',{hint:this.value})" style="width:100%;font-size:0.74rem;" />
+            <input class="inline-input" type="text" value="${esc(hintVal)}" placeholder="Dica / orientação ao passar o mouse" onchange="atualizarEtapaMeteoroV52('${esc(s.id)}',{hint:this.value})" style="width:100%;font-size:0.74rem;" />
             <div style="display:flex;gap:3px;">
               <button type="button" class="btn btn-xs btn-ghost" onclick="moverEtapaMeteoroV52('${esc(s.id)}',-1)" title="Subir">↑</button>
               <button type="button" class="btn btn-xs btn-ghost" onclick="moverEtapaMeteoroV52('${esc(s.id)}',1)" title="Descer">↓</button>
@@ -1729,7 +1729,7 @@
             <div class="field"><label for="mmCustAddHintV52">Dica (opc.)</label><input id="mmCustAddHintV52" type="text" placeholder="Instrução exibida no cursor..." /></div>
             <button type="button" class="btn btn-sm btn-success" onclick="adicionarEtapaMeteoroCustomV52()">➕ Adicionar</button>
           </div>
-          <div style="display:flex;flex-direction:column;gap:5px;max-height:360px;overflow:auto;">${rowsHtml}</div>
+          <div class="smm-modal-scroll-list" style="display:flex;flex-direction:column;gap:5px;">${rowsHtml}</div>
         </div>`;
       modal.classList.add('open');
       return;
@@ -1764,9 +1764,9 @@
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
         <div style="display:flex;flex-direction:column;gap:8px;">
           <strong style="font-size:0.80rem;color:var(--accent);">1. Tarefas Fixas do Checklist (Ativar / Ocultar)</strong>
-          <div style="display:flex;flex-direction:column;gap:5px;max-height:210px;overflow:auto;">${baseHtml}</div>
+          <div class="smm-modal-scroll-list smm-modal-scroll-sub" style="display:flex;flex-direction:column;gap:5px;">${baseHtml}</div>
           <strong style="font-size:0.78rem;color:var(--accent);margin-top:4px;">3. Ordem no Checklist (Arraste para posicionar)</strong>
-          <div style="display:flex;flex-direction:column;gap:4px;max-height:175px;overflow:auto;">${orderHtml}</div>
+          <div class="smm-modal-scroll-list smm-modal-scroll-sub" style="display:flex;flex-direction:column;gap:4px;">${orderHtml}</div>
         </div>
         <div style="display:flex;flex-direction:column;gap:8px;">
           <strong style="font-size:0.80rem;color:var(--success);">2. Adicionar Nova Tarefa (Com ou Sem Horário)</strong>
@@ -1781,7 +1781,7 @@
           <div class="field"><label>Descrição / Orientação (opc.)</label><input id="chkCustDesc" type="text" placeholder="Reflete automaticamente no Checklist e no HTML completo" /></div>
           <button type="button" class="btn btn-sm btn-success" onclick="adicionarFainaCustomizadaV46()">➕ Incluir no Checklist</button>
           <strong style="font-size:0.78rem;color:var(--text-muted);margin-top:6px;">Tarefas Personalizadas (${customList.length})</strong>
-          <div style="display:flex;flex-direction:column;gap:5px;max-height:170px;overflow:auto;">${customHtml}</div>
+          <div class="smm-modal-scroll-list smm-modal-scroll-sub" style="display:flex;flex-direction:column;gap:5px;">${customHtml}</div>
         </div>
       </div>`;
     modal.classList.add('open');

@@ -1019,6 +1019,144 @@
     toast('✨ Parecer da IA aplicado no formulário de Auditoria — clique em Confirmar / Salvar para gravar.');
   }
 
+  // --------------------------------------------------------------------------
+  // 6. JANELAS / MODAIS EXPANSÍVEIS EM TODO O SISTEMA (v53.1)
+  // --------------------------------------------------------------------------
+  const MODAL_SELECTORS_V53 = [
+    '.std-modal:not(.section-ws-modal)',
+    '.alert-modal',
+    '.briefing-modal',
+    '.cnpa-archive-modal',
+    '.smm-quick-search-modal',
+    '.smm-ai-help-modal',
+    '.smm-mil-dossier-modal',
+    '.smm-quick-audit-modal',
+    '.smm-ia-parecer-modal',
+    '.smm-lb-modal'
+  ].join(', ');
+
+  function encontrarCabecalhoEFecharModalV53(modalEl) {
+    if (!modalEl || !modalEl.querySelector) return { head: null, closeBtn: null };
+    const head = modalEl.querySelector('.std-modal-head, .smm-quick-audit-head, .smm-ia-parecer-head, .smm-qs-head, .smm-ai-help-head, .smm-mil-dossier-head, .smm-lb-head');
+    const searchScope = head || modalEl.firstElementChild || modalEl;
+    const btns = Array.from(searchScope.querySelectorAll('button'));
+    const closeBtn = btns.find(b => {
+      if (b.classList?.contains('smm-modal-expand-btn-v53')) return false;
+      const txt = String(b.textContent || '').trim();
+      const cls = String(b.className || '');
+      const onclk = String(b.getAttribute('onclick') || '');
+      const aria = String(b.getAttribute('aria-label') || '');
+      return txt === '✕' || txt === '×' || cls.includes('modal-close') || /fechar|close/i.test(onclk + ' ' + aria);
+    }) || null;
+    return { head: head || (closeBtn ? closeBtn.parentElement : null), closeBtn };
+  }
+
+  /** Expande ou restaura qualquer janela/modal do sistema evitando rolagem apertada. */
+  function alternarExpandirModalV53(modalEl, btnEl = null) {
+    if (!modalEl || !modalEl.classList) return false;
+    const expandir = !modalEl.classList.contains('smm-modal-expanded-v53');
+    modalEl.style.width = '';
+    modalEl.style.height = '';
+    modalEl.classList.toggle('smm-modal-expanded-v53', expandir);
+
+    modalEl.querySelectorAll('[style*="max-height"]').forEach(el => {
+      if (el === modalEl) return;
+      if (expandir) {
+        if (el.dataset && !el.dataset.smmOrigMaxH) el.dataset.smmOrigMaxH = el.style.maxHeight || '';
+        el.style.maxHeight = 'none';
+      } else if (el.dataset && el.dataset.smmOrigMaxH !== undefined) {
+        el.style.maxHeight = el.dataset.smmOrigMaxH;
+      }
+    });
+
+    const btn = btnEl || modalEl.querySelector('.smm-modal-expand-btn-v53');
+    if (btn) {
+      btn.textContent = expandir ? '🗗' : '⛶';
+      btn.title = expandir ? 'Restaurar tamanho padrão da janela' : 'Expandir janela para visualizar tudo sem barra de rolagem';
+      btn.setAttribute('aria-expanded', expandir ? 'true' : 'false');
+    }
+    return expandir;
+  }
+
+  /** Injeta botão ⛶ e duplo clique no cabeçalho de todos os modais no escopo. */
+  function decorarModaisExpansiveisV53(root = null) {
+    const scope = root || (typeof document !== 'undefined' ? document : null);
+    if (!scope || typeof scope.querySelectorAll !== 'function') return 0;
+    const list = [];
+    if (typeof scope.matches === 'function' && scope.matches(MODAL_SELECTORS_V53)) list.push(scope);
+    scope.querySelectorAll(MODAL_SELECTORS_V53).forEach(m => list.push(m));
+
+    let added = 0;
+    list.forEach(modalEl => {
+      if (!modalEl || modalEl.dataset?.smmExpandReady === '1') return;
+      const { head, closeBtn } = encontrarCabecalhoEFecharModalV53(modalEl);
+      if (!head) return;
+      if (modalEl.dataset) modalEl.dataset.smmExpandReady = '1';
+
+      let expBtn = head.querySelector('.smm-modal-expand-btn-v53');
+      if (!expBtn && typeof document !== 'undefined' && typeof document.createElement === 'function') {
+        expBtn = document.createElement('button');
+        expBtn.type = 'button';
+        expBtn.className = 'smm-modal-expand-btn-v53';
+        expBtn.textContent = '⛶';
+        expBtn.title = 'Expandir janela para visualizar tudo sem barra de rolagem';
+        expBtn.setAttribute('aria-label', 'Expandir ou restaurar janela');
+        expBtn.setAttribute('aria-expanded', 'false');
+        expBtn.addEventListener('click', ev => {
+          ev.stopPropagation();
+          alternarExpandirModalV53(modalEl, expBtn);
+        });
+
+        if (closeBtn && closeBtn.parentNode === head && head.children && head.children.length <= 2) {
+          const wrap = document.createElement('span');
+          wrap.className = 'smm-modal-head-ctrl-v53';
+          head.insertBefore(wrap, closeBtn);
+          wrap.appendChild(expBtn);
+          wrap.appendChild(closeBtn);
+        } else if (closeBtn && closeBtn.parentNode) {
+          closeBtn.parentNode.insertBefore(expBtn, closeBtn);
+        } else {
+          head.appendChild(expBtn);
+        }
+        added++;
+      }
+
+      if (head.dataset && head.dataset.smmDblBind !== '1') {
+        head.dataset.smmDblBind = '1';
+        head.addEventListener('dblclick', ev => {
+          if (ev?.target?.closest?.('button, input, select, a, textarea')) return;
+          alternarExpandirModalV53(modalEl, expBtn);
+        });
+      }
+    });
+    return added;
+  }
+
+  let _modalExpandObsInstalled = false;
+  function instalarModaisExpansiveisUniversaisV53() {
+    if (typeof document === 'undefined' || _modalExpandObsInstalled) return;
+    _modalExpandObsInstalled = true;
+    const run = () => decorarModaisExpansiveisV53(document);
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', run);
+    } else {
+      run();
+    }
+    if (typeof MutationObserver === 'function' && document.body) {
+      let raf = 0;
+      const obs = new MutationObserver(() => {
+        if (raf) return;
+        const sched = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (fn => setTimeout(fn, 16));
+        raf = sched(() => {
+          raf = 0;
+          decorarModaisExpansiveisV53(document);
+        });
+      });
+      obs.observe(document.body, { childList: true, subtree: true });
+    }
+  }
+  instalarModaisExpansiveisUniversaisV53();
+
   const exportsMap = {
     obterCicloETriAtualSGQV53,
     obterTrimestresDisponiveisCicloSGQV53,
@@ -1049,7 +1187,10 @@
     abrirPreviaFichaOficialAtendimentoV53,
     exibirPopupParecerAuditoriaIAV53,
     fecharPopupParecerAuditoriaIAV53,
-    aplicarParecerIaNaAuditoriaV53
+    aplicarParecerIaNaAuditoriaV53,
+    alternarExpandirModalV53,
+    decorarModaisExpansiveisV53,
+    instalarModaisExpansiveisUniversaisV53
   };
   Object.assign(global, exportsMap);
   if (typeof globalThis !== 'undefined') Object.assign(globalThis, exportsMap);
