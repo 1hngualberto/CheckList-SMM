@@ -290,6 +290,56 @@
     const trashBadge = document.getElementById('secCfgTrashBadgeV47');
     const mainTrash = document.getElementById('secTrashCountBadge');
     if (trashBadge && mainTrash) trashBadge.textContent = mainTrash.textContent || '0';
+    if (typeof global.obterConfigDriveBridgeSMM === 'function') {
+      const dcfg = global.obterConfigDriveBridgeSMM();
+      const uEl = document.getElementById('cfgDriveWebAppUrlV51');
+      const tEl = document.getElementById('cfgDriveTokenV51');
+      const sEl = document.getElementById('cfgDriveAutoSheetsV51');
+      const oEl = document.getElementById('cfgDriveOffloadMbV51');
+      const bEl = document.getElementById('cfgDriveStatusBadgeV51');
+      if (uEl) uEl.value = dcfg.webAppUrl || '';
+      if (tEl) tEl.value = dcfg.token || '';
+      if (sEl) sEl.checked = dcfg.autoArchiveSheets !== false;
+      if (oEl) oEl.value = String(dcfg.offloadLargeMb || 0);
+      if (bEl) {
+        bEl.textContent = dcfg.enabled ? '🟢 Ativo (5 TB)' : 'Desconectado';
+        bEl.className = `badge ${dcfg.enabled ? 'badge-success' : 'badge-muted'}`;
+      }
+    }
+  }
+
+  async function salvarConfigDriveBridgeUiV51() {
+    if (typeof global.salvarConfigDriveBridgeSMM !== 'function') return;
+    const webAppUrl = (document.getElementById('cfgDriveWebAppUrlV51')?.value || '').trim();
+    const token = (document.getElementById('cfgDriveTokenV51')?.value || '').trim();
+    const autoArchiveSheets = Boolean(document.getElementById('cfgDriveAutoSheetsV51')?.checked);
+    const offloadLargeMb = Math.max(0, Number(document.getElementById('cfgDriveOffloadMbV51')?.value || 0));
+    const saved = await global.salvarConfigDriveBridgeSMM({
+      enabled: Boolean(webAppUrl && token),
+      webAppUrl,
+      token,
+      autoArchiveSheets,
+      offloadLargeMb
+    });
+    abrirModalConfigSecaoV47();
+    if (typeof global.mostrarToast === 'function') {
+      global.mostrarToast(saved.enabled ? '☁️ Ponte Google Drive 5 TB salva e ativada!' : '💾 Configurações da Ponte Drive salvas (preencha URL + Token para ativar).');
+    }
+  }
+
+  async function testarDriveBridgeUiV51() {
+    await salvarConfigDriveBridgeUiV51();
+    if (typeof global.testarConexaoDriveBridgeSMM !== 'function') return;
+    if (typeof global.mostrarToast === 'function') global.mostrarToast('⏳ Testando conexão com Google Drive 5 TB...');
+    const res = await global.testarConexaoDriveBridgeSMM();
+    const bEl = document.getElementById('cfgDriveStatusBadgeV51');
+    if (res?.ok) {
+      if (bEl) { bEl.textContent = '🟢 Conectado (5 TB)'; bEl.className = 'badge badge-success'; }
+      if (typeof global.mostrarToast === 'function') global.mostrarToast(`✅ Google Drive 5 TB conectado! Pasta: ${res.rootName || 'SMM_CH122_ACERVO'}`);
+    } else {
+      if (bEl) { bEl.textContent = '⚠️ Falha no teste'; bEl.className = 'badge badge-danger'; }
+      if (typeof global.mostrarToast === 'function') global.mostrarToast(`❌ Erro ao conectar Drive: ${res?.error || 'verifique URL e Token'}`);
+    }
   }
 
   function initUxCleanV47() {
@@ -320,6 +370,8 @@
   global.adiarPopupDocsPosChecklistV47 = adiarPopupDocsPosChecklistV47;
   global.marcarDocsAnexadosHojeV47 = marcarDocsAnexadosHojeV47;
   global.abrirModalConfigSecaoV47 = abrirModalConfigSecaoV47;
+  global.salvarConfigDriveBridgeUiV51 = salvarConfigDriveBridgeUiV51;
+  global.testarDriveBridgeUiV51 = testarDriveBridgeUiV51;
 
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') {

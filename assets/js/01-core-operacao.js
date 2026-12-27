@@ -494,8 +494,23 @@
       window.getSmmCustomChecklistCfgV46 = () => getCustomChecklistCfgV46();
       window.atualizarTxMetaCampoV46 = (campo, val) => {
         if (!state.txMeta) state.txMeta = {};
-        state.txMeta[campo] = String(val || '').trim();
-        if (state.passagem?.systems && campo.startsWith('met')) state.passagem.systems['PORT'] = 'ENVIADO';
+        const key = String(campo || '').trim();
+        const vStr = String(val || '').trim();
+        if (/^met(12|18|00)(SendZ|RadioDhg)$/.test(key)) {
+          const baseKey = key.slice(0, 5);
+          const part = key.endsWith('SendZ') ? 'sendZ' : 'radioDhg';
+          if (typeof atualizarPortDualSMM === 'function') {
+            atualizarPortDualSMM(baseKey, part, vStr);
+            return;
+          }
+        }
+        state.txMeta[key] = vStr;
+        if (/^met(12|18|00)$/.test(key) && typeof parsePortLegadoParaDualSMM === 'function') {
+          const parsed = parsePortLegadoParaDualSMM(key.replace('met', ''), vStr);
+          state.txMeta[key + 'SendZ'] = parsed.sendZ;
+          state.txMeta[key + 'RadioDhg'] = parsed.radioDhg;
+        }
+        if (state.passagem?.systems && key.startsWith('met')) state.passagem.systems['PORT'] = 'ENVIADO';
         salvarEstado();
         if (typeof registrarDiaAtualNoLivroSubMoura === 'function') registrarDiaAtualNoLivroSubMoura();
         renderizarTudo();
@@ -1202,6 +1217,78 @@
       mostrarToast(`${tpl.icon} Checklist de ${tpl.badge} aberto — marque os destinos conforme enviar!`);
     }
 
+    const SMM_CNPA_RETENTION_YEARS = 3;
+
+    function obterJanelaRetencaoCnpa3AnosSMM(refDate = new Date()) {
+      const anoAtual = refDate instanceof Date && !isNaN(refDate.getTime()) ? refDate.getFullYear() : new Date().getFullYear();
+      return {
+        anoAtual,
+        anoMin: anoAtual - (SMM_CNPA_RETENTION_YEARS - 1),
+        years: SMM_CNPA_RETENTION_YEARS
+      };
+    }
+    if (typeof window !== 'undefined') window.obterJanelaRetencaoCnpa3AnosSMM = obterJanelaRetencaoCnpa3AnosSMM;
+
+    function extrairAnoRegistroCnpaSMM(rec, fallbackYear = new Date().getFullYear()) {
+      if (!rec || typeof rec !== 'object') return fallbackYear;
+      const yNum = Number(rec.ano);
+      if (yNum >= 1950 && yNum <= 2100) return yNum;
+      const mIso = String(rec.emitidoISO || '').match(/\b(19|20)\d{2}\b/);
+      if (mIso) return Number(mIso[0]);
+      const mEm = String(rec.emitidoEm || '').match(/\b(19|20)\d{2}\b/);
+      if (mEm) return Number(mEm[0]);
+      const mCtrl = String(rec.controle || '').match(/\b(19|20)\d{2}\b/);
+      if (mCtrl) return Number(mCtrl[0]);
+      return fallbackYear;
+    }
+
+    function podarAcervoCnpaUltimos3AnosSMM(arch, refDate = new Date()) {
+      const { anoAtual, anoMin } = obterJanelaRetencaoCnpa3AnosSMM(refDate);
+      const base = arch && typeof arch === 'object' ? arch : { lastNumber: 68, year: anoAtual, deletedIds: [], items: [] };
+      const delSet = new Set(Array.isArray(base.deletedIds) ? base.deletedIds : []);
+      const kept = [];
+      const removedIds = [];
+      (Array.isArray(base.items) ? base.items : []).forEach(it => {
+        if (!it || typeof it !== 'object') return;
+        const yr = extrairAnoRegistroCnpaSMM(it, anoAtual);
+        if (yr < anoMin) {
+          if (it.id) {
+            delSet.add(it.id);
+            removedIds.push(it.id);
+          }
+          return;
+        }
+        kept.push(it);
+      });
+      return {
+        arch: {
+          year: Math.max(parseInt(base.year, 10) || 0, anoAtual),
+          lastNumber: parseInt(base.lastNumber, 10) || 0,
+          deletedIds: Array.from(delSet).slice(-400),
+          items: kept
+        },
+        removedCount: removedIds.length,
+        removedIds,
+        anoMin,
+        anoAtual
+      };
+    }
+    if (typeof window !== 'undefined') window.podarAcervoCnpaUltimos3AnosSMM = podarAcervoCnpaUltimos3AnosSMM;
+
+    async function limparImagensCnpaAntigasNuvemSMM(removedIds = []) {
+      if (!removedIds || !removedIds.length) return;
+      if (typeof cloudSyncCfg === 'undefined' || !cloudSyncCfg?.url || !cloudSyncCfg?.anonKey) return;
+      try {
+        const keys = removedIds.slice(0, 60).map(id => `cnpa-img-${String(id).replace(/[^a-zA-Z0-9_-]/g, '')}`);
+        if (!keys.length) return;
+        const url = `${cloudSyncCfg.url}/rest/v1/smm_shared_docs?room_id=eq.${encodeURIComponent(PERM_CNPA_ROOM_ID)}&doc_key=in.(${keys.map(k => encodeURIComponent(k)).join(',')})`;
+        await fetch(url, {
+          method: 'DELETE',
+          headers: typeof montarHeadersSupabase === 'function' ? montarHeadersSupabase(cloudSyncCfg.anonKey, {}) : { apikey: cloudSyncCfg.anonKey }
+        }).catch(() => {});
+      } catch (e) {}
+    }
+
     // --- GERADOR DE ALERTA CNPA (EXATAMENTE NO MODELO OFICIAL 960x720 + ACERVO PERMANENTE + EDIÇÃO + METAR SBRJ!) ---
     function desidratarAcervoParaStorage(arch, maxLocalImages = 15) {
       const items = (arch.items || []).map((it, idx) => {
@@ -1254,7 +1341,7 @@
       });
       const anoAtual = Math.max(l.year || 0, r.year || 0, new Date().getFullYear());
       const lastNumber = Math.max(parseInt(l.lastNumber, 10) || 0, parseInt(r.lastNumber, 10) || 0);
-      return { year: anoAtual, lastNumber, deletedIds: Array.from(delSet).slice(-300), items };
+      return podarAcervoCnpaUltimos3AnosSMM({ year: anoAtual, lastNumber, deletedIds: Array.from(delSet).slice(-400), items }).arch;
     }
 
     function mesclarMapasHistorico(localMap, remoteMap) {
@@ -1333,18 +1420,26 @@
         const parsed = raw ? JSON.parse(raw) : null;
         if (parsed && Array.isArray(parsed.items)) {
           if (!Array.isArray(parsed.deletedIds)) parsed.deletedIds = [];
-          return parsed;
+          const pruned = podarAcervoCnpaUltimos3AnosSMM(parsed);
+          if (pruned.removedCount > 0) {
+            try { localStorage.setItem(CNPA_ARCHIVE_KEY, JSON.stringify(desidratarAcervoParaStorage(pruned.arch, 15))); } catch (e1) {}
+            limparImagensCnpaAntigasNuvemSMM(pruned.removedIds);
+            if (typeof agendarPushCloudSync === 'function') agendarPushCloudSync();
+          }
+          return pruned.arch;
         }
       } catch (e) {}
       return { lastNumber: 68, year: new Date().getFullYear(), deletedIds: [], items: [] };
     }
 
     function salvarAcervoCnpa(arch) {
+      const pruned = podarAcervoCnpaUltimos3AnosSMM(arch);
       try {
-        localStorage.setItem(CNPA_ARCHIVE_KEY, JSON.stringify(desidratarAcervoParaStorage(arch, 15)));
+        localStorage.setItem(CNPA_ARCHIVE_KEY, JSON.stringify(desidratarAcervoParaStorage(pruned.arch, 15)));
       } catch (e) {
-        try { localStorage.setItem(CNPA_ARCHIVE_KEY, JSON.stringify(desidratarAcervoParaStorage(arch, 5))); } catch (e2) {}
+        try { localStorage.setItem(CNPA_ARCHIVE_KEY, JSON.stringify(desidratarAcervoParaStorage(pruned.arch, 5))); } catch (e2) {}
       }
+      if (pruned.removedCount > 0) limparImagensCnpaAntigasNuvemSMM(pruned.removedIds);
       agendarPushCloudSync();
     }
 
@@ -2620,8 +2715,9 @@
         yrSel.innerHTML = `<option value="ALL">Todos anos</option>` + yrs.map(y => `<option value="${y}">${y}</option>`).join('');
         if (yrs.includes(prevYr)) yrSel.value = prevYr;
       }
+      const winCnpa = obterJanelaRetencaoCnpa3AnosSMM();
       const permB = document.getElementById('cnpaPermBadge');
-      if (permB) permB.textContent = `☁️ Permanente: ${arch.items.length}`;
+      if (permB) permB.textContent = `☁️ Últimos 3 anos (${winCnpa.anoMin}–${winCnpa.anoAtual}): ${arch.items.length}`;
 
       const fYear = document.getElementById('cnpaFilterYear')?.value || 'ALL';
       const fMonth = document.getElementById('cnpaFilterMonth')?.value || 'ALL';
@@ -2808,8 +2904,9 @@
           <div class="cnpa-kpi-card is-warn"><div class="cnpa-kpi-label">⏳ Pendentes</div><div class="cnpa-kpi-val">${qtdPend}</div><div class="cnpa-kpi-sub">Conferir SBRJ / Boias</div></div>
           <div class="cnpa-kpi-card ${taxaAcerto !== null && taxaAcerto < 50 ? 'is-danger' : 'is-success'}"><div class="cnpa-kpi-label">🎯 Taxa de Acerto</div><div class="cnpa-kpi-val">${taxaAcerto !== null ? taxaAcerto + '%' : '—'}</div><div class="cnpa-kpi-sub">${qtdAval} comparado(s)</div></div>`;
       }
+      const winCnpaSec = obterJanelaRetencaoCnpa3AnosSMM();
       const permB = document.getElementById('secCnpaPermBadge');
-      if (permB) permB.textContent = `☁️ Permanente: ${arch.items.length}`;
+      if (permB) permB.textContent = `☁️ Últimos 3 anos (${winCnpaSec.anoMin}–${winCnpaSec.anoAtual}): ${arch.items.length}`;
 
       const yrSel = document.getElementById('secCnpaFilterYear');
       if (yrSel) {
@@ -3957,24 +4054,104 @@
        12. CONTROLE DE TRANSMISSÕES (ABA 2) + ALERTA OBRIGATÓRIO DE ATRASO
        ------------------------------------------------------------------------- */
     const TX_DELAY_RULES = {
-      met12:  { label: 'PORT 12',         limitMin: 17 * 60 + 30, limitStr: '17:30Z', maxLateMin: 630, sysKey: 'PORT',      boxId: 'txBoxMet12',      barId: 'txLateBar_met12',      inputId: 'txMetaMet12' },
-      met18:  { label: 'PORT 18',         limitMin: 23 * 60 + 30, limitStr: '23:30Z', maxLateMin: 480, sysKey: 'PORT',      boxId: 'txBoxMet18',      barId: 'txLateBar_met18',      inputId: 'txMetaMet18' },
-      met00:  { label: 'PORT 00',         limitMin:  5 * 60 + 30, limitStr: '05:30Z', maxLateMin: 480, sysKey: 'PORT',      boxId: 'txBoxMet00',      barId: 'txLateBar_met00',      inputId: 'txMetaMet00' },
-      sn1930: { label: 'SafetyNET 19:30', limitMin: 19 * 60 + 30, limitStr: '19:30Z', maxLateMin: 480, sysKey: 'SAFETYNET', boxId: 'txBoxSafety1930', barId: 'txLateBar_safety1930', inputId: 'txSn1930Hora' },
-      ir1930: { label: 'Iridium 19:30',   limitMin: 19 * 60 + 30, limitStr: '19:30Z', maxLateMin: 480, sysKey: 'IRIDIUM',   boxId: 'txBoxSafety1930', barId: 'txLateBar_safety1930', inputId: 'txIr1930Hora' },
-      sn0730: { label: 'SafetyNET 07:30', limitMin:  7 * 60 + 30, limitStr: '07:30Z', maxLateMin: 480, sysKey: 'SAFETYNET', boxId: 'txBoxSafety0730', barId: 'txLateBar_safety0730', inputId: 'txSn0730Hora' },
-      ir0730: { label: 'Iridium 07:30',   limitMin:  7 * 60 + 30, limitStr: '07:30Z', maxLateMin: 480, sysKey: 'IRIDIUM',   boxId: 'txBoxSafety0730', barId: 'txLateBar_safety0730', inputId: 'txIr0730Hora' }
+      met12:       { label: 'PORT 12 (Envio SMM)',   limitMin: 17 * 60 + 30, limitStr: '17:30Z', maxLateMin: 630, sysKey: 'PORT',      boxId: 'txBoxMet12',      barId: 'txLateBar_met12',      inputId: 'txMetaMet12Send',  origin: 'smm' },
+      met12_radio: { label: 'PORT 12 (Rádio)',       limitMin: 17 * 60 + 30, limitStr: '17:30Z', maxLateMin: 630, sysKey: 'PORT',      boxId: 'txBoxMet12',      barId: 'txLateBar_met12',      inputId: 'txMetaMet12Radio', origin: 'radio' },
+      met18:       { label: 'PORT 18 (Envio SMM)',   limitMin: 23 * 60 + 30, limitStr: '23:30Z', maxLateMin: 480, sysKey: 'PORT',      boxId: 'txBoxMet18',      barId: 'txLateBar_met18',      inputId: 'txMetaMet18Send',  origin: 'smm' },
+      met18_radio: { label: 'PORT 18 (Rádio)',       limitMin: 23 * 60 + 30, limitStr: '23:30Z', maxLateMin: 480, sysKey: 'PORT',      boxId: 'txBoxMet18',      barId: 'txLateBar_met18',      inputId: 'txMetaMet18Radio', origin: 'radio' },
+      met00:       { label: 'PORT 00 (Envio SMM)',   limitMin:  5 * 60 + 30, limitStr: '05:30Z', maxLateMin: 480, sysKey: 'PORT',      boxId: 'txBoxMet00',      barId: 'txLateBar_met00',      inputId: 'txMetaMet00Send',  origin: 'smm' },
+      met00_radio: { label: 'PORT 00 (Rádio)',       limitMin:  5 * 60 + 30, limitStr: '05:30Z', maxLateMin: 480, sysKey: 'PORT',      boxId: 'txBoxMet00',      barId: 'txLateBar_met00',      inputId: 'txMetaMet00Radio', origin: 'radio' },
+      sn1930:      { label: 'SafetyNET 19:30',       limitMin: 19 * 60 + 30, limitStr: '19:30Z', maxLateMin: 480, sysKey: 'SAFETYNET', boxId: 'txBoxSafety1930', barId: 'txLateBar_safety1930', inputId: 'txSn1930Hora',     origin: 'smm' },
+      ir1930:      { label: 'Iridium 19:30',         limitMin: 19 * 60 + 30, limitStr: '19:30Z', maxLateMin: 480, sysKey: 'IRIDIUM',   boxId: 'txBoxSafety1930', barId: 'txLateBar_safety1930', inputId: 'txIr1930Hora',     origin: 'smm' },
+      sn0730:      { label: 'SafetyNET 07:30',       limitMin:  7 * 60 + 30, limitStr: '07:30Z', maxLateMin: 480, sysKey: 'SAFETYNET', boxId: 'txBoxSafety0730', barId: 'txLateBar_safety0730', inputId: 'txSn0730Hora',     origin: 'smm' },
+      ir0730:      { label: 'Iridium 07:30',         limitMin:  7 * 60 + 30, limitStr: '07:30Z', maxLateMin: 480, sysKey: 'IRIDIUM',   boxId: 'txBoxSafety0730', barId: 'txLateBar_safety0730', inputId: 'txIr0730Hora',     origin: 'smm' }
     };
     let activeDelayKey = null;
     let txDelayPromptTimer = null;
     let txDelayLastPrompted = {};
 
+    function extrairHoraZuluDeDhgOuTextoSMM(txt) {
+      const s = String(txt || '').trim().toUpperCase();
+      if (!s) return null;
+      // 1) DHG militar ex: O201545Z/DEZ/2026 ou 201545Z
+      const dhg = s.match(/(?:^|[^0-9])(?:[OIPR])?\d{2}([01]\d|2[0-3])([0-5]\d)Z\b/);
+      if (dhg) {
+        const hh = parseInt(dhg[1], 10);
+        const mm = parseInt(dhg[2], 10);
+        return { hhmm: `${pad2(hh)}:${pad2(mm)}`, mins: hh * 60 + mm };
+      }
+      // 2) Formato HH:MM(Z)
+      const m = s.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
+      if (m) {
+        const hh = parseInt(m[1], 10);
+        const mm = parseInt(m[2], 10);
+        return { hhmm: `${pad2(hh)}:${pad2(mm)}`, mins: hh * 60 + mm };
+      }
+      return null;
+    }
+
     function extrairHoraZuluDeTexto(txt) {
-      const m = String(txt || '').match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
-      if (!m) return null;
-      const hh = parseInt(m[1], 10);
-      const mm = parseInt(m[2], 10);
-      return { hhmm: `${pad2(hh)}:${pad2(mm)}`, mins: hh * 60 + mm };
+      return extrairHoraZuluDeDhgOuTextoSMM(txt);
+    }
+
+    function formatarDhgMilitarAtualSMM(d = new Date()) {
+      const mes = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'][d.getUTCMonth()] || 'JAN';
+      return `O${pad2(d.getUTCDate())}${pad2(d.getUTCHours())}${pad2(d.getUTCMinutes())}Z/${mes}/${d.getUTCFullYear()}`;
+    }
+
+    function parsePortLegadoParaDualSMM(pref, raw) {
+      const s = String(raw || '').trim();
+      if (!s) return { sendZ: '', radioDhg: '' };
+      const cleaned = s.replace(new RegExp(`^${pref}\\s*[-–]\\s*`, 'i'), '').trim();
+      let radioDhg = '';
+      const paren = cleaned.match(/\(([^)]+)\)/);
+      if (paren) radioDhg = paren[1].trim();
+      const withoutParen = cleaned.replace(/\([^)]*\)/g, '').trim();
+      let sendZ = '';
+      const hm = withoutParen.match(/\b([01]?\d|2[0-3]:[0-5]\d|[01]?\d:[0-5]\d)\b/);
+      if (hm) {
+        sendZ = hm[1];
+      } else if (!radioDhg) {
+        const dhgDirect = cleaned.match(/(?:[OIPR]?\d{6}Z(?:\/[A-Z]{3}\/\d{2,4})?)/i);
+        if (dhgDirect) radioDhg = dhgDirect[0].toUpperCase();
+        else sendZ = withoutParen;
+      }
+      return { sendZ: String(sendZ || '').replace(/Z$/i, '').trim(), radioDhg: String(radioDhg || '').trim() };
+    }
+
+    function comporTextoPortOficialSMM(pref, sendZ, radioDhg) {
+      const s = String(sendZ || '').trim().replace(/Z$/i, '');
+      const r = String(radioDhg || '').trim();
+      if (!s && !r) return '';
+      if (s && r) return `${pref} – ${s} (${r})`;
+      if (s) return `${pref} – ${s}Z`;
+      return `${pref} – (${r})`;
+    }
+
+    function garantirPortDualDataSMM() {
+      if (!state.txMeta || typeof state.txMeta !== 'object') state.txMeta = {};
+      const m = state.txMeta;
+      [['met12', '12'], ['met18', '18'], ['met00', '00']].forEach(([key, pref]) => {
+        const sendK = `${key}SendZ`;
+        const radK = `${key}RadioDhg`;
+        if (m[sendK] === undefined && m[radK] === undefined && m[key]) {
+          const p = parsePortLegadoParaDualSMM(pref, m[key]);
+          m[sendK] = p.sendZ;
+          m[radK] = p.radioDhg;
+        }
+        m[sendK] = String(m[sendK] || '');
+        m[radK] = String(m[radK] || '');
+        const comp = comporTextoPortOficialSMM(pref, m[sendK], m[radK]);
+        if (comp || (!m[sendK] && !m[radK] && !m[key])) m[key] = comp;
+      });
+      return m;
+    }
+
+    if (typeof window !== 'undefined') {
+      window.extrairHoraZuluDeDhgOuTextoSMM = extrairHoraZuluDeDhgOuTextoSMM;
+      window.formatarDhgMilitarAtualSMM = formatarDhgMilitarAtualSMM;
+      window.parsePortLegadoParaDualSMM = parsePortLegadoParaDualSMM;
+      window.comporTextoPortOficialSMM = comporTextoPortOficialSMM;
+      window.garantirPortDualDataSMM = garantirPortDualDataSMM;
     }
 
     function formatarMinutosAtraso(min) {
@@ -3984,9 +4161,13 @@
     }
 
     function obterValorAtualRegraTx(key) {
-      const m = state.txMeta || {};
+      const m = garantirPortDualDataSMM();
       const sd = garantirSafetyData();
-      if (key === 'met12' || key === 'met18' || key === 'met00') return m[key] || '';
+      if (key === 'met12' || key === 'met18' || key === 'met00') return m[`${key}SendZ`] || m[key] || '';
+      if (key === 'met12_radio' || key === 'met18_radio' || key === 'met00_radio') {
+        const base = key.replace('_radio', '');
+        return m[`${base}RadioDhg`] || '';
+      }
       if (key === 'sn1930') return sd['1930'].snHora || '';
       if (key === 'ir1930') return sd['1930'].irHora || '';
       if (key === 'sn0730') return sd['0730'].snHora || '';
@@ -3997,7 +4178,7 @@
     function avaliarAtrasoCampoTx(key, rawVal) {
       const rule = TX_DELAY_RULES[key];
       if (!rule) return { late: false };
-      const parsed = extrairHoraZuluDeTexto(rawVal !== undefined ? rawVal : obterValorAtualRegraTx(key));
+      const parsed = extrairHoraZuluDeDhgOuTextoSMM(rawVal !== undefined ? rawVal : obterValorAtualRegraTx(key));
       if (!parsed) return { late: false, rule };
       const diff = (parsed.mins - rule.limitMin + 1440) % 1440;
       if (diff >= 1 && diff <= rule.maxLateMin) {
@@ -4008,28 +4189,45 @@
 
     function atualizarIndicadoresAtrasoTx() {
       if (!state?.txMeta) return;
+      garantirPortDualDataSMM();
       if (!state.txMeta.delayReasons || typeof state.txMeta.delayReasons !== 'object') state.txMeta.delayReasons = {};
       const reasons = state.txMeta.delayReasons;
 
-      // PORT 12 / 18 / 00
-      ['met12', 'met18', 'met00'].forEach(key => {
-        const rule = TX_DELAY_RULES[key];
-        const box = document.getElementById(rule.boxId);
-        const inp = document.getElementById(rule.inputId);
-        const bar = document.getElementById(rule.barId);
-        const ev = avaliarAtrasoCampoTx(key);
-        const r = reasons[key];
-        const justOk = r && r.motivo && (!ev.hhmm || r.hora === ev.hhmm || r.manual);
-        if (box) box.classList.toggle('is-late', ev.late && !justOk);
-        if (inp) inp.classList.toggle('is-late', ev.late && !justOk);
+      // PORT 12 / 18 / 00 (verifica envio SMM e DHG da Rádio no mesmo card)
+      ['met12', 'met18', 'met00'].forEach(baseKey => {
+        const radKey = `${baseKey}_radio`;
+        const ruleSmm = TX_DELAY_RULES[baseKey];
+        const ruleRad = TX_DELAY_RULES[radKey];
+        const box = document.getElementById(ruleSmm.boxId);
+        const inpSmm = document.getElementById(ruleSmm.inputId);
+        const inpRad = document.getElementById(ruleRad.inputId);
+        const bar = document.getElementById(ruleSmm.barId);
+
+        const evSmm = avaliarAtrasoCampoTx(baseKey);
+        const evRad = avaliarAtrasoCampoTx(radKey);
+        const rSmm = reasons[baseKey];
+        const rRad = reasons[radKey];
+        const smmJust = rSmm && rSmm.motivo && (!evSmm.hhmm || rSmm.hora === evSmm.hhmm || rSmm.manual);
+        const radJust = rRad && rRad.motivo && (!evRad.hhmm || rRad.hora === evRad.hhmm || rRad.manual);
+
+        if (inpSmm) inpSmm.classList.toggle('is-late', evSmm.late && !smmJust);
+        if (inpRad) inpRad.classList.toggle('is-late', evRad.late && !radJust);
+
+        const pendKey = (evSmm.late && !smmJust) ? baseKey : ((evRad.late && !radJust) ? radKey : null);
+        const pendEv = pendKey === baseKey ? evSmm : (pendKey === radKey ? evRad : null);
+        const justItem = (radJust && (evRad.late || rRad.manual))
+          ? { k: radKey, r: rRad }
+          : ((smmJust && (evSmm.late || rSmm.manual)) ? { k: baseKey, r: rSmm } : null);
+
+        if (box) box.classList.toggle('is-late', !!pendKey);
         if (!bar) return;
-        if (ev.late && !justOk) {
+        if (pendKey && pendEv) {
           bar.className = 'tx-late-bar visible';
-          bar.innerHTML = `<span>⚠️ ${escapeHtml(rule.label)} fora do prazo (${ev.hhmm}Z &gt; ${rule.limitStr}, +${formatarMinutosAtraso(ev.diffMin)})</span><button class="btn btn-xs btn-danger" onclick="abrirModalMotivoAtraso('${key}', false)">📝 Relatar Motivo</button>`;
-        } else if (justOk && (ev.late || r.manual)) {
+          bar.innerHTML = `<span>⚠️ ${escapeHtml(pendEv.rule.label)} fora do prazo (${pendEv.hhmm}Z &gt; ${pendEv.rule.limitStr}, +${formatarMinutosAtraso(pendEv.diffMin)})</span><button class="btn btn-xs btn-danger" onclick="abrirModalMotivoAtraso('${pendKey}', false)">📝 Relatar Motivo</button>`;
+        } else if (justItem) {
           bar.className = 'tx-late-bar visible justified';
-          const curto = r.motivo.length > 42 ? r.motivo.slice(0, 42) + '…' : r.motivo;
-          bar.innerHTML = `<span>✓ Motivo relatado: ${escapeHtml(curto)}</span><button class="btn btn-xs" onclick="abrirModalMotivoAtraso('${key}', false)">✏️ Editar</button>`;
+          const curto = justItem.r.motivo.length > 42 ? justItem.r.motivo.slice(0, 42) + '…' : justItem.r.motivo;
+          bar.innerHTML = `<span>✓ Motivo (${escapeHtml(TX_DELAY_RULES[justItem.k].label)}): ${escapeHtml(curto)}</span><button class="btn btn-xs" onclick="abrirModalMotivoAtraso('${justItem.k}', false)">✏️ Editar</button>`;
         } else {
           bar.className = 'tx-late-bar';
           bar.innerHTML = '';
@@ -4108,10 +4306,29 @@
 
       if (key === 'met12' || key === 'met18' || key === 'met00') {
         const pref = key.replace('met', '');
-        const novoVal = `${pref} – ${hhmm} (${z})`;
-        state.txMeta[key] = novoVal;
-        const el = document.getElementById(rule.inputId);
-        if (el) el.value = novoVal;
+        const m = garantirPortDualDataSMM();
+        m[`${key}SendZ`] = hhmm;
+        const novoVal = comporTextoPortOficialSMM(pref, m[`${key}SendZ`], m[`${key}RadioDhg`]);
+        m[key] = novoVal;
+        const elSend = document.getElementById(rule.inputId);
+        if (elSend) elSend.value = hhmm;
+        const elLeg = document.getElementById(`txMetaMet${pref}`);
+        if (elLeg) elLeg.value = novoVal;
+      } else if (key === 'met12_radio' || key === 'met18_radio' || key === 'met00_radio') {
+        const baseKey = key.replace('_radio', '');
+        const pref = baseKey.replace('met', '');
+        const m = garantirPortDualDataSMM();
+        const curRad = String(m[`${baseKey}RadioDhg`] || '').trim();
+        const novoRad = curRad && /(?:[OIPR]?\d{2})\d{4}Z/i.test(curRad)
+          ? curRad.replace(/([OIPR]?\d{2})\d{4}Z/i, `$1${hhmm.replace(':', '')}Z`)
+          : `${hhmm}Z`;
+        m[`${baseKey}RadioDhg`] = novoRad;
+        const novoVal = comporTextoPortOficialSMM(pref, m[`${baseKey}SendZ`], novoRad);
+        m[baseKey] = novoVal;
+        const elRad = document.getElementById(rule.inputId);
+        if (elRad) elRad.value = novoRad;
+        const elLeg = document.getElementById(`txMetaMet${pref}`);
+        if (elLeg) elLeg.value = novoVal;
       } else {
         const slot = key.endsWith('1930') ? '1930' : '0730';
         const isSn = key.startsWith('sn');
@@ -4172,9 +4389,13 @@
       const ev = avaliarAtrasoCampoTx(key);
       const sumEl = document.getElementById('delayModalSummary');
       if (sumEl) {
+        const isRadioOrig = rule.origin === 'radio';
+        const origNote = isRadioOrig
+          ? '<br/><span style="color:#fcd34d;font-weight:700;">📡 Origem detectada: Transmissão pela Rádio / SECOM (se o SMM enviou no prazo, registre o atraso da Rádio).</span>'
+          : (key.startsWith('met') ? '<br/><span style="color:#7dd3fc;">🏢 Origem: Envio SMM → Rádio via SIGAD.</span>' : '');
         sumEl.innerHTML = ev.late
-          ? `<strong>${escapeHtml(rule.label)}</strong> registrado às <strong class="mono">${ev.hhmm}Z</strong> — passou <strong class="mono">+${formatarMinutosAtraso(ev.diffMin)}</strong> do limite (<strong class="mono">${rule.limitStr}</strong>).<br/>Relate o motivo abaixo (ou corrija a hora real acima se apenas esqueceu de registrar).`
-          : `Relato de atraso para <strong>${escapeHtml(rule.label)}</strong> (horário limite: <strong class="mono">${rule.limitStr}</strong>).<br/>O motivo será gravado automaticamente na <b>Passagem de Serviço</b> e marcará <b>${escapeHtml(rule.sysKey)}</b> como <b>ENVIADO COM ATRASO</b>.`;
+          ? `<strong>${escapeHtml(rule.label)}</strong> registrado às <strong class="mono">${ev.hhmm}Z</strong> — passou <strong class="mono">+${formatarMinutosAtraso(ev.diffMin)}</strong> do limite (<strong class="mono">${rule.limitStr}</strong>).${origNote}<br/>Relate o motivo abaixo (ou corrija a hora real acima se apenas esqueceu de registrar).`
+          : `Relato de atraso para <strong>${escapeHtml(rule.label)}</strong> (horário limite: <strong class="mono">${rule.limitStr}</strong>).${origNote}<br/>O motivo será gravado automaticamente na <b>Passagem de Serviço</b> e marcará <b>${escapeHtml(rule.sysKey)}</b> como <b>ENVIADO COM ATRASO</b>.`;
       }
       const realIn = document.getElementById('delayRealHoraInput');
       if (realIn) realIn.value = ev.hhmm || formatTimeZulu(new Date()).replace('Z', '');
@@ -4233,22 +4454,72 @@
     function atualizarTxMeta(k, v) {
       state.txMeta[k] = v;
       if (k === 'avisos') state.avisosEmitidos = v === 'NIL.' ? '' : v;
+      if (k === 'met12' || k === 'met18' || k === 'met00') {
+        const pref = k.replace('met', '');
+        const p = parsePortLegadoParaDualSMM(pref, v);
+        state.txMeta[`${k}SendZ`] = p.sendZ;
+        state.txMeta[`${k}RadioDhg`] = p.radioDhg;
+      }
       salvarEstado();
       if (typeof registrarDiaAtualNoLivroSubMoura === 'function') registrarDiaAtualNoLivroSubMoura();
-      if (k === 'met12' || k === 'met18' || k === 'met00') agendarVerificacaoAtrasoTx(k, v, false);
+      if (k === 'met12' || k === 'met18' || k === 'met00') {
+        agendarVerificacaoAtrasoTx(k, state.txMeta[`${k}SendZ`] || v, false);
+        if (state.txMeta[`${k}RadioDhg`]) agendarVerificacaoAtrasoTx(`${k}_radio`, state.txMeta[`${k}RadioDhg`], false);
+      }
+    }
+    function atualizarPortDualSMM(portKey, part, v) {
+      const m = garantirPortDualDataSMM();
+      const pref = portKey.replace('met', '');
+      if (part === 'sendZ') m[`${portKey}SendZ`] = String(v || '').trim().replace(/Z$/i, '');
+      else m[`${portKey}RadioDhg`] = String(v || '').trim().toUpperCase();
+      const comp = comporTextoPortOficialSMM(pref, m[`${portKey}SendZ`], m[`${portKey}RadioDhg`]);
+      m[portKey] = comp;
+      const elLeg = document.getElementById(`txMetaMet${pref}`);
+      if (elLeg) elLeg.value = comp;
+      if (state.passagem?.systems && comp) state.passagem.systems['PORT'] = 'ENVIADO';
+      salvarEstado();
+      if (typeof registrarDiaAtualNoLivroSubMoura === 'function') registrarDiaAtualNoLivroSubMoura();
+      if (part === 'sendZ') agendarVerificacaoAtrasoTx(portKey, m[`${portKey}SendZ`], false);
+      else agendarVerificacaoAtrasoTx(`${portKey}_radio`, m[`${portKey}RadioDhg`], false);
     }
     function carimbarHoraPort(campo, prefixo) {
+      const m = garantirPortDualDataSMM();
       const z = formatTimeZulu(new Date());
-      const val = `${prefixo} – ${z.replace('Z', '')} (${z})`;
-      state.txMeta[campo] = val;
-      const mapId = { met12: 'txMetaMet12', met18: 'txMetaMet18', met00: 'txMetaMet00' };
-      const el = document.getElementById(mapId[campo]);
+      const hhmm = z.replace('Z', '');
+      m[`${campo}SendZ`] = hhmm;
+      const val = comporTextoPortOficialSMM(prefixo, m[`${campo}SendZ`], m[`${campo}RadioDhg`]);
+      m[campo] = val;
+      const elSend = document.getElementById(`txMetaMet${prefixo}Send`);
+      if (elSend) elSend.value = hhmm;
+      const el = document.getElementById(`txMetaMet${prefixo}`);
       if (el) el.value = val;
+      if (state.passagem?.systems) state.passagem.systems['PORT'] = 'ENVIADO';
       tocarSomConfirmacao();
       salvarEstado();
       if (typeof registrarDiaAtualNoLivroSubMoura === 'function') registrarDiaAtualNoLivroSubMoura();
-      mostrarToast(`📡 PORT ${prefixo} carimbado às ${z}!`);
-      agendarVerificacaoAtrasoTx(campo, val, true);
+      mostrarToast(`📡 PORT ${prefixo} (Envio SMM) carimbado às ${z}!`);
+      agendarVerificacaoAtrasoTx(campo, hhmm, true);
+    }
+    function carimbarDhgRadioPortSMM(campo, prefixo) {
+      const m = garantirPortDualDataSMM();
+      const dhg = formatarDhgMilitarAtualSMM(new Date());
+      m[`${campo}RadioDhg`] = dhg;
+      const val = comporTextoPortOficialSMM(prefixo, m[`${campo}SendZ`], dhg);
+      m[campo] = val;
+      const elRad = document.getElementById(`txMetaMet${prefixo}Radio`);
+      if (elRad) elRad.value = dhg;
+      const el = document.getElementById(`txMetaMet${prefixo}`);
+      if (el) el.value = val;
+      if (state.passagem?.systems) state.passagem.systems['PORT'] = 'ENVIADO';
+      tocarSomConfirmacao();
+      salvarEstado();
+      if (typeof registrarDiaAtualNoLivroSubMoura === 'function') registrarDiaAtualNoLivroSubMoura();
+      mostrarToast(`📻 PORT ${prefixo} (DHG Rádio) carimbado: ${dhg}!`);
+      agendarVerificacaoAtrasoTx(`${campo}_radio`, dhg, true);
+    }
+    if (typeof window !== 'undefined') {
+      window.atualizarPortDualSMM = atualizarPortDualSMM;
+      window.carimbarDhgRadioPortSMM = carimbarDhgRadioPortSMM;
     }
     function parseLegadoSafetyTexto(txt) {
       const res = { snHora: '', snId: '', irHora: '', irId: '', irKb: '' };
@@ -4398,6 +4669,9 @@
         state.bpmes.forEach(b => { b.emailTimeZ = ''; b.recimTimeZ = ''; b.secomDateTime = ''; });
         state.txMeta = {
           met12: '', met18: '', met00: '',
+          met12SendZ: '', met12RadioDhg: '',
+          met18SendZ: '', met18RadioDhg: '',
+          met00SendZ: '', met00RadioDhg: '',
           safety1930: '', safety0730: '',
           safety1930Data: { snHora: '', snTrm: '', snId: '', snEgc: '', irHora: '', irTrm: '', irId: '', irKb: '' },
           safety0730Data: { snHora: '', snTrm: '', snId: '', snEgc: '', irHora: '', irTrm: '', irId: '', irKb: '' },
@@ -4414,11 +4688,15 @@
 
     function renderizarTransmissoes() {
       document.getElementById('txDateInput').value = state.txDate || formatDateISO(new Date());
-      const m = state.txMeta || {};
+      const m = garantirPortDualDataSMM();
       const sd = garantirSafetyData();
-      [['txMetaMet12', m.met12], ['txMetaMet18', m.met18], ['txMetaMet00', m.met00],
-       ['txMetaRioRadio', m.rioRadio], ['txMetaAvisos', m.avisos]]
-        .forEach(([id, v]) => { const el = document.getElementById(id); if (el && document.activeElement !== el) el.value = v || ''; });
+      [
+        ['txMetaMet12', m.met12], ['txMetaMet18', m.met18], ['txMetaMet00', m.met00],
+        ['txMetaMet12Send', m.met12SendZ], ['txMetaMet12Radio', m.met12RadioDhg],
+        ['txMetaMet18Send', m.met18SendZ], ['txMetaMet18Radio', m.met18RadioDhg],
+        ['txMetaMet00Send', m.met00SendZ], ['txMetaMet00Radio', m.met00RadioDhg],
+        ['txMetaRioRadio', m.rioRadio], ['txMetaAvisos', m.avisos]
+      ].forEach(([id, v]) => { const el = document.getElementById(id); if (el && document.activeElement !== el) el.value = v || ''; });
       ['1930', '0730'].forEach(slot => {
         const d = sd[slot];
         [
@@ -6512,6 +6790,9 @@
           try { a.remove(); } catch (e) {}
           try { URL.revokeObjectURL(u); } catch (e) {}
         }, 8000);
+        if (typeof arquivarPlanilhaGeradaAutomaticamenteSMM === 'function' && /\.(xlsx|ods|xls)$/i.test(String(name || ''))) {
+          setTimeout(() => arquivarPlanilhaGeradaAutomaticamenteSMM(name, blob, mime).catch(() => {}), 80);
+        }
       } catch (err) {
         try {
           const dataUrl = `data:${mime};charset=utf-8,${encodeURIComponent(content)}`;
@@ -6542,6 +6823,9 @@
         a.click();
         setTimeout(() => { try { a.remove(); } catch (e) {} }, 400);
         setTimeout(() => { try { URL.revokeObjectURL(u); } catch (e) {} }, 15000);
+        if (typeof arquivarPlanilhaGeradaAutomaticamenteSMM === 'function' && /\.(xlsx|ods|xls)$/i.test(String(name || ''))) {
+          setTimeout(() => arquivarPlanilhaGeradaAutomaticamenteSMM(name, blob, blob.type).catch(() => {}), 80);
+        }
         return true;
       } catch (err) {
         mostrarToast('❌ Erro ao iniciar o download: ' + (err?.message || err));

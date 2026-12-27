@@ -1,0 +1,1104 @@
+/* ============================================================================
+   APP SHELL UNIFICADO (DESKTOP LINEAR + MOBILE APP PWA) — SMM v51.0
+   Regras absolutas:
+   - Zero quebra de IDs DOM e handlers dos módulos 00..21
+   - Fichas Oficiais da Marinha (.sgq-id-print-page, .tx-a4-print-wrap) intocadas
+   - @media print oculta toda a navegação chrome (Sidebar, Topbar, Bottom Nav)
+   ============================================================================ */
+
+/* ----------------------------------------------------------------------------
+   1. DESKTOP APP SHELL (>= 769px): TOPBAR 48PX + SIDEBAR RECOLHIVEL + CANVAS
+   ---------------------------------------------------------------------------- */
+@media screen and (min-width: 769px) {
+  html, body {
+    max-width: 100vw;
+    overflow-x: hidden !important;
+  }
+  body {
+    --smm-sidebar-w: 236px;
+  }
+  body.smm-sidebar-collapsed {
+    --smm-sidebar-w: 60px;
+  }
+
+  header.topbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    width: 100% !important;
+    max-width: 100vw !important;
+    box-sizing: border-box !important;
+    height: 48px !important;
+    min-height: 48px !important;
+    padding: 0 10px !important;
+    flex-wrap: nowrap !important;
+    z-index: var(--z-topbar, 50);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--surface-1, #111827);
+    border-bottom: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.14));
+  }
+  header.topbar .tb-left {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+  }
+  header.topbar .tb-center {
+    flex: 0 0 auto;
+  }
+  header.topbar .tb-right {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  /* Sidebar assume os links de navegação no Desktop; esconde .nav-tabs duplicadas da topbar */
+  header.topbar .nav-tabs,
+  header.topbar .smm-desktop-tool.smm-move-to-more {
+    display: none !important;
+  }
+  header.topbar .brand-sub {
+    display: none !important;
+  }
+  header.topbar .brand-mini {
+    border-right: none;
+    padding-right: 0;
+    gap: 8px;
+    min-width: 0;
+  }
+  header.topbar .crest-box {
+    width: 30px;
+    height: 30px;
+  }
+  header.topbar .brand-title {
+    font-size: 0.84rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    max-width: 215px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  @media (max-width: 1480px) {
+    header.topbar .smm-kbd-hint { display: none !important; }
+    header.topbar .brand-title { max-width: 155px; font-size: 0.78rem; }
+    header.topbar .hud-chip { max-width: 112px; padding: 2px 5px; font-size: 0.70rem; }
+    header.topbar .clocks { padding: 3px 7px; gap: 5px; }
+    header.topbar .clk-val { font-size: 1.05rem; }
+  }
+
+  .smm-desk-crumb {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.78rem;
+    color: var(--text-secondary, #94A3B8);
+    padding-left: 8px;
+    border-left: 1px solid var(--border-subtle);
+    white-space: nowrap;
+  }
+  .smm-desk-crumb strong {
+    color: var(--text-primary, #F1F5F9);
+    font-weight: 700;
+  }
+
+  /* Botão toggle da Sidebar na topbar */
+  .smm-sb-toggle-btn {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
+    border: 1px solid var(--border-subtle);
+    background: var(--surface-2, #162032);
+    color: var(--text-secondary, #94A3B8);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .smm-sb-toggle-btn:hover {
+    color: var(--text-primary);
+    border-color: var(--border-strong);
+  }
+
+  /* Sidebar Esquerda Recolhível */
+  .smm-desktop-sidebar {
+    position: fixed;
+    top: 48px;
+    left: 0;
+    bottom: 0;
+    width: var(--smm-sidebar-w);
+    z-index: var(--z-sidebar, 40);
+    background: var(--surface-1, #111827);
+    border-right: 1px solid var(--border-subtle);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transition: width 0.18s ease;
+  }
+  .smm-dsb-scroll {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 8px 8px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .smm-dsb-group {
+    font-size: 0.63rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-dim, #64748B);
+    padding: 10px 8px 4px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    white-space: nowrap;
+  }
+  .smm-dsb-group:first-child {
+    padding-top: 2px;
+  }
+  .smm-dsb-item {
+    width: 100%;
+    min-height: 34px;
+    padding: 6px 9px;
+    border-radius: 7px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-secondary, #94A3B8);
+    font-size: 0.79rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    cursor: pointer;
+    text-align: left;
+    transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+  }
+  .smm-dsb-item:hover {
+    background: var(--surface-2, #162032);
+    color: var(--text-primary, #F1F5F9);
+  }
+  .smm-dsb-item.active {
+    background: var(--accent-soft, rgba(2, 132, 199, 0.15));
+    border-color: var(--accent-border, rgba(56, 189, 248, 0.30));
+    color: var(--text-primary, #F1F5F9);
+    font-weight: 700;
+    box-shadow: inset 3px 0 0 var(--accent, #0284C7);
+  }
+  .smm-dsb-ico {
+    width: 16px;
+    height: 16px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .smm-dsb-ico svg {
+    width: 16px;
+    height: 16px;
+  }
+  .smm-dsb-lbl {
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .smm-dsb-badge {
+    margin-left: auto;
+    font-size: 0.65rem;
+  }
+  .smm-dsb-foot {
+    padding: 8px;
+    border-top: 1px solid var(--border-subtle);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  body.smm-sidebar-collapsed .smm-dsb-group {
+    height: 1px;
+    padding: 0;
+    margin: 6px 8px;
+    background: var(--border-subtle);
+    color: transparent;
+    overflow: hidden;
+  }
+  body.smm-sidebar-collapsed .smm-dsb-item {
+    justify-content: center;
+    padding: 7px 0;
+  }
+  body.smm-sidebar-collapsed .smm-dsb-lbl,
+  body.smm-sidebar-collapsed .smm-dsb-badge,
+  body.smm-sidebar-collapsed .smm-dsb-hide-collapsed {
+    display: none !important;
+  }
+
+  /* Canvas Principal ao lado da Sidebar e abaixo da Topbar 48px */
+  .views-host {
+    margin-left: var(--smm-sidebar-w) !important;
+    margin-top: 48px !important;
+    width: calc(100vw - var(--smm-sidebar-w)) !important;
+    max-width: calc(100vw - var(--smm-sidebar-w)) !important;
+    box-sizing: border-box !important;
+    height: calc(100vh - 48px);
+    min-height: 0;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    padding: 10px 14px 16px !important;
+    transition: margin-left 0.18s ease, width 0.18s ease;
+  }
+  .daily-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr) !important;
+    min-width: 0;
+    max-width: 100%;
+  }
+  @media (max-width: 1120px) {
+    .daily-grid { grid-template-columns: minmax(0, 1fr) !important; }
+  }
+  .view-section, .col-stack, .panel, .panel-body, .tx-layout, .tx-port-panel, .tx-port-row1, .tx-port-row2, .tx-port-box, .smm-now-hero {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box;
+  }
+  @media (max-width: 1480px) {
+    .tx-port-row2 > #txBoxSafety1930,
+    .tx-port-row2 > #txBoxSafety0730,
+    .tx-port-row2 > .tx-box-rioradio,
+    .tx-port-row2 > .tx-box-avisos {
+      grid-column: span 6;
+    }
+  }
+
+  /* Esconde botão flutuante antigo de login da seção no desktop (já está na sidebar) */
+  #btnSectionLogin {
+    display: none !important;
+  }
+
+  /* ADAPTADOR ZERO REGRESSÃO: #sectionWorkspaceBackdrop integrado como workspace dentro do canvas */
+  #sectionWorkspaceBackdrop.modal-backdrop {
+    position: fixed !important;
+    top: 48px !important;
+    left: var(--smm-sidebar-w) !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: auto !important;
+    height: auto !important;
+    background: var(--surface-0, #0B1120) !important;
+    backdrop-filter: none !important;
+    padding: 0 !important;
+    z-index: var(--z-sidebar, 40) !important;
+    transition: left 0.18s ease;
+  }
+  #sectionWorkspaceBackdrop .section-ws-modal {
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    border-radius: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+  /* Oculta a 2ª sidebar interna e o 2º header gigante no Desktop — tudo fica na Sidebar unificada e na Topbar */
+  #sectionWorkspaceBackdrop .section-ws-head {
+    display: none !important;
+  }
+  #sectionWorkspaceBackdrop .section-ws-tabs {
+    display: none !important;
+  }
+  #sectionWorkspaceBackdrop .section-ws-body {
+    padding: 12px 18px 20px !important;
+    overflow-y: auto !important;
+  }
+
+  /* Menu "⋯" na Topbar Desktop */
+  .smm-desk-more-popover {
+    position: fixed;
+    top: 52px;
+    right: 12px;
+    width: 268px;
+    background: var(--surface-1, #111827);
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    box-shadow: var(--shadow);
+    padding: 6px;
+    z-index: var(--z-popover, 400);
+    display: none;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .smm-desk-more-popover.open {
+    display: flex;
+  }
+  .smm-desk-more-item {
+    width: 100%;
+    border: none;
+    background: transparent;
+    color: var(--text-primary);
+    padding: 8px 10px;
+    border-radius: 7px;
+    font-size: 0.79rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+    text-align: left;
+  }
+  .smm-desk-more-item:hover {
+    background: var(--surface-2);
+  }
+
+  /* SLIDE-OVER DRAWERS DESKTOP (4 Inspetores + Chat + Auditoria SGQ) */
+  .modal-backdrop.smm-slide-over {
+    justify-content: flex-end !important;
+    align-items: stretch !important;
+    padding: 0 !important;
+  }
+  .modal-backdrop.smm-slide-over > .std-modal {
+    width: min(640px, 92vw) !important;
+    max-width: min(640px, 92vw) !important;
+    height: 100vh !important;
+    max-height: 100vh !important;
+    border-radius: 0 !important;
+    border-left: 1px solid var(--border-strong) !important;
+    border-top: none !important;
+    border-right: none !important;
+    border-bottom: none !important;
+    box-shadow: var(--shadow-drawer) !important;
+    animation: smmSlideInRight 0.18s ease-out;
+  }
+  #milDossierBackdrop.smm-slide-over > .std-modal,
+  #secFichaBackdrop.smm-slide-over > .std-modal,
+  #smmLightboxModal.smm-slide-over > .std-modal {
+    width: min(760px, 94vw) !important;
+    max-width: min(760px, 94vw) !important;
+  }
+  @keyframes smmSlideInRight {
+    from { transform: translateX(28px); opacity: 0.85; }
+    to { transform: translateX(0); opacity: 1; }
+  }
+}
+
+/* ----------------------------------------------------------------------------
+   2. CARD "AGORA NO PLANTÃO" (FLIGHTY + FOREFLIGHT) & ANALITICO SGQ (STRIPE/VERCEL)
+   ---------------------------------------------------------------------------- */
+.smm-now-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  margin-bottom: 9px;
+  background: linear-gradient(135deg, rgba(2, 132, 199, 0.12), rgba(16, 185, 129, 0.06));
+  border: 1px solid var(--accent-border, rgba(56, 189, 248, 0.28));
+  border-radius: 10px;
+}
+.smm-now-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  min-width: 0;
+  flex: 1 1 360px;
+}
+.smm-now-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+}
+.smm-now-pill.is-ok { border-color: var(--success-border); color: var(--success); background: var(--success-soft); }
+.smm-now-pill.is-warn { border-color: var(--warn-border); color: var(--warn); background: var(--warn-soft); }
+.smm-now-pill.is-danger { border-color: var(--danger-border); color: var(--danger); background: var(--danger-soft); }
+.smm-now-next {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.smm-now-next small {
+  font-size: 0.67rem;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.smm-now-next strong {
+  font-size: 0.85rem;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.smm-now-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* Toolbars de 1 linha & menu ⋯ nos módulos analíticos */
+.smm-inline-more-wrap {
+  position: relative;
+  display: inline-flex;
+}
+.smm-inline-more-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 225px;
+  background: var(--surface-1);
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+  box-shadow: var(--shadow);
+  padding: 5px;
+  z-index: var(--z-popover, 400);
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+}
+.smm-inline-more-menu.open {
+  display: flex;
+}
+
+/* Modernização Stripe/Vercel apenas na visualização analítica #secSubGraficos (Fichas Oficiais intocadas) */
+#secSubGraficos .sec-kpi-card,
+#secSubComando .cmd-kpi-card {
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-1);
+  border-radius: 10px;
+}
+#secSubGraficos .sec-kpi-card .k-val,
+#secSubComando .cmd-kpi-card .val {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+/* Esconde elementos exclusivos do Mobile no Desktop */
+@media screen and (min-width: 769px) {
+  .smm-desktop-hidden,
+  #smmMobHomeView,
+  #smmMobEquipeView,
+  #smmMobSecaoHubView,
+  #smmMobMaisView,
+  #smmMobBottomSheetBackdrop,
+  .smm-mob-subtabs-bar,
+  .smm-mob-only-bar,
+  #smmMobileBottomNav {
+    display: none !important;
+  }
+}
+
+/* ----------------------------------------------------------------------------
+   3. MOBILE APP PWA (<= 768px) — COCKPIT HEADER, BOTTOM NAV, SWIPE & CARDS LINEAR
+   ---------------------------------------------------------------------------- */
+@media screen and (max-width: 768px) {
+  .smm-desktop-sidebar,
+  .smm-desk-crumb,
+  .smm-sb-toggle-btn,
+  .smm-desk-more-popover,
+  #btnSectionLogin,
+  .smm-now-hero {
+    display: none !important;
+  }
+
+  /* Previne auto-zoom iOS & garante alvo tátil >= 44px */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+  .btn,
+  button.pill-btn,
+  .smm-chk-btn {
+    min-height: 40px;
+  }
+
+  /* Header Cockpit em 1 ÚNICA LINHA (zero colisão entre título, relógio e botões) */
+  header.topbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    width: 100% !important;
+    max-width: 100vw !important;
+    box-sizing: border-box !important;
+    height: calc(52px + env(safe-area-inset-top, 0px)) !important;
+    padding: env(safe-area-inset-top, 0px) 8px 0 !important;
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 5px !important;
+    z-index: var(--z-topbar, 50);
+    background: var(--surface-1);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  header.topbar .tb-left {
+    width: auto !important;
+    flex: 0 1 auto !important;
+    min-width: 0 !important;
+    flex-wrap: nowrap !important;
+    gap: 5px !important;
+  }
+  header.topbar .brand-mini {
+    gap: 5px !important;
+    padding-right: 0 !important;
+    border-right: none !important;
+    min-width: 0 !important;
+  }
+  header.topbar .crest-box {
+    width: 28px !important;
+    height: 28px !important;
+    flex-shrink: 0;
+  }
+  header.topbar .crest-topbar {
+    width: 28px !important;
+    height: 28px !important;
+  }
+  header.topbar .brand-title {
+    font-size: 0.74rem;
+    font-weight: 800;
+    max-width: 52px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  @media (max-width: 380px) {
+    header.topbar .brand-title { display: none !important; }
+  }
+  header.topbar .brand-sub,
+  header.topbar .nav-tabs,
+  header.topbar .smm-desktop-tool,
+  header.topbar .smm-kbd-hint,
+  header.topbar .smm-presence-pill,
+  header.topbar #btnAiHelpTop,
+  header.topbar #btnChatEquipe,
+  header.topbar #btnMobileMoreTools {
+    display: none !important;
+  }
+  /* Relógio compacto 1 linha HH:MM P | HH:MM Z sem quebrar linha */
+  header.topbar .tb-center {
+    order: 0 !important;
+    width: auto !important;
+    flex: 0 0 auto !important;
+    padding-top: 0 !important;
+  }
+  header.topbar .clocks {
+    padding: 3px 6px !important;
+    gap: 4px !important;
+    border-radius: 7px !important;
+    white-space: nowrap;
+  }
+  header.topbar .clk-val {
+    font-size: 0.72rem !important;
+  }
+  header.topbar .clk-unit {
+    font-size: 0.58rem !important;
+  }
+  header.topbar .tb-right {
+    width: auto !important;
+    flex: 0 0 auto !important;
+    flex-wrap: nowrap !important;
+    justify-content: flex-end !important;
+    gap: 4px !important;
+  }
+  .smm-mob-ctx-chip {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 3px;
+    padding: 3px 7px;
+    border-radius: 999px;
+    border: 1px solid var(--accent-border);
+    background: var(--accent-soft);
+    color: var(--text-primary);
+    font-size: 0.69rem;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+  .smm-mob-bell-btn {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    min-height: 34px !important;
+    padding: 4px 6px !important;
+  }
+
+  /* Host mobile fluido sem scroll horizontal */
+  .views-host {
+    margin: calc(52px + env(safe-area-inset-top, 0px)) 0 0 !important;
+    width: 100% !important;
+    max-width: 100vw !important;
+    box-sizing: border-box !important;
+    padding: 6px 8px calc(78px + env(safe-area-inset-bottom, 0px)) !important;
+    height: calc(100dvh - 52px - env(safe-area-inset-top, 0px)) !important;
+    min-height: 0 !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+  }
+  .view-section,
+  .daily-grid,
+  .col-stack,
+  .tx-layout,
+  .panel,
+  .panel-header,
+  .panel-body {
+    overflow-x: hidden !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+  .panel-header {
+    padding: 6px 8px !important;
+  }
+  .panel-header > div,
+  .avisos-quick-bar {
+    flex-wrap: wrap !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+  }
+  .ev-btn-row {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+  }
+  .ev-btn-row > .btn {
+    flex: 1 1 140px !important;
+    min-width: 0 !important;
+    white-space: normal !important;
+    text-align: center;
+    justify-content: center;
+    line-height: 1.2;
+    padding: 6px 8px !important;
+  }
+  .avisos-quick-bar input {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+  }
+  .panel-title-wrap {
+    max-width: 100%;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  /* Sub-abas segmentadas sticky presas no topo do .views-host (coladas à topbar sem cobrir conteúdo) */
+  .smm-mob-subtabs-bar {
+    position: sticky;
+    top: 0;
+    z-index: var(--z-sticky, 20);
+    display: grid;
+    gap: 4px;
+    padding: 4px;
+    margin: 0 0 8px;
+    background: var(--surface-1);
+    border: 1px solid var(--border-subtle);
+    border-radius: 10px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  }
+  .smm-mob-subtabs-bar.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .smm-mob-subtabs-bar.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .smm-mob-subtab {
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 0.74rem;
+    font-weight: 700;
+    padding: 7px 4px;
+    border-radius: 7px;
+    min-height: 36px;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .smm-mob-subtab.active {
+    background: var(--brand-primary, #0284C7);
+    color: #fff;
+  }
+
+  /* Home "Agora no Plantão" Mobile (Nubank + Flighty + SafetyCulture) */
+  .smm-mob-view {
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .smm-mob-view.active {
+    display: flex;
+  }
+  .smm-mob-card {
+    background: var(--surface-1);
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .smm-mob-card.is-hero {
+    background: linear-gradient(145deg, rgba(2, 132, 199, 0.20), rgba(16, 185, 129, 0.09));
+    border-color: var(--accent-border);
+  }
+  .smm-mob-prog-track {
+    width: 100%;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    overflow: hidden;
+  }
+  .smm-mob-prog-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #0284C7, #10B981);
+    transition: width 0.25s ease;
+  }
+  .smm-mob-carousel {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 2px 1px 6px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .smm-mob-carousel::-webkit-scrollbar { display: none; }
+  .smm-mob-qchip {
+    flex: 0 0 auto;
+    min-width: 78px;
+    padding: 9px 10px;
+    border-radius: 11px;
+    border: 1px solid var(--border-subtle);
+    background: var(--surface-1);
+    color: var(--text-primary);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .smm-mob-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .smm-mob-stat-card {
+    background: var(--surface-1);
+    border: 1px solid var(--border-subtle);
+    border-radius: 11px;
+    padding: 10px;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    color: var(--text-primary);
+    cursor: pointer;
+  }
+  .smm-mob-stat-card small {
+    font-size: 0.68rem;
+    color: var(--text-secondary);
+    font-weight: 700;
+  }
+  .smm-mob-stat-card strong {
+    font-size: 0.96rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Checklist & Meteoromarinha touch-first */
+  .task-row {
+    padding: 10px !important;
+    border-radius: 10px !important;
+    min-height: 54px;
+  }
+  .mm-grid-3 {
+    grid-template-columns: 1fr !important;
+  }
+  .smm-mm-push-btn {
+    min-height: 48px !important;
+    padding: 10px 12px !important;
+    font-size: 0.86rem !important;
+  }
+
+  /* Controle das sub-abas virtuais de Hoje e Transmissões no Mobile */
+  body[data-mob-tab="hoje"][data-mob-sub="agora"] #viewChecklist .daily-grid { display: none !important; }
+  body[data-mob-tab="hoje"][data-mob-sub="checklist"] #smmMobHomeView { display: none !important; }
+  body[data-mob-tab="hoje"][data-mob-sub="checklist"] #viewChecklist .col-stack:nth-child(2),
+  body[data-mob-tab="hoje"][data-mob-sub="checklist"] #viewChecklist .mm-integrated-wrap { display: none !important; }
+  body[data-mob-tab="hoje"][data-mob-sub="meteoro"] #smmMobHomeView { display: none !important; }
+  body[data-mob-tab="hoje"][data-mob-sub="meteoro"] #viewChecklist .col-stack:nth-child(2),
+  body[data-mob-tab="hoje"][data-mob-sub="meteoro"] #viewChecklist .col-stack:nth-child(1) > .panel > .panel-header,
+  body[data-mob-tab="hoje"][data-mob-sub="meteoro"] #viewChecklist #scheduledList,
+  body[data-mob-tab="hoje"][data-mob-sub="meteoro"] #viewChecklist #checklistMontavelContainer { display: none !important; }
+
+  body[data-mob-tab="transm"][data-mob-sub="port"] .tx-port-row2,
+  body[data-mob-tab="transm"][data-mob-sub="port"] .tx-main-panel,
+  body[data-mob-tab="transm"][data-mob-sub="port"] #viewChecklist { display: none !important; }
+  body[data-mob-tab="transm"][data-mob-sub="safety"] .tx-port-row1,
+  body[data-mob-tab="transm"][data-mob-sub="safety"] .tx-main-panel,
+  body[data-mob-tab="transm"][data-mob-sub="safety"] #viewChecklist { display: none !important; }
+  body[data-mob-tab="transm"][data-mob-sub="bpmes"] #viewTransmissoes { display: none !important; }
+  body[data-mob-tab="transm"][data-mob-sub="bpmes"] #viewChecklist .col-stack:nth-child(1),
+  body[data-mob-tab="transm"][data-mob-sub="bpmes"] #viewChecklist .col-stack:nth-child(2) > .panel:nth-child(2) { display: none !important; }
+  body[data-mob-tab="transm"][data-mob-sub="avisos"] #viewTransmissoes { display: none !important; }
+  body[data-mob-tab="transm"][data-mob-sub="avisos"] #viewChecklist .col-stack:nth-child(1),
+  body[data-mob-tab="transm"][data-mob-sub="avisos"] #viewChecklist .col-stack:nth-child(2) > .panel:nth-child(1) { display: none !important; }
+
+  /* CONVERSÃO DE TABELAS PARA CARDS ESTILO LINEAR (ZERO ROLAGEM HORIZONTAL FORÇADA) */
+  .bpme-table,
+  #viewTransmissoes .data-table {
+    display: block;
+    width: 100%;
+  }
+  .bpme-table thead,
+  #viewTransmissoes .data-table thead {
+    display: none;
+  }
+  .bpme-table tbody,
+  #viewTransmissoes .data-table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .bpme-table tr,
+  #viewTransmissoes .data-table tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    padding: 10px;
+    border-radius: 11px;
+    background: var(--surface-2);
+    border: 1px solid var(--border-subtle);
+  }
+  .bpme-table td,
+  #viewTransmissoes .data-table td {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0 !important;
+    border: none !important;
+    text-align: left !important;
+    white-space: normal !important;
+    max-width: none !important;
+    min-width: 0 !important;
+  }
+  .bpme-table td:first-child,
+  #viewTransmissoes .data-table td:nth-child(2),
+  #viewTransmissoes .data-table td:last-child,
+  .bpme-table td:last-child {
+    grid-column: 1 / -1;
+  }
+  .bpme-table td:nth-child(4)::before { content: "E-mail (Z)"; font-size: 0.65rem; color: var(--text-dim); font-weight: 700; }
+  .bpme-table td:nth-child(5)::before { content: "RECIM (Z)"; font-size: 0.65rem; color: var(--text-dim); font-weight: 700; }
+  .bpme-table td:nth-child(6)::before { content: "Recibo SECOM (Z)"; font-size: 0.65rem; color: var(--text-dim); font-weight: 700; }
+
+  .tx-port-dual-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* ÁREA EXCLUSIVA CH-12.2 NO CELULAR — TELA CHEIA INTEGRADA SEM SIDEBAR ESPREMIDA */
+  #sectionWorkspaceBackdrop.modal-backdrop {
+    position: fixed !important;
+    top: calc(52px + env(safe-area-inset-top, 0px)) !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: calc(58px + env(safe-area-inset-bottom, 0px)) !important;
+    padding: 0 !important;
+    background: var(--surface-0) !important;
+    z-index: 45 !important;
+  }
+  #sectionWorkspaceBackdrop .section-ws-modal {
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    border-radius: 0 !important;
+    border: none !important;
+  }
+  #sectionWorkspaceBackdrop .section-ws-head {
+    padding: 7px 10px !important;
+    min-height: 44px;
+  }
+  #sectionWorkspaceBackdrop .section-ws-tabs {
+    display: none !important;
+  }
+  #sectionWorkspaceBackdrop .section-ws-body {
+    padding: 10px !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+  }
+  .smm-mob-sec-backbar {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 10px;
+    margin-bottom: 8px;
+    background: var(--surface-1);
+    border: 1px solid var(--border-subtle);
+    border-radius: 9px;
+  }
+
+  /* Menu nativo em lista agrupada (Seção 12.2 & Mais) */
+  .smm-mob-list-group {
+    background: var(--surface-1);
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .smm-mob-list-title {
+    font-size: 0.68rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--text-dim);
+    padding: 4px 4px 0;
+  }
+  .smm-mob-list-row {
+    width: 100%;
+    border: none;
+    border-bottom: 1px solid var(--border-subtle);
+    background: transparent;
+    color: var(--text-primary);
+    padding: 13px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    text-align: left;
+    cursor: pointer;
+    min-height: 50px;
+  }
+  .smm-mob-list-row:last-child {
+    border-bottom: none;
+  }
+  .smm-mob-list-row-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex: 1;
+  }
+  .smm-mob-list-row-left strong {
+    display: block;
+    font-size: 0.86rem;
+  }
+  .smm-mob-list-row-left small {
+    display: block;
+    font-size: 0.72rem;
+    color: var(--text-secondary);
+  }
+
+  /* Bottom Nav Fixa (5 destinos) */
+  #smmMobileBottomNav.smm-mobile-bottom-nav {
+    display: grid !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: var(--z-bottomnav, 60);
+    background: var(--surface-1);
+    border-top: 1px solid var(--border-subtle);
+    padding: 4px 3px calc(5px + env(safe-area-inset-bottom, 0px));
+  }
+  .smm-mnav-btn {
+    min-height: 48px !important;
+    position: relative;
+  }
+  .smm-mnav-badge {
+    position: absolute;
+    top: 3px;
+    right: 14%;
+    background: var(--brand-primary);
+    color: #fff;
+    font-size: 0.60rem;
+    font-weight: 800;
+    padding: 1px 5px;
+    border-radius: 999px;
+    line-height: 1.2;
+  }
+  .smm-mnav-badge.is-warn { background: var(--warn); color: #0b1120; }
+  .smm-mnav-badge.is-danger { background: var(--danger); color: #fff; }
+
+  /* Bottom Sheets no Celular */
+  .modal-backdrop.smm-mob-sheet-mode {
+    align-items: flex-end !important;
+    justify-content: center !important;
+    padding: 0 !important;
+    z-index: var(--z-sheet, 350) !important;
+  }
+  .modal-backdrop.smm-mob-sheet-mode > .std-modal {
+    width: 100vw !important;
+    max-width: 100vw !important;
+    max-height: 90dvh !important;
+    border-radius: 16px 16px 0 0 !important;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    animation: smmSheetUp 0.18s ease-out;
+  }
+  @keyframes smmSheetUp {
+    from { transform: translateY(24px); opacity: 0.9; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+  .smm-sheet-handle {
+    width: 42px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--border-strong);
+    margin: 8px auto 2px;
+    flex-shrink: 0;
+  }
+
+  /* Triagem Guiada Mobile (Auditoria SGQ) */
+  .smm-mob-triage-card {
+    background: var(--surface-1);
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+}
+
+@media print {
+  .smm-desktop-sidebar,
+  .smm-desk-crumb,
+  .smm-sb-toggle-btn,
+  .smm-desk-more-popover,
+  .smm-now-hero,
+  .smm-mob-subtabs-bar,
+  .smm-mob-sec-backbar,
+  #smmMobHomeView,
+  #smmMobEquipeView,
+  #smmMobSecaoHubView,
+  #smmMobMaisView,
+  #smmMobBottomSheetBackdrop,
+  #smmMobileBottomNav {
+    display: none !important;
+  }
+  .views-host {
+    margin: 0 !important;
+    padding: 0 !important;
+    height: auto !important;
+  }
+}

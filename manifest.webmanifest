@@ -6,7 +6,7 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#071923",
+  "background_color": "#0B1120",
   "theme_color": "#071923",
   "lang": "pt-BR",
   "icons": [
@@ -24,6 +24,18 @@
     }
   ],
   "shortcuts": [
+    {
+      "name": "Agora no Plantão",
+      "short_name": "Plantão",
+      "url": "./index.html",
+      "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Checklist Operacional 24h",
+      "short_name": "Checklist",
+      "url": "./checklist/",
+      "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192" }]
+    },
     {
       "name": "SITREP Diário (09:30)",
       "short_name": "SITREP",

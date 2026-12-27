@@ -1022,6 +1022,8 @@
       ['ship', '🚢 Navios / SHIP'],
       ['detalhe', '📋 Detalhes de Serviço'],
       ['carta_sinotica', '🗺️ Cartas Sinóticas'],
+      ['cnpa', '🚨 Alertas CNPA (3 anos)'],
+      ['planilhas', '📊 Planilhas Geradas'],
       ['drive_lote', '📊 Rodadas Consolidadas']
     ];
 
@@ -1072,6 +1074,8 @@
                   ['ship', '🚢 Navios / SHIP'],
                   ['detalhe', '📋 Detalhes'],
                   ['carta_sinotica', '🗺️ Cartas Sinóticas'],
+                  ['cnpa', '🚨 Alertas CNPA (3 anos)'],
+                  ['planilhas', '📊 Planilhas Geradas'],
                   ['drive_lote', '📊 Rodadas']
                 ];
                 const monthItems = byYear.filter(u => String(u.refDate || '').startsWith(ym));
@@ -1221,9 +1225,7 @@
     avisos: 'secCliChkAvisos',
     meteoromarinha: 'secCliChkMeteoro',
     ship: 'secCliChkShip',
-    detalhe: 'secCliChkDetalhe',
-    carta_sinotica: 'secCliChkCartas',
-    cnpa: 'secCliChkCnpa'
+    carta_sinotica: 'secCliChkCartas'
   };
 
   function alternarSidebarAtendimentoV49() {
@@ -1304,7 +1306,7 @@
     if (!treeBox) return;
     const esc = getEscV48();
     const rawFiles = Array.isArray(getSecDataV48().files) ? getSecDataV48().files : [];
-    const files = rawFiles.filter(f => f && !ehArquivoModeloOuTesteV49(f));
+    const files = rawFiles.filter(f => f && !ehArquivoModeloOuTesteV49(f) && !['detalhe', 'cnpa', 'alerta_cnpa'].includes(f.category));
     const anosMap = {};
     const allItems = [];
     const seenAt = new Set();
@@ -1317,15 +1319,6 @@
       if (/^\d{4}$/.test(y)) anosMap[y] = (anosMap[y] || 0) + 1;
       allItems.push({ cat: f.category, ym: dt.slice(0, 7), yr: y });
     });
-    if (typeof global.carregarAcervoCnpa === 'function') {
-      const cnpa = global.carregarAcervoCnpa();
-      (cnpa?.items || []).forEach(r => {
-        const dt = String(r.emitidoISO || r.emitidoEm || '').slice(0, 10);
-        const y = dt.slice(0, 4);
-        if (/^\d{4}$/.test(y)) anosMap[y] = (anosMap[y] || 0) + 1;
-        allItems.push({ cat: 'cnpa', ym: dt.slice(0, 7), yr: y });
-      });
-    }
     const anosOrd = Object.keys(anosMap).sort((a, b) => Number(b) - Number(a));
     if (yearSel) {
       yearSel.innerHTML = `<option value="ALL">Todos os anos (${allItems.length})</option>` +
@@ -1338,9 +1331,7 @@
       ['avisos', '⚠️ Avisos'],
       ['meteoromarinha', '🌊 Meteoromarinha'],
       ['ship', '🚢 Navios / SHIP'],
-      ['detalhe', '📋 Detalhes'],
-      ['carta_sinotica', '🗺️ Cartas Sinóticas'],
-      ['cnpa', '🚨 Alertas CNPA']
+      ['carta_sinotica', '🗺️ Cartas Sinóticas']
     ];
     if (secAtendCatV49 !== secAtendLastCatV49) {
       secAtendLastCatV49 = secAtendCatV49;

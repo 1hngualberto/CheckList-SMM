@@ -2437,9 +2437,7 @@ function baixarJson(){
       secCliChkAvisos: 'Inclui Avisos de Mau Tempo na busca e no pacote .ZIP de atendimento.',
       secCliChkMeteoro: 'Inclui boletins Meteoromarinha na busca e no pacote .ZIP de atendimento.',
       secCliChkShip: 'Inclui observações de navios (Mensagens SHIP) na busca e no pacote .ZIP.',
-      secCliChkDetalhe: 'Inclui Detalhes de Serviço / Escalas no pacote de atendimento.',
       secCliChkCartas: 'Inclui Cartas Sinóticas do período no pacote .ZIP.',
-      secCliChkCnpa: 'Inclui Alertas CNPA da Baía de Guanabara na pesquisa do cliente.',
       secCliArea: 'Filtra os documentos do Atendimento ao Cliente por uma área marítima específica.',
       secCliSearch: 'Refina a pesquisa do cliente por número do aviso, fenômeno ou horário sinótico (00Z/12Z).',
       secCliRequester: 'Nome do solicitante, OM ou número do protocolo — registrado automaticamente nas Estatísticas da Central de Atendimento.',
@@ -2961,6 +2959,9 @@ function baixarJson(){
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(u), 8000);
+      if (typeof arquivarPlanilhaGeradaAutomaticamenteSMM === 'function') {
+        setTimeout(() => arquivarPlanilhaGeradaAutomaticamenteSMM(safeName, blob, blob.type).catch(() => {}), 80);
+      }
     }
 
     // --- 26.2 APOIO METEO: METAR/SPECI CODIFICADO, ALERTA AUTOMÁTICO DE PERIGO, TAF & DEFESA CIVIL RJ ---
@@ -3564,7 +3565,9 @@ function baixarJson(){
       const stInit = document.getElementById('cnpaImpFileStatus')?.value || 'PENDENTE';
       const fenLabelMap = { VENTO: 'Vento Forte', CHUVA: 'Chuva / Trovoada', VISIBILIDADE: 'Baixa Visibilidade', RESSACA: 'Ressaca / Mar Grosso' };
       const arch = carregarAcervoCnpa();
+      const winCnpaImp = typeof obterJanelaRetencaoCnpa3AnosSMM === 'function' ? obterJanelaRetencaoCnpa3AnosSMM() : { anoMin: new Date().getFullYear() - 2, anoAtual: new Date().getFullYear() };
       let count = 0;
+      let ignoredOld = 0;
 
       for (const f of files) {
         const nm = f.name || '';
@@ -3574,6 +3577,7 @@ function baixarJson(){
           iso = dtM[1].length === 4 ? `${dtM[1]}-${dtM[2]}-${dtM[3]}` : `${dtM[3]}-${dtM[2]}-${dtM[1]}`;
         }
         const ano = iso.slice(0, 4);
+        if ((Number(ano) || winCnpaImp.anoAtual) < winCnpaImp.anoMin) { ignoredOld++; continue; }
         const numM = nm.match(/(?:cnpa|alerta|n[ºo]?)[_\-\s]*0*(\d{1,4})/i) || nm.match(/^0*(\d{1,4})\b/);
         const controle = numM ? `${numM[1].padStart(3, '0')}/${ano}` : `HIST-${String(arch.items.length + count + 1).padStart(3, '0')}/${ano}`;
         let imgData = '';
@@ -3606,7 +3610,9 @@ function baixarJson(){
       renderizarAcervoCnpa();
       if (typeof renderizarCnpaSecao === 'function') renderizarCnpaSecao();
       atualizarBadgeAcervoCnpa();
-      mostrarToast(`✅ ${count} Alerta(s) CNPA antigo(s) importado(s) para o acervo!`);
+      mostrarToast(ignoredOld
+        ? `✅ ${count} Alerta(s) CNPA importado(s)! (${ignoredOld} ignorado(s) com mais de 3 anos — retidos apenas ${winCnpaImp.anoMin}–${winCnpaImp.anoAtual})`
+        : `✅ ${count} Alerta(s) CNPA antigo(s) importado(s) para o acervo!`);
     }
 
     function importarTabelaTextoCnpaAntigos() {
@@ -3615,12 +3621,15 @@ function baixarJson(){
       const arch = carregarAcervoCnpa();
       const lines = raw.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
       const fenLabelMap = { VENTO: 'Vento Forte', CHUVA: 'Chuva / Trovoada', VISIBILIDADE: 'Baixa Visibilidade', RESSACA: 'Ressaca / Mar Grosso' };
+      const winCnpaTxt = typeof obterJanelaRetencaoCnpa3AnosSMM === 'function' ? obterJanelaRetencaoCnpa3AnosSMM() : { anoMin: new Date().getFullYear() - 2, anoAtual: new Date().getFullYear() };
       let added = 0;
+      let ignoredOld = 0;
       lines.forEach((line, idx) => {
         const parts = line.split(/[;\t]/).map(s => s.trim());
         if (parts.length < 2) return;
         const controle = parts[0] || `HIST-${idx + 1}`;
         const iso = excelSerialOuTextoParaIso(parts[1]) || formatDateISO(new Date());
+        if ((Number(iso.slice(0, 4)) || winCnpaTxt.anoAtual) < winCnpaTxt.anoMin) { ignoredOld++; return; }
         const fenRaw = normTxtSemAcento(parts[2] || 'VENTO').toUpperCase();
         const tipo = fenRaw.includes('CHUV') || fenRaw.includes('TROV') ? 'CHUVA'
           : (fenRaw.includes('VIS') || fenRaw.includes('NEV') ? 'VISIBILIDADE'
@@ -3642,13 +3651,15 @@ function baixarJson(){
         });
         added++;
       });
-      if (!added) { mostrarToast('⚠️ Nenhuma linha válida encontrada.'); return; }
+      if (!added && !ignoredOld) { mostrarToast('⚠️ Nenhuma linha válida encontrada.'); return; }
       salvarAcervoCnpa(arch);
       fecharModal('cnpaImportHistBackdrop');
       renderizarAcervoCnpa();
       if (typeof renderizarCnpaSecao === 'function') renderizarCnpaSecao();
       atualizarBadgeAcervoCnpa();
-      mostrarToast(`✅ ${added} Alerta(s) CNPA histórico(s) importado(s) com sucesso!`);
+      mostrarToast(ignoredOld
+        ? `✅ ${added} Alerta(s) CNPA importado(s)! (${ignoredOld} ignorado(s) com mais de 3 anos — retidos apenas ${winCnpaTxt.anoMin}–${winCnpaTxt.anoAtual})`
+        : `✅ ${added} Alerta(s) CNPA histórico(s) importado(s) com sucesso!`);
     }
 
     function renderizarEstatisticasCnpa() {
@@ -6178,16 +6189,37 @@ function baixarJson(){
       if (!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey) return false;
       const cfg = garantirSecurityCfg();
       const secPeople = obterPessoasOrdenadasAdest().filter(p => p.isSectionMember);
+      const hojeIso = dateParaIsoLocal(new Date());
+      const horizonDates = [];
+      for (let i = 0; i < 7; i++) {
+        horizonDates.push(typeof somarDiasIso === 'function' ? somarDiasIso(hojeIso, i) : hojeIso);
+      }
       const sitrepRoster = secPeople.map(p => {
         const autoAway = (!militarEstaBloqueadoOficial(p) && typeof obterAusenciaProgramadaMilitarData === 'function')
-          ? obterAusenciaProgramadaMilitarData(p, dateParaIsoLocal(new Date()))
+          ? obterAusenciaProgramadaMilitarData(p, hojeIso)
           : null;
+        const autoByDate = {};
+        if (!militarEstaBloqueadoOficial(p) && typeof obterSituacaoSitrepMilitarData === 'function') {
+          horizonDates.forEach(dIso => {
+            const sitD = obterSituacaoSitrepMilitarData(p, dIso);
+            if (sitD && sitD.auto && !sitD.unconfirmed && sitD.source !== 'padrao_0930') {
+              autoByDate[dIso] = {
+                status: sitD.status || '',
+                label: sitD.label || sitD.status || '',
+                endDate: sitD.endDate || '',
+                returnDate: sitD.returnDate || '',
+                source: sitD.source || 'auto'
+              };
+            }
+          });
+        }
         return {
           id: p.id,
           rank: p.rank || '',
           nomeGuerra: p.nomeGuerra || '',
           circle: p.circle || 'Praça',
-          autoAway: autoAway ? { label: autoAway.label, endDate: autoAway.endDate || '' } : null
+          autoAway: autoAway ? { label: autoAway.label, endDate: autoAway.endDate || '' } : null,
+          autoByDate
         };
       });
       const pubObj = {
@@ -8220,6 +8252,15 @@ function baixarJson(){
         mostrarToast(`📲 SITREP atualizado ao vivo (${formatarDataBRCurta(dk)}): ${novidades.join(' • ')}`);
         if (typeof tocarSomChat === 'function') tocarSomChat(false);
         if (sectionUnlocked && typeof salvarAdestNuvem === 'function') salvarAdestNuvem().catch(() => {});
+        const todayIsoNow = formatDateISO(new Date());
+        if (dk === todayIsoNow && !adestData.sitrepDays?.[todayIsoNow]?.sentAt && localStorage.getItem(SITREP_ALERT_SHOWN_KEY) !== todayIsoNow && !ehFimDeSemanaIso(todayIsoNow)) {
+          const secRoster = obterPessoasOrdenadasAdest().filter(p => p.isSectionMember);
+          const pr = avaliarProntidaoSitrepSecaoInternaSMM(secRoster, todayIsoNow, new Date());
+          if (pr.todosPreencheram && sectionUnlocked) {
+            localStorage.setItem(SITREP_ALERT_SHOWN_KEY, todayIsoNow);
+            abrirModalAlertaSitrep0930(todayIsoNow, true);
+          }
+        }
       }
     }
 
@@ -9163,7 +9204,35 @@ function baixarJson(){
       mostrarToast(`📊 Planilha .XLSX anual (${res.year}) com cabeçalho CH12.2 SEÇÃO DE SERVIÇO baixada!`);
     }
 
-    // --- ALARME AUTOMÁTICO DAS 09:30 (MODO HÍBRIDO WHATSAPP 1 CLIQUE) ---
+    // --- ALARME AUTOMÁTICO DAS 09:30 OU ANTECIPADO QUANDO 100% DOS PREVISTOS PREENCHEREM ---
+    function avaliarProntidaoSitrepSecaoInternaSMM(secPeople, isoDate, now = new Date()) {
+      const list = Array.isArray(secPeople) ? secPeople : [];
+      let dispensados = 0, previstosTotal = 0, previstosConfirmados = 0, pendentes = 0;
+      list.forEach(p => {
+        const sit = obterSituacaoSitrepMilitarData(p, isoDate);
+        if (sit && sit.auto && !sit.unconfirmed && sit.source !== 'padrao_0930') {
+          dispensados++;
+        } else {
+          previstosTotal++;
+          if (sit && !sit.unconfirmed) previstosConfirmados++;
+          else pendentes++;
+        }
+      });
+      const todosPreencheram = list.length > 0 && pendentes === 0;
+      const apos0930 = ehHorarioConsolidadoSitrepV45(now);
+      return {
+        total: list.length,
+        dispensados,
+        previstosTotal,
+        previstosConfirmados,
+        pendentes,
+        todosPreencheram,
+        apos0930,
+        prontoParaGerar: apos0930 || todosPreencheram,
+        liberadoAntecipado: todosPreencheram && !apos0930
+      };
+    }
+
     let sitrepAlarmTimer = null;
     function iniciarAgendadorSitrep0930() {
       if (sitrepAlarmTimer) clearInterval(sitrepAlarmTimer);
@@ -9176,35 +9245,37 @@ function baixarJson(){
         const todayIso = formatDateISO(now);
         if (localStorage.getItem(SITREP_ALERT_SHOWN_KEY) === todayIso) return;
         if (adestData.sitrepDays?.[todayIso]?.sentAt) return;
+        const secPeople = (adestData.people || []).filter(p => p.isSectionMember);
+        if (!secPeople.length) return;
+        await sincronizarSitrepNuvem(todayIso);
+        const pr = avaliarProntidaoSitrepSecaoInternaSMM(secPeople, todayIso, now);
         const [ah, am] = String(cfg.alertTime || '09:30').split(':').map(n => Number(n) || 0);
         const nowMin = now.getHours() * 60 + now.getMinutes();
         const targetMin = ah * 60 + am;
-        // Dispara entre o horário configurado (09:30) e 2 horas depois se ainda não enviado
-        if (nowMin >= targetMin && nowMin <= targetMin + 120) {
-          const secPeople = (adestData.people || []).filter(p => p.isSectionMember);
-          if (!secPeople.length) return;
+        // Dispara antecipadamente se todos os previstos já responderam, OU no horário limite (09:30..11:30)
+        if ((pr.todosPreencheram && nowMin < targetMin) || (nowMin >= targetMin && nowMin <= targetMin + 120)) {
           localStorage.setItem(SITREP_ALERT_SHOWN_KEY, todayIso);
-          await sincronizarSitrepNuvem(todayIso);
-          abrirModalAlertaSitrep0930(todayIso);
+          abrirModalAlertaSitrep0930(todayIso, pr.liberadoAntecipado);
         }
       };
       setTimeout(check, 9000);
       sitrepAlarmTimer = setInterval(check, 30000);
     }
 
-    function abrirModalAlertaSitrep0930(isoDate = formatDateISO(new Date())) {
+    function abrirModalAlertaSitrep0930(isoDate = formatDateISO(new Date()), antecipado = false) {
       const msg = montarTextoSitrepDia(isoDate);
       const ta = document.getElementById('sitrepAlertText');
       if (ta) ta.value = msg;
       const meta = document.getElementById('sitrepAlertMeta');
       const r = calcularResumoSitrepHoje();
       if (meta) {
-        meta.innerHTML = `<b>${escapeHtml(nomeDiaSemanaPt(isoDate))}, ${escapeHtml(formatarDataBRCurta(isoDate))}</b> • ${r.presentes} presente(s)/svc, ${r.afastados} afastado(s)${r.naoConfirmados ? `, <span style="color:#fbbf24;">${r.naoConfirmados} sem resposta (entram como "a bordo")</span>` : ''}.`;
+        const antBadge = antecipado ? `<span class="badge badge-success" style="margin-right:6px;">⚡ Gerado antes das 09:30 — todos os previstos preencheram!</span>` : '';
+        meta.innerHTML = `${antBadge}<b>${escapeHtml(nomeDiaSemanaPt(isoDate))}, ${escapeHtml(formatarDataBRCurta(isoDate))}</b> • ${r.presentes} presente(s)/svc, ${r.afastados} afastado(s)${r.naoConfirmados ? `, <span style="color:#fbbf24;">${r.naoConfirmados} sem resposta (entram como "a bordo")</span>` : ''}.`;
       }
       document.getElementById('sitrepAlertBackdrop')?.classList.add('open');
       try {
         if ('Notification' in window && Notification.permission === 'granted') {
-          new Notification('📋 Hora do SITREP do 122 (09:30)', { body: 'Mensagem pronta para enviar no WhatsApp em 1 clique.' });
+          new Notification(antecipado ? '✅ SITREP 122 Pronto Antes das 09:30!' : '📋 Hora do SITREP do 122 (09:30)', { body: 'Mensagem pronta para enviar no WhatsApp em 1 clique.' });
         }
       } catch (e) {}
     }
@@ -9220,21 +9291,72 @@ function baixarJson(){
       enviarSitrepDiaWhatsapp(todayIso);
     }
 
-    // --- LINK FIXO MOBILE-FIRST DO SITREP DIÁRIO (?sitrep=1 — LOOP 09:30 <-> 00:00) ---
+    // --- LINK FIXO MOBILE-FIRST DO SITREP DIÁRIO (?sitrep=1 — LOOP 09:30 OU 100% <-> 00:00) ---
     let sitrepPubLoopTimerV45 = null;
     function ehHorarioConsolidadoSitrepV45(now = new Date()) {
       const mins = now.getHours() * 60 + now.getMinutes();
       return mins >= (9 * 60 + 30); // 09:30 ate 23:59; 00:00 volta automaticamente para o formulario
     }
 
+    function obterAutoSituacaoRosterDataSMM(m, dateIso, isToday, isFds) {
+      if (m?.autoByDate && m.autoByDate[dateIso]) return m.autoByDate[dateIso];
+      if (isToday && m?.autoAway) return m.autoAway;
+      if (isFds) return { status: 'licença', label: 'licença (FDS)', source: 'fim_de_semana' };
+      return null;
+    }
+
+    function avaliarProntidaoSitrepDiaSMM(roster, entries, dateIso, now = new Date()) {
+      const list = Array.isArray(roster) ? roster : [];
+      const entMap = (entries && typeof entries === 'object') ? entries : {};
+      const todayIso = formatDateISO(now);
+      const isToday = dateIso === todayIso;
+      const isFds = ehFimDeSemanaIso(dateIso);
+      const dispensadosAuto = [];
+      const obrigadosPreencher = [];
+      const confirmadosObrigatorios = [];
+      const pendentesObrigatorios = [];
+
+      list.forEach(m => {
+        if (!m || !m.id) return;
+        const autoInfo = obterAutoSituacaoRosterDataSMM(m, dateIso, isToday, isFds);
+        const ent = entMap[m.id];
+        if (autoInfo) {
+          dispensadosAuto.push({ member: m, autoInfo, entry: ent || null });
+        } else {
+          obrigadosPreencher.push({ member: m, entry: ent || null });
+          if (ent && ent.status) confirmadosObrigatorios.push(m);
+          else pendentesObrigatorios.push(m);
+        }
+      });
+
+      const todosPreencheram = list.length > 0 && pendentesObrigatorios.length === 0;
+      const apos0930 = ehHorarioConsolidadoSitrepV45(now);
+      return {
+        total: list.length,
+        dispensadosAuto,
+        obrigadosPreencher,
+        confirmadosObrigatorios,
+        pendentesObrigatorios,
+        dispensadosCount: dispensadosAuto.length,
+        previstosTotal: obrigadosPreencher.length,
+        previstosConfirmados: confirmadosObrigatorios.length,
+        pendentesCount: pendentesObrigatorios.length,
+        todosPreencheram,
+        apos0930,
+        prontoParaGerar: apos0930 || todosPreencheram,
+        liberadoAntecipado: todosPreencheram && !apos0930
+      };
+    }
+    if (typeof globalThis !== 'undefined') globalThis.avaliarProntidaoSitrepDiaSMM = avaliarProntidaoSitrepDiaSMM;
+
     function montarTextoConsolidadoSitrepPublicoV45(st, isToday, isFds) {
       const linhas = [st.headerText || '*Bom dia, SITREP do 122.*'];
       st.roster.forEach(m => {
         const ent = st.entries[m.id];
-        const autoAway = (!ent && isToday) ? m.autoAway : null;
+        const autoInfo = !ent ? obterAutoSituacaoRosterDataSMM(m, st.dateIso, isToday, isFds) : null;
         let sitTxt = 'a bordo';
         if (ent) sitTxt = `${ent.status || 'a bordo'}${ent.detail ? ' ' + ent.detail : ''}`;
-        else if (autoAway) sitTxt = autoAway.label || 'afastado';
+        else if (autoInfo) sitTxt = autoInfo.label || autoInfo.status || 'afastado';
         else if (isFds) sitTxt = 'licença';
         linhas.push(`${m.rank} ${m.nomeGuerra}: ${sitTxt}`);
       });
@@ -9319,16 +9441,18 @@ function baixarJson(){
       const tomorrowIso = somarDiasIso(todayIso, 1);
       const isToday = st.dateIso === todayIso;
       const isFds = ehFimDeSemanaIso(st.dateIso);
+      const pront = avaliarProntidaoSitrepDiaSMM(st.roster, st.entries, st.dateIso, new Date());
 
-      let confirmados = 0;
-      st.roster.forEach(m => { if (st.entries[m.id] || (isToday && m.autoAway)) confirmados++; });
+      const statusSub = pront.previstosTotal > 0
+        ? `${pront.previstosConfirmados} de ${pront.previstosTotal} previsto(s) respondido(s)${pront.dispensadosCount ? ` • ${pront.dispensadosCount} com situação/escala com data` : ''}`
+        : `${pront.dispensadosCount} com situação automática nesta data`;
 
       const head = `<div class="adest-pub-card" style="display:flex;align-items:center;gap:10px;padding:9px 11px;margin-bottom:7px;">
         ${crest ? crest.replace('width:52px;height:52px;', 'width:40px;height:40px;') : ''}
         <div style="flex:1;min-width:0;">
           <div style="font-size:0.65rem;font-weight:800;color:#38bdf8;letter-spacing:0.05em;text-transform:uppercase;">CH12.2 SEÇÃO DE SERVIÇO • SITREP DIÁRIO (ATÉ 09:30)</div>
           <div style="font-size:1.0rem;font-weight:900;color:#fff;">${escapeHtml(nomeDiaSemanaPt(st.dateIso))}, ${escapeHtml(formatarDataBRCurta(st.dateIso))}</div>
-          <div style="font-size:0.74rem;color:#93c5fd;">${confirmados} de ${st.roster.length} informado(s) • Toque no seu nome</div>
+          <div style="font-size:0.74rem;color:#93c5fd;">${statusSub}</div>
         </div>
       </div>
       <div style="display:flex;gap:6px;margin-bottom:7px;">
@@ -9336,14 +9460,14 @@ function baixarJson(){
         <button type="button" class="adest-pub-btn" style="flex:1;min-height:36px;padding:6px 8px;font-size:0.78rem;background:${!isToday ? '#0284c7' : '#1e293b'};color:#fff;" onclick="sitrepPubState.pickedId='';carregarDadosSitrepPublico('${tomorrowIso}')">⏭️ Amanhã (${formatarDataBRCurta(tomorrowIso)})</button>
       </div>`;
 
-      const isConsolidadoWindow = isToday && ehHorarioConsolidadoSitrepV45(new Date()) && !st.pickedId && !st.forceEditMode;
+      const isConsolidadoWindow = isToday && pront.prontoParaGerar && !st.pickedId && !st.forceEditMode;
       if (isConsolidadoWindow) {
         const textoConsolidado = montarTextoConsolidadoSitrepPublicoV45(st, isToday, isFds);
         const rowsQuadro = st.roster.length ? st.roster.map(m => {
           const ent = st.entries[m.id];
-          const autoAway = (!ent && isToday) ? m.autoAway : null;
-          const sitLbl = ent ? `${ent.status}${ent.detail ? ' ' + ent.detail : ''}` : (autoAway ? autoAway.label : (isFds ? 'licença' : 'a bordo'));
-          const badgeClr = ent ? '#10b981' : (autoAway ? '#38bdf8' : '#f59e0b');
+          const autoInfo = !ent ? obterAutoSituacaoRosterDataSMM(m, st.dateIso, isToday, isFds) : null;
+          const sitLbl = ent ? `${ent.status}${ent.detail ? ' ' + ent.detail : ''}` : (autoInfo ? (autoInfo.label || autoInfo.status) : (isFds ? 'licença' : 'a bordo'));
+          const badgeClr = ent ? '#10b981' : (autoInfo ? '#38bdf8' : '#f59e0b');
           return `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-bottom:1px solid rgba(148,163,184,0.16);gap:8px;">
             <strong style="color:#f8fafc;font-size:0.88rem;">${escapeHtml(m.rank)} ${escapeHtml(m.nomeGuerra)}</strong>
             <span style="font-size:0.78rem;font-weight:800;color:${badgeClr};">${escapeHtml(sitLbl)}${ent?.returnDate ? ` • volta ${formatarDataBRCurta(ent.returnDate)}` : ''}</span>
@@ -9351,11 +9475,14 @@ function baixarJson(){
         }).join('') : `<div style="padding:18px;text-align:center;color:#94a3b8;">Lista da Seção CH-12.2 vazia.</div>`;
         const waHref = `https://wa.me/?text=${encodeURIComponent(textoConsolidado)}`;
         window.__sitrepPubTextoConsolidadoV45 = textoConsolidado;
+        const tituloCons = pront.liberadoAntecipado
+          ? '⚡ SITREP Liberado Antes das 09:30 (Todos os Previstos Responderam!)'
+          : '📋 SITREP Consolidado do Dia (a partir das 09:30)';
         host.innerHTML = `<div class="adest-pub-shell">
           ${head}
           <div class="adest-pub-card" style="padding:12px;border-color:#10b981;background:rgba(16,185,129,0.09);margin-bottom:10px;">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-              <strong style="color:#34d399;font-size:0.92rem;">📋 SITREP Consolidado do Dia (a partir das 09:30)</strong>
+              <strong style="color:#34d399;font-size:0.90rem;">${tituloCons}</strong>
               <span style="font-size:0.70rem;color:#94a3b8;">Retorna ao formulário às 00:00</span>
             </div>
             <div style="background:#0f172a;border:1px solid #334155;border-radius:8px;overflow:hidden;margin-bottom:10px;">${rowsQuadro}</div>
@@ -9376,7 +9503,8 @@ function baixarJson(){
       if (st.pickedId) {
         const mil = st.roster.find(m => m.id === st.pickedId);
         if (mil) {
-          const cur = st.entries[mil.id] || (isToday && mil.autoAway ? { status: mil.autoAway.label.split(' ')[0], detail: '', returnDate: mil.autoAway.endDate ? somarDiasIso(mil.autoAway.endDate, 1) : '' } : { status: isFds ? 'licença' : 'a bordo', detail: '', returnDate: '' });
+          const autoMil = obterAutoSituacaoRosterDataSMM(mil, st.dateIso, isToday, isFds);
+          const cur = st.entries[mil.id] || (autoMil ? { status: autoMil.status || autoMil.label.split(' ')[0], detail: '', returnDate: autoMil.returnDate || (autoMil.endDate ? somarDiasIso(autoMil.endDate, 1) : '') } : { status: isFds ? 'licença' : 'a bordo', detail: '', returnDate: '' });
           const shortLabels = {
             'a bordo': 'A bordo', 'recesso': 'Recesso', 'lic geral': 'LIC GERAL', 'svc diurno': 'Svc Diurno',
             'svc noturno': 'Svc Noturno', 'lic SMM': 'Lic SMM', 'férias': 'Férias',
@@ -9429,31 +9557,44 @@ function baixarJson(){
         }
       }
 
-      const listHtml = st.roster.length ? st.roster.map(m => {
+      const renderRowBtn = (m, isAutoDispensado, autoInfo) => {
         const ent = st.entries[m.id];
-        const autoAway = (!ent && isToday) ? m.autoAway : null;
         const lbl = ent
           ? `${ent.status}${ent.detail ? ' ' + ent.detail : ''}`
-          : (autoAway ? `${autoAway.label} (automático)` : (isFds ? 'licença (FDS)' : 'Toque para informar'));
-        const ok = Boolean(ent || autoAway);
-        return `<button type="button" class="adest-pub-card" style="width:100%;text-align:left;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;border-color:${ent ? '#10b981' : (autoAway ? '#38bdf8' : 'rgba(148,163,184,0.28)')};background:${ent ? 'rgba(16,185,129,0.12)' : (autoAway ? 'rgba(56,189,248,0.12)' : 'rgba(15,23,42,0.82)')};margin-bottom:7px;" onclick="sitrepPubState.pickedId='${escapeHtml(m.id)}';renderizarSitrepPublicoMobile()">
+          : (autoInfo ? `${autoInfo.label || autoInfo.status} (automático — não precisa preencher)` : 'Toque para informar');
+        const ok = Boolean(ent || autoInfo);
+        return `<button type="button" class="adest-pub-card" style="width:100%;text-align:left;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;border-color:${ent ? '#10b981' : (autoInfo ? '#38bdf8' : 'rgba(148,163,184,0.28)')};background:${ent ? 'rgba(16,185,129,0.12)' : (autoInfo ? 'rgba(56,189,248,0.09)' : 'rgba(15,23,42,0.82)')};margin-bottom:7px;${isAutoDispensado && !ent ? 'opacity:0.86;' : ''}" onclick="sitrepPubState.pickedId='${escapeHtml(m.id)}';renderizarSitrepPublicoMobile()">
           <div>
             <div style="font-size:0.96rem;font-weight:800;color:#fff;">${escapeHtml(m.rank)} ${escapeHtml(m.nomeGuerra)}</div>
-            <div style="font-size:0.76rem;color:${ok ? '#34d399' : '#94a3b8'};">${ent ? '✅' : (autoAway ? '🏖️' : '👉')} ${escapeHtml(lbl)}${ent?.returnDate ? ` • volta ${formatarDataBRCurta(ent.returnDate)}` : ''}</div>
+            <div style="font-size:0.76rem;color:${ok ? '#34d399' : '#94a3b8'};">${ent ? '✅' : (autoInfo ? '📅' : '👉')} ${escapeHtml(lbl)}${ent?.returnDate ? ` • volta ${formatarDataBRCurta(ent.returnDate)}` : ''}</div>
           </div>
           <span style="font-size:0.76rem;font-weight:800;color:#7dd3fc;">${ok ? 'Alterar' : 'Informar ›'}</span>
         </button>`;
-      }).join('') : `<div class="adest-pub-card" style="text-align:center;color:#94a3b8;padding:24px;">A lista da Seção CH-12.2 ainda não foi publicada. Peça ao Supervisor para cadastrar os militares na aba <b>Seção CH-12.2</b>.</div>`;
+      };
+
+      const prevHtml = pront.obrigadosPreencher.map(x => renderRowBtn(x.member, false, null)).join('');
+      const dispHtml = pront.dispensadosAuto.length
+        ? `<details style="margin-top:8px;" ${pront.obrigadosPreencher.length === 0 ? 'open' : ''}>
+            <summary style="cursor:pointer;font-size:0.80rem;font-weight:800;color:#7dd3fc;padding:8px 10px;background:rgba(15,23,42,0.7);border:1px solid rgba(56,189,248,0.28);border-radius:8px;margin-bottom:7px;">
+              📅 Com situação programada/escala nesta data (${pront.dispensadosCount} — não precisam preencher)
+            </summary>
+            ${pront.dispensadosAuto.map(x => renderRowBtn(x.member, true, x.autoInfo)).join('')}
+          </details>`
+        : '';
+
+      const listHtml = st.roster.length
+        ? (prevHtml + dispHtml)
+        : `<div class="adest-pub-card" style="text-align:center;color:#94a3b8;padding:24px;">A lista da Seção CH-12.2 ainda não foi publicada. Peça ao Supervisor para cadastrar os militares na aba <b>Seção CH-12.2</b>.</div>`;
 
       host.innerHTML = `<div class="adest-pub-shell">
         ${head}
         <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:8px;">
-          ${(isToday && ehHorarioConsolidadoSitrepV45(new Date())) ? `<button type="button" class="adest-pub-btn" style="flex:1 1 200px;background:#0f766e;color:#fff;padding:10px;font-size:0.84rem;" onclick="sitrepPubState.forceEditMode=false;renderizarSitrepPublicoMobile()">📊 Ver Quadro Consolidado (09:30)</button>` : ''}
-          <button type="button" class="adest-pub-btn" style="flex:${(isToday && ehHorarioConsolidadoSitrepV45(new Date())) ? '0 1 auto' : '1'};background:#0ea5e9;color:#042f2e;padding:10px 14px;font-size:0.84rem;font-weight:900;" onclick="aplicarLicGeralTodosPublicoMobile()">🏛️ LIC GERAL (Seção)</button>
+          ${(isToday && pront.prontoParaGerar) ? `<button type="button" class="adest-pub-btn" style="flex:1 1 200px;background:#0f766e;color:#fff;padding:10px;font-size:0.84rem;" onclick="sitrepPubState.forceEditMode=false;renderizarSitrepPublicoMobile()">📊 Ver Quadro Consolidado ${pront.liberadoAntecipado ? '(Pronto!)' : '(09:30)'}</button>` : ''}
+          <button type="button" class="adest-pub-btn" style="flex:${(isToday && pront.prontoParaGerar) ? '0 1 auto' : '1'};background:#0ea5e9;color:#042f2e;padding:10px 14px;font-size:0.84rem;font-weight:900;" onclick="aplicarLicGeralTodosPublicoMobile()">🏛️ LIC GERAL (Seção)</button>
         </div>
         ${listHtml}
         <div style="font-size:0.73rem;color:#94a3b8;text-align:center;padding:8px 4px;">
-          Quem estiver de férias, licença, dispensa ou destaque já aparece marcado automaticamente. Quem não responder até 09:30 em dia útil entra como <b>a bordo</b>.
+          Quem estiver de férias, recesso, licença, dispensa, destaque ou escala com data já entra automaticamente e não precisa preencher. Quando todos os previstos responderem (ou às 09:30), a relação é gerada automaticamente.
         </div>
       </div>`;
     }

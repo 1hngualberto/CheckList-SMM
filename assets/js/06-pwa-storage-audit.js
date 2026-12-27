@@ -251,6 +251,34 @@ async function uploadArquivoStorageOuLegadoSMM(folder, docKey, abOrBytes, fileNa
   const mime = mimeType || 'application/octet-stream';
   const storagePath = sanitizarPathStorageSMM(folder, docKey);
 
+  // 0.1) Se configurado para offload de arquivos grandes para o Google Drive 5 TB
+  const driveCfg = typeof obterConfigDriveBridgeSMM === 'function' ? obterConfigDriveBridgeSMM() : null;
+  if (
+    driveCfg && driveCfg.enabled && driveCfg.webAppUrl && driveCfg.token &&
+    driveCfg.offloadLargeMb > 0 && bytes.length >= (driveCfg.offloadLargeMb * 1024 * 1024) &&
+    typeof enviarArquivoParaGoogleDriveBridgeSMM === 'function'
+  ) {
+    try {
+      const drRes = await enviarArquivoParaGoogleDriveBridgeSMM({
+        docKey,
+        fileName: fileName || docKey,
+        mimeType: mime,
+        bytes,
+        category: folder,
+        refDate: ''
+      });
+      if (drRes?.ok && drRes.fileId) {
+        return {
+          ok: true,
+          storagePath: `gdrive:${drRes.fileId}`,
+          storageMode: 'gdrive',
+          driveFileId: drRes.fileId,
+          driveWebUrl: drRes.webUrl || ''
+        };
+      }
+    } catch (_) {}
+  }
+
   // 1) Tenta gravar diretamente no Cloudflare R2 Gateway (10 GB grátis, egress zero)
   if (smmAuthSession?.access_token && typeof verificarR2GatewayV50 === 'function') {
     try {
@@ -338,6 +366,15 @@ async function baixarArquivoStorageOuLegadoSMM(docKey, storagePath = '', storage
   if (!effectiveProvider && typeof sectionData !== 'undefined' && Array.isArray(sectionData?.files)) {
     const found = sectionData.files.find(x => x && ((docKey && x.docKey === docKey) || (storagePath && x.storagePath === storagePath)));
     if (found?.storageProvider) effectiveProvider = String(found.storageProvider).trim();
+  }
+
+  // 0.A) Se estiver salvo no Google Drive 5 TB (storageProvider === 'gdrive' ou gdrive:<fileId>)
+  if (effectiveProvider === 'gdrive' || String(storagePath || '').startsWith('gdrive:')) {
+    const fid = String(storagePath || '').replace(/^gdrive:/, '').trim();
+    if (fid && typeof baixarArquivoDoGoogleDriveBridgeSMM === 'function') {
+      const gdRes = await baixarArquivoDoGoogleDriveBridgeSMM(fid);
+      if (gdRes && gdRes.bytes) return gdRes;
+    }
   }
 
   // 0) Tenta streaming do Cloudflare R2 Gateway (quando storageProvider === 'r2' ou caminho aponta para objeto sem ser bucket/legado explícito)
@@ -1345,6 +1382,218 @@ function iniciarMonitorInatividadeSecao() {
       }
     }
   }, 30000);
+}
+
+// -----------------------------------------------------------------------------
+// 3) PONTE HIBRIDA GOOGLE DRIVE (5 TB) + AUTO-ARQUIVO DE PLANILHAS GERADAS
+// -----------------------------------------------------------------------------
+const SMM_DRIVE_BRIDGE_LOCAL_KEY = 'smm_drive_bridge_cfg_v51';
+const _smmAutoSheetSeenHashes = new Map();
+
+function obterConfigDriveBridgeSMM() {
+  const def = {
+    enabled: false,
+    webAppUrl: '',
+    token: '',
+    autoArchiveSheets: true,
+    offloadLargeMb: 0
+  };
+  let localObj = null;
+  try { localObj = JSON.parse(localStorage.getItem(SMM_DRIVE_BRIDGE_LOCAL_KEY) || 'null'); } catch (_) {}
+  const secObj = (typeof sectionData !== 'undefined' && sectionData?.driveBridgeCfg && typeof sectionData.driveBridgeCfg === 'object')
+    ? sectionData.driveBridgeCfg
+    : null;
+  const merged = { ...def, ...(localObj || {}), ...(secObj || {}) };
+  merged.enabled = Boolean(merged.enabled);
+  merged.webAppUrl = String(merged.webAppUrl || '').trim();
+  merged.token = String(merged.token || '').trim();
+  merged.autoArchiveSheets = merged.autoArchiveSheets !== false;
+  merged.offloadLargeMb = Math.max(0, Number(merged.offloadLargeMb || 0));
+  return merged;
+}
+
+async function salvarConfigDriveBridgeSMM(patch = {}) {
+  const next = { ...obterConfigDriveBridgeSMM(), ...(patch || {}) };
+  next.enabled = Boolean(next.enabled && next.webAppUrl && next.token);
+  try { localStorage.setItem(SMM_DRIVE_BRIDGE_LOCAL_KEY, JSON.stringify(next)); } catch (_) {}
+  if (typeof sectionData !== 'undefined' && sectionData && typeof sectionData === 'object') {
+    sectionData.driveBridgeCfg = next;
+    if (typeof salvarDadosSecaoNuvem === 'function') {
+      await salvarDadosSecaoNuvem({ silent: true, skipConsolidate: true }).catch(() => {});
+    }
+  }
+  return next;
+}
+
+async function chamarGoogleDriveBridgeSMM(payloadObj) {
+  const cfg = obterConfigDriveBridgeSMM();
+  if (!cfg.webAppUrl || !cfg.token) return { ok: false, error: 'URL ou Token do Google Apps Script não configurados.' };
+  try {
+    const resp = await fetch(cfg.webAppUrl, {
+      method: 'POST',
+      mode: 'cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ ...payloadObj, token: cfg.token })
+    });
+    if (!resp.ok) return { ok: false, error: `HTTP ${resp.status}` };
+    const data = await resp.json().catch(() => null);
+    return data && typeof data === 'object' ? data : { ok: false, error: 'Resposta inválida da Ponte Drive' };
+  } catch (e) {
+    return { ok: false, error: String(e?.message || e) };
+  }
+}
+
+async function testarConexaoDriveBridgeSMM() {
+  const res = await chamarGoogleDriveBridgeSMM({ action: 'health' });
+  return res;
+}
+
+async function enviarArquivoParaGoogleDriveBridgeSMM({ docKey = '', fileName = '', mimeType = 'application/octet-stream', bytes, category = 'planilhas', refDate = '', contentHash = '' }) {
+  const cfg = obterConfigDriveBridgeSMM();
+  if (!cfg.enabled || !cfg.webAppUrl || !cfg.token) return { ok: false, skipped: true };
+  if (!(bytes instanceof Uint8Array) || !bytes.length) return { ok: false, error: 'EMPTY_BYTES' };
+  let b64 = '';
+  if (typeof arrayBufferParaBase64 === 'function') {
+    b64 = arrayBufferParaBase64(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+  } else {
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    }
+    b64 = btoa(bin);
+  }
+  return await chamarGoogleDriveBridgeSMM({
+    action: 'upload',
+    docKey,
+    fileName,
+    mimeType,
+    category,
+    refDate,
+    contentHash,
+    dataBase64: b64
+  });
+}
+
+async function baixarArquivoDoGoogleDriveBridgeSMM(fileId) {
+  const cfg = obterConfigDriveBridgeSMM();
+  if (!cfg.webAppUrl || !cfg.token || !fileId) return null;
+  const res = await chamarGoogleDriveBridgeSMM({ action: 'download', fileId });
+  if (!res?.ok || !res.dataBase64) return null;
+  const bin = atob(res.dataBase64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return {
+    bytes,
+    mimeType: res.mimeType || 'application/octet-stream',
+    fileName: res.fileName || 'arquivo_drive',
+    source: 'gdrive'
+  };
+}
+
+function ehNomePlanilhaArquivavelSMM(fileName) {
+  return /\.(xlsx|ods|xls)$/i.test(String(fileName || '').trim());
+}
+
+async function arquivarPlanilhaGeradaAutomaticamenteSMM(fileName, blobOrContent, mimeType = '') {
+  try {
+    const safeName = String(fileName || '').trim();
+    if (!ehNomePlanilhaArquivavelSMM(safeName)) return null;
+
+    let bytes;
+    if (blobOrContent instanceof Blob) {
+      bytes = new Uint8Array(await blobOrContent.arrayBuffer());
+    } else if (blobOrContent instanceof Uint8Array) {
+      bytes = blobOrContent;
+    } else if (blobOrContent instanceof ArrayBuffer) {
+      bytes = new Uint8Array(blobOrContent);
+    } else {
+      bytes = new TextEncoder().encode(String(blobOrContent || ''));
+    }
+    if (!bytes.length) return null;
+
+    // Hash rápido FNV-1a para deduplicar downloads repetidos idênticos na mesma sessão
+    let h = 2166136261;
+    for (let i = 0; i < bytes.length; i++) {
+      h ^= bytes[i];
+      h = Math.imul(h, 16777619);
+    }
+    const contentHash = `${(h >>> 0).toString(16).padStart(8, '0')}_${bytes.length}`;
+    if (_smmAutoSheetSeenHashes.get(safeName) === contentHash) {
+      return { ok: true, deduplicated: true, contentHash };
+    }
+    _smmAutoSheetSeenHashes.set(safeName, contentHash);
+
+    const now = new Date();
+    const mDate = safeName.match(/(\d{4})-(\d{2})-(\d{2})/);
+    const mYear = safeName.match(/(20\d{2})/);
+    const refDate = mDate
+      ? `${mDate[1]}-${mDate[2]}-${mDate[3]}`
+      : (mYear ? `${mYear[1]}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}` : now.toISOString().slice(0, 10));
+    const yy = refDate.slice(0, 4);
+    const mm = refDate.slice(5, 7);
+    const mesesMap = { '01': '01_JANEIRO', '02': '02_FEVEREIRO', '03': '03_MARÇO', '04': '04_ABRIL', '05': '05_MAIO', '06': '06_JUNHO', '07': '07_JULHO', '08': '08_AGOSTO', '09': '09_SETEMBRO', '10': '10_OUTUBRO', '11': '11_NOVEMBRO', '12': '12_DEZEMBRO' };
+    const targetFolder = `planilhas/${yy}/${mesesMap[mm] || mm}/`;
+    const docKey = `planilha_${refDate}_${safeName.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 90)}`;
+    const mime = mimeType || (safeName.endsWith('.xlsx')
+      ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      : (safeName.endsWith('.ods') ? 'application/vnd.oasis.opendocument.spreadsheet' : 'application/vnd.ms-excel'));
+
+    // 1) Atualiza sectionData.files (Arquivos) se disponível
+    let driveInfo = null;
+    const driveCfg = obterConfigDriveBridgeSMM();
+    if (driveCfg.enabled && driveCfg.autoArchiveSheets) {
+      const drRes = await enviarArquivoParaGoogleDriveBridgeSMM({
+        docKey, fileName: safeName, mimeType: mime, bytes, category: 'planilhas', refDate, contentHash
+      });
+      if (drRes?.ok) driveInfo = drRes;
+    }
+
+    let upRes = { ok: false, storagePath: '', storageMode: 'local' };
+    if (typeof cloudSyncCfg !== 'undefined' && cloudSyncCfg?.url && cloudSyncCfg?.anonKey) {
+      upRes = await uploadArquivoStorageOuLegadoSMM('planilhas', docKey, bytes, safeName, mime, typeof SECTION_ROOM_ID !== 'undefined' ? SECTION_ROOM_ID : 'smm-ch122-secao', typeof smmAuthSession !== 'undefined' ? (smmAuthSession?.email || 'SMM') : 'SMM');
+    }
+
+    if (typeof sectionData !== 'undefined' && sectionData && typeof sectionData === 'object') {
+      if (!Array.isArray(sectionData.files)) sectionData.files = [];
+      const existingIdx = sectionData.files.findIndex(f => f && (f.docKey === docKey || (f.category === 'planilhas' && f.fileName === safeName && f.refDate === refDate)));
+      const rec = {
+        id: existingIdx >= 0 ? sectionData.files[existingIdx].id : ('sf_xls_' + Date.now() + '_' + Math.floor(Math.random() * 999)),
+        docKey,
+        category: 'planilhas',
+        refDate,
+        fileName: safeName,
+        originalName: safeName,
+        targetFolder,
+        detectedMeta: driveInfo?.fileId ? 'Auto-arquivada (R2 + Drive 5 TB)' : 'Planilha gerada automaticamente pelo sistema',
+        mimeType: mime,
+        size: bytes.length,
+        contentHash,
+        storagePath: upRes.storagePath || (driveInfo?.fileId ? `gdrive:${driveInfo.fileId}` : ''),
+        storageProvider: upRes.storageMode && upRes.storageMode !== 'none' ? upRes.storageMode : (driveInfo?.fileId ? 'gdrive' : 'local'),
+        ...(driveInfo?.fileId ? { driveFileId: driveInfo.fileId, driveWebUrl: driveInfo.webUrl || '' } : {}),
+        cloudSaved: Boolean(upRes.ok || driveInfo?.ok),
+        uploadedBy: (typeof smmAuthSession !== 'undefined' && smmAuthSession?.email) ? smmAuthSession.email : 'Sistema SMM',
+        uploadedAt: new Date().toISOString()
+      };
+      if (existingIdx >= 0) sectionData.files[existingIdx] = { ...sectionData.files[existingIdx], ...rec };
+      else sectionData.files.unshift(rec);
+      if (typeof agendarSalvarDadosSecaoNuvemV50 === 'function') agendarSalvarDadosSecaoNuvemV50({ silent: true, skipConsolidate: true });
+      else if (typeof salvarDadosSecaoNuvem === 'function') salvarDadosSecaoNuvem({ silent: true, skipConsolidate: true }).catch(() => {});
+    }
+
+    return { ok: true, docKey, contentHash, driveInfo, storage: upRes };
+  } catch (_) {
+    return null;
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.obterConfigDriveBridgeSMM = obterConfigDriveBridgeSMM;
+  window.salvarConfigDriveBridgeSMM = salvarConfigDriveBridgeSMM;
+  window.testarConexaoDriveBridgeSMM = testarConexaoDriveBridgeSMM;
+  window.enviarArquivoParaGoogleDriveBridgeSMM = enviarArquivoParaGoogleDriveBridgeSMM;
+  window.baixarArquivoDoGoogleDriveBridgeSMM = baixarArquivoDoGoogleDriveBridgeSMM;
+  window.arquivarPlanilhaGeradaAutomaticamenteSMM = arquivarPlanilhaGeradaAutomaticamenteSMM;
 }
 
 // Inicialização da Fase 1 + UI v39.1 + Blindagem v39.3 (boot principal disparado ao final de 07-collab-merge.js)

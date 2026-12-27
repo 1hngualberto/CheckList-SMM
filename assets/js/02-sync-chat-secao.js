@@ -1865,6 +1865,7 @@
           if (sectionData.runs.length && typeof limparPrevisoresEmRodadasSMM === 'function') {
             limparPrevisoresEmRodadasSMM({ dryRun: false });
           }
+          podarArquivosCnpa3AnosSecaoSMM();
           salvarDadosSecaoLocal();
           if (typeof atualizarStatusUiGeminiSMM === 'function') atualizarStatusUiGeminiSMM();
           if (avisar) mostrarToast(`☁️ Dados da Seção atualizados (${sectionData.files.length} anexo(s), ${sectionData.runs.length} rodada(s), ${sectionData.auditoriaIncorretos.length} auditoria).`);
@@ -2525,10 +2526,30 @@
         avisos: '⚠️ Aviso Mau Tempo',
         ship: '🚢 Mensagens SHIP',
         detalhe: '📋 Detalhe de Serviço',
-        carta_sinotica: '🗺️ Carta Sinótica'
+        carta_sinotica: '🗺️ Carta Sinótica',
+        cnpa: '🚨 Alerta CNPA',
+        planilhas: '📊 Planilha Gerada'
       };
       return m[cat] || cat;
     }
+
+    function podarArquivosCnpa3AnosSecaoSMM(refDate = new Date()) {
+      const files = Array.isArray(sectionData?.files) ? sectionData.files : [];
+      if (!files.length) return 0;
+      const anoAtual = refDate instanceof Date && !isNaN(refDate.getTime()) ? refDate.getFullYear() : new Date().getFullYear();
+      const anoMin = (typeof obterJanelaRetencaoCnpa3AnosSMM === 'function')
+        ? obterJanelaRetencaoCnpa3AnosSMM(refDate).anoMin
+        : (anoAtual - 2);
+      const before = files.length;
+      sectionData.files = files.filter(f => {
+        if (!f || (f.category !== 'cnpa' && f.category !== 'alerta_cnpa')) return true;
+        const yr = parseInt(String(f.refDate || '').slice(0, 4), 10);
+        if (!yr || yr < 1950) return true;
+        return yr >= anoMin;
+      });
+      return before - sectionData.files.length;
+    }
+    if (typeof window !== 'undefined') window.podarArquivosCnpa3AnosSecaoSMM = podarArquivosCnpa3AnosSecaoSMM;
 
     const PASTAS_MESES_OFICIAIS = {
       '01': '01_JANEIRO', '02': '02_FEVEREIRO', '03': '03_MARCO', '04': '04_ABRIL',
@@ -2553,17 +2574,19 @@
       // 1. Auto-detecção da categoria pelo conteúdo e subpasta (prioritária mesmo se enviado em campo genérico)
       let cat = categoriaSugerida && categoriaSugerida !== 'auto' ? categoriaSugerida : 'avisos';
       const ehImg = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'tif', 'tiff', 'bmp'].includes(ext);
-      const ehCarta = /CARTA[\s_\-]*SINOT|^CS[\s_\-]*\d{6}|SINOTICA|^C[\._\-]?(?:19|20)\d{2}[\._\-]?[01]\d[\._\-]?[0-3]\d/.test(nameNorm)
+      const ehCnpa = /\bCNPA\b|ALERTA[\s_\-]*CNPA/.test(nameNorm) || /\bCNPA\b/.test(relNorm) || /ALERTA\s+CNPA/.test(txtNorm);
+      const ehCarta = !ehCnpa && (/CARTA[\s_\-]*SINOT|^CS[\s_\-]*\d{6}|SINOTICA|^C[\._\-]?(?:19|20)\d{2}[\._\-]?[01]\d[\._\-]?[0-3]\d/.test(nameNorm)
         || (ehImg && !/AVISO|METEOROMARINHA|ESCALA|DETALHE/.test(nameNorm))
-        || (/CARTA|SINOT/.test(relNorm) && ehImg);
+        || (/CARTA|SINOT/.test(relNorm) && ehImg));
       const ehShip = /\b99\d{3}\s+[1357]\d{4}\b|\bBBXX\b/.test(txtNorm) || /\bSHIP\b|\bNAVIOS\b/.test(nameNorm) || (/\bSHIP\b|\bNAVIOS?\b/.test(relNorm) && !/AVISO|METEOROMARINHA/.test(nameNorm));
       const ehMeteoro = /PARTE\s+UM|PARTE\s+TRES|METEOROMARINHA|PREVISAO\s+DO\s+TEMPO\s+VALIDA\s+DE|PREVISAO\s+24\s+HORAS/.test(txtNorm) || /^M\d{6}(?:00|06|12|18)\./i.test(origName) || /METEOROMARINHA/.test(nameNorm) || (/METEOROMARINHA/.test(relNorm) && !/AVISO|\bSHIP\b/.test(nameNorm));
       const ehAviso = /AVISO\s+(?:DE\s+MAU\s+TEMPO|NR|N[ºO.]|\d{1,4}\/\d{2,4})|WARNING\s+NR|GALE\s+WARNING|VENTO\s+FORTE|VENTO\s+MUITO\s+FORTE|MAR\s+GROSSO|RESSACA|CANCELAMENTO|CANCELA\s+O\s+AVISO/.test(txtNorm) || (/AVISO|MAU[\s_]*TEMPO/.test(relNorm) && !/METEOROMARINHA|\bSHIP\b/.test(nameNorm));
       const ehDetalhe = /DETALHE\s+MENSAL|ESCALA\s+DE\s+SERVICO/.test(txtNorm) || (/PREVISOR/.test(txtNorm) && /ANALISTA/.test(txtNorm)) || /DETALHE|ESCALA/.test(nameNorm) || (/DETALHE|ESCALA/.test(relNorm) && !/AVISO|METEOROMARINHA|\bSHIP\b/.test(nameNorm));
-      const catDetected = Boolean((categoriaSugerida && categoriaSugerida !== 'auto') || ehCarta || ehShip || ehMeteoro || ehAviso || ehDetalhe);
+      const catDetected = Boolean((categoriaSugerida && categoriaSugerida !== 'auto') || ehCnpa || ehCarta || ehShip || ehMeteoro || ehAviso || ehDetalhe);
 
       if (categoriaSugerida === 'auto' || !categoriaSugerida) {
-        if (ehCarta) cat = 'carta_sinotica';
+        if (ehCnpa) cat = 'cnpa';
+        else if (ehCarta) cat = 'carta_sinotica';
         else if (ehShip) cat = 'ship';
         else if (ehMeteoro) cat = 'meteoromarinha';
         else if (ehAviso) cat = 'avisos';
@@ -2753,6 +2776,11 @@
         fileName = horaTag ? `CS_${ano}${mesNum}${dd}_${horaTag}.${ext}` : `CS_${ano}${mesNum}${dd}_${baseClean}.${ext}`;
         targetFolder = `cartas_sinoticas/${ano}/${pastaMes}/`;
         detectedMeta = `Carta Sinótica ${dd}/${mesNum}/${ano}${horaTag ? ' ' + horaTag : ''}`;
+      } else if (cat === 'cnpa') {
+        const baseClean = origName.replace(/\.[^.]+$/, '').replace(/[^\w\-]/g, '_').slice(0, 36);
+        fileName = `Alerta_CNPA_${refDate}_${baseClean}.${ext}`;
+        targetFolder = `cnpa/${ano}/${pastaMes}/`;
+        detectedMeta = `Alerta CNPA (${dd}/${mesNum}/${ano})`;
       } else {
         fileName = `Detalhe_Mensal_SMM_${nomeMesCurto}_${ano}.${ext}`;
         targetFolder = `validacao_chm/DETALHES_SERVICO/${ano}/${pastaMes}/`;
@@ -2974,6 +3002,7 @@
               <option value="meteoromarinha" ${info.category === 'meteoromarinha' ? 'selected' : ''}>🌊 Meteoromarinha</option>
               <option value="ship" ${info.category === 'ship' ? 'selected' : ''}>🚢 Mensagens SHIP</option>
               <option value="carta_sinotica" ${info.category === 'carta_sinotica' ? 'selected' : ''}>🗺️ Carta Sinótica</option>
+              <option value="cnpa" ${info.category === 'cnpa' ? 'selected' : ''}>🚨 Alerta CNPA (3 anos)</option>
               <option value="detalhe" ${info.category === 'detalhe' ? 'selected' : ''}>📋 Detalhe de Serviço</option>
             </select>
           </td>
@@ -3014,6 +3043,7 @@
       let cloudFailCount = 0;
       let substituicoes = 0;
       let descartadosIdenticos = 0;
+      let ignoredCnpaOld = 0;
       let backfilledHashCount = 0;
       const resumoNomes = [];
       const pastasDestinoSet = new Set();
@@ -3057,6 +3087,19 @@
                 step: info.sourceSubfolder ? `${info.sourceSubfolder}/${info.fileName}` : info.fileName
               });
             }
+          if (info.category === 'cnpa' || info.category === 'alerta_cnpa') {
+            const winCnpaUp = typeof obterJanelaRetencaoCnpa3AnosSMM === 'function' ? obterJanelaRetencaoCnpa3AnosSMM() : { anoMin: new Date().getFullYear() - 2, anoAtual: new Date().getFullYear() };
+            const anoArqCnpa = parseInt(String(info.refDate || '').slice(0, 4), 10);
+            if (anoArqCnpa && anoArqCnpa < winCnpaUp.anoMin) {
+              ignoredCnpaOld++;
+              if (folderProgV45[kP]) {
+                folderProgV45[kP].done++;
+                folderProgV45[kP].active = folderProgV45[kP].done < folderProgV45[kP].total;
+                if (typeof atualizarProgressoPastasUploadV45 === 'function') atualizarProgressoPastasUploadV45(folderProgV45);
+              }
+              continue;
+            }
+          }
           const ab = (file && typeof file.arrayBuffer === 'function' && (file.size || 0) <= 15 * 1024 * 1024)
             ? await file.arrayBuffer()
             : null;
@@ -3312,14 +3355,15 @@
       registrarLog(somenteDescartados
         ? `${descartadosIdenticos} arquivo(s) idêntico(s) descartado(s) sem duplicar.`
         : `${okCount} anexo(s) ${autoSaved ? 'arquivado(s)' : 'confirmado(s)'} em ${pastasTxt}${msgDup}${msgIdent}${temFalhaNuvem ? ' (COM ALERTA DE NUVEM)' : ''}.`);
+      const msgCnpaOld = ignoredCnpaOld ? ` • 🧹 ${ignoredCnpaOld} CNPA > 3 anos ignorado(s)` : '';
       if (temFalhaNuvem) {
         mostrarToast(avisoFalha);
       } else if (somenteDescartados) {
-        mostrarToast(`ℹ️ ${descartadosIdenticos} arquivo(s) idêntico(s) descartado(s) — mantida cópia única sem alterar comparações.`);
+        mostrarToast(`ℹ️ ${descartadosIdenticos} arquivo(s) idêntico(s) descartado(s) — mantida cópia única sem alterar comparações.${msgCnpaOld}`);
       } else {
         mostrarToast(autoSaved
-          ? `📁 ${okCount} arquivo(s) salvo(s) na nuvem em ${pastasTxt}${msgDup}${msgIdent}!`
-          : `✅ ${okCount} arquivo(s) salvo(s) na nuvem em ${pastasTxt}${msgDup}${msgIdent}!`);
+          ? `📁 ${okCount} arquivo(s) salvo(s) na nuvem em ${pastasTxt}${msgDup}${msgIdent}${msgCnpaOld}!`
+          : `✅ ${okCount} arquivo(s) salvo(s) na nuvem em ${pastasTxt}${msgDup}${msgIdent}${msgCnpaOld}!`);
       }
     }
 
@@ -3692,6 +3736,41 @@
         });
       });
 
+      if (typeof carregarAcervoCnpa === 'function') {
+        const cnpaArch = carregarAcervoCnpa();
+        (cnpaArch?.items || []).forEach(rec => {
+          let dtRef = String(rec.emitidoISO || '').slice(0, 10);
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(dtRef)) {
+            const mBr = String(rec.emitidoEm || '').match(/(\d{2})\/(\d{2})\/(\d{4})/);
+            dtRef = mBr ? `${mBr[3]}-${mBr[2]}-${mBr[1]}` : `${rec.ano || new Date().getFullYear()}-01-01`;
+          }
+          const mt = getMetaTriDt(dtRef);
+          const pastaMes = PASTAS_MESES_OFICIAIS[mt.mesNum] || mt.mesNum;
+          const descFens = (rec.fenomenos || []).map(x => `${x.label} (${x.ocorreu})`).join(' • ');
+          unified.push({
+            kind: 'CNPA_ITEM',
+            cnpaId: rec.id,
+            id: `cnpa_arch_${rec.id}`,
+            refDate: dtRef,
+            category: 'cnpa',
+            origCatLabel: '🚨 Alerta CNPA',
+            fileName: `Alerta CNPA ${rec.controle || rec.id}`,
+            originalName: rec.controle || '',
+            numAviso: rec.controle || '',
+            targetFolder: `cnpa/${mt.anoCal}/${pastaMes}/`,
+            sourceSubfolder: '',
+            detectedMeta: descFens || rec.resumoMetar || 'Alerta CNPA — Baía de Guanabara',
+            size: 0,
+            uploadedBy: 'Acervo CNPA (3 anos)',
+            tri: mt.tri,
+            ciclo: mt.ciclo,
+            anoCal: mt.anoCal,
+            mesNum: mt.mesNum,
+            _dupCount: 1
+          });
+        });
+      }
+
       const badge = document.getElementById('secFilesCountBadge');
       if (badge) badge.textContent = String(unified.length);
 
@@ -3826,6 +3905,23 @@
         const headerRow = `<tr class="files-tri-group-row"><td colspan="${colSpanTbl}">📁 ${escapeHtml(g.anoCal)} / ${escapeHtml(pastaMesLbl)} &nbsp;•&nbsp; ${escapeHtml(g.tri)} — ${countLbl}</td></tr>`;
 
         const renderFileRowHtml = u => {
+          if (u.kind === 'CNPA_ITEM') {
+            return `<tr style="background:rgba(168,85,247,0.06);">
+              <td style="text-align:center;">—</td>
+              <td class="mono">${escapeHtml(formatDateBR(u.refDate || ''))}</td>
+              <td class="col-cat-v49"><span class="badge badge-info">${escapeHtml(u.origCatLabel)}</span></td>
+              <td>
+                <strong style="color:var(--text);">${escapeHtml(u.fileName)}</strong>
+                ${u.detectedMeta ? `<div style="font-size:0.69rem;color:var(--text-muted);">${escapeHtml(u.detectedMeta)}</div>` : ''}
+              </td>
+              <td class="mono">Arte 960×720</td>
+              <td>${escapeHtml(u.uploadedBy)}</td>
+              <td style="white-space:nowrap;">
+                <button class="btn btn-xs btn-info" onclick="abrirModalAcervoCnpa('${escapeHtml(u.cnpaId)}','galeria')" title="Ver arte e evidência do Alerta CNPA">👁️</button>
+                <button class="btn btn-xs btn-danger" onclick="excluirAlertaCnpaAcervo('${escapeHtml(u.cnpaId)}');if(typeof renderizarArquivosSecao==='function')renderizarArquivosSecao()" title="Excluir Alerta CNPA">🗑️</button>
+              </td>
+            </tr>`;
+          }
           if (u.kind === 'HIST_RUN' || u.kind === 'DRIVE_RUN') {
             return `<tr style="background:rgba(16,185,129,0.06);">
               <td style="text-align:center;">—</td>
@@ -3869,13 +3965,15 @@
 
         let bodyRowsHtml = '';
         if (fCat === 'ALL') {
-          const catOrder = ['avisos', 'meteoromarinha', 'ship', 'detalhe', 'carta_sinotica', 'drive_lote'];
+          const catOrder = ['avisos', 'meteoromarinha', 'ship', 'detalhe', 'carta_sinotica', 'cnpa', 'planilhas', 'drive_lote'];
           const catLabels = {
             avisos: '⚠️ Avisos de Mau Tempo',
             meteoromarinha: '🌊 Meteoromarinha (00Z / 12Z)',
             ship: '🚢 Mensagens SHIP / Navios',
             detalhe: '📋 Detalhes de Serviço',
             carta_sinotica: '🗺️ Cartas Sinóticas',
+            cnpa: '🚨 Alertas CNPA (últ. 3 anos)',
+            planilhas: '📊 Planilhas Geradas (Sistema)',
             drive_lote: '📊 Rodadas Consolidadas'
           };
           const ymKey = `${g.anoCal}-${g.mesNum}`;

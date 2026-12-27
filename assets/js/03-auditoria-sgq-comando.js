@@ -3744,14 +3744,13 @@
       const wantAv = !!document.getElementById('secCliChkAvisos')?.checked;
       const wantMm = !!document.getElementById('secCliChkMeteoro')?.checked;
       const wantSh = document.getElementById('secCliChkShip') ? !!document.getElementById('secCliChkShip').checked : false;
-      const wantDt = document.getElementById('secCliChkDetalhe') ? !!document.getElementById('secCliChkDetalhe').checked : false;
       const wantCs = !!document.getElementById('secCliChkCartas')?.checked;
-      const wantCn = !!document.getElementById('secCliChkCnpa')?.checked;
       const areaF = document.getElementById('secCliArea')?.value || 'ALL';
       const q = normTxtSemAcento(document.getElementById('secCliSearch')?.value || '');
 
+      const elegiveisCount = (sectionData.files || []).filter(f => f && !['detalhe', 'cnpa', 'alerta_cnpa', 'planilhas'].includes(f.category)).length;
       const cntBdg = document.getElementById('secCliNativeCountsBadge');
-      if (cntBdg) cntBdg.textContent = `${(sectionData.files || []).length} arquivo(s) • ${(sectionData.runs || []).length} rodada(s) no banco interno`;
+      if (cntBdg) cntBdg.textContent = `${elegiveisCount} arquivo(s) • ${(sectionData.runs || []).length} rodada(s) no atendimento`;
 
       const inRange = dt => {
         if (!dtFrom && !dtTo) return true;
@@ -3762,19 +3761,19 @@
       };
 
       const out = [];
-      // 1) Arquivos reais armazenados internamente no Supabase (sectionData.files)
+      // 1) Arquivos reais armazenados internamente no Supabase (sectionData.files — exclui Detalhe de Serviço e Alertas CNPA)
       const seenDedupAtend = new Set();
       (sectionData.files || []).forEach(f => {
         if (typeof ehArquivoModeloOuTesteV49 === 'function' && ehArquivoModeloOuTesteV49(f)) return;
         const cat = f.category;
+        if (cat === 'detalhe' || cat === 'cnpa' || cat === 'alerta_cnpa' || cat === 'planilhas') return;
         if (cat === 'avisos' && !wantAv) return;
         if (cat === 'meteoromarinha' && !wantMm) return;
         if (cat === 'ship' && !wantSh) return;
-        if (cat === 'detalhe' && !wantDt) return;
         if (cat === 'carta_sinotica' && !wantCs) return;
         const realDate = String(f.refDate || '').slice(0, 10);
         if (!inRange(realDate)) return;
-        if (areaF !== 'ALL' && cat !== 'carta_sinotica' && cat !== 'detalhe') {
+        if (areaF !== 'ALL' && cat !== 'carta_sinotica') {
           const areaHay = normTxtSemAcento(`${(f.areasDetectadas || []).join(' ')} ${f.detectedMeta || ''} ${String(f.text || '').slice(0, 4000)}`);
           if (!areaHay.includes(normTxtSemAcento(areaF))) return;
         }
@@ -3787,7 +3786,6 @@
         const zipFolder = cat === 'avisos' ? 'AVISOS_DE_MAU_TEMPO'
           : cat === 'meteoromarinha' ? 'METEOROMARINHA'
           : cat === 'ship' ? 'NAVIOS_SHIP'
-          : cat === 'detalhe' ? 'DETALHES_SERVICO'
           : 'CARTAS_SINOTICAS';
         out.push({
           id: `file_${f.id}`,
@@ -3803,31 +3801,6 @@
           refObj: f
         });
       });
-
-      // 2) Alertas CNPA (arte JPG + ficha TXT)
-      if (wantCn) {
-        const arch = carregarAcervoCnpa();
-        (arch.items || []).forEach(rec => {
-          const dt = normalizarDataIsoQualquer(rec.emitidoISO || rec.emitidoEm);
-          if (!inRange(dt)) return;
-          const descFens = (rec.fenomenos || []).map(f => `${f.label} (${f.ocorreu})`).join(' • ');
-          if (q && !normTxtSemAcento(`${rec.controle} ${rec.emitidoEm} ${descFens} ${rec.resumoMetar || ''}`).includes(q)) return;
-          const est = 120 * 1024;
-          out.push({
-            id: `cnpa_${rec.id}`,
-            kind: 'CNPA_RECORD',
-            tipo: 'cnpa',
-            tipoLbl: '🚨 Alerta CNPA',
-            date: dt,
-            name: `Alerta_CNPA_${String(rec.controle || rec.id).replace(/[^\w\-]/g, '_')}`,
-            sub: `${rec.emitidoEm || ''} • ${descFens}`,
-            source: '🚨 Acervo CNPA (Arte + TXT)',
-            sizeBytes: est,
-            zipPath: `ALERTAS_CNPA/Alerta_CNPA_${String(rec.controle || rec.id).replace(/[^\w\-]/g, '_')}`,
-            refObj: rec
-          });
-        });
-      }
 
       // 3) Histórico das rodadas DRIVE_COLAB (resumo TXT caso o arquivo original não esteja no Supabase)
       if (wantAv) {
@@ -4015,15 +3988,7 @@
           manifesto.push(`[HIST TXT] ${it.zipPath}`);
           continue;
         }
-        if (it.kind === 'CNPA_RECORD') {
-          const rec = it.refObj;
-          const imgUrl = obterImagemAlertaCnpa(rec);
-          if (imgUrl && imgUrl.startsWith('data:')) {
-            entries.push({ path: `${it.zipPath}.jpg`, bytes: base64ParaUint8(imgUrl), date: it.date ? new Date(it.date + 'T12:00:00') : new Date() });
-          }
-          const txtCnpa = `ALERTA CNPA Nº ${rec.controle}\nEmitido em: ${rec.emitidoEm || ''} ${rec.createdAt || ''}\n\nFenômenos:\n${(rec.fenomenos || []).map(f => `- ${f.label}: ${f.inicio} até ${f.fim} | Ocorreu: ${f.ocorreu} | Evidência: ${f.evidencia || ''}`).join('\n')}\n\n${rec.resumoMetar || ''}\n`;
-          entries.push({ path: `${it.zipPath}.txt`, bytes: enc.encode(txtCnpa), date: it.date ? new Date(it.date + 'T12:00:00') : new Date() });
-          manifesto.push(`[CNPA] ${it.zipPath} (.jpg + .txt)`);
+        if (it.kind === 'CNPA_RECORD' || it.tipo === 'detalhe' || it.tipo === 'cnpa' || it.tipo === 'alerta_cnpa') {
           continue;
         }
         if (it.kind === 'SUPABASE_FILE') {

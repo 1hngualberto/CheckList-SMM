@@ -1,0 +1,223 @@
+/* ============================================================================
+   DESIGN TOKENS & TEMAS OFICIAIS — SMM CH-12.2 / CHM (v51.0)
+   Inspiração: Linear (superfícies/bordas), Flighty (tabular-nums), Stripe/Vercel
+   Preserva integralmente @media print e .sgq-id-print-page (Fichas da Marinha).
+   ============================================================================ */
+
+:root,
+html[data-theme="dhn"] {
+  /* Superfícies (3 níveis claros) */
+  --surface-0: #0B1120;
+  --surface-1: #111827;
+  --surface-2: #162032;
+  --bg: var(--surface-0);
+  --bg-elev: #0F172A;
+  --bg-card: var(--surface-1);
+  --bg-card-hover: var(--surface-2);
+  --bg-subtle: #0D1526;
+
+  /* Bordas sutis 1px */
+  --border-subtle: rgba(148, 163, 184, 0.14);
+  --border: var(--border-subtle);
+  --border-strong: rgba(148, 163, 184, 0.28);
+
+  /* Tipografia & Contraste */
+  --text-primary: #F1F5F9;
+  --text-secondary: #94A3B8;
+  --text-dim: #64748B;
+  --text: var(--text-primary);
+  --text-muted: var(--text-secondary);
+
+  /* Ação primária (apenas 1 destaque principal por contexto) */
+  --brand-primary: #0284C7;
+  --accent: var(--brand-primary);
+  --accent-hover: #0EA5E9;
+  --accent-soft: rgba(2, 132, 199, 0.15);
+  --accent-border: rgba(56, 189, 248, 0.30);
+
+  /* Semântica operacional estrita */
+  --status-ok: #10B981;
+  --success: var(--status-ok);
+  --success-soft: rgba(16, 185, 129, 0.14);
+  --success-border: rgba(16, 185, 129, 0.32);
+
+  --status-warn: #F59E0B;
+  --warn: var(--status-warn);
+  --warn-soft: rgba(245, 158, 11, 0.14);
+  --warn-border: rgba(245, 158, 11, 0.32);
+
+  --status-danger: #F87171;
+  --danger: var(--status-danger);
+  --danger-soft: rgba(248, 113, 113, 0.14);
+  --danger-border: rgba(248, 113, 113, 0.32);
+
+  --purple: #A78BFA;
+  --purple-soft: rgba(167, 139, 250, 0.14);
+  --purple-border: rgba(167, 139, 250, 0.32);
+
+  /* Escala espacial em múltiplos de 4px */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+
+  /* Raios, sombras & z-index padronizados */
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 10px;
+  --r-xl: 14px;
+  --radius: 9px;
+  --radius-sm: 6px;
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.50);
+  --shadow-drawer: -12px 0 36px rgba(0, 0, 0, 0.55);
+
+  --z-sticky: 20;
+  --z-sidebar: 40;
+  --z-topbar: 50;
+  --z-bottomnav: 60;
+  --z-drawer: 200;
+  --z-modal: 300;
+  --z-sheet: 350;
+  --z-popover: 400;
+  --z-toast: 500;
+  --z-fullscreen: 600;
+
+  --font-sans: 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif;
+  --font-mono: 'Cascadia Mono', 'Consolas', 'Courier New', monospace;
+}
+
+/* Tema Claro Limpo (Dia — alto conforto e contraste sem perder identidade naval) */
+html[data-theme="dhn-light"] {
+  --surface-0: #F4F7FA;
+  --surface-1: #FFFFFF;
+  --surface-2: #EDF2F7;
+  --bg: var(--surface-0);
+  --bg-elev: #FFFFFF;
+  --bg-card: var(--surface-1);
+  --bg-card-hover: var(--surface-2);
+  --bg-subtle: #F1F5F9;
+
+  --border-subtle: rgba(15, 23, 42, 0.10);
+  --border: var(--border-subtle);
+  --border-strong: rgba(15, 23, 42, 0.22);
+
+  --text-primary: #0F172A;
+  --text-secondary: #475569;
+  --text-dim: #64748B;
+  --text: var(--text-primary);
+  --text-muted: var(--text-secondary);
+
+  --brand-primary: #0369A1;
+  --accent: var(--brand-primary);
+  --accent-hover: #0284C7;
+  --accent-soft: rgba(3, 105, 161, 0.10);
+  --accent-border: rgba(3, 105, 161, 0.30);
+
+  --status-ok: #059669;
+  --success: var(--status-ok);
+  --success-soft: rgba(5, 150, 105, 0.10);
+  --success-border: rgba(5, 150, 105, 0.32);
+
+  --status-warn: #D97706;
+  --warn: var(--status-warn);
+  --warn-soft: rgba(217, 119, 6, 0.10);
+  --warn-border: rgba(217, 119, 6, 0.32);
+
+  --status-danger: #DC2626;
+  --danger: var(--status-danger);
+  --danger-soft: rgba(220, 38, 38, 0.10);
+  --danger-border: rgba(220, 38, 38, 0.32);
+
+  --purple: #6D28D9;
+  --purple-soft: rgba(109, 40, 217, 0.10);
+  --purple-border: rgba(109, 40, 217, 0.30);
+
+  --shadow: 0 8px 24px rgba(15, 23, 42, 0.10);
+  --shadow-drawer: -10px 0 30px rgba(15, 23, 42, 0.14);
+}
+
+/* Telemetria com largura fixa para horários, prazos e KPIs (Flighty/Linear) */
+.clk-val,
+.mono,
+.kpi-val,
+.smm-tabular,
+.smm-fs-time,
+.task-time,
+.badge {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Harmonização limpa do Tema Claro nas áreas com classes utilitárias antigas */
+html[data-theme="dhn-light"] .panel,
+html[data-theme="dhn-light"] .std-modal,
+html[data-theme="dhn-light"] .gov-card,
+html[data-theme="dhn-light"] .sec-explorer-tree-v49,
+html[data-theme="dhn-light"] .sec-explorer-main-v49 {
+  background: var(--surface-1);
+  border-color: var(--border-subtle);
+  color: var(--text-primary);
+}
+
+html[data-theme="dhn-light"] .topbar {
+  background: var(--surface-1);
+  border-bottom-color: var(--border-subtle);
+}
+
+html[data-theme="dhn-light"] input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme="dhn-light"] select,
+html[data-theme="dhn-light"] textarea {
+  background: var(--surface-1);
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+html[data-theme="dhn-light"] .tx-port-box,
+html[data-theme="dhn-light"] .sf-preview {
+  background: var(--surface-2);
+  color: var(--text-primary);
+}
+
+html[data-theme="dhn-light"] .sec-table th,
+html[data-theme="dhn-light"] .data-table th {
+  background: var(--surface-2);
+  color: var(--text-secondary);
+}
+
+/* Contraste rigoroso no Tema Claro Limpo para botões táteis do Checklist / Meteoromarinha */
+html[data-theme="dhn-light"] .smm-chk-btn {
+  background: rgba(3, 105, 161, 0.12) !important;
+  border-color: rgba(3, 105, 161, 0.48) !important;
+  color: #0F172A !important;
+}
+html[data-theme="dhn-light"] .smm-chk-btn:hover {
+  background: rgba(3, 105, 161, 0.22) !important;
+  color: #0F172A !important;
+}
+html[data-theme="dhn-light"] .smm-chk-btn.is-checked {
+  background: #059669 !important;
+  border-color: #047857 !important;
+  color: #FFFFFF !important;
+}
+html[data-theme="dhn-light"] .task-row.is-row-done .task-name,
+html[data-theme="dhn-light"] .task-row.state-done .task-name,
+html[data-theme="dhn-light"] .smm-fs-row.is-row-done .smm-fs-info strong {
+  color: #065F46 !important;
+}
+html[data-theme="dhn-light"] .btn-purple {
+  background: var(--purple-soft) !important;
+  border-color: var(--purple-border) !important;
+  color: var(--purple) !important;
+}
+html[data-theme="dhn-light"] .smm-now-hero {
+  background: linear-gradient(135deg, rgba(3, 105, 161, 0.10), rgba(5, 150, 105, 0.06));
+}
+
+/* Ficha Oficial da Marinha sempre preserva papel A4 branco e texto preto */
+.sgq-id-print-page,
+.tx-a4-print-wrap,
+.flags-a4-print-wrap,
+.a4-sheet {
+  color-scheme: light;
+}

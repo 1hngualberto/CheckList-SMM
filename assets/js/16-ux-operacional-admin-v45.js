@@ -63,7 +63,16 @@
     eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
     check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
     globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>',
-    trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>'
+    trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>',
+    home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>',
+    bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
+    sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>',
+    moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
+    menu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>',
+    sidebar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>',
+    more: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>',
+    drive: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 14H4L12 3z"/><path d="M2 17h20"/><path d="M7.5 11l9 0"/></svg>',
+    award: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>'
   };
 
   function smmIco(name, extraClass = '') {
@@ -967,14 +976,120 @@
     renderizarFullscreenChecklistV45();
   }
 
+  const SMM_BPME_DOCK_LAYOUT_KEY = 'smm_bpme_dock_layout_v51';
+
+  function obterBpmeDockLayoutV51() {
+    const def = { zone: 'dock-top', x: 32, y: 120, w: 540 };
+    try {
+      const parsed = JSON.parse(localStorage.getItem(SMM_BPME_DOCK_LAYOUT_KEY) || 'null');
+      if (parsed && typeof parsed === 'object') {
+        const valid = new Set(['dock-top', 'dock-bottom', 'dock-col-right', 'dock-col-left', 'floating']);
+        return {
+          zone: valid.has(parsed.zone) ? parsed.zone : 'dock-top',
+          x: Number.isFinite(Number(parsed.x)) ? Number(parsed.x) : 32,
+          y: Number.isFinite(Number(parsed.y)) ? Number(parsed.y) : 120,
+          w: Number.isFinite(Number(parsed.w)) ? Math.max(260, Number(parsed.w)) : 540
+        };
+      }
+    } catch (_) {}
+    return def;
+  }
+
+  function definirBpmeDockZoneV51(zone, coords = null) {
+    const cur = obterBpmeDockLayoutV51();
+    const next = { ...cur, zone: zone || 'dock-top' };
+    if (coords && typeof coords === 'object') {
+      if (Number.isFinite(coords.x)) next.x = Math.max(8, Math.round(coords.x));
+      if (Number.isFinite(coords.y)) next.y = Math.max(58, Math.round(coords.y));
+      if (Number.isFinite(coords.w)) next.w = Math.max(260, Math.round(coords.w));
+    }
+    try { localStorage.setItem(SMM_BPME_DOCK_LAYOUT_KEY, JSON.stringify(next)); } catch (_) {}
+    renderizarFullscreenChecklistV45();
+  }
+
+  function iniciarArrasteBpmeDockV51(ev) {
+    if (ev.button && ev.button !== 0) return;
+    if (ev.target && ev.target.closest('button, input, select')) return;
+    const dock = document.getElementById('smmFsBpmeDock');
+    const host = document.getElementById('smmChecklistFullscreenHost');
+    if (!dock || !host) return;
+    ev.preventDefault();
+
+    const startRect = dock.getBoundingClientRect();
+    const offsetX = ev.clientX - startRect.left;
+    const offsetY = ev.clientY - startRect.top;
+
+    let overlay = document.getElementById('smmBpmeDropZonesOverlay');
+    if (!overlay) {
+      overlay = document.createElement('div');
+      overlay.id = 'smmBpmeDropZonesOverlay';
+      overlay.className = 'smm-bpme-drop-overlay';
+      overlay.innerHTML = `
+        <div class="smm-drop-zone" data-zone="dock-top">⬌ Encaixar Barra Horizontal Superior (Esquerda → Direita)</div>
+        <div class="smm-drop-zone" data-zone="dock-col-right">◧ Encaixar na Coluna Livre (Direita)</div>
+        <div class="smm-drop-zone" data-zone="dock-col-left">◨ Encaixar na Coluna Esquerda</div>
+        <div class="smm-drop-zone" data-zone="dock-bottom">⬌ Encaixar Barra Horizontal Inferior (Esquerda → Direita)</div>`;
+      host.appendChild(overlay);
+    }
+    overlay.classList.add('active');
+    dock.classList.add('is-dragging');
+    dock.style.position = 'fixed';
+    dock.style.zIndex = '10095';
+    dock.style.width = `${Math.min(startRect.width, window.innerWidth - 24)}px`;
+    dock.style.left = `${startRect.left}px`;
+    dock.style.top = `${startRect.top}px`;
+    dock.style.margin = '0';
+
+    let hoveredZone = null;
+    const onMove = (mv) => {
+      const nx = Math.max(6, Math.min(window.innerWidth - 160, mv.clientX - offsetX));
+      const ny = Math.max(6, Math.min(window.innerHeight - 80, mv.clientY - offsetY));
+      dock.style.left = `${nx}px`;
+      dock.style.top = `${ny}px`;
+      hoveredZone = null;
+      overlay.querySelectorAll('.smm-drop-zone').forEach(zEl => {
+        const zr = zEl.getBoundingClientRect();
+        const hit = mv.clientX >= zr.left && mv.clientX <= zr.right && mv.clientY >= zr.top && mv.clientY <= zr.bottom;
+        zEl.classList.toggle('is-hover', hit);
+        if (hit) hoveredZone = zEl.getAttribute('data-zone');
+      });
+    };
+
+    const onUp = (up) => {
+      document.removeEventListener('pointermove', onMove, true);
+      document.removeEventListener('pointerup', onUp, true);
+      dock.classList.remove('is-dragging');
+      overlay.classList.remove('active');
+      if (hoveredZone) {
+        definirBpmeDockZoneV51(hoveredZone);
+      } else {
+        const finRect = dock.getBoundingClientRect();
+        definirBpmeDockZoneV51('floating', { x: finRect.left, y: finRect.top, w: finRect.width });
+      }
+    };
+
+    document.addEventListener('pointermove', onMove, true);
+    document.addEventListener('pointerup', onUp, true);
+  }
+
   function carimbarHoraCampoChecklistV48(kind, targetKey, subField = '') {
-    const now = new Date();
-    const hhmm = `${String(now.getUTCHours()).padStart(2, '0')}:${String(now.getUTCMinutes()).padStart(2, '0')}`;
-    const zVal = kind === 'port' ? `${hhmm}Z` : hhmm;
-    if (kind === 'port' && typeof global.atualizarTxMetaCampoV46 === 'function') {
-      global.atualizarTxMetaCampoV46(targetKey, zVal);
-    } else if (kind === 'safety' && typeof global.atualizarCampoSafetyV46 === 'function') {
-      global.atualizarCampoSafetyV46(targetKey, subField, zVal);
+    if (kind === 'port') {
+      const pref = targetKey.replace('met', '');
+      if (subField === 'radioDhg' && typeof global.carimbarDhgRadioPortSMM === 'function') {
+        global.carimbarDhgRadioPortSMM(targetKey, pref);
+      } else if (subField === 'sendZ' && typeof global.carimbarHoraPort === 'function') {
+        global.carimbarHoraPort(targetKey, pref);
+      } else if (typeof global.atualizarTxMetaCampoV46 === 'function') {
+        const now = new Date();
+        const hhmm = `${String(now.getUTCHours()).padStart(2, '0')}:${String(now.getUTCMinutes()).padStart(2, '0')}`;
+        global.atualizarTxMetaCampoV46(targetKey + (subField || ''), `${hhmm}Z`);
+      }
+    } else if (kind === 'safety') {
+      const now = new Date();
+      const hhmm = `${String(now.getUTCHours()).padStart(2, '0')}:${String(now.getUTCMinutes()).padStart(2, '0')}`;
+      if (typeof global.atualizarCampoSafetyV46 === 'function') {
+        global.atualizarCampoSafetyV46(targetKey, subField, hhmm);
+      }
     }
     if (typeof global.tocarSomConfirmacao === 'function') global.tocarSomConfirmacao();
     if (typeof global.vibrarFeedbackSmmV47 === 'function') global.vibrarFeedbackSmmV47(12);
@@ -1009,6 +1124,8 @@
     const host = document.getElementById('smmChecklistFullscreenHost');
     const st = getSmmStateV45();
     if (!host || !host.classList.contains('active') || !st) return;
+
+    if (typeof global.garantirPortDualDataSMM === 'function') global.garantirPortDualDataSMM();
 
     const scheduled = getSmmScheduledTasksV45();
     const stMap = st.taskStates || {};
@@ -1047,22 +1164,39 @@
         <button type="button" class="smm-shift-btn ${fsTurnoAtivoV47 === 'noturno' ? 'is-active' : ''}" onclick="selecionarTurnoChecklistV47('noturno')">🌙 Noturno — Meteoromarinha 00h</button>
       </div>`;
 
+    const evalDelayFn = typeof global.avaliarAtrasoCampoTx === 'function' ? global.avaliarAtrasoCampoTx : null;
     const mmRows = roundsToShow.map(run => {
       const mmSteps = getSmmMeteoroStepsV45(run);
       const isP18 = isPort18Fn(run);
       const is12z = /12z/i.test(String(run.name || run.id || ''));
       const portKey = isP18 ? 'met18' : (is12z ? 'met12' : 'met00');
-      const portVal = (st.txMeta && st.txMeta[portKey]) || '';
+      const portSendZ = (st.txMeta && st.txMeta[`${portKey}SendZ`]) || '';
+      const portRadioDhg = (st.txMeta && st.txMeta[`${portKey}RadioDhg`]) || '';
       const slot = is12z ? '1930' : '0730';
       const sd = (st.txMeta && st.txMeta['safety' + slot + 'Data']) || {};
       const doneCount = mmSteps.filter(s => run.checks && run.checks[s.id]?.done).length;
+      const evSmm = evalDelayFn ? evalDelayFn(portKey, portSendZ) : { late: false };
+      const evRad = evalDelayFn ? evalDelayFn(`${portKey}_radio`, portRadioDhg) : { late: false };
+      const lateBadge = (evSmm.late || evRad.late)
+        ? `<button type="button" class="btn btn-xs btn-danger" onclick="abrirModalMotivoAtraso('${evRad.late ? `${portKey}_radio` : portKey}', false)" title="Atraso detectado — registrar motivo">⚠️ ${evRad.late ? 'Atraso Rádio' : 'Atraso SMM'}</button>`
+        : `<button type="button" class="btn btn-xs btn-warn" onclick="abrirModalMotivoAtraso('${portKey}', false)" title="Relatar atraso manualmente">⚠️</button>`;
       const fieldsHtml = `
         <div class="smm-fs-tx-grid">
-          <div class="smm-fs-tx-box" style="grid-column:span 3;">
-            <label>PORT (${isP18 ? '18Z' : (is12z ? '12Z' : '00Z')} — Nº / Hora)</label>
-            <div style="display:flex;gap:4px;"><input type="text" class="mono" style="flex:1;" value="${esc(portVal)}" placeholder="Ex: ${is12z ? '12 - 12:30Z' : (isP18 ? '18 - 18:30Z' : '00 - 00:30Z')}" oninput="atualizarTxMetaCampoV46('${portKey}',this.value)" /><button type="button" class="btn btn-xs btn-info" onclick="carimbarHoraCampoChecklistV48('port','${portKey}')" title="Carimbar hora Zulu atual em 1 clique">⏱️</button></div>
+          <div class="smm-fs-tx-box" style="grid-column:span 1;">
+            <label>PORT ${isP18 ? '18Z' : (is12z ? '12Z' : '00Z')} — Envio SMM (Z)</label>
+            <div style="display:flex;gap:4px;">
+              <input type="text" class="mono ${evSmm.late ? 'is-late' : ''}" style="flex:1;" value="${esc(portSendZ)}" placeholder="${is12z ? '15:37' : (isP18 ? '19:12' : '03:29')}" oninput="atualizarTxMetaCampoV46('${portKey}SendZ',this.value)" />
+              <button type="button" class="btn btn-xs btn-info" onclick="carimbarHoraCampoChecklistV48('port','${portKey}','sendZ')" title="Carimbar hora Zulu atual (SMM)">⏱️</button>
+            </div>
           </div>
-          ${isP18 ? '<div class="smm-fs-tx-note">PORT 18: sem envio de SafetyNET / SafetyCAST</div>' : `
+          <div class="smm-fs-tx-box" style="grid-column:span 2;">
+            <label style="display:flex;justify-content:space-between;align-items:center;"><span>DHG Envio Rádio (RECIM)</span>${lateBadge}</label>
+            <div style="display:flex;gap:4px;">
+              <input type="text" class="mono ${evRad.late ? 'is-late' : ''}" style="flex:1;" value="${esc(portRadioDhg)}" placeholder="Ex: O201545Z/DEZ/2026" oninput="atualizarTxMetaCampoV46('${portKey}RadioDhg',this.value)" />
+              <button type="button" class="btn btn-xs btn-purple" onclick="carimbarHoraCampoChecklistV48('port','${portKey}','radioDhg')" title="Carimbar DHG atual da Rádio">⏱️ DHG</button>
+            </div>
+          </div>
+          ${isP18 ? '<div class="smm-fs-tx-note">PORT 18: sem envio de SafetyNET / SafetyCAST (somente Envio SMM + DHG Rádio)</div>' : `
           <div class="smm-fs-tx-box">
             <label>SafetyNET — Reference Number</label>
             <input type="text" class="mono" value="${esc(sd.snId || '')}" placeholder="Ex: 1320241" oninput="atualizarCampoSafetyV46('${slot}','snId',this.value)" />
@@ -1072,16 +1206,16 @@
             <input type="text" class="mono" value="${esc(sd.snEgc || '')}" placeholder="Ex: EGC ID" oninput="atualizarCampoSafetyV46('${slot}','snEgc',this.value)" />
           </div>
           <div class="smm-fs-tx-box">
-            <label>SafetyNET — Hora INS (Z)</label>
-            <div style="display:flex;gap:4px;"><input type="text" class="mono" style="flex:1;" value="${esc(sd.snHora || '')}" placeholder="19:25" oninput="atualizarCampoSafetyV46('${slot}','snHora',this.value)" /><button type="button" class="btn btn-xs btn-info" onclick="carimbarHoraCampoChecklistV48('safety','${slot}','snHora')" title="Carimbar hora Zulu atual">⏱️</button></div>
+            <label>SafetyNET — INS (Z) / TRM</label>
+            <div style="display:flex;gap:4px;"><input type="text" class="mono" style="flex:1;min-width:52px;" value="${esc(sd.snHora || '')}" placeholder="19:25" oninput="atualizarCampoSafetyV46('${slot}','snHora',this.value)" /><input type="text" class="mono" style="width:52px;text-align:center;" value="${esc(sd.snTrm || '')}" placeholder="${slot === '1930' ? '19:30' : '07:30'}" title="TRM Inmarsat (Z)" oninput="atualizarCampoSafetyV46('${slot}','snTrm',this.value)" /><button type="button" class="btn btn-xs btn-info" onclick="carimbarHoraCampoChecklistV48('safety','${slot}','snHora')" title="Carimbar hora Zulu atual">⏱️</button></div>
           </div>
           <div class="smm-fs-tx-box">
             <label>SafetyCAST — Reference ID</label>
             <input type="text" class="mono" value="${esc(sd.irId || '')}" placeholder="ID Iridium" oninput="atualizarCampoSafetyV46('${slot}','irId',this.value)" />
           </div>
           <div class="smm-fs-tx-box">
-            <label>SafetyCAST — Hora INS (Z)</label>
-            <div style="display:flex;gap:4px;"><input type="text" class="mono" style="flex:1;" value="${esc(sd.irHora || '')}" placeholder="19:25" oninput="atualizarCampoSafetyV46('${slot}','irHora',this.value)" /><button type="button" class="btn btn-xs btn-info" onclick="carimbarHoraCampoChecklistV48('safety','${slot}','irHora')" title="Carimbar hora Zulu atual">⏱️</button></div>
+            <label>SafetyCAST — INS (Z) / TRM</label>
+            <div style="display:flex;gap:4px;"><input type="text" class="mono" style="flex:1;min-width:52px;" value="${esc(sd.irHora || '')}" placeholder="19:25" oninput="atualizarCampoSafetyV46('${slot}','irHora',this.value)" /><input type="text" class="mono" style="width:52px;text-align:center;" value="${esc(sd.irTrm || '')}" placeholder="${slot === '1930' ? '19:30' : '07:30'}" title="TRM Iridium (Z)" oninput="atualizarCampoSafetyV46('${slot}','irTrm',this.value)" /><button type="button" class="btn btn-xs btn-info" onclick="carimbarHoraCampoChecklistV48('safety','${slot}','irHora')" title="Carimbar hora Zulu atual">⏱️</button></div>
           </div>
           <div class="smm-fs-tx-box">
             <label>SafetyCAST — Tamanho (KB)</label>
@@ -1108,26 +1242,50 @@
     const visibleBpmes = isNightShift
       ? allActiveBpmes.filter(b => extrairCanaisBpmeV47(b).some(c => !c.done))
       : allActiveBpmes;
-    const bpmeDensityCls = visibleBpmes.length >= 25 ? 'is-ultra-dense-bpme' : (visibleBpmes.length >= 12 ? 'is-dense-bpme' : '');
-    const bpmeHtml = visibleBpmes.length ? `<div class="smm-fs-card">
-      <div class="smm-fs-card-title">🚨 BPME em Vigor <span>${visibleBpmes.length}${isNightShift ? ' pendente(s) da manhã' : ' ativa(s)'}</span></div>
-      <div class="smm-bpme-grid-v48 ${bpmeDensityCls}">
-      ${visibleBpmes.map(b => {
-        const chs = extrairCanaisBpmeV47(b);
-        const btnsHtml = chs.map(c => `
-          <button type="button" class="smm-chk-btn ${c.done ? 'is-checked' : ''}" onclick="alternarEnvioBpmeChecklistV47('${esc(b.id)}','${esc(c.key)}')">
-            ${c.done ? '✓ ' + esc(c.label) : esc(c.label)}
-          </button>`).join('');
-        return `<div class="smm-bpme-clean-card">
-          <div class="smm-bpme-clean-head">
-            <strong>${esc((b.number ? `BPME Nº ${b.number}` + (b.sol || b.name ? ' — ' : '') : '') + (b.sol || b.name || (b.number ? '' : 'BPME')))}</strong>
-            ${b.cat ? `<span class="badge badge-warn">${esc(b.cat)}</span>` : ''}
-          </div>
-          <div class="smm-bpme-clean-btns">${btnsHtml}</div>
-        </div>`;
-      }).join('')}
+    const dockLayout = obterBpmeDockLayoutV51();
+    const isCompactCol = dockLayout.zone === 'dock-col-left' || dockLayout.zone === 'dock-col-right';
+    const bpmeDensityCls = isCompactCol
+      ? 'is-column-dock'
+      : (visibleBpmes.length >= 25 ? 'is-ultra-dense-bpme' : (visibleBpmes.length >= 12 ? 'is-dense-bpme' : 'is-horizontal-dock'));
+    const bpmeInnerHtml = visibleBpmes.length
+      ? `<div class="smm-bpme-grid-v48 ${bpmeDensityCls}">
+        ${visibleBpmes.map(b => {
+          const chs = extrairCanaisBpmeV47(b);
+          const btnsHtml = chs.map(c => `
+            <button type="button" class="smm-chk-btn ${c.done ? 'is-checked' : ''}" onclick="alternarEnvioBpmeChecklistV47('${esc(b.id)}','${esc(c.key)}')">
+              ${c.done ? '✓ ' + esc(c.label) : esc(c.label)}
+            </button>`).join('');
+          return `<div class="smm-bpme-clean-card">
+            <div class="smm-bpme-clean-head">
+              <strong>${esc((b.number ? `BPME Nº ${b.number}` + (b.sol || b.name ? ' — ' : '') : '') + (b.sol || b.name || (b.number ? '' : 'BPME')))}</strong>
+              ${b.cat ? `<span class="badge badge-warn">${esc(b.cat)}</span>` : ''}
+            </div>
+            <div class="smm-bpme-clean-btns">${btnsHtml}</div>
+          </div>`;
+        }).join('')}
+        </div>`
+      : `<div style="font-size:12px;color:${isNightShift && allActiveBpmes.length ? '#6ee7b7' : '#94a3b8'};font-weight:700;">${isNightShift && allActiveBpmes.length ? `✅ Sem BPMEs pendentes para o turno noturno (todas as ${allActiveBpmes.length} BPMEs da manhã já foram enviadas).` : 'Nenhuma BPME em vigor no momento.'}</div>`;
+
+    const floatStyle = dockLayout.zone === 'floating'
+      ? `style="position:fixed;left:${dockLayout.x}px;top:${dockLayout.y}px;width:${dockLayout.w}px;z-index:10090;"`
+      : '';
+    const bpmeDockHtml = `<div id="smmFsBpmeDock" class="smm-fs-card smm-bpme-dock is-${esc(dockLayout.zone)}" ${floatStyle}>
+      <div class="smm-bpme-dock-head" onpointerdown="iniciarArrasteBpmeDockV51(event)" title="Segure e arraste para encaixar em outra zona da tela ou deixar flutuante">
+        <div class="smm-bpme-dock-title">
+          <span class="smm-drag-grip">⠿</span>
+          <strong>🚨 BPMEs em Vigor</strong>
+          <span class="badge badge-info">${visibleBpmes.length}${isNightShift ? ' pend.' : ' ativa(s)'}</span>
+          <small class="smm-dock-hint">Arraste p/ reposicionar</small>
+        </div>
+        <div class="smm-bpme-dock-ctrls">
+          <button type="button" class="btn btn-xs ${dockLayout.zone === 'dock-top' ? 'btn-primary' : 'btn-ghost'}" onclick="definirBpmeDockZoneV51('dock-top')" title="Fixar da margem esquerda à direita (Topo)">⬌ Topo</button>
+          <button type="button" class="btn btn-xs ${dockLayout.zone === 'dock-bottom' ? 'btn-primary' : 'btn-ghost'}" onclick="definirBpmeDockZoneV51('dock-bottom')" title="Fixar da margem esquerda à direita (Base)">⬌ Base</button>
+          <button type="button" class="btn btn-xs ${dockLayout.zone === 'dock-col-right' ? 'btn-primary' : 'btn-ghost'}" onclick="definirBpmeDockZoneV51('dock-col-right')" title="Encaixar na coluna livre à direita">◧ Coluna</button>
+          <button type="button" class="btn btn-xs ${dockLayout.zone === 'floating' ? 'btn-primary' : 'btn-ghost'}" onclick="definirBpmeDockZoneV51('floating')" title="Bloco flutuante redimensionável">❐ Flutuante</button>
+        </div>
       </div>
-    </div>` : (isNightShift && allActiveBpmes.length ? `<div class="smm-fs-card"><div style="font-size:12px;color:#6ee7b7;font-weight:700;">✅ Sem BPMEs pendentes para o turno noturno (todas as ${allActiveBpmes.length} BPMEs da manhã já foram enviadas).</div></div>` : '');
+      ${bpmeInnerHtml}
+    </div>`;
 
     const optionalGroups = [
       { key: 'avisos', title: '⚠️ Avisos de Mau Tempo (Checklist Completo)', prefix: 'av_', steps: getSmmEventStepsV46('aviso') },
@@ -1165,11 +1323,23 @@
       </div>`;
     }).join('');
 
+    const colLeftContent = `<div class="smm-fs-list">
+      ${dockLayout.zone === 'dock-col-left' ? bpmeDockHtml : ''}
+      <div class="smm-fs-card">
+        <div class="smm-fs-card-title">Parte Fixa — Rotina Horária do Serviço</div>
+        <div class="smm-fs-list">${fixedRows}</div>
+      </div>
+    </div>`;
+    const colRightContent = `<div class="smm-fs-list">
+      ${dockLayout.zone === 'dock-col-right' ? bpmeDockHtml : ''}
+      ${optHtml}${evHtml}${(!optHtml && !evHtml && dockLayout.zone !== 'dock-col-right') ? '<div class="smm-fs-card"><div style="font-size:12px;color:#94a3b8;">Ative Avisos, Nota à Imprensa ou Alerta CNPA acima quando houver emissão no turno.</div></div>' : ''}
+    </div>`;
+
     host.innerHTML = `
       <div class="smm-fs-top">
         <div>
           <h2>Checklist Completo &amp; Montável SMM (${fixedDone}/${scheduled.length} · ${pct}%)</h2>
-          <small>Sincronização instantânea ativa com o sistema principal (sem rolagem).</small>
+          <small>Sincronização instantânea ativa com o sistema principal (BPMEs da margem esquerda à direita, arrastável).</small>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
           <button type="button" class="btn btn-sm ${cards.avisos ? 'btn-primary' : 'btn-ghost'}" onclick="alternarCardMontavelV45('avisos')">${cards.avisos ? '✓' : '+'} Avisos</button>
@@ -1181,14 +1351,13 @@
           <button type="button" class="btn btn-sm btn-warn" onclick="fecharChecklistTelaCheiaV45()">↩️ Retornar</button>
         </div>
       </div>
+      ${dockLayout.zone === 'dock-top' ? bpmeDockHtml : ''}
       <div class="smm-fs-grid">
-        <div class="smm-fs-card">
-          <div class="smm-fs-card-title">Parte Fixa — Rotina Horária do Serviço</div>
-          <div class="smm-fs-list">${fixedRows}</div>
-        </div>
-        <div class="smm-fs-list">${shiftToggleHtml}${mmRows}${bpmeHtml || '<div class="smm-fs-card"><div style="font-size:12px;color:#94a3b8;">Nenhuma BPME em vigor no momento.</div></div>'}</div>
-        <div class="smm-fs-list">${optHtml}${evHtml}${(!optHtml && !evHtml) ? '<div class="smm-fs-card"><div style="font-size:12px;color:#94a3b8;">Ative Avisos, Nota à Imprensa ou Alerta CNPA acima quando houver emissão no turno.</div></div>' : ''}</div>
-      </div>`;
+        ${colLeftContent}
+        <div class="smm-fs-list">${shiftToggleHtml}${mmRows}</div>
+        ${colRightContent}
+      </div>
+      ${(dockLayout.zone === 'dock-bottom' || dockLayout.zone === 'floating') ? bpmeDockHtml : ''}`;
   }
 
   function abrirChecklistTelaCheiaV45() {
@@ -1236,9 +1405,10 @@
           }
           if (Array.isArray(ev.data.mmRounds) && Array.isArray(st.mmRounds)) {
             ev.data.mmRounds.forEach(src => {
-              if (src.portKey && typeof src.portVal === 'string') {
-                if (!st.txMeta) st.txMeta = {};
-                st.txMeta[src.portKey] = src.portVal;
+              if (src.portKey && typeof global.atualizarTxMetaCampoV46 === 'function') {
+                if (typeof src.portSendZ === 'string') global.atualizarTxMetaCampoV46(`${src.portKey}SendZ`, src.portSendZ);
+                if (typeof src.portRadioDhg === 'string') global.atualizarTxMetaCampoV46(`${src.portKey}RadioDhg`, src.portRadioDhg);
+                if (typeof src.portSendZ !== 'string' && typeof src.portVal === 'string') global.atualizarTxMetaCampoV46(src.portKey, src.portVal);
               }
               if (src.slot && src.safety && typeof global.atualizarCampoSafetyV46 === 'function') {
                 Object.keys(src.safety).forEach(fk => {
@@ -1255,6 +1425,10 @@
                 });
               }
             });
+          }
+          if (ev.data.delayReasons && typeof ev.data.delayReasons === 'object') {
+            if (!st.txMeta) st.txMeta = {};
+            st.txMeta.delayReasons = { ...(st.txMeta.delayReasons || {}), ...ev.data.delayReasons };
           }
           if (Array.isArray(ev.data.bpmes) && Array.isArray(st.bpmes)) {
             ev.data.bpmes.forEach(src => {
@@ -1390,8 +1564,10 @@
     return [
       'const INIT = ' + jsonPayload + ';',
       "const KEY = 'smm_standalone_checklist_v47';",
+      "const DOCK_KEY = 'smm_standalone_bpme_dock_v51';",
       "const BC = typeof BroadcastChannel === 'function' ? new BroadcastChannel('smm_checklist_sync_v45') : null;",
       'let state = JSON.parse(localStorage.getItem(KEY) || \'null\') || INIT;',
+      'let dockLayout = JSON.parse(localStorage.getItem(DOCK_KEY) || \'null\') || { zone: "dock-top", x: 32, y: 120, w: 540 };',
       "if (!state.shift) state.shift = (new Date().getHours() >= 7 && new Date().getHours() < 19) ? 'diurno' : 'noturno';",
       "function beepClick(){ try{ if(state.muted) return; const C = window.AudioContext || window.webkitAudioContext; if(!C) return; const ctx = window.__smmAc || (window.__smmAc = new C()); const o = ctx.createOscillator(); const g = ctx.createGain(); o.type='sine'; o.frequency.value=880; g.gain.setValueAtTime(0.08, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime+0.09); o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime+0.09); }catch(e){} }",
       'function saveAndSync(){',
@@ -1400,46 +1576,61 @@
       "  (state.scheduled || []).forEach(x => { if(x.done) schedMap[x.id] = 'done'; });",
       '  const optDone = {};',
       '  Object.keys(state.optDefs || {}).forEach(k => (state.optDefs[k] || []).forEach(it => { if(it.done) optDone[it.id] = true; }));',
-      "  if(BC) BC.postMessage({ ts: Date.now(), source: 'standalone-html', scheduled: schedMap, mmRounds: state.mmRounds, bpmes: state.bpmes, optDone, cards: state.cards });",
+      "  if(BC) BC.postMessage({ ts: Date.now(), source: 'standalone-html', scheduled: schedMap, mmRounds: state.mmRounds, bpmes: state.bpmes, optDone, cards: state.cards, delayReasons: state.delayReasons || {} });",
       '  render();',
       '}',
+      'function setDockZone(z, coords){ dockLayout = { ...dockLayout, zone: z || "dock-top", ...(coords||{}) }; localStorage.setItem(DOCK_KEY, JSON.stringify(dockLayout)); render(); }',
+      'function startDockDrag(ev){ if(ev.button && ev.button!==0) return; if(ev.target && ev.target.closest("button,input,select")) return; const dock=document.getElementById("bpmeDock"); const ov=document.getElementById("dropZonesOv"); if(!dock||!ov) return; ev.preventDefault(); const sr=dock.getBoundingClientRect(); const ox=ev.clientX-sr.left, oy=ev.clientY-sr.top; ov.classList.add("on"); dock.style.position="fixed"; dock.style.zIndex="999"; dock.style.width=Math.min(sr.width, window.innerWidth-24)+"px"; dock.style.left=sr.left+"px"; dock.style.top=sr.top+"px"; let hz=null; const onM=m=>{ dock.style.left=Math.max(6,Math.min(window.innerWidth-150,m.clientX-ox))+"px"; dock.style.top=Math.max(6,Math.min(window.innerHeight-80,m.clientY-oy))+"px"; hz=null; ov.querySelectorAll(".dz").forEach(z=>{ const r=z.getBoundingClientRect(); const h=m.clientX>=r.left&&m.clientX<=r.right&&m.clientY>=r.top&&m.clientY<=r.bottom; z.classList.toggle("on",h); if(h) hz=z.getAttribute("data-z"); }); }; const onU=()=>{ document.removeEventListener("pointermove",onM,true); document.removeEventListener("pointerup",onU,true); ov.classList.remove("on"); if(hz) setDockZone(hz); else { const fr=dock.getBoundingClientRect(); setDockZone("floating",{x:Math.round(fr.left),y:Math.round(fr.top),w:Math.round(fr.width)}); } }; document.addEventListener("pointermove",onM,true); document.addEventListener("pointerup",onU,true); }',
       'function toggleMute(){ state.muted = !state.muted; saveAndSync(); }',
       'function nowZ(){ const d = new Date(); return String(d.getUTCHours()).padStart(2,"0")+":"+String(d.getUTCMinutes()).padStart(2,"0"); }',
-      'function stampPort(rIdx){ if(state.mmRounds?.[rIdx]){ state.mmRounds[rIdx].portVal = nowZ()+"Z"; beepClick(); saveAndSync(); } }',
+      'function nowDhg(){ const d = new Date(); const ms=["JAN","FEV","MAR","ABR","MAI","JUN","JUL","AGO","SET","OUT","NOV","DEZ"]; return "O"+String(d.getUTCDate()).padStart(2,"0")+String(d.getUTCHours()).padStart(2,"0")+String(d.getUTCMinutes()).padStart(2,"0")+"Z/"+ms[d.getUTCMonth()]+"/"+d.getUTCFullYear(); }',
+      'function parseMinsZ(v){ const s=String(v||"").toUpperCase(); const d=s.match(/(?:[OIPR])?\\d{2}([01]\\d|2[0-3])([0-5]\\d)Z/); if(d) return parseInt(d[1],10)*60+parseInt(d[2],10); const m=s.match(/\\b([01]?\\d|2[0-3]):([0-5]\\d)\\b/); return m ? parseInt(m[1],10)*60+parseInt(m[2],10) : null; }',
+      'function isPortLate(portKey, val){ const mins=parseMinsZ(val); if(mins===null) return false; const lim=portKey==="met12"?1050:(portKey==="met18"?1410:330); const diff=(mins-lim+1440)%1440; return diff>=1 && diff<=600; }',
+      'function promptDelay(portKey, isRad){ const mot=prompt("Atraso detectado em "+portKey.toUpperCase()+(isRad?" (Rádio)":" (SMM)")+". Informe o motivo para constar na Passagem:"); if(mot&&mot.trim()){ if(!state.delayReasons) state.delayReasons={}; state.delayReasons[isRad?(portKey+"_radio"):portKey]={hora:nowZ(),motivo:mot.trim()}; saveAndSync(); } }',
+      'function stampPortSend(rIdx){ const r=state.mmRounds?.[rIdx]; if(!r) return; r.portSendZ=nowZ(); beepClick(); saveAndSync(); if(isPortLate(r.portKey, r.portSendZ)) promptDelay(r.portKey,false); }',
+      'function stampPortRadio(rIdx){ const r=state.mmRounds?.[rIdx]; if(!r) return; r.portRadioDhg=nowDhg(); beepClick(); saveAndSync(); if(isPortLate(r.portKey, r.portRadioDhg)) promptDelay(r.portKey,true); }',
+      'function setPortField(rIdx, field, val){ const r=state.mmRounds?.[rIdx]; if(!r) return; r[field]=val; saveAndSync(); }',
       'function stampSafety(rIdx, field){ if(state.mmRounds?.[rIdx]){ if(!state.mmRounds[rIdx].safety) state.mmRounds[rIdx].safety = {}; state.mmRounds[rIdx].safety[field] = nowZ(); beepClick(); saveAndSync(); } }',
       'function setShift(sh){ state.shift = sh === "noturno" ? "noturno" : "diurno"; saveAndSync(); }',
       'function toggleTask(id){ const t = (state.scheduled || []).find(x => x.id === id); if(t){ t.done = !t.done; beepClick(); saveAndSync(); } }',
       'function toggleMmStep(rIdx, sIdx){ const s = state.mmRounds?.[rIdx]?.steps?.[sIdx]; if(s){ s.done = !s.done; beepClick(); saveAndSync(); } }',
-      'function setPortVal(rIdx, val){ if(state.mmRounds?.[rIdx]){ state.mmRounds[rIdx].portVal = val; saveAndSync(); } }',
       'function setSafetyVal(rIdx, field, val){ if(state.mmRounds?.[rIdx]){ if(!state.mmRounds[rIdx].safety) state.mmRounds[rIdx].safety = {}; state.mmRounds[rIdx].safety[field] = val; saveAndSync(); } }',
       'function toggleBpmeCh(bIdx, chIdx){ const ch = state.bpmes?.[bIdx]?.channels?.[chIdx]; if(ch){ ch.done = !ch.done; beepClick(); saveAndSync(); } }',
       'function toggleOptStep(groupKey, idx){ const it = state.optDefs?.[groupKey]?.[idx]; if(it){ it.done = !it.done; beepClick(); saveAndSync(); } }',
       'function toggleCard(k){ state.cards[k] = !state.cards[k]; saveAndSync(); }',
       'function esc(v){ return String(v||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }',
+      'function buildBpmeDockHtml(){',
+      '  const bpIndexed = (state.bpmes || []).map((b, bi) => ({ b, bi }));',
+      '  const bpFiltered = state.shift === "noturno" ? bpIndexed.filter(x => (x.b.channels || []).some(c => !c.done)) : bpIndexed;',
+      '  const isCol = dockLayout.zone === "dock-col-right" || dockLayout.zone === "dock-col-left";',
+      '  const bpCls = isCol ? "col-dock" : (bpFiltered.length >= 25 ? "ultra" : (bpFiltered.length >= 12 ? "dense" : "horiz"));',
+      '  const body = bpFiltered.length ? (\'<div class="bpme-grid \'+bpCls+\'">\' + bpFiltered.map(({ b, bi }) => {',
+      '    const btns = (b.channels || []).map((ch, ci) => \'<button class="btn-push btn-bpme \'+(ch.done?"is-checked":"")+\'" onclick="toggleBpmeCh(\'+bi+\',\'+ci+\')">\'+(ch.done?"✓ ":"")+esc(ch.label)+\'</button>\').join("");',
+      '    return \'<div class="bpme-cell"><div class="bpme-nm">\'+esc(b.name)+\'</div><div class="bpme-row">\'+btns+\'</div></div>\';',
+      '  }).join("") + \'</div>\') : \'<div style="color:#94a3b8;font-size:12px;">Sem BPMEs pendentes neste turno.</div>\';',
+      '  const fst = dockLayout.zone === "floating" ? (\' style="position:fixed;left:\'+dockLayout.x+\'px;top:\'+dockLayout.y+\'px;width:\'+dockLayout.w+\'px;z-index:950;"\') : "";',
+      '  return \'<div id="bpmeDock" class="card bpme-dock is-\'+esc(dockLayout.zone)+\'"\'+fst+\'><div class="dock-head" onpointerdown="startDockDrag(event)"><span>⠿ 🚨 BPMEs em Vigor (\'+bpFiltered.length+\') <small style="color:#94a3b8;font-weight:400;">arraste p/ encaixar</small></span><div class="dock-ctrls"><button class="d-btn \'+(dockLayout.zone==="dock-top"?"on":"")+\'" onclick="setDockZone(\\\'dock-top\\\')">⬌ Topo</button><button class="d-btn \'+(dockLayout.zone==="dock-bottom"?"on":"")+\'" onclick="setDockZone(\\\'dock-bottom\\\')">⬌ Base</button><button class="d-btn \'+(dockLayout.zone==="dock-col-right"?"on":"")+\'" onclick="setDockZone(\\\'dock-col-right\\\')">◧ Coluna</button><button class="d-btn \'+(dockLayout.zone==="floating"?"on":"")+\'" onclick="setDockZone(\\\'floating\\\')">❐ Flutuante</button></div></div>\'+body+\'</div>\';',
+      '}',
       'function render(){',
       '  const mb = document.getElementById("btnMute"); if(mb){ mb.textContent = state.muted ? "🔇 Silenciado" : "🔊 Som Ativo"; mb.classList.toggle("on", !state.muted); }',
       '  document.getElementById("tAvisos").classList.toggle("on", !!state.cards.avisos);',
       '  document.getElementById("tNota").classList.toggle("on", !!state.cards.notaImprensa);',
       '  document.getElementById("tCnpa").classList.toggle("on", !!state.cards.alertaCnpa);',
-      '  document.getElementById("colFixa").innerHTML = (state.scheduled || []).map(t => \'<div class="row \'+(t.done?"is-row-done":"")+\'"><span class="tm">\'+esc(t.time)+\'</span><div class="ttl"><strong>\'+esc(t.title)+\'</strong></div><button class="btn-push \'+(t.done?"is-checked":"")+\'" onclick="toggleTask(\\\'\'+esc(t.id)+\'\\\')">\'+(t.done?"✓ FEITO":"MARCAR")+\'</button></div>\').join("");',
+      '  const dockHtml = buildBpmeDockHtml();',
+      '  document.getElementById("dockTopHost").innerHTML = dockLayout.zone === "dock-top" ? dockHtml : "";',
+      '  document.getElementById("dockBottomHost").innerHTML = (dockLayout.zone === "dock-bottom" || dockLayout.zone === "floating") ? dockHtml : "";',
+      '  document.getElementById("colFixa").innerHTML = (dockLayout.zone==="dock-col-left" ? dockHtml : "") + (state.scheduled || []).map(t => \'<div class="row \'+(t.done?"is-row-done":"")+\'"><span class="tm">\'+esc(t.time)+\'</span><div class="ttl"><strong>\'+esc(t.title)+\'</strong></div><button class="btn-push \'+(t.done?"is-checked":"")+\'" onclick="toggleTask(\\\'\'+esc(t.id)+\'\\\')">\'+(t.done?"✓ FEITO":"MARCAR")+\'</button></div>\').join("");',
       '  const shBar = \'<div class="shift-bar"><button class="shift-btn \'+(state.shift==="diurno"?"on":"")+\'" onclick="setShift(\\\'diurno\\\')">☀️ Diurno (Met. 12h)</button><button class="shift-btn \'+(state.shift==="noturno"?"on":"")+\'" onclick="setShift(\\\'noturno\\\')">🌙 Noturno (Met. 00h)</button></div>\';',
       '  const mmFiltered = (state.mmRounds || []).map((r, ri) => ({ r, ri })).filter(item => { const nm = String(item.r.name || item.r.id || "").toLowerCase(); return state.shift === "diurno" ? (nm.includes("12z") || nm.includes("18") || !nm.includes("00z")) : (nm.includes("00z") || (!nm.includes("12z") && !nm.includes("18"))); });',
       '  const mmHtml = mmFiltered.map(({ r, ri }) => {',
-      '    const sd = r.safety || {};',
-      '    const tx = \'<div class="tx-grid"><div class="tx-box" style="grid-column:span 2;"><label>PORT (Nº / Hora)</label><div style="display:flex;gap:4px;"><input style="flex:1;" value="\'+esc(r.portVal)+\'" onchange="setPortVal(\'+ri+\',this.value)"><button class="btn-stamp" onclick="stampPort(\'+ri+\')" title="Carimbar hora Zulu">⏱️</button></div></div>\' + (r.isPort18 ? \'<div style="grid-column:1/-1;font-size:12px;color:#fbbf24;">PORT 18: sem SafetyNET/SafetyCAST</div>\' : \'<div class="tx-box"><label>SafetyNET — Reference Number</label><input value="\'+esc(sd.snId)+\'" placeholder="Ex: 1320241" onchange="setSafetyVal(\'+ri+\',\\\'snId\\\',this.value)"></div><div class="tx-box"><label>SafetyNET — EGC ID</label><input value="\'+esc(sd.snEgc)+\'" placeholder="EGC ID" onchange="setSafetyVal(\'+ri+\',\\\'snEgc\\\',this.value)"></div><div class="tx-box"><label>SafetyNET — Hora INS (Z)</label><div style="display:flex;gap:4px;"><input style="flex:1;" value="\'+esc(sd.snHora)+\'" placeholder="19:25" onchange="setSafetyVal(\'+ri+\',\\\'snHora\\\',this.value)"><button class="btn-stamp" onclick="stampSafety(\'+ri+\',\\\'snHora\\\')">⏱️</button></div></div><div class="tx-box"><label>SafetyCAST — Reference ID</label><input value="\'+esc(sd.irId)+\'" placeholder="ID Iridium" onchange="setSafetyVal(\'+ri+\',\\\'irId\\\',this.value)"></div><div class="tx-box"><label>SafetyCAST — Hora INS (Z)</label><div style="display:flex;gap:4px;"><input style="flex:1;" value="\'+esc(sd.irHora)+\'" placeholder="19:25" onchange="setSafetyVal(\'+ri+\',\\\'irHora\\\',this.value)"><button class="btn-stamp" onclick="stampSafety(\'+ri+\',\\\'irHora\\\')">⏱️</button></div></div><div class="tx-box"><label>SafetyCAST — Tamanho (KB)</label><input value="\'+esc(sd.irKb)+\'" placeholder="2,568" onchange="setSafetyVal(\'+ri+\',\\\'irKb\\\',this.value)"></div>\') + \'</div>\';',
+      '    const sd = r.safety || {}; const lS = isPortLate(r.portKey, r.portSendZ); const lR = isPortLate(r.portKey, r.portRadioDhg);',
+      '    const tx = \'<div class="tx-grid"><div class="tx-box"><label>PORT Envio SMM (Z)</label><div style="display:flex;gap:4px;"><input class="\'+(lS?"late":"")+\'" style="flex:1;" value="\'+esc(r.portSendZ||"")+\'" placeholder="15:37" onchange="setPortField(\'+ri+\',\\\'portSendZ\\\',this.value)"><button class="btn-stamp" onclick="stampPortSend(\'+ri+\')" title="Carimbar Envio SMM (Z)">⏱️</button></div></div><div class="tx-box"><label>DHG Envio Rádio (RECIM)</label><div style="display:flex;gap:4px;"><input class="\'+(lR?"late":"")+\'" style="flex:1;" value="\'+esc(r.portRadioDhg||"")+\'" placeholder="O201545Z/DEZ/2026" onchange="setPortField(\'+ri+\',\\\'portRadioDhg\\\',this.value)"><button class="btn-stamp" onclick="stampPortRadio(\'+ri+\')" title="Carimbar DHG Rádio">⏱️DHG</button></div></div>\' + (r.isPort18 ? \'<div style="grid-column:1/-1;font-size:12px;color:#fbbf24;">PORT 18: sem SafetyNET/SafetyCAST</div>\' : \'<div class="tx-box"><label>SafetyNET — Reference Number</label><input value="\'+esc(sd.snId)+\'" placeholder="Ex: 1320241" onchange="setSafetyVal(\'+ri+\',\\\'snId\\\',this.value)"></div><div class="tx-box"><label>SafetyNET — EGC ID</label><input value="\'+esc(sd.snEgc)+\'" placeholder="EGC ID" onchange="setSafetyVal(\'+ri+\',\\\'snEgc\\\',this.value)"></div><div class="tx-box"><label>SafetyNET — INS / TRM (Z)</label><div style="display:flex;gap:4px;"><input style="flex:1;min-width:48px;" value="\'+esc(sd.snHora)+\'" placeholder="19:25" onchange="setSafetyVal(\'+ri+\',\\\'snHora\\\',this.value)"><input style="width:52px;text-align:center;" value="\'+esc(sd.snTrm||"")+\'" placeholder="TRM" onchange="setSafetyVal(\'+ri+\',\\\'snTrm\\\',this.value)"><button class="btn-stamp" onclick="stampSafety(\'+ri+\',\\\'snHora\\\')">⏱️</button></div></div><div class="tx-box"><label>SafetyCAST — Reference ID</label><input value="\'+esc(sd.irId)+\'" placeholder="ID Iridium" onchange="setSafetyVal(\'+ri+\',\\\'irId\\\',this.value)"></div><div class="tx-box"><label>SafetyCAST — INS / TRM (Z)</label><div style="display:flex;gap:4px;"><input style="flex:1;min-width:48px;" value="\'+esc(sd.irHora)+\'" placeholder="19:25" onchange="setSafetyVal(\'+ri+\',\\\'irHora\\\',this.value)"><input style="width:52px;text-align:center;" value="\'+esc(sd.irTrm||"")+\'" placeholder="TRM" onchange="setSafetyVal(\'+ri+\',\\\'irTrm\\\',this.value)"><button class="btn-stamp" onclick="stampSafety(\'+ri+\',\\\'irHora\\\')">⏱️</button></div></div><div class="tx-box"><label>SafetyCAST — Tamanho (KB)</label><input value="\'+esc(sd.irKb)+\'" placeholder="2,568" onchange="setSafetyVal(\'+ri+\',\\\'irKb\\\',this.value)"></div>\') + \'</div>\';',
       '    const rows = (r.steps || []).map((s, si) => \'<div class="row \'+(s.done?"is-row-done":"")+\'"><div class="ttl">\'+esc(s.label)+\'</div><button class="btn-push \'+(s.done?"is-checked":"")+\'" onclick="toggleMmStep(\'+ri+\',\'+si+\')">\'+(s.done?"✓ FEITO":"MARCAR")+\'</button></div>\').join("");',
       '    return \'<div class="card"><div class="card-h"><span>\'+esc(r.name)+\'</span><span>\'+(r.steps||[]).filter(s=>s.done).length+\'/\'+(r.steps||[]).length+\'</span></div>\'+tx+rows+\'</div>\';',
       '  }).join("");',
-      '  const bpIndexed = (state.bpmes || []).map((b, bi) => ({ b, bi }));',
-      '  const bpFiltered = state.shift === "noturno" ? bpIndexed.filter(x => (x.b.channels || []).some(c => !c.done)) : bpIndexed;',
-      '  const bpCls = bpFiltered.length >= 25 ? "ultra" : (bpFiltered.length >= 12 ? "dense" : "");',
-      '  const bpmeHtml = bpFiltered.length ? (\'<div class="card"><div class="card-h"><span>🚨 BPME em Vigor</span><span>\'+bpFiltered.length+(state.shift==="noturno"?" pendente(s)":"")+\'</span></div><div class="bpme-grid \'+bpCls+\'">\' + bpFiltered.map(({ b, bi }) => {',
-      '    const btns = (b.channels || []).map((ch, ci) => \'<button class="btn-push btn-bpme \'+(ch.done?"is-checked":"")+\'" onclick="toggleBpmeCh(\'+bi+\',\'+ci+\')">\'+(ch.done?"✓ ":"")+esc(ch.label)+\'</button>\').join("");',
-      '    return \'<div class="bpme-cell"><div class="bpme-nm">\'+esc(b.name)+\'</div><div class="bpme-row">\'+btns+\'</div></div>\';',
-      '  }).join("") + \'</div></div>\') : (state.shift==="noturno" && (state.bpmes||[]).length ? \'<div class="card" style="color:#6ee7b7;font-size:12px;font-weight:700;">✅ Sem BPMEs pendentes para o turno noturno.</div>\' : "");',
-      '  document.getElementById("colMm").innerHTML = shBar + mmHtml + bpmeHtml;',
+      '  document.getElementById("colMm").innerHTML = shBar + mmHtml;',
       '  const optMap = [{k:"avisos",t:"⚠️ Avisos de Mau Tempo"},{k:"notaImprensa",t:"📰 Nota à Imprensa"},{k:"alertaCnpa",t:"🚨 Alerta CNPA"}];',
-      '  document.getElementById("colOpt").innerHTML = optMap.filter(g => state.cards[g.k]).map(g => { const arr = state.optDefs?.[g.k] || []; return \'<div class="card"><div class="card-h"><span>\'+g.t+\'</span><div style="display:flex;gap:8px;align-items:center;"><span>\'+arr.filter(x=>x.done).length+\'/\'+arr.length+\'</span><button class="btn-retirar" onclick="toggleCard(\\\'\'+g.k+\'\\\')">✕ Retirar</button></div></div>\'+arr.map((it, idx) => \'<div class="row \'+(it.done?"is-row-done":"")+\'"><div class="ttl">\'+(idx+1)+\'. \'+esc(it.label)+\'</div><button class="btn-push \'+(it.done?"is-checked":"")+\'" onclick="toggleOptStep(\\\'\'+g.k+\'\\\',\'+idx+\')">\'+(it.done?"✓ FEITO":"MARCAR")+\'</button></div>\').join("")+\'</div>\'; }).join("") || "<div style=\'font-size:13px;color:#94a3b8;padding:12px;\'>Ative Avisos, Nota à Imprensa ou Alerta CNPA acima quando houver emissão.</div>";',
+      '  document.getElementById("colOpt").innerHTML = (dockLayout.zone==="dock-col-right" ? dockHtml : "") + (optMap.filter(g => state.cards[g.k]).map(g => { const arr = state.optDefs?.[g.k] || []; return \'<div class="card"><div class="card-h"><span>\'+g.t+\'</span><div style="display:flex;gap:8px;align-items:center;"><span>\'+arr.filter(x=>x.done).length+\'/\'+arr.length+\'</span><button class="btn-retirar" onclick="toggleCard(\\\'\'+g.k+\'\\\')">✕ Retirar</button></div></div>\'+arr.map((it, idx) => \'<div class="row \'+(it.done?"is-row-done":"")+\'"><div class="ttl">\'+(idx+1)+\'. \'+esc(it.label)+\'</div><button class="btn-push \'+(it.done?"is-checked":"")+\'" onclick="toggleOptStep(\\\'\'+g.k+\'\\\',\'+idx+\')">\'+(it.done?"✓ FEITO":"MARCAR")+\'</button></div>\').join("")+\'</div>\'; }).join("") || (dockLayout.zone==="dock-col-right" ? "" : "<div style=\'font-size:13px;color:#94a3b8;padding:12px;\'>Ative Avisos, Nota à Imprensa ou Alerta CNPA acima quando houver emissão.</div>"));',
       '}',
       'render();'
     ].join('\n');
@@ -1447,6 +1638,7 @@
 
   function baixarChecklistHtmlSeparadoV45() {
     const st = getSmmStateV45();
+    if (typeof global.garantirPortDualDataSMM === 'function') global.garantirPortDualDataSMM();
     const isPort18Fn = global.ehRodadaPort18V46 || ((run) => /port.?18/i.test(String((typeof run === 'object' ? (run?.name || run?.id) : run) || '')));
     const scheduled = getSmmScheduledTasksV45().map(t => ({
       id: t.id, time: t.time, title: t.title, desc: t.desc || '', done: !!(st?.taskStates?.[t.id]?.status === 'done')
@@ -1463,12 +1655,16 @@
         isPort18: isP18,
         portKey,
         portVal: (st?.txMeta && st.txMeta[portKey]) || '',
+        portSendZ: (st?.txMeta && st.txMeta[`${portKey}SendZ`]) || '',
+        portRadioDhg: (st?.txMeta && st.txMeta[`${portKey}RadioDhg`]) || '',
         slot: isP18 ? '' : slot,
         safety: isP18 ? null : {
           snHora: sd.snHora || '',
+          snTrm: sd.snTrm || '',
           snId: sd.snId || '',
           snEgc: sd.snEgc || '',
           irHora: sd.irHora || '',
+          irTrm: sd.irTrm || '',
           irId: sd.irId || '',
           irKb: sd.irKb || ''
         },
@@ -1501,15 +1697,20 @@
       '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />',
       '<title>Checklist Completo SMM — Tela Cheia</title><style>',
       '*{box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;}',
-      'body{margin:0;background:#07111f;color:#e2e8f0;padding:14px;min-height:100vh;display:flex;flex-direction:column;gap:12px;}',
-      '.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px;background:#0f1f36;border:1px solid #1e3a5f;border-radius:12px;}',
-      '.top h1{margin:0;font-size:18px;color:#7dd3fc;}',
+      'body{margin:0;background:#07111f;color:#e2e8f0;padding:12px 14px;min-height:100vh;display:flex;flex-direction:column;gap:10px;}',
+      '.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;background:#0f1f36;border:1px solid #1e3a5f;border-radius:12px;}',
+      '.top h1{margin:0;font-size:17px;color:#7dd3fc;}',
       '.cols{display:grid;grid-template-columns:repeat(3,minmax(300px,1fr));gap:12px;flex:1;align-items:start;}',
       '@media(max-width:1100px){.cols{grid-template-columns:1fr;}}',
       '.col{background:#0b1829;border:1px solid #1e3a5f;border-radius:12px;padding:11px;display:flex;flex-direction:column;gap:8px;}',
       '.col h2{margin:0 0 4px;font-size:14px;text-transform:uppercase;color:#38bdf8;letter-spacing:.04em;}',
       '.card{background:#0f2036;border:1px solid #24456b;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:7px;}',
       '.card-h{font-size:14px;font-weight:800;color:#bae6fd;display:flex;justify-content:space-between;align-items:center;gap:8px;}',
+      '.bpme-dock.is-dock-top,.bpme-dock.is-dock-bottom{width:100%;margin:0;} .bpme-dock.is-floating{resize:both;overflow:auto;box-shadow:0 18px 48px rgba(0,0,0,.65);border-color:#38bdf8;}',
+      '.dock-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-bottom:6px;border-bottom:1px solid rgba(56,189,248,.22);cursor:grab;user-select:none;}',
+      '.dock-ctrls{display:flex;gap:4px;flex-wrap:wrap;} .d-btn{padding:3px 7px;border-radius:6px;border:1px solid rgba(148,163,184,.3);background:#0c1b2e;color:#cbd5e1;font-size:11px;font-weight:700;cursor:pointer;} .d-btn.on{background:#0284c7;border-color:#38bdf8;color:#fff;}',
+      '.drop-ov{display:none;position:fixed;inset:12px;z-index:900;pointer-events:none;grid-template-columns:1fr 1fr;gap:12px;padding:14px;background:rgba(7,17,31,.62);border-radius:14px;} .drop-ov.on{display:grid;}',
+      '.dz{border:2px dashed #38bdf8;border-radius:12px;background:rgba(2,132,199,.12);display:flex;align-items:center;justify-content:center;font-weight:800;color:#bae6fd;font-size:14px;} .dz.on{background:rgba(16,185,129,.25);border-color:#34d399;color:#ecfdf5;}',
       '.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:10px;background:#0c1b2e;border:1.5px solid #1e3a5f;transition:background .15s,border-color .15s;}',
       '.row.is-row-done{background:rgba(16,185,129,0.22);border-color:#10b981;} .row.is-row-done .ttl{color:#a7f3d0;font-weight:700;text-decoration:none;}',
       '.tm{font-family:monospace;font-weight:800;font-size:14px;color:#38bdf8;min-width:48px;} .ttl{font-size:14.5px;flex:1;line-height:1.3;}',
@@ -1522,11 +1723,12 @@
       '.pill{padding:7px 12px;border-radius:999px;border:1px solid #38bdf8;background:#0b223a;color:#bae6fd;font-weight:700;cursor:pointer;font-size:12.5px;} .pill.on{background:#0284c7;color:#fff;}',
       '.tx-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:4px;}',
       '.tx-box{display:flex;flex-direction:column;gap:2px;} .tx-box label{font-size:10.5px;color:#94a3b8;font-weight:700;text-transform:uppercase;}',
-      '.tx-box input{background:#07111f;border:1px solid #334155;border-radius:6px;color:#f8fafc;padding:6px 8px;font-size:13px;font-family:monospace;}',
+      '.tx-box input{background:#07111f;border:1px solid #334155;border-radius:6px;color:#f8fafc;padding:6px 8px;font-size:13px;font-family:monospace;} .tx-box input.late{border-color:#ef4444;background:rgba(239,68,68,.16);}',
       '.btn-stamp{padding:4px 7px;border-radius:6px;border:1px solid #38bdf8;background:#0c2a44;color:#e0f2fe;font-size:12px;cursor:pointer;font-weight:800;}',
-      '.bpme-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:6px;}',
-      '.bpme-grid.dense{grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:4px;}',
-      '.bpme-grid.ultra{grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:3px;}',
+      '.bpme-grid.horiz{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:6px;}',
+      '.bpme-grid.col-dock{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:5px;}',
+      '.bpme-grid.dense{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:4px;}',
+      '.bpme-grid.ultra{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:3px;}',
       '.bpme-cell{background:#091729;border:1px solid #1e3a5f;border-radius:7px;padding:6px;display:flex;flex-direction:column;gap:4px;}',
       '.bpme-grid.ultra .bpme-cell{padding:4px;gap:3px;}',
       '.bpme-nm{font-size:11px;font-weight:800;color:#bae6fd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
@@ -1536,7 +1738,7 @@
       '.bpme-grid.ultra .btn-bpme{padding:3px 4px;font-size:9.5px;}',
       '</style></head><body>',
       '<div class="top"><div><h1>Checklist Completo &amp; Montável SMM (Sincronizado ao Vivo)</h1>',
-      '<small id="statusTxt">Parte Fixa + Meteoromarinha + PORT/Safety + BPMEs + Avisos + Nota à Imprensa + Alerta CNPA</small></div>',
+      '<small id="statusTxt">Parte Fixa + Meteoromarinha + PORT/Rádio/Safety + BPMEs Full-Width Arrastáveis + Avisos/CNPA</small></div>',
       '<div style="display:flex;gap:8px;flex-wrap:wrap;">',
       '<button class="pill" id="btnMute" onclick="toggleMute()">🔊 Som Ativo</button>',
       '<button class="pill" id="tAvisos" onclick="toggleCard(\'avisos\')">+ Avisos</button>',
@@ -1544,9 +1746,12 @@
       '<button class="pill" id="tCnpa" onclick="toggleCard(\'alertaCnpa\')">+ Alerta CNPA</button>',
       (portalOrigin ? '<a class="pill" href="' + portalOrigin + '" style="text-decoration:none;">Abrir Link Online</a>' : ''),
       '</div></div>',
+      '<div id="dockTopHost"></div>',
       '<div class="cols"><div class="col"><h2>⏰ Parte Fixa do Serviço</h2><div id="colFixa" style="display:flex;flex-direction:column;gap:6px;"></div></div>',
-      '<div class="col"><h2>🌊 Meteoromarinha &amp; BPMEs</h2><div id="colMm" style="display:flex;flex-direction:column;gap:8px;"></div></div>',
+      '<div class="col"><h2>🌊 Meteoromarinha (PORT &amp; Safety)</h2><div id="colMm" style="display:flex;flex-direction:column;gap:8px;"></div></div>',
       '<div class="col"><h2>⚠️ Avisos, Nota &amp; CNPA</h2><div id="colOpt" style="display:flex;flex-direction:column;gap:8px;"></div></div></div>',
+      '<div id="dockBottomHost"></div>',
+      '<div id="dropZonesOv" class="drop-ov"><div class="dz" data-z="dock-top">⬌ Barra Superior (100%)</div><div class="dz" data-z="dock-col-right">◧ Coluna Livre (Direita)</div><div class="dz" data-z="dock-col-left">◨ Coluna Esquerda</div><div class="dz" data-z="dock-bottom">⬌ Barra Inferior (100%)</div></div>',
       `<script>\n${jsCode}\n</script></body></html>`
     ].join('\n');
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
@@ -1724,6 +1929,9 @@
   }
 
   global.alternarFiltroAtendimentoBtnV46 = alternarFiltroAtendimentoBtnV46;
+  global.obterBpmeDockLayoutV51 = obterBpmeDockLayoutV51;
+  global.definirBpmeDockZoneV51 = definirBpmeDockZoneV51;
+  global.iniciarArrasteBpmeDockV51 = iniciarArrasteBpmeDockV51;
   global.carimbarHoraCampoChecklistV48 = carimbarHoraCampoChecklistV48;
   global.alternarSomChecklistFsV48 = alternarSomChecklistFsV48;
   global.selecionarTurnoChecklistV47 = selecionarTurnoChecklistV47;

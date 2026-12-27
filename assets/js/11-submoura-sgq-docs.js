@@ -309,9 +309,18 @@ function converterTxMetaParaRegistroDiaSMM(txMeta, avisosStr = '') {
   if (dr.sn1930?.motivo) reasons.sn19 = String(dr.sn1930.motivo).trim();
   if (dr.ir0730?.motivo) reasons.ir07 = String(dr.ir0730.motivo).trim();
   if (dr.ir1930?.motivo) reasons.ir19 = String(dr.ir1930.motivo).trim();
-  if (dr.met12?.motivo) reasons.recim12 = String(dr.met12.motivo).trim();
-  if (dr.met18?.motivo) reasons.recim18 = String(dr.met18.motivo).trim();
-  if (dr.met00?.motivo) reasons.recim00 = String(dr.met00.motivo).trim();
+  const joinRecimReason = (kSmm, kRad) => {
+    const parts = [];
+    if (dr[kSmm]?.motivo) parts.push(`[SMM] ${String(dr[kSmm].motivo).trim()}`);
+    if (dr[kRad]?.motivo) parts.push(`[Rádio] ${String(dr[kRad].motivo).trim()}`);
+    return parts.join(' | ');
+  };
+  const r12 = joinRecimReason('met12', 'met12_radio');
+  const r18 = joinRecimReason('met18', 'met18_radio');
+  const r00 = joinRecimReason('met00', 'met00_radio');
+  if (r12) reasons.recim12 = r12;
+  if (r18) reasons.recim18 = r18;
+  if (r00) reasons.recim00 = r00;
   if (Object.keys(reasons).length) out.reasons = reasons;
   return out;
 }
@@ -446,16 +455,31 @@ function classificarTransmissaoBoletimSMM(tipo, slot, reg) {
   if (tipo === 'recim') {
     const raw = String(reg || '').trim();
     if (!raw) return 'X';
-    // Remove prefixo inicial "12 –", "18 –", "00 –" antes de ler a hora real de envio
+    // Remove prefixo inicial "12 –", "18 –", "00 –" antes de ler os horários SMM e Rádio (DHG)
     const cleaned = raw.replace(/^(?:12|18|00)\s*[-–]\s*/i, '');
-    let m = extrairMinutosHoraZSMM(cleaned);
-    if (m === null) m = extrairMinutosHoraZSMM(raw);
-    if (m === null) return 'X';
-    if (slot === '12') return m > (17 * 60 + 30) ? 'A' : 'N';
-    if (slot === '18') return m > (23 * 60 + 30) ? 'A' : 'N';
+    const minsList = [];
+    const rxHm = /\b([01]?\d|2[0-3]):([0-5]\d)\b/g;
+    let mmMatch;
+    while ((mmMatch = rxHm.exec(cleaned)) !== null) {
+      minsList.push(parseInt(mmMatch[1], 10) * 60 + parseInt(mmMatch[2], 10));
+    }
+    const rxDhg = /(?:^|[^0-9])(?:[OIPR])?\d{2}([01]\d|2[0-3])([0-5]\d)Z\b/gi;
+    let dhgMatch;
+    while ((dhgMatch = rxDhg.exec(cleaned)) !== null) {
+      minsList.push(parseInt(dhgMatch[1], 10) * 60 + parseInt(dhgMatch[2], 10));
+    }
+    if (!minsList.length) {
+      const mFallback = extrairMinutosHoraZSMM(raw);
+      if (mFallback === null) return 'X';
+      minsList.push(mFallback);
+    }
+    if (slot === '12') return minsList.some(m => m > (17 * 60 + 30)) ? 'A' : 'N';
+    if (slot === '18') return minsList.some(m => m > (23 * 60 + 30)) ? 'A' : 'N';
     // PORT 00 (limite 05:30Z; envio entre 18:00Z e 23:59Z da noite anterior = no prazo)
-    if (m >= 18 * 60) m -= 1440;
-    return m > (5 * 60 + 30) ? 'A' : 'N';
+    return minsList.some(mRaw => {
+      const m = mRaw >= 18 * 60 ? mRaw - 1440 : mRaw;
+      return m > (5 * 60 + 30);
+    }) ? 'A' : 'N';
   }
 
   return 'X';
