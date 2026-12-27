@@ -559,18 +559,24 @@
 
     const esc = global.escapeHtml || (s => String(s || ''));
     const fName = f.name || f.fileName || f.docKey || 'Visualização de Arquivo';
+    const effDate = typeof global.refDateEfetivoArquivoSMM === 'function'
+      ? global.refDateEfetivoArquivoSMM(f)
+      : String(f.refDate || '').slice(0, 10);
+    const fYear = f.year || (effDate ? effDate.slice(0, 4) : '----');
+    const fMonth = f.month || (effDate ? effDate.slice(5, 7) : '--');
     const fSize = Number(f.sizeBytes || f.size || 0);
     if (titleEl) titleEl.textContent = fName;
     if (metaEl) {
-      metaEl.textContent = `${f.category || 'ARQUIVO'} · ${f.year || '----'}/${f.month || '--'} · ${fSize ? Math.round(fSize / 1024) + ' KB' : ''}`;
+      metaEl.textContent = `${f.category || 'ARQUIVO'} · ${fYear}/${fMonth} · ${fSize ? Math.round(fSize / 1024) + ' KB' : ''}`;
     }
 
-    bodyEl.innerHTML = '<div style="padding:36px;text-align:center;color:#94a3b8;font-size:13px;">⏳ Carregando visualização do arquivo da nuvem/storage...</div>';
+    bodyEl.innerHTML = '<div style="padding:36px;text-align:center;color:var(--text-muted);font-size:13px;">⏳ Carregando visualização do arquivo da nuvem/storage...</div>';
     if (zoomControls) zoomControls.style.display = 'none';
     modal.classList.add('open');
 
     let bytes = null;
     let resMime = '';
+    let resSource = '';
 
     try {
       if (f.rawBytes instanceof Uint8Array) {
@@ -581,6 +587,7 @@
         const res = await global.baixarArquivoStorageOuLegadoSMM(f.docKey, f.storagePath || '', f.storageProvider || '');
         if (res && res.bytes) bytes = res.bytes;
         if (res && res.mimeType) resMime = String(res.mimeType);
+        if (res && res.source) resSource = String(res.source);
       }
     } catch (e) {
       console.warn('[v48 Lightbox] Falha ao baixar binario:', e);
@@ -590,7 +597,7 @@
     const lowName = String(fName || '').toLowerCase();
     const isRichDoc = /\.(odt|docx|doc|ods|xlsx|xls|rtf|html|htm)$/i.test(lowName) || /oasis\.opendocument|wordprocessing|msword|spreadsheetml|rtf/i.test(mime);
     if (metaEl && mime) {
-      metaEl.textContent = `${f.category || 'ARQUIVO'} · ${f.year || '----'}/${f.month || '--'} · ${fSize ? Math.round(fSize / 1024) + ' KB · ' : (bytes ? Math.round(bytes.length / 1024) + ' KB · ' : '')}${mime}`;
+      metaEl.textContent = `${f.category || 'ARQUIVO'} · ${fYear}/${fMonth} · ${fSize ? Math.round(fSize / 1024) + ' KB · ' : (bytes ? Math.round(bytes.length / 1024) + ' KB · ' : '')}${resSource ? resSource.toUpperCase() + ' · ' : ''}${mime}`;
     }
 
     if (bytes && mime === 'image/tiff') {
@@ -634,14 +641,37 @@
           docText = await global.extrairTextoDeArquivoAnexado(fakeFile);
         } catch (_) {}
       }
-      if ((!docText || docText.length < 10) && typeof global.garantirTextoCompletoArquivoSecaoSMM === 'function') {
-        try { docText = await global.garantirTextoCompletoArquivoSecaoSMM(f); } catch (_) {}
+      const isPlaceholderTxt = /^\[(?:Documento|Arquivo)\s/i.test(String(docText || '').trim());
+      if ((!docText || isPlaceholderTxt) && bytesParecemTextoLegivelV51(bytes)) {
+        docText = decodificarTextoLimpoV51(bytes);
       }
-      const txtFinal = docText || f.text || `(Documento ${fName} carregado — ${Math.round(bytes.length / 1024)} KB)`;
+      if ((!docText || docText.length < 10 || isPlaceholderTxt) && typeof global.garantirTextoCompletoArquivoSecaoSMM === 'function') {
+        try {
+          const hyd = await global.garantirTextoCompletoArquivoSecaoSMM(f);
+          if (hyd && !/^\[(?:Documento|Arquivo)\s/i.test(hyd.trim())) docText = hyd;
+        } catch (_) {}
+      }
+      const fTxtReal = (f.text && !/^\[(?:Documento|Arquivo)\s/i.test(String(f.text).trim())) ? f.text : '';
+      const txtFinal = (docText && !/^\[(?:Documento|Arquivo)\s/i.test(docText.trim()) ? docText : '') || fTxtReal || `(Documento ${fName} carregado — ${Math.round(bytes.length / 1024)} KB)`;
       currentLightboxFileMeta = { ...f, text: txtFinal };
+      let shipBadgeHtml = '';
+      if (f.category === 'ship') {
+        try {
+          let obsCount = 0;
+          if (typeof global.decodificarShipColabV44 === 'function') {
+            obsCount = (global.decodificarShipColabV44([{ text: txtFinal, fileName: fName, refDate: effDate }]) || []).length;
+          } else if (typeof global.decodificarMensagensShip === 'function') {
+            obsCount = (global.decodificarMensagensShip([txtFinal]) || []).length;
+          }
+          shipBadgeHtml = `<span class="badge badge-success">🚢 ${obsCount} obs. FM-13 SHIP detectada(s)</span>`;
+        } catch (_) {}
+      }
       bodyEl.innerHTML = `
         <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;">
-          <span class="badge badge-info">📄 Conteúdo extraído (${esc(fName)})</span>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            <span class="badge badge-info">📄 Conteúdo extraído (${esc(fName)})</span>
+            ${shipBadgeHtml}
+          </div>
           <div style="display:flex;gap:6px;">
             <button type="button" class="btn btn-xs btn-info" onclick="if(typeof copiarTexto==='function')copiarTexto(currentLightboxFileMeta?.text||'','📋 Texto copiado!')">📋 Copiar Texto</button>
             <button type="button" class="btn btn-xs btn-success" onclick="baixarArquivoLightboxV45()">⬇️ Baixar Original</button>
@@ -692,21 +722,89 @@
       } catch (_) {}
     }
 
-    if (f.text) {
+    const textUsable = f.text && !/^\[(?:Documento|Arquivo)\s/i.test(String(f.text).trim()) ? f.text : '';
+    if (textUsable) {
       currentLightboxFileMeta = { ...f };
       bodyEl.innerHTML = `
-        <div style="display:flex;justify-content:flex-end;gap:6px;margin-bottom:6px;">
-          <button type="button" class="btn btn-xs btn-info" onclick="if(typeof copiarTexto==='function')copiarTexto(currentLightboxFileMeta?.text||'','📋 Texto copiado!')">📋 Copiar Texto</button>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+          <span class="badge badge-warn">📄 Prévia em cache (binário completo indisponível no Storage)</span>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn btn-xs btn-info" onclick="if(typeof copiarTexto==='function')copiarTexto(currentLightboxFileMeta?.text||'','📋 Texto copiado!')">📋 Copiar Texto</button>
+            <button type="button" class="btn btn-xs btn-primary" onclick="reenviarBinarioArquivoSecaoV52('${esc(String(f.id || ''))}')">📤 Reenviar Binário</button>
+          </div>
         </div>
-        <pre class="smm-lb-pre">${esc(f.text)}</pre>`;
+        <pre class="smm-lb-pre">${esc(textUsable)}</pre>`;
       return;
     }
 
+    const diagObj = globalThis.__smmLastDownloadDiag || null;
+    const triesTxt = diagObj?.tries?.length
+      ? diagObj.tries.map(t => `${t.step}: ${t.status}`).join(' | ')
+      : 'Sem tentativas registradas';
     bodyEl.innerHTML = `
-      <div style="padding:32px;text-align:center;color:#cbd5e1;">
-        <p style="margin-bottom:12px;">Este arquivo (${esc(mime)}) não possui pré-visualização embutida ou ainda não teve o binário enviado ao Storage.</p>
-        ${mime.startsWith('image/') ? `<button class="btn btn-sm btn-info" onclick="abrirCartaNoSiteChmV45('00')">🌐 Abrir Carta 00Z no Site do CHM</button>` : ''}
+      <div style="padding:26px;text-align:center;color:var(--text);">
+        <p style="margin-bottom:8px;font-weight:700;">Este arquivo (${esc(mime)}) não possui pré-visualização embutida ou o binário não foi localizado no Storage/R2.</p>
+        <div style="font-size:0.74rem;color:var(--text-muted);background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin:10px auto;max-width:620px;text-align:left;word-break:break-word;">
+          <div><strong>docKey:</strong> <code>${esc(f.docKey || '—')}</code></div>
+          <div><strong>storagePath:</strong> <code>${esc(f.storagePath || '(vazio)')}</code> · <strong>provedor:</strong> <code>${esc(f.storageProvider || 'auto')}</code></div>
+          <div style="margin-top:4px;"><strong>Diagnóstico de busca:</strong> ${esc(triesTxt)}</div>
+        </div>
+        <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px;">
+          <button type="button" class="btn btn-sm btn-primary" onclick="reenviarBinarioArquivoSecaoV52('${esc(String(f.id || ''))}')">📤 Reenviar Binário deste Arquivo</button>
+          ${mime.startsWith('image/') ? `<button class="btn btn-sm btn-info" onclick="abrirCartaNoSiteChmV45('00')">🌐 Abrir Carta 00Z no Site do CHM</button>` : ''}
+        </div>
       </div>`;
+  }
+
+  function reenviarBinarioArquivoSecaoV52(fileId) {
+    const f = localizarArquivoSecaoPorIdV45(fileId);
+    if (!f) {
+      if (typeof global.mostrarToast === 'function') global.mostrarToast('Registro não encontrado para reenvio.');
+      return;
+    }
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = '.odt,.docx,.doc,.pdf,.txt,.csv,.log,.ship,.png,.jpg,.jpeg';
+    inp.onchange = async () => {
+      const file = inp.files?.[0];
+      if (!file) return;
+      try {
+        const ab = await file.arrayBuffer();
+        const ts = Date.now();
+        const slug = String(f.fileName || file.name).replace(/[^\w.\-]/g, '_').slice(0, 60);
+        const docKey = f.docKey || `sec-${f.category || 'outros'}-${f.refDate || '2026-01-01'}-${slug}-${ts}`;
+        let txt = '';
+        if (typeof global.extrairTextoDeArquivoAnexado === 'function') {
+          txt = await global.extrairTextoDeArquivoAnexado(file);
+        }
+        let cloudSaved = false, storagePath = f.storagePath || '', storageProvider = f.storageProvider || '';
+        if (typeof global.uploadArquivoStorageOuLegadoSMM === 'function') {
+          const up = await global.uploadArquivoStorageOuLegadoSMM('secao', docKey, ab, f.fileName || file.name, file.type || f.mimeType || 'application/octet-stream', 'smm-chm-secao-comparacoes', global.smmAuthSession?.email || 'SMM');
+          cloudSaved = Boolean(up?.ok);
+          storagePath = up?.storagePath || storagePath;
+          storageProvider = up?.storageMode || storageProvider;
+        }
+        f.docKey = docKey;
+        f.storagePath = storagePath;
+        f.storageProvider = storageProvider;
+        f.size = file.size || ab.byteLength;
+        f.mimeType = file.type || f.mimeType;
+        f.cloudSaved = cloudSaved;
+        if (txt) {
+          f.text = txt;
+          f.textDeferred = false;
+        }
+        if (typeof global.salvarDadosSecaoNuvem === 'function') {
+          await global.salvarDadosSecaoNuvem({ skipConsolidate: true });
+        }
+        if (typeof global.renderizarArquivosSecao === 'function') global.renderizarArquivosSecao();
+        if (typeof global.mostrarToast === 'function') global.mostrarToast(`✅ Binário de "${f.fileName || file.name}" reenviado para ${storageProvider || 'nuvem'}!`);
+        abrirVisualizadorArquivoSecaoV45(f.id || f.docKey);
+      } catch (e) {
+        if (typeof global.mostrarToast === 'function') global.mostrarToast(`❌ Erro ao reenviar: ${e?.message || e}`);
+      }
+    };
+    inp.click();
   }
 
   /* --------------------------------------------------------------------------
@@ -2020,6 +2118,7 @@
   global.montarUrlCartaChmV45 = montarUrlCartaChmV45;
   global.abrirCartaNoSiteChmV45 = abrirCartaNoSiteChmV45;
   global.abrirVisualizadorArquivoSecaoV45 = abrirVisualizadorArquivoSecaoV45;
+  global.reenviarBinarioArquivoSecaoV52 = reenviarBinarioArquivoSecaoV52;
   global.fecharLightboxArquivoV45 = fecharLightboxArquivoV45;
   global.ajustarZoomLightboxV45 = ajustarZoomLightboxV45;
   global.baixarArquivoLightboxV45 = baixarArquivoLightboxV45;

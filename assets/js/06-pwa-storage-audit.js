@@ -361,104 +361,176 @@ async function baixarArquivoStorageOuLegadoSMM(docKey, storagePath = '', storage
   if (!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey) return null;
   await renovarTokenSupabaseAuthSePreciso();
 
-  // Resolve storageProvider automaticamente pelo índice em memória se não tiver sido informado no chamador
+  // Resolve storageProvider e metadados pelo índice em memória se disponíveis
   let effectiveProvider = String(storageProvider || '').trim();
-  if (!effectiveProvider && typeof sectionData !== 'undefined' && Array.isArray(sectionData?.files)) {
+  let foundFileName = '';
+  if (typeof sectionData !== 'undefined' && Array.isArray(sectionData?.files)) {
     const found = sectionData.files.find(x => x && ((docKey && x.docKey === docKey) || (storagePath && x.storagePath === storagePath)));
-    if (found?.storageProvider) effectiveProvider = String(found.storageProvider).trim();
-  }
-
-  // 0.A) Se estiver salvo no Google Drive 5 TB (storageProvider === 'gdrive' ou gdrive:<fileId>)
-  if (effectiveProvider === 'gdrive' || String(storagePath || '').startsWith('gdrive:')) {
-    const fid = String(storagePath || '').replace(/^gdrive:/, '').trim();
-    if (fid && typeof baixarArquivoDoGoogleDriveBridgeSMM === 'function') {
-      const gdRes = await baixarArquivoDoGoogleDriveBridgeSMM(fid);
-      if (gdRes && gdRes.bytes) return gdRes;
+    if (found) {
+      if (!effectiveProvider && found.storageProvider) effectiveProvider = String(found.storageProvider).trim();
+      if (found.fileName) foundFileName = String(found.fileName).trim();
     }
   }
 
-  // 0) Tenta streaming do Cloudflare R2 Gateway (quando storageProvider === 'r2' ou caminho aponta para objeto sem ser bucket/legado explícito)
-  const r2UrlBase = typeof SMM_R2_GATEWAY_URL_V50 === 'string' ? SMM_R2_GATEWAY_URL_V50 : '';
-  const wantR2 = Boolean(
-    r2UrlBase &&
-    storagePath &&
-    (effectiveProvider === 'r2' || String(storagePath).startsWith('r2:') || (!effectiveProvider && typeof verificarR2GatewayV50 === 'function'))
-  );
-  const cleanR2Path = String(storagePath || '').replace(/^r2:/, '');
-  if (wantR2 && effectiveProvider !== 'storage' && effectiveProvider !== 'legacy_db' && smmAuthSession?.access_token) {
+  const cleanGivenPath = String(storagePath || '').replace(/^r2:/, '').replace(/^gdrive:/, '').trim();
+  const fallbackSecPath = docKey ? sanitizarPathStorageSMM('secao', docKey) : '';
+  const candidatePaths = Array.from(new Set([cleanGivenPath, fallbackSecPath].filter(Boolean)));
+  const diag = { docKey: docKey || '', storagePath: storagePath || '', provider: effectiveProvider || 'auto', tries: [] };
+  const recordDiag = (step, status) => { diag.tries.push({ step, status }); };
+
+  const tryGdrive = async () => {
+    if (!(effectiveProvider === 'gdrive' || String(storagePath || '').startsWith('gdrive:'))) return null;
+    const fid = String(storagePath || '').replace(/^gdrive:/, '').trim();
+    if (!fid || typeof baixarArquivoDoGoogleDriveBridgeSMM !== 'function') {
+      recordDiag('gdrive', 'indisponível');
+      return null;
+    }
     try {
-      const canTryR2 = (effectiveProvider === 'r2' || String(storagePath).startsWith('r2:'))
-        ? true
-        : await verificarR2GatewayV50();
-      if (canTryR2) {
-        const dlR2 = await fetch(`${r2UrlBase}/objects/${encodeStorageObjectPath(cleanR2Path)}`, {
+      const gdRes = await baixarArquivoDoGoogleDriveBridgeSMM(fid);
+      if (gdRes && gdRes.bytes) {
+        recordDiag('gdrive', '200 OK');
+        return gdRes;
+      }
+      recordDiag('gdrive', 'vazio');
+    } catch (e) {
+      recordDiag('gdrive', String(e?.message || 'erro'));
+    }
+    return null;
+  };
+
+  const tryR2 = async () => {
+    const r2UrlBase = typeof SMM_R2_GATEWAY_URL_V50 === 'string' ? SMM_R2_GATEWAY_URL_V50 : '';
+    if (!r2UrlBase || !candidatePaths.length || !smmAuthSession?.access_token) {
+      recordDiag('r2', !smmAuthSession?.access_token ? 'sem sessão' : 'sem path');
+      return null;
+    }
+    for (const p of candidatePaths) {
+      try {
+        const dlR2 = await fetch(`${r2UrlBase}/objects/${encodeStorageObjectPath(p)}`, {
           headers: { 'Authorization': `Bearer ${smmAuthSession.access_token}` }
         });
         if (dlR2.ok) {
           const ab = await dlR2.arrayBuffer();
+          recordDiag(`r2:${p}`, '200 OK');
           return {
             bytes: new Uint8Array(ab),
             mimeType: dlR2.headers.get('content-type') || 'application/octet-stream',
-            fileName: cleanR2Path.split('/').pop() || docKey,
+            fileName: foundFileName || p.split('/').pop() || docKey,
             source: 'r2'
           };
         }
+        recordDiag(`r2:${p}`, `HTTP ${dlR2.status}`);
+      } catch (e) {
+        recordDiag(`r2:${p}`, 'erro rede/CORS');
       }
-    } catch (_) {}
-  }
+    }
+    return null;
+  };
 
-  // 1) Se tiver storagePath e bucket existir, baixa binário nativo do bucket privado smm-arquivos
-  if (storagePath && smmStorageBucketReady !== false && smmAuthSession?.access_token) {
-    try {
-      const dlUrl = `${cloudSyncCfg.url.replace(/\/+$/, '')}/storage/v1/object/authenticated/${SMM_STORAGE_BUCKET}/${encodeStorageObjectPath(storagePath)}`;
-      const r = typeof fetchSupabaseComAuthRetrySMM === 'function'
-        ? await fetchSupabaseComAuthRetrySMM(dlUrl, {}, {})
-        : await fetch(dlUrl, {
-          headers: {
-            'apikey': cloudSyncCfg.anonKey,
-            'Authorization': `Bearer ${smmAuthSession.access_token}`
-          }
-        });
-      if (r.ok) {
-        smmStorageBucketReady = true;
-        const ab = await r.arrayBuffer();
-        return {
-          bytes: new Uint8Array(ab),
-          mimeType: r.headers.get('content-type') || 'application/octet-stream',
-          fileName: storagePath.split('/').pop() || docKey,
-          source: 'storage'
-        };
-      }
-      if (r.status === 400 || r.status === 404) {
-        const errTxt = await r.text().catch(() => '');
-        if (/bucket.*not found|not_found/i.test(errTxt)) smmStorageBucketReady = false;
-      }
-    } catch (e) {}
-  }
-
-  // 2) Fallback retrocompatível para smm_shared_docs
-  if (docKey) {
-    try {
-      const legUrl = `${cloudSyncCfg.url}/rest/v1/smm_shared_docs?doc_key=eq.${encodeURIComponent(docKey)}&select=file_name,mime_type,data_base64`;
-      const r = typeof fetchSupabaseComAuthRetrySMM === 'function'
-        ? await fetchSupabaseComAuthRetrySMM(legUrl, {}, { 'Accept': 'application/json' })
-        : await fetch(legUrl, { headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Accept': 'application/json' }) });
-      if (r.ok) {
-        const rows = await r.json();
-        const b64 = rows?.[0]?.data_base64;
-        if (b64) {
-          const bin = atob(b64);
-          const bytes = new Uint8Array(bin.length);
-          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const trySupaStorage = async () => {
+    if (!candidatePaths.length || smmStorageBucketReady === false || !smmAuthSession?.access_token) {
+      recordDiag('storage', smmStorageBucketReady === false ? 'bucket ausente' : (!smmAuthSession?.access_token ? 'sem sessão' : 'sem path'));
+      return null;
+    }
+    for (const p of candidatePaths) {
+      try {
+        const dlUrl = `${cloudSyncCfg.url.replace(/\/+$/, '')}/storage/v1/object/authenticated/${SMM_STORAGE_BUCKET}/${encodeStorageObjectPath(p)}`;
+        const r = typeof fetchSupabaseComAuthRetrySMM === 'function'
+          ? await fetchSupabaseComAuthRetrySMM(dlUrl, {}, {})
+          : await fetch(dlUrl, {
+            headers: {
+              'apikey': cloudSyncCfg.anonKey,
+              'Authorization': `Bearer ${smmAuthSession.access_token}`
+            }
+          });
+        if (r.ok) {
+          smmStorageBucketReady = true;
+          const ab = await r.arrayBuffer();
+          recordDiag(`storage:${p}`, '200 OK');
           return {
-            bytes,
-            mimeType: rows[0].mime_type || 'application/octet-stream',
-            fileName: rows[0].file_name || docKey,
-            source: 'legacy_db'
+            bytes: new Uint8Array(ab),
+            mimeType: r.headers.get('content-type') || 'application/octet-stream',
+            fileName: foundFileName || p.split('/').pop() || docKey,
+            source: 'storage'
           };
         }
+        recordDiag(`storage:${p}`, `HTTP ${r.status}`);
+        if (r.status === 400 || r.status === 404) {
+          const errTxt = await r.text().catch(() => '');
+          if (/bucket.*not found|not_found/i.test(errTxt)) { smmStorageBucketReady = false; break; }
+        }
+      } catch (e) {
+        recordDiag(`storage:${p}`, 'erro rede');
       }
-    } catch (e) {}
+    }
+    return null;
+  };
+
+  const tryLegacyDb = async () => {
+    const queries = [];
+    if (docKey) {
+      queries.push({
+        lbl: 'legacy_doc_key',
+        url: `${cloudSyncCfg.url}/rest/v1/smm_shared_docs?doc_key=eq.${encodeURIComponent(docKey)}&select=file_name,mime_type,data_base64`
+      });
+    }
+    if (foundFileName) {
+      const rid = typeof SECTION_ROOM_ID === 'string' ? SECTION_ROOM_ID : 'smm-chm-secao-comparacoes';
+      queries.push({
+        lbl: 'legacy_file_name',
+        url: `${cloudSyncCfg.url}/rest/v1/smm_shared_docs?room_id=eq.${encodeURIComponent(rid)}&file_name=eq.${encodeURIComponent(foundFileName)}&select=file_name,mime_type,data_base64&order=uploaded_at.desc&limit=1`
+      });
+    }
+    for (const q of queries) {
+      try {
+        const r = typeof fetchSupabaseComAuthRetrySMM === 'function'
+          ? await fetchSupabaseComAuthRetrySMM(q.url, {}, { 'Accept': 'application/json' })
+          : await fetch(q.url, { headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Accept': 'application/json' }) });
+        if (r.ok) {
+          const rows = await r.json();
+          const b64 = rows?.[0]?.data_base64;
+          if (b64) {
+            const bin = atob(b64);
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            recordDiag(q.lbl, '200 OK');
+            return {
+              bytes,
+              mimeType: rows[0].mime_type || 'application/octet-stream',
+              fileName: rows[0].file_name || foundFileName || docKey,
+              source: 'legacy_db'
+            };
+          }
+          recordDiag(q.lbl, 'vazio (sem registro)');
+        } else {
+          recordDiag(q.lbl, `HTTP ${r.status}`);
+        }
+      } catch (e) {
+        recordDiag(q.lbl, 'erro rede');
+      }
+    }
+    return null;
+  };
+
+  // Cascata adaptativa: respeita o provedor provável primeiro, mas sempre tenta todos os restantes se falhar!
+  const runners = effectiveProvider === 'gdrive' || String(storagePath || '').startsWith('gdrive:')
+    ? [tryGdrive, tryR2, trySupaStorage, tryLegacyDb]
+    : (effectiveProvider === 'storage' || effectiveProvider === 'supabase_storage')
+      ? [trySupaStorage, tryR2, tryLegacyDb]
+      : (effectiveProvider === 'legacy_db')
+        ? [tryLegacyDb, tryR2, trySupaStorage]
+        : [tryR2, trySupaStorage, tryLegacyDb];
+
+  try {
+    for (const fn of runners) {
+      const hit = await fn();
+      if (hit && hit.bytes) {
+        globalThis.__smmLastDownloadDiag = diag;
+        return hit;
+      }
+    }
+  } finally {
+    globalThis.__smmLastDownloadDiag = diag;
   }
   return null;
 }

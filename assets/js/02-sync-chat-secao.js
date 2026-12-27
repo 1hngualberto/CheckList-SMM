@@ -1867,12 +1867,13 @@
               cmdApresentacaoNotes: typeof p.cmdApresentacaoNotes === 'string' ? p.cmdApresentacaoNotes : '',
               aiCfg: (p.aiCfg && typeof p.aiCfg === 'object') ? p.aiCfg : {},
               driveBridgeCfg: (p.driveBridgeCfg && typeof p.driveBridgeCfg === 'object') ? p.driveBridgeCfg : null,
+              ch11ApiCfg: (p.ch11ApiCfg && typeof p.ch11ApiCfg === 'object') ? p.ch11ApiCfg : null,
               updatedAt: p.updatedAt || ''
             };
           }
         }
       } catch (e) {}
-      return { pinHash: DEFAULT_SECTION_PIN_HASH, files: [], runs: [], runsHistoryLog: [], autoCompareMeta: { enabled: false, policyVersion: 2, lastDailyRunDate: '', lastRunAt: '', lastSummary: '', evaluatedFiles: {} }, previsorAliases: {}, detalhesParsedByPeriod: {}, sgqIdForceSystem: {}, filesSharded: false, fileShardYears: [], tasks: [], auditoriaIncorretos: [], manualSgq: { avisos: {}, meteoro: {} }, aprovacoesComando: [], licoesAprendidas: [], historicoRegras: [], pcFoldersRemoteLog: [], pcFoldersRemoteMeta: {}, clientStats: [], sgqLabelOverrides: {}, sgqIdConfig: {}, sgqIdTexts: {}, sgqIdOverrides: {}, verifiedAlertsV50: {}, cmdApresentacaoNotes: '', aiCfg: {}, driveBridgeCfg: null, updatedAt: '' };
+      return { pinHash: DEFAULT_SECTION_PIN_HASH, files: [], runs: [], runsHistoryLog: [], autoCompareMeta: { enabled: false, policyVersion: 2, lastDailyRunDate: '', lastRunAt: '', lastSummary: '', evaluatedFiles: {} }, previsorAliases: {}, detalhesParsedByPeriod: {}, sgqIdForceSystem: {}, filesSharded: false, fileShardYears: [], tasks: [], auditoriaIncorretos: [], manualSgq: { avisos: {}, meteoro: {} }, aprovacoesComando: [], licoesAprendidas: [], historicoRegras: [], pcFoldersRemoteLog: [], pcFoldersRemoteMeta: {}, clientStats: [], sgqLabelOverrides: {}, sgqIdConfig: {}, sgqIdTexts: {}, sgqIdOverrides: {}, verifiedAlertsV50: {}, cmdApresentacaoNotes: '', aiCfg: {}, driveBridgeCfg: null, ch11ApiCfg: null, updatedAt: '' };
     }
 
     function salvarDadosSecaoLocal() {
@@ -1912,6 +1913,7 @@
             cmdApresentacaoNotes: sectionData.cmdApresentacaoNotes || '',
             aiCfg: sectionData.aiCfg || {},
             driveBridgeCfg: sectionData.driveBridgeCfg || null,
+            ch11ApiCfg: sectionData.ch11ApiCfg || null,
             updatedAt: sectionData.updatedAt || ''
           };
           sessionStorage.setItem(SECTION_CACHE_KEY, JSON.stringify(metaOnly));
@@ -2020,6 +2022,9 @@
             const preservedDrive = (baseRemote.driveBridgeCfg && typeof baseRemote.driveBridgeCfg === 'object')
               ? baseRemote.driveBridgeCfg
               : (sectionData?.driveBridgeCfg || null);
+            const preservedCh11 = (baseRemote.ch11ApiCfg && typeof baseRemote.ch11ApiCfg === 'object')
+              ? baseRemote.ch11ApiCfg
+              : (sectionData?.ch11ApiCfg || null);
             sectionData = {
               pinHash: (!baseRemote.pinHash || LEGACY_SECTION_PIN_HASHES.has(baseRemote.pinHash)) ? (sectionData?.pinHash || DEFAULT_SECTION_PIN_HASH) : baseRemote.pinHash,
               files: mergedFiles,
@@ -2052,6 +2057,7 @@
               cmdApresentacaoNotes: typeof baseRemote.cmdApresentacaoNotes === 'string' ? baseRemote.cmdApresentacaoNotes : (sectionData?.cmdApresentacaoNotes || ''),
               aiCfg: (baseRemote.aiCfg && typeof baseRemote.aiCfg === 'object') ? baseRemote.aiCfg : (sectionData?.aiCfg || {}),
               driveBridgeCfg: preservedDrive,
+              ch11ApiCfg: preservedCh11,
               updatedAt: rows?.[0]?.updated_at || new Date().toISOString()
             };
             if (preservedDrive?.webAppUrl && preservedDrive?.token) {
@@ -2060,6 +2066,16 @@
                   localStorage.setItem('smm_drive_bridge_cfg_v51', JSON.stringify(preservedDrive));
                 }
               } catch (_) {}
+            }
+            if (preservedCh11?.baseUrl || preservedCh11?.apiKey) {
+              try {
+                if (!localStorage.getItem('smm_ch11_api_cfg_v52')) {
+                  localStorage.setItem('smm_ch11_api_cfg_v52', JSON.stringify(preservedCh11));
+                }
+              } catch (_) {}
+            }
+            if (typeof reconciliarDatasAcervoPorNomeSMM === 'function') {
+              reconciliarDatasAcervoPorNomeSMM(false);
             }
             if (typeof window !== 'undefined' && (r.ok || sqlUsed)) {
               window.__smmSectionCloudLoaded = true;
@@ -2092,6 +2108,61 @@
       };
       globalThis._smmSectionLoadPromise = runLoad().finally(() => { globalThis._smmSectionLoadPromise = null; });
       return globalThis._smmSectionLoadPromise;
+    }
+
+    function refDateEfetivoArquivoSMM(f) {
+      if (!f || typeof f !== 'object') return '';
+      const nm = String(f.fileName || f.originalName || '').trim();
+      const valid = (y, m, d) => {
+        const yi = parseInt(y, 10), mi = parseInt(m, 10), di = parseInt(d, 10);
+        return yi >= 2000 && yi <= 2035 && mi >= 1 && mi <= 12 && di >= 1 && di <= 31;
+      };
+      const mShip = nm.match(/SHIP[_-]?(20\d{2})-(\d{2})-(\d{2})/i);
+      if (mShip && valid(mShip[1], mShip[2], mShip[3])) return `${mShip[1]}-${mShip[2]}-${mShip[3]}`;
+      const mMet = nm.match(/^M(\d{2})(\d{2})(\d{2})(?:00|12)\b/i);
+      if (mMet && valid('20' + mMet[1], mMet[2], mMet[3])) return `20${mMet[1]}-${mMet[2]}-${mMet[3]}`;
+      const mCarta = nm.match(/^C(\d{2})(\d{2})(\d{2})(?:00|12)\b/i);
+      if (mCarta && valid('20' + mCarta[1], mCarta[2], mCarta[3])) return `20${mCarta[1]}-${mCarta[2]}-${mCarta[3]}`;
+      return String(f.refDate || '').slice(0, 10);
+    }
+
+    async function reconciliarDatasAcervoPorNomeSMM(salvarNuvem = false) {
+      const files = Array.isArray(sectionData?.files) ? sectionData.files : [];
+      let fixed = 0;
+      files.forEach(f => {
+        if (!f || typeof f !== 'object') return;
+        const eff = refDateEfetivoArquivoSMM(f);
+        if (!eff || !/^\d{4}-\d{2}-\d{2}$/.test(eff)) return;
+        const curRef = String(f.refDate || '').slice(0, 10);
+        const y = eff.slice(0, 4);
+        const m = eff.slice(5, 7);
+        if (curRef !== eff || f.year !== y || f.month !== m) {
+          if (curRef !== eff) fixed++;
+          f.refDate = eff;
+          f.year = y;
+          f.month = m;
+          const pastaMes = (typeof PASTAS_MESES_OFICIAIS === 'object' && PASTAS_MESES_OFICIAIS[m]) ? PASTAS_MESES_OFICIAIS[m] : `${m}_MES`;
+          if (f.category === 'ship') f.targetFolder = `validacao_chm/NAVIOS_SHIP/${y}/${pastaMes}/`;
+          else if (f.category === 'meteoromarinha') f.targetFolder = `validacao_chm/METEOROMARINHA/${y}/${pastaMes}/`;
+          else if (f.category === 'carta_sinotica') f.targetFolder = `CARTAS_SINOTICAS/${y}/${pastaMes}/`;
+        }
+      });
+      if (salvarNuvem) {
+        if (fixed > 0) {
+          await salvarDadosSecaoNuvem({ skipConsolidate: true });
+        }
+        if (typeof renderizarArquivosSecao === 'function') renderizarArquivosSecao();
+        if (typeof renderizarPreflightComparacaoSMM === 'function') {
+          renderizarPreflightComparacaoSMM('AVISOS');
+          renderizarPreflightComparacaoSMM('METEOROMARINHA');
+        }
+        if (typeof mostrarToast === 'function') {
+          mostrarToast(fixed > 0
+            ? `📅 ${fixed} arquivo(s) tiveram a data reconciliada pelo nome oficial!`
+            : '✅ Todas as datas do acervo já estavam coerentes com os nomes.');
+        }
+      }
+      return fixed;
     }
 
     const smmHydratedTextCache = new Map();
@@ -2167,7 +2238,7 @@
             } else if (typeof TextDecoder !== 'undefined') {
               txt = new TextDecoder('utf-8', { fatal: false }).decode(downloaded.bytes);
             }
-            txt = sanitizarTextoJsonb(txt || '', 16000);
+            txt = sanitizarTextoJsonb(txt || '', 180000);
             if (txt && f.id) {
               if (smmHydratedTextCache.size > 400) {
                 const firstKey = smmHydratedTextCache.keys().next().value;
@@ -2610,14 +2681,36 @@
           const ab = await file.arrayBuffer();
           const u8 = new Uint8Array(ab);
           if (u8[0] === 0x50 && u8[1] === 0x4B) {
-            const xml = await extrairEntradaZip(ab, 'content.xml');
-            if (xml) return sanitizarTextoJsonb(limparTagsXmlParaTexto(xml));
-            const xmlDocx = await extrairEntradaZip(ab, 'word/document.xml');
-            if (xmlDocx) return sanitizarTextoJsonb(limparTagsXmlParaTexto(xmlDocx));
+            try {
+              const xml = await extrairEntradaZip(ab, 'content.xml');
+              if (xml) return sanitizarTextoJsonb(limparTagsXmlParaTexto(xml));
+            } catch (_) {}
+            try {
+              const xmlDocx = await extrairEntradaZip(ab, 'word/document.xml');
+              if (xmlDocx) return sanitizarTextoJsonb(limparTagsXmlParaTexto(xmlDocx));
+            } catch (_) {}
           }
           if (u8[0] === 0xD0 && u8[1] === 0xCF && u8[2] === 0x11 && u8[3] === 0xE0) {
             const txtDoc = extrairTextoLegivelBinarioDoc(ab, 10000);
             if (txtDoc.length >= 20) return txtDoc;
+          }
+          // Fallback: arquivos .odt salvos como texto puro / telex FM-13 SHIP (mesmo com bytes 0x00)
+          const isZipOrDocSig = (u8.length >= 4 && ((u8[0] === 0x50 && u8[1] === 0x4B) || (u8[0] === 0xD0 && u8[1] === 0xCF)));
+          if (!isZipOrDocSig) {
+            let nonNullO = 0, printO = 0;
+            const limO = Math.min(u8.length, 4096);
+            for (let i = 0; i < limO; i++) {
+              const b = u8[i];
+              if (b === 0) continue;
+              nonNullO++;
+              if (b === 9 || b === 10 || b === 13 || (b >= 32 && b <= 126) || (b >= 160 && b <= 255)) printO++;
+            }
+            if (nonNullO >= 6 && (printO / nonNullO) >= 0.72) {
+              let tRaw = new TextDecoder('utf-8', { fatal: false }).decode(u8);
+              if (tRaw.includes('\uFFFD')) tRaw = new TextDecoder('iso-8859-1').decode(u8);
+              tRaw = tRaw.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, ' ').trim();
+              if (tRaw) return sanitizarTextoJsonb(tRaw, 180000);
+            }
           }
           return sanitizarTextoJsonb(`[Documento ODT salvo na nuvem: ${file.name} (${kb} KB)]`);
         }
@@ -4851,6 +4944,26 @@
       return (Array.isArray(arr) ? arr : []).map(gerarSigArquivoCompV45).sort().join(';;');
     }
 
+    function _v52MontarAuditoriaConfiancaComp(sr, pront, ch11Count) {
+      const s = sr || {};
+      const inSitu = Number(s.pnboiaCh11 || 0) + Number(s.ship || 0) + Number(s.metar || 0) + Number(s.plataforma || 0) + Number(s.simcosta || 0);
+      const cont = Number(s.contingencia || 0);
+      const totObs = inSitu + cont;
+      const coberturaInSituPct = totObs > 0 ? Math.round((inSitu / totObs) * 100) : 0;
+      const alertasConfianca = [];
+      if (totObs > 0 && coberturaInSituPct < 50) {
+        alertasConfianca.push(`Cobertura in situ de ${coberturaInSituPct}% (${cont} avaliação(ões) via contingência ERA5/Open-Meteo — mais dados SHIP/CH-11 elevam a precisão).`);
+      }
+      if (pront?.grupo2?.missingDays?.length) {
+        alertasConfianca.push(`Faltam ${pront.grupo2.missingDays.length} dia(s) de mensagens SHIP neste mês.`);
+      }
+      const ch11Enabled = typeof obterConfigApiCh11V52 === 'function' && Boolean(obterConfigApiCh11V52()?.enabled);
+      if (!ch11Enabled && !ch11Count) {
+        alertasConfianca.push('API CH-11 (PNBOIA/REMObs) pronta para ativação em Configurações → API CH-11.');
+      }
+      return { coberturaInSituPct, alertasConfianca };
+    }
+
     async function executarComparacaoAvisosWeb(silencioso = false, opts = {}) {
       if (autoCompRunning.avisos) return;
       const perRaw = String(opts.periodo || document.getElementById('secAvisosPeriod')?.value || '').slice(0, 7);
@@ -4896,7 +5009,7 @@
       }
 
       const selIdSet = Array.isArray(opts.selectedIds) && opts.selectedIds.length ? new Set(opts.selectedIds) : null;
-      const avisosFilesAll = (sectionData.files || []).filter(f => f && f.category === 'avisos' && !f.isTemplate && String(f.refDate || '').startsWith(per));
+      const avisosFilesAll = (sectionData.files || []).filter(f => f && f.category === 'avisos' && !f.isTemplate && refDateEfetivoArquivoSMM(f).startsWith(per));
       const avisosFiles = selIdSet ? avisosFilesAll.filter(f => selIdSet.has(f.id)) : avisosFilesAll;
       if (!avisosFiles.length) {
         if (!silencioso) mostrarToast(`⚠️ Nenhum Aviso de Mau Tempo válido encontrado em ${perBr}.`);
@@ -4926,11 +5039,13 @@
       const dtNextStart = new Date(Date.UTC(yyP, mmP, 1)).toISOString().slice(0, 10);
       const selShipSet = Array.isArray(opts.shipIds) && opts.shipIds.length ? new Set(opts.shipIds) : null;
       const selDetSet = Array.isArray(opts.detIds) && opts.detIds.length ? new Set(opts.detIds) : null;
-      const shipFilesAll = (sectionData.files || []).filter(f => f && f.category === 'ship' && (
-        String(f.refDate || '').startsWith(per) || f.refDate === dtPrevEnd || f.refDate === dtNextStart
-      ));
+      const shipFilesAll = (sectionData.files || []).filter(f => {
+        if (!f || f.category !== 'ship') return false;
+        const eff = refDateEfetivoArquivoSMM(f);
+        return eff.startsWith(per) || eff === dtPrevEnd || eff === dtNextStart;
+      });
       const shipFiles = selShipSet ? shipFilesAll.filter(f => selShipSet.has(f.id)) : shipFilesAll;
-      const detFilesMesAll = (sectionData.files || []).filter(f => f && f.category === 'detalhe' && String(f.refDate || '').startsWith(per));
+      const detFilesMesAll = (sectionData.files || []).filter(f => f && f.category === 'detalhe' && refDateEfetivoArquivoSMM(f).startsWith(per));
       const detFilesMes = selDetSet ? detFilesMesAll.filter(f => selDetSet.has(f.id)) : detFilesMesAll;
       const curFileSigs = {};
       avisosFiles.forEach(f => { curFileSigs[f.fileName] = gerarSigArquivoCompV45(f); });
@@ -5096,7 +5211,7 @@
         shipHidratados.forEach(sf => arquivosUsados.push({ cat: 'SHIP', fileName: sf.fileName, refDate: sf.refDate || '' }));
         (detInfo?.sourceFiles || []).forEach(df => arquivosUsados.push({ cat: 'DETALHE', fileName: df.fileName, refDate: df.refDate || '' }));
 
-        let metarList = [], simcostaList = [];
+        let metarList = [], simcostaList = [], ch11List = [];
         if (useV44 && linhas.length) {
           const mesesSet = new Map();
           mesesSet.set(`${yyP}-${mmP}`, [yyP, mmP]);
@@ -5108,13 +5223,17 @@
             }
           });
           const mesesArr = Array.from(mesesSet.values());
-          reportAv(`🛰️ [${perBr}] Carregando METAR/Plataformas e Boias SiMCosta (${mesesArr.length} mês/meses)...`, 30, 'info', true);
-          const [metarResArr, simResArr] = await Promise.all([
+          reportAv(`🛰️ [${perBr}] Carregando METAR/Plataformas, Boias SiMCosta e PNBOIA CH-11 (${mesesArr.length} mês/meses)...`, 30, 'info', true);
+          const [metarResArr, simResArr, ch11ResArr] = await Promise.all([
             Promise.all(mesesArr.map(([y, m]) => carregarMetarMesIemV44(y, m, msg => reportAv(msg, 34)))),
-            Promise.all(mesesArr.map(([y, m]) => carregarSimcostaMesV44(y, m, msg => reportAv(msg, 38))))
+            Promise.all(mesesArr.map(([y, m]) => carregarSimcostaMesV44(y, m, msg => reportAv(msg, 38)))),
+            typeof carregarCh11PnboiaMesV52 === 'function'
+              ? Promise.all(mesesArr.map(([y, m]) => carregarCh11PnboiaMesV52(y, m, msg => reportAv(msg, 40))))
+              : Promise.resolve([])
           ]);
           metarResArr.forEach(mr => metarList.push(...(mr?.list || [])));
           simResArr.forEach(sr => simcostaList.push(...(sr?.list || [])));
+          ch11ResArr.forEach(cr => ch11List.push(...(cr?.list || [])));
 
           // Carrega grade ERA5 / Open-Meteo em lote (pontos representativos + centroides dos avisos)
           const ptsBatch = [];
@@ -5138,7 +5257,7 @@
         }
         reportAv(`🔍 [${perBr}] Validando ${linhas.length} linha(s) de aviso(s) contra observações...`, 50, 'info', true);
 
-        const sensoresResumo = { ship: 0, metar: 0, plataforma: 0, simcosta: 0, contingencia: 0, naoObs: 0 };
+        const sensoresResumo = { pnboiaCh11: 0, ship: 0, metar: 0, plataforma: 0, simcosta: 0, contingencia: 0, naoObs: 0 };
         const linhasFinais = [];
         let avalCount = 0;
         const liveCountsAv = { c: 0, a: 0, i: 0, n: 0 };
@@ -5161,9 +5280,10 @@
             atualizarHudProgressoSMM('comp_avisos', { current: i + 1, total: linhas.length, step: `Aviso ${it.numAviso} (${it.area})` });
           }
           if (useV44) {
-            const avRes = auditarAvisoColabV44(it, { metarList, shipList: shipObs, simcostaList, usarContingencia: true });
+            const avRes = auditarAvisoColabV44(it, { metarList, shipList: shipObs, simcostaList, ch11List, usarContingencia: true });
             const fNorm = normTxtSemAcento(avRes.fonte || '');
             if (avRes.veredito === 'NÃO OBSERVADO') sensoresResumo.naoObs++;
+            else if (fNorm.includes('PNBOIA') || fNorm.includes('CH-11')) sensoresResumo.pnboiaCh11++;
             else if (fNorm.includes('NAVIO') || fNorm.includes('SHIP')) sensoresResumo.ship++;
             else if (fNorm.includes('PLATAFORMA')) sensoresResumo.plataforma++;
             else if (fNorm.includes('SIMCOSTA')) sensoresResumo.simcosta++;
@@ -5245,6 +5365,7 @@
           || (typeof cloudSyncCfg !== 'undefined' && cloudSyncCfg?.terminal)
           || 'Supervisor';
 
+        const confAv = _v52MontarAuditoriaConfiancaComp(sensoresResumo, pront, ch11List.length);
         const receipt = {
           periodo: per,
           periodoLabel: perBr,
@@ -5252,7 +5373,7 @@
           executadoEm: nowIso,
           executadoEmBR: new Date(nowIso).toLocaleString('pt-BR'),
           executor,
-          modo: opts.origemAuto || `Completa do mês ${perBr} (Motor v${useV44 ? '44.0 Colab' : '43.2'})`,
+          modo: opts.origemAuto || `Completa do mês ${perBr} (Motor v${useV44 ? `${SMM_V44_ENGINE_VERSION} Colab` : '43.2'})`,
           qtdPrimario: avisosFiles.length,
           qtdShipArquivos: shipFiles.length,
           qtdShipObs: shipObs.length,
@@ -5263,6 +5384,8 @@
           previsoresIdentificados,
           previsorOrigemCounts: prevOrigCounts,
           sensoresResumo,
+          coberturaInSituPct: confAv.coberturaInSituPct,
+          alertasConfianca: confAv.alertasConfianca,
           diasFaltantes: { ship: pront?.grupo2?.missingDays || [], boletins: [] },
           arquivosUsados,
           arquivosIgnorados,
@@ -5622,7 +5745,7 @@
       }
 
       const selIdSetMm = Array.isArray(opts.selectedIds) && opts.selectedIds.length ? new Set(opts.selectedIds) : null;
-      const metFilesAll = (sectionData.files || []).filter(f => f && f.category === 'meteoromarinha' && !f.isTemplate && String(f.refDate || '').startsWith(per));
+      const metFilesAll = (sectionData.files || []).filter(f => f && f.category === 'meteoromarinha' && !f.isTemplate && refDateEfetivoArquivoSMM(f).startsWith(per));
       const metFiles = selIdSetMm ? metFilesAll.filter(f => selIdSetMm.has(f.id)) : metFilesAll;
       if (!metFiles.length) {
         if (!silencioso) mostrarToast(`⚠️ Nenhum boletim Meteoromarinha válido encontrado em ${perBr}.`);
@@ -5649,14 +5772,21 @@
       const [yyM, mmM] = per.split('-').map(n => parseInt(n, 10));
       const dtMPrev1 = new Date(Date.UTC(yyM, mmM - 1, 0)).toISOString().slice(0, 10);
       const dtMPrev2 = new Date(Date.UTC(yyM, mmM - 1, -1)).toISOString().slice(0, 10);
+      const dtMNext1 = new Date(Date.UTC(yyM, mmM, 1)).toISOString().slice(0, 10);
       const perAnt = dtMPrev1.slice(0, 7);
-      const metFilesContext = (sectionData.files || []).filter(f => f && f.category === 'meteoromarinha' && !f.isTemplate && (
-        String(f.refDate || '').startsWith(per) || f.refDate === dtMPrev1 || f.refDate === dtMPrev2
-      ));
+      const metFilesContext = (sectionData.files || []).filter(f => {
+        if (!f || f.category !== 'meteoromarinha' || f.isTemplate) return false;
+        const eff = refDateEfetivoArquivoSMM(f);
+        return eff.startsWith(per) || eff === dtMPrev1 || eff === dtMPrev2;
+      });
       const selShipMmSet = Array.isArray(opts.shipIds) && opts.shipIds.length ? new Set(opts.shipIds) : null;
-      const shipFilesAllMm = (sectionData.files || []).filter(f => f && f.category === 'ship' && String(f.refDate || '').startsWith(per));
+      const shipFilesAllMm = (sectionData.files || []).filter(f => {
+        if (!f || f.category !== 'ship') return false;
+        const eff = refDateEfetivoArquivoSMM(f);
+        return eff.startsWith(per) || eff === dtMPrev1 || eff === dtMNext1;
+      });
       const shipFiles = selShipMmSet ? shipFilesAllMm.filter(f => selShipMmSet.has(f.id)) : shipFilesAllMm;
-      const detFilesMesMm = (sectionData.files || []).filter(f => f && f.category === 'detalhe' && String(f.refDate || '').startsWith(per));
+      const detFilesMesMm = (sectionData.files || []).filter(f => f && f.category === 'detalhe' && refDateEfetivoArquivoSMM(f).startsWith(per));
       const curBundleSigMm = `${gerarSigLoteCompV45(metFilesContext)}##${gerarSigLoteCompV45(shipFiles)}##${gerarSigLoteCompV45(detFilesMesMm)}`;
       const engExpectedMm = typeof SMM_V44_ENGINE_VERSION !== 'undefined' ? SMM_V44_ENGINE_VERSION : '43.2';
       const prevRunMm = (!opts.forceFull && !selIdSetMm)
@@ -5729,7 +5859,7 @@
           ? await obterMapaDetalheMesSMM(per, { autoExtract: true, onProgress: m => reportMm(m, 14) })
           : { days: {}, previsorDaysCount: 0, equipeDaysCount: 0, sourceFiles: [] };
         const detAnt = (typeof obterMapaDetalheMesSMM === 'function' && perAnt !== per)
-          ? await obterMapaDetalheMesSMM(perAnt, { autoExtract: false }).catch(() => ({ days: {} }))
+          ? await obterMapaDetalheMesSMM(perAnt, { autoExtract: true }).catch(() => ({ days: {} }))
           : { days: {} };
         const detalheMap = { ...(detAnt?.days || {}), ...(detInfo?.days || {}) };
 
@@ -5747,12 +5877,17 @@
         let linhasProcessadas = [];
         let sensoresResumo = null;
 
+        let ch11MmCount = 0;
         if (useV44) {
-          reportMm(`🛰️ [${perBr}] Carregando METAR/Plataformas e Boias SiMCosta...`, 30, 'info', true);
-          const [metarRes, simRes] = await Promise.all([
+          reportMm(`🛰️ [${perBr}] Carregando METAR/Plataformas, Boias SiMCosta e PNBOIA CH-11...`, 30, 'info', true);
+          const [metarRes, simRes, ch11Res] = await Promise.all([
             carregarMetarMesIemV44(yyM, mmM, msg => reportMm(msg, 35)),
-            carregarSimcostaMesV44(yyM, mmM, msg => reportMm(msg, 40))
+            carregarSimcostaMesV44(yyM, mmM, msg => reportMm(msg, 40)),
+            typeof carregarCh11PnboiaMesV52 === 'function'
+              ? carregarCh11PnboiaMesV52(yyM, mmM, msg => reportMm(msg, 42))
+              : Promise.resolve({ list: [], byDayArea: new Map() })
           ]);
+          ch11MmCount = ch11Res?.list?.length || 0;
           const ptsTodos = [];
           Object.values(SMM_V44_PONTOS_REPRESENTATIVOS_AREAS).forEach(arrP => arrP.forEach(p => ptsTodos.push(p)));
           reportMm(`🌐 [${perBr}] Carregando contingência ERA5 / Open-Meteo Marine (${ptsTodos.length} pontos)...`, 45, 'info', true);
@@ -5772,6 +5907,7 @@
             shipList: shipObs,
             metarByDayIcao: metarRes?.byDayIcao,
             simcostaByDayArea: simRes?.byDayArea,
+            ch11ByDayArea: ch11Res?.byDayArea,
             onDayProgress: ({ day, totalDays, isoAlvo, allRows }) => {
               const liveObjMm = {
                 id: 'live_mm_' + per,
@@ -5847,6 +5983,7 @@
           || (typeof cloudSyncCfg !== 'undefined' && cloudSyncCfg?.terminal)
           || 'Supervisor';
 
+        const confMm = _v52MontarAuditoriaConfiancaComp(sensoresResumo, pront, ch11MmCount);
         const receipt = {
           periodo: per,
           periodoLabel: perBr,
@@ -5854,7 +5991,7 @@
           executadoEm: nowIso,
           executadoEmBR: new Date(nowIso).toLocaleString('pt-BR'),
           executor,
-          modo: opts.origemAuto || `Completa do mês ${perBr} (Motor v${useV44 ? '44.0 Colab — 6 Parâm.' : '43.2'})`,
+          modo: opts.origemAuto || `Completa do mês ${perBr} (Motor v${useV44 ? `${SMM_V44_ENGINE_VERSION} Colab — 6 Parâm.` : '43.2'})`,
           qtdPrimario: metFiles.length,
           qtdShipArquivos: shipFiles.length,
           qtdShipObs: shipObs.length,
@@ -5868,6 +6005,8 @@
             ausente: linhasProcessadas.filter(x => !x.previsor || x.previsor === '—').length
           },
           sensoresResumo,
+          coberturaInSituPct: confMm.coberturaInSituPct,
+          alertasConfianca: confMm.alertasConfianca,
           diasFaltantes: { boletins: pront?.grupo1?.missingDays || [], ship: pront?.grupo2?.missingDays || [] },
           arquivosUsados,
           arquivosIgnorados,

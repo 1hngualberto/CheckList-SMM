@@ -1,120 +1,53 @@
 /* ============================================================================
-   DESIGN TOKENS & TEMAS OFICIAIS — SMM CH-12.2 / CHM (v51.0)
-   Inspiração: Linear (superfícies/bordas), Flighty (tabular-nums), Stripe/Vercel
-   Preserva integralmente @media print e .sgq-id-print-page (Fichas da Marinha).
+   DESIGN TOKENS & TEMAS OFICIAIS — SMM CH-12.2 / CHM (v52.0)
+   2 temas selecionáveis via variáveis CSS (salvos em localStorage 'smm_theme_v52'):
+     1. Padrão: Híbrido / Claro Neutro (#F8FAFC / #FFFFFF / #E2E8F0 / #1E293B + Sidebar #1E293B)
+     2. Opção:  Dark Grafite (#18181B / #27272A / #3F3F46 / #F4F4F5 + Sidebar #18181B)
+   Zero azul-marinho fixo; @media print e Fichas Oficiais sempre em fundo branco.
    ============================================================================ */
 
 :root,
-html[data-theme="dhn"] {
-  /* Superfícies (3 níveis claros) */
-  --surface-0: #0B1120;
-  --surface-1: #111827;
-  --surface-2: #162032;
-  --bg: var(--surface-0);
-  --bg-elev: #0F172A;
-  --bg-card: var(--surface-1);
-  --bg-card-hover: var(--surface-2);
-  --bg-subtle: #0D1526;
-
-  /* Bordas sutis 1px */
-  --border-subtle: rgba(148, 163, 184, 0.14);
-  --border: var(--border-subtle);
-  --border-strong: rgba(148, 163, 184, 0.28);
-
-  /* Tipografia & Contraste */
-  --text-primary: #F1F5F9;
-  --text-secondary: #94A3B8;
-  --text-dim: #64748B;
-  --text: var(--text-primary);
-  --text-muted: var(--text-secondary);
-
-  /* Ação primária (apenas 1 destaque principal por contexto) */
-  --brand-primary: #0284C7;
-  --accent: var(--brand-primary);
-  --accent-hover: #0EA5E9;
-  --accent-soft: rgba(2, 132, 199, 0.15);
-  --accent-border: rgba(56, 189, 248, 0.30);
-
-  /* Semântica operacional estrita */
-  --status-ok: #10B981;
-  --success: var(--status-ok);
-  --success-soft: rgba(16, 185, 129, 0.14);
-  --success-border: rgba(16, 185, 129, 0.32);
-
-  --status-warn: #F59E0B;
-  --warn: var(--status-warn);
-  --warn-soft: rgba(245, 158, 11, 0.14);
-  --warn-border: rgba(245, 158, 11, 0.32);
-
-  --status-danger: #F87171;
-  --danger: var(--status-danger);
-  --danger-soft: rgba(248, 113, 113, 0.14);
-  --danger-border: rgba(248, 113, 113, 0.32);
-
-  --purple: #A78BFA;
-  --purple-soft: rgba(167, 139, 250, 0.14);
-  --purple-border: rgba(167, 139, 250, 0.32);
-
-  /* Escala espacial em múltiplos de 4px */
-  --sp-1: 4px;
-  --sp-2: 8px;
-  --sp-3: 12px;
-  --sp-4: 16px;
-  --sp-5: 20px;
-  --sp-6: 24px;
-
-  /* Raios, sombras & z-index padronizados */
-  --r-sm: 6px;
-  --r-md: 8px;
-  --r-lg: 10px;
-  --r-xl: 14px;
-  --radius: 9px;
-  --radius-sm: 6px;
-  --shadow: 0 10px 28px rgba(0, 0, 0, 0.50);
-  --shadow-drawer: -12px 0 36px rgba(0, 0, 0, 0.55);
-
-  --z-sticky: 20;
-  --z-sidebar: 40;
-  --z-topbar: 50;
-  --z-bottomnav: 60;
-  --z-drawer: 200;
-  --z-modal: 300;
-  --z-sheet: 350;
-  --z-popover: 400;
-  --z-toast: 500;
-  --z-fullscreen: 600;
-
-  --font-sans: 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif;
-  --font-mono: 'Cascadia Mono', 'Consolas', 'Courier New', monospace;
-}
-
-/* Tema Claro Limpo (Dia — alto conforto e contraste sem perder identidade naval) */
-html[data-theme="dhn-light"] {
-  --surface-0: #F4F7FA;
+html[data-theme="light"] {
+  /* Superfícies Neutras (Padrão Híbrido / Claro Neutro) */
+  --surface-0: #F8FAFC;
   --surface-1: #FFFFFF;
-  --surface-2: #EDF2F7;
+  --surface-2: #F1F5F9;
   --bg: var(--surface-0);
   --bg-elev: #FFFFFF;
   --bg-card: var(--surface-1);
-  --bg-card-hover: var(--surface-2);
-  --bg-subtle: #F1F5F9;
+  --bg-card-hover: #E2E8F0;
+  --bg-subtle: var(--surface-2);
+  --bg-panel: var(--surface-1);
 
-  --border-subtle: rgba(15, 23, 42, 0.10);
-  --border: var(--border-subtle);
-  --border-strong: rgba(15, 23, 42, 0.22);
+  /* Sidebar Híbrida Escura */
+  --sidebar-bg: #1E293B;
+  --sidebar-hover: #334155;
+  --sidebar-active-bg: rgba(2, 132, 199, 0.24);
+  --sidebar-text: #F8FAFC;
+  --sidebar-muted: #CBD5E1;
+  --sidebar-dim: #94A3B8;
+  --sidebar-border: rgba(255, 255, 255, 0.12);
 
-  --text-primary: #0F172A;
+  /* Bordas sutis 1px */
+  --border-subtle: #E2E8F0;
+  --border: #E2E8F0;
+  --border-strong: #CBD5E1;
+
+  /* Tipografia & Contraste */
+  --text-primary: #1E293B;
   --text-secondary: #475569;
   --text-dim: #64748B;
   --text: var(--text-primary);
   --text-muted: var(--text-secondary);
 
-  --brand-primary: #0369A1;
+  /* Ação primária */
+  --brand-primary: #0284C7;
   --accent: var(--brand-primary);
-  --accent-hover: #0284C7;
-  --accent-soft: rgba(3, 105, 161, 0.10);
-  --accent-border: rgba(3, 105, 161, 0.30);
+  --accent-hover: #0369A1;
+  --accent-soft: rgba(2, 132, 199, 0.10);
+  --accent-border: rgba(2, 132, 199, 0.30);
 
+  /* Semântica operacional estrita */
   --status-ok: #059669;
   --success: var(--status-ok);
   --success-soft: rgba(5, 150, 105, 0.10);
@@ -134,11 +67,99 @@ html[data-theme="dhn-light"] {
   --purple-soft: rgba(109, 40, 217, 0.10);
   --purple-border: rgba(109, 40, 217, 0.30);
 
-  --shadow: 0 8px 24px rgba(15, 23, 42, 0.10);
+  /* Escala espacial em múltiplos de 4px */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+
+  /* Raios, sombras & z-index padronizados */
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 10px;
+  --r-xl: 14px;
+  --radius: 9px;
+  --radius-sm: 6px;
+  --shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
   --shadow-drawer: -10px 0 30px rgba(15, 23, 42, 0.14);
+
+  --z-sticky: 20;
+  --z-sidebar: 40;
+  --z-topbar: 50;
+  --z-bottomnav: 60;
+  --z-drawer: 200;
+  --z-modal: 300;
+  --z-sheet: 350;
+  --z-popover: 400;
+  --z-toast: 500;
+  --z-fullscreen: 600;
+
+  --font-sans: 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif;
+  --font-mono: 'Cascadia Mono', 'Consolas', 'Courier New', monospace;
 }
 
-/* Telemetria com largura fixa para horários, prazos e KPIs (Flighty/Linear) */
+/* Tema Alternativo — Dark Grafite (#18181B / #27272A) */
+html[data-theme="dark"] {
+  --surface-0: #18181B;
+  --surface-1: #27272A;
+  --surface-2: #202024;
+  --bg: var(--surface-0);
+  --bg-elev: #27272A;
+  --bg-card: var(--surface-1);
+  --bg-card-hover: #303036;
+  --bg-subtle: var(--surface-2);
+  --bg-panel: var(--surface-1);
+
+  --sidebar-bg: #18181B;
+  --sidebar-hover: #27272A;
+  --sidebar-active-bg: rgba(14, 165, 233, 0.20);
+  --sidebar-text: #F4F4F5;
+  --sidebar-muted: #A1A1AA;
+  --sidebar-dim: #71717A;
+  --sidebar-border: #3F3F46;
+
+  --border-subtle: #3F3F46;
+  --border: #3F3F46;
+  --border-strong: #52525B;
+
+  --text-primary: #F4F4F5;
+  --text-secondary: #A1A1AA;
+  --text-dim: #71717A;
+  --text: var(--text-primary);
+  --text-muted: var(--text-secondary);
+
+  --brand-primary: #0EA5E9;
+  --accent: var(--brand-primary);
+  --accent-hover: #38BDF8;
+  --accent-soft: rgba(14, 165, 233, 0.16);
+  --accent-border: rgba(56, 189, 248, 0.34);
+
+  --status-ok: #10B981;
+  --success: var(--status-ok);
+  --success-soft: rgba(16, 185, 129, 0.15);
+  --success-border: rgba(16, 185, 129, 0.34);
+
+  --status-warn: #F59E0B;
+  --warn: var(--status-warn);
+  --warn-soft: rgba(245, 158, 11, 0.15);
+  --warn-border: rgba(245, 158, 11, 0.34);
+
+  --status-danger: #F87171;
+  --danger: var(--status-danger);
+  --danger-soft: rgba(248, 113, 113, 0.15);
+  --danger-border: rgba(248, 113, 113, 0.34);
+
+  --purple: #A78BFA;
+  --purple-soft: rgba(167, 139, 250, 0.15);
+  --purple-border: rgba(167, 139, 250, 0.34);
+
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.52);
+  --shadow-drawer: -12px 0 36px rgba(0, 0, 0, 0.58);
+}
+
+/* Telemetria com largura fixa para horários, prazos e KPIs */
 .clk-val,
 .mono,
 .kpi-val,
@@ -149,69 +170,80 @@ html[data-theme="dhn-light"] {
   font-variant-numeric: tabular-nums;
 }
 
-/* Harmonização limpa do Tema Claro nas áreas com classes utilitárias antigas */
-html[data-theme="dhn-light"] .panel,
-html[data-theme="dhn-light"] .std-modal,
-html[data-theme="dhn-light"] .gov-card,
-html[data-theme="dhn-light"] .sec-explorer-tree-v49,
-html[data-theme="dhn-light"] .sec-explorer-main-v49 {
+/* Harmonização do Tema Padrão Híbrido / Claro Neutro */
+html[data-theme="light"] .panel,
+html[data-theme="light"] .std-modal,
+html[data-theme="light"] .gov-card,
+html[data-theme="light"] .sec-explorer-tree-v49,
+html[data-theme="light"] .sec-explorer-main-v49 {
   background: var(--surface-1);
-  border-color: var(--border-subtle);
+  border-color: var(--border);
   color: var(--text-primary);
 }
 
-html[data-theme="dhn-light"] .topbar {
+html[data-theme="light"] .topbar {
   background: var(--surface-1);
-  border-bottom-color: var(--border-subtle);
+  border-bottom-color: var(--border);
+  color: var(--text-primary);
 }
 
-html[data-theme="dhn-light"] input:not([type="checkbox"]):not([type="radio"]),
-html[data-theme="dhn-light"] select,
-html[data-theme="dhn-light"] textarea {
+html[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme="light"] select,
+html[data-theme="light"] textarea {
   background: var(--surface-1);
   color: var(--text-primary);
   border-color: var(--border-strong);
 }
 
-html[data-theme="dhn-light"] .tx-port-box,
-html[data-theme="dhn-light"] .sf-preview {
+html[data-theme="light"] .tx-port-box,
+html[data-theme="light"] .sf-preview {
   background: var(--surface-2);
   color: var(--text-primary);
 }
 
-html[data-theme="dhn-light"] .sec-table th,
-html[data-theme="dhn-light"] .data-table th {
+html[data-theme="light"] .sec-table th,
+html[data-theme="light"] .data-table th {
   background: var(--surface-2);
   color: var(--text-secondary);
 }
 
-/* Contraste rigoroso no Tema Claro Limpo para botões táteis do Checklist / Meteoromarinha */
-html[data-theme="dhn-light"] .smm-chk-btn {
-  background: rgba(3, 105, 161, 0.12) !important;
-  border-color: rgba(3, 105, 161, 0.48) !important;
-  color: #0F172A !important;
+html[data-theme="light"] .smm-chk-btn {
+  background: rgba(2, 132, 199, 0.10) !important;
+  border-color: rgba(2, 132, 199, 0.42) !important;
+  color: #1E293B !important;
 }
-html[data-theme="dhn-light"] .smm-chk-btn:hover {
-  background: rgba(3, 105, 161, 0.22) !important;
-  color: #0F172A !important;
+html[data-theme="light"] .smm-chk-btn:hover {
+  background: rgba(2, 132, 199, 0.18) !important;
+  color: #1E293B !important;
 }
-html[data-theme="dhn-light"] .smm-chk-btn.is-checked {
+html[data-theme="light"] .smm-chk-btn.is-checked {
   background: #059669 !important;
   border-color: #047857 !important;
   color: #FFFFFF !important;
 }
-html[data-theme="dhn-light"] .task-row.is-row-done .task-name,
-html[data-theme="dhn-light"] .task-row.state-done .task-name,
-html[data-theme="dhn-light"] .smm-fs-row.is-row-done .smm-fs-info strong {
+html[data-theme="light"] .task-row.is-row-done .task-name,
+html[data-theme="light"] .task-row.state-done .task-name,
+html[data-theme="light"] .smm-fs-row.is-row-done .smm-fs-info strong {
   color: #065F46 !important;
 }
-html[data-theme="dhn-light"] .btn-purple {
+html[data-theme="light"] .btn-purple {
   background: var(--purple-soft) !important;
   border-color: var(--purple-border) !important;
   color: var(--purple) !important;
 }
-html[data-theme="dhn-light"] .smm-now-hero {
-  background: linear-gradient(135deg, rgba(3, 105, 161, 0.10), rgba(5, 150, 105, 0.06));
+html[data-theme="light"] .smm-now-hero {
+  background: linear-gradient(135deg, rgba(2, 132, 199, 0.08), rgba(5, 150, 105, 0.05));
+}
+html[data-theme="light"] .hud-chip,
+html[data-theme="light"] .clocks {
+  background: var(--surface-2);
+  border-color: var(--border);
+  color: var(--text-primary);
+}
+html[data-theme="light"] .smm-lb-pre {
+  background: #F8FAFC;
+  color: #1E293B;
+  border: 1px solid #E2E8F0;
 }
 
 /* Ficha Oficial da Marinha sempre preserva papel A4 branco e texto preto */
@@ -220,4 +252,41 @@ html[data-theme="dhn-light"] .smm-now-hero {
 .flags-a4-print-wrap,
 .a4-sheet {
   color-scheme: light;
+}
+
+/* @media print universal — garante fundo branco e texto escuro independente do tema selecionado */
+@media print {
+  :root,
+  html,
+  html[data-theme="light"],
+  html[data-theme="dark"],
+  body {
+    background: #FFFFFF !important;
+    color: #0F172A !important;
+    color-scheme: light !important;
+    --surface-0: #FFFFFF;
+    --surface-1: #FFFFFF;
+    --surface-2: #F8FAFC;
+    --bg: #FFFFFF;
+    --bg-elev: #FFFFFF;
+    --bg-card: #FFFFFF;
+    --bg-subtle: #F8FAFC;
+    --border: #CBD5E1;
+    --border-strong: #94A3B8;
+    --text: #0F172A;
+    --text-primary: #0F172A;
+    --text-muted: #334155;
+    --text-secondary: #334155;
+  }
+  .panel,
+  .std-modal,
+  .sec-kpi-card,
+  .gov-card,
+  table,
+  th,
+  td {
+    background: #FFFFFF !important;
+    color: #0F172A !important;
+    box-shadow: none !important;
+  }
 }

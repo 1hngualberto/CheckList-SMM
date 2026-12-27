@@ -75,28 +75,41 @@
     try { localStorage.setItem(SMM_SIDEBAR_KEY, next ? '1' : '0'); } catch (_) {}
   }
 
-  function alternarTemaRapidoV51() {
-    const cur = document.documentElement.getAttribute('data-theme') || 'dhn';
-    const next = cur === 'dhn-light' ? 'dhn' : 'dhn-light';
+  function selecionarTemaCabecalhoV52(nextRaw) {
+    const next = String(nextRaw || '').toLowerCase() === 'dark' ? 'dark' : 'light';
+    try { localStorage.setItem('smm_theme_v52', next); } catch (_) {}
     if (typeof global.selecionarTemaDiretoConfig === 'function') {
       global.selecionarTemaDiretoConfig(next);
-    } else if (typeof global.state !== 'undefined' && global.state?.settings) {
-      global.state.settings.theme = next;
-      document.documentElement.setAttribute('data-theme', next);
-      if (typeof global.salvarEstado === 'function') global.salvarEstado();
     } else {
+      if (typeof global.state !== 'undefined' && global.state?.settings) {
+        global.state.settings.theme = next;
+        if (typeof global.salvarEstado === 'function') global.salvarEstado();
+      }
       document.documentElement.setAttribute('data-theme', next);
+      const m = document.querySelector('meta[name="theme-color"]');
+      if (m) m.setAttribute('content', next === 'dark' ? '#18181B' : '#F8FAFC');
     }
     atualizarBotaoTemaTopbarV51();
   }
 
+  function alternarTemaRapidoV51() {
+    const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+    selecionarTemaCabecalhoV52(cur === 'dark' ? 'light' : 'dark');
+  }
+
   function atualizarBotaoTemaTopbarV51() {
-    const btn = document.getElementById('btnQuickThemeTopV51');
-    if (!btn) return;
-    const cur = document.documentElement.getAttribute('data-theme') || 'dhn';
-    const isLight = cur === 'dhn-light';
-    btn.innerHTML = isLight ? icoSvg('moon') : icoSvg('sun');
-    btn.title = isLight ? 'Mudar para Escuro Naval (Plantão)' : 'Mudar para Claro Limpo (Dia)';
+    const wrap = document.getElementById('btnQuickThemeTopV51');
+    if (!wrap) return;
+    const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+    const btns = wrap.querySelectorAll('[data-theme-opt]');
+    if (btns.length) {
+      btns.forEach(b => b.classList.toggle('is-active', b.getAttribute('data-theme-opt') === cur));
+    } else {
+      wrap.innerHTML = cur === 'dark' ? icoSvg('sun') : icoSvg('moon');
+    }
+    wrap.title = cur === 'dark'
+      ? 'Tema atual: Dark Grafite — clique para alternar para Claro Neutro'
+      : 'Tema atual: Claro Neutro (Híbrido) — clique para alternar para Dark Grafite';
   }
 
   function navegarSidebarPlantaoV51(aba) {
@@ -246,12 +259,15 @@
       ctxBtn.onclick = () => abrirSheetContextoMobileV51();
       tbRight.insertBefore(ctxBtn, tbRight.firstChild);
 
-      const themeBtn = document.createElement('button');
-      themeBtn.id = 'btnQuickThemeTopV51';
-      themeBtn.type = 'button';
-      themeBtn.className = 'btn btn-xs btn-ghost smm-desktop-tool';
-      themeBtn.onclick = alternarTemaRapidoV51;
-      tbRight.appendChild(themeBtn);
+      const themeSwitch = document.createElement('div');
+      themeSwitch.id = 'btnQuickThemeTopV51';
+      themeSwitch.className = 'smm-theme-switch-v52 smm-desktop-tool';
+      themeSwitch.setAttribute('role', 'group');
+      themeSwitch.setAttribute('aria-label', 'Selecionar tema da tela');
+      themeSwitch.innerHTML = `
+        <button type="button" class="smm-theme-opt-v52" data-theme-opt="light" onclick="selecionarTemaCabecalhoV52('light')" title="Tema Claro Neutro (Padrão)">☀️ <span class="smm-theme-lbl">Claro</span></button>
+        <button type="button" class="smm-theme-opt-v52" data-theme-opt="dark" onclick="selecionarTemaCabecalhoV52('dark')" title="Tema Dark Grafite">🌑 <span class="smm-theme-lbl">Grafite</span></button>`;
+      tbRight.appendChild(themeSwitch);
       atualizarBotaoTemaTopbarV51();
 
       const bellBtn = document.createElement('button');
@@ -911,7 +927,7 @@
       <div class="smm-mob-list-title">Aplicativo &amp; Aparência</div>
       <div class="smm-mob-list-group">
         <button type="button" class="smm-mob-list-row" onclick="if(typeof sincronizarChecklistAgoraSMM==='function'){sincronizarChecklistAgoraSMM();}else if(typeof forcarSincronizacaoNuvem==='function'){forcarSincronizacaoNuvem('pull');}"><div class="smm-mob-list-row-left"><span>🔄</span><div><strong>Sincronizar Agora (Celular ↔ Desktop)</strong><small>Enviar pendências e puxar checklist ao vivo</small></div></div><span>›</span></button>
-        <button type="button" class="smm-mob-list-row" onclick="alternarTemaRapidoV51()"><div class="smm-mob-list-row-left"><span>🌗</span><div><strong>Tema da Tela</strong><small>Alternar Escuro Naval / Claro Limpo</small></div></div><span>›</span></button>
+        <button type="button" class="smm-mob-list-row" onclick="alternarTemaRapidoV51()"><div class="smm-mob-list-row-left"><span>🌗</span><div><strong>Tema da Tela</strong><small>Alternar Claro Neutro / Dark Grafite</small></div></div><span>›</span></button>
         <button type="button" class="smm-mob-list-row" onclick="ativarOuAlternarAudio()"><div class="smm-mob-list-row-left"><span>🔊</span><div><strong>Alertas Sonoros</strong><small>Ligar ou silenciar alarmes do plantão</small></div></div><span>›</span></button>
         <button type="button" class="smm-mob-list-row" onclick="if(typeof abrirBuscaRapidaSMM==='function'){abrirBuscaRapidaSMM();}else if(typeof openQuickSearch==='function'){openQuickSearch();}"><div class="smm-mob-list-row-left"><span>🔍</span><div><strong>Busca Universal</strong><small>Encontrar fainas, BPMEs, militares ou docs</small></div></div><span>›</span></button>
         <button type="button" class="smm-mob-list-row" onclick="if(typeof abrirAjudaIaSMM==='function')abrirAjudaIaSMM()"><div class="smm-mob-list-row-left"><span>🤖</span><div><strong>Ajuda IA do Sistema</strong><small>Como operar funções do SMM</small></div></div><span>›</span></button>
@@ -1169,6 +1185,8 @@
   // Exposição global
   global.alternarSidebarDesktopV51 = alternarSidebarDesktopV51;
   global.alternarTemaRapidoV51 = alternarTemaRapidoV51;
+  global.selecionarTemaCabecalhoV52 = selecionarTemaCabecalhoV52;
+  global.atualizarBotaoTemaTopbarV51 = atualizarBotaoTemaTopbarV51;
   global.navegarSidebarPlantaoV51 = navegarSidebarPlantaoV51;
   global.navegarSidebarSecaoV51 = navegarSidebarSecaoV51;
   global.alternarMenuMaisDesktopV51 = alternarMenuMaisDesktopV51;

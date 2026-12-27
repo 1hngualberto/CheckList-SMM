@@ -12,7 +12,27 @@
 //     e atribuição Previsor (dt_prev: D-1 24H / D-2 48H) + Analista (dt_alvo)
 // =============================================================================
 
-const SMM_V44_ENGINE_VERSION = '44.0';
+const SMM_V44_ENGINE_VERSION = '44.2';
+
+const SMM_CH11_CFG_KEY_V52 = 'smm_ch11_api_cfg_v52';
+const SMM_V44_ALTURA_MASTRO_PADRAO_M = 3.5;
+const SMM_V44_QC_FLAGS_PNBOIA_ACEITAS = new Set([0, 1, 2, 51, 53, 54, 55, 56, 57, 58]);
+
+const SMM_V44_BOIAS_CH11_META = {
+  minuano:    { nome: 'Boia Minuano (RS)',        modelo: 'BMO',     lat: -32.90, lon: -50.80, area: 'ALFA',    usa_vento: true,  usa_onda: true, altura_mastro_m: 3.5 },
+  rio_grande: { nome: 'Boia Rio Grande (RS)',     modelo: 'TRIAXYS', lat: -32.18, lon: -52.08, area: 'ALFA',    usa_vento: false, usa_onda: true, altura_mastro_m: 3.5 },
+  bmo_br_01:  { nome: 'BMO-BR-01 (Santos)',       modelo: 'BMO-BR',  lat: -25.43, lon: -45.03, area: 'BRAVO',   usa_vento: true,  usa_onda: true, altura_mastro_m: 3.5 },
+  itajai:     { nome: 'Boia Itajaí (SC)',         modelo: 'AXYS-3M', lat: -27.40, lon: -47.26, area: 'CHARLIE', usa_vento: true,  usa_onda: true, altura_mastro_m: 3.5 },
+  imbituba:   { nome: 'Ondógrafo Imbituba (SC)',  modelo: 'TRIAXYS', lat: -28.23, lon: -48.65, area: 'CHARLIE', usa_vento: false, usa_onda: true, altura_mastro_m: 3.5 },
+  paranagua:  { nome: 'Ondógrafo Paranaguá (PR)', modelo: 'TRIAXYS', lat: -25.55, lon: -48.31, area: 'CHARLIE', usa_vento: false, usa_onda: true, altura_mastro_m: 3.5 },
+  alcatrazes: { nome: 'Spotter Alcatrazes (SP)',  modelo: 'SPOTTER', lat: -24.10, lon: -45.70, area: 'CHARLIE', usa_vento: false, usa_onda: true, altura_mastro_m: 0.5 },
+  bmo_br_02:  { nome: 'BMO-BR-02 (Campos)',       modelo: 'BMO-BR',  lat: -22.81, lon: -40.10, area: 'DELTA',   usa_vento: true,  usa_onda: true, altura_mastro_m: 3.5 },
+  ponta_ubu:  { nome: 'Spotter Ponta do Ubu (ES)',modelo: 'SPOTTER', lat: -20.79, lon: -40.57, area: 'DELTA',   usa_vento: false, usa_onda: true, altura_mastro_m: 0.5 },
+  abrolhos:   { nome: 'Spotter Abrolhos (BA)',    modelo: 'SPOTTER', lat: -17.96, lon: -38.70, area: 'ECHO',    usa_vento: false, usa_onda: true, altura_mastro_m: 0.5 },
+  maceio:     { nome: 'Boia Maceió (AL)',         modelo: 'SPOTTER', lat: -9.68,  lon: -35.72, area: 'FOXTROT', usa_vento: false, usa_onda: true, altura_mastro_m: 0.5 },
+  recife:     { nome: 'Boia Recife (PE)',         modelo: 'BMO',     lat: -8.15,  lon: -34.56, area: 'FOXTROT', usa_vento: true,  usa_onda: true, altura_mastro_m: 3.5 },
+  fortaleza:  { nome: 'Boia Fortaleza (CE)',      modelo: 'AXYS-3M', lat: -3.21,  lon: -38.43, area: 'GOLF',    usa_vento: true,  usa_onda: true, altura_mastro_m: 3.5 }
+};
 
 const SMM_V44_ORDEM_AREAS = [
   'ALFA', 'BRAVO', 'CHARLIE', 'DELTA', 'ECHO',
@@ -235,12 +255,91 @@ const SMM_V44_MARCOS_AMBIGUOS = new Set(['SAO JOAO', 'SANTANA', 'PRADO', 'ESTANC
 // Caches em memória por (ano, mês) para velocidade máxima no navegador
 const smmV44CacheMetarMes = new Map();
 const smmV44CacheSimcostaMes = new Map();
+const smmV44CacheCh11Mes = new Map();
 const smmV44CacheGradePontoMes = new Map();
 
 function resetarCachesMotorV44SMM() {
   smmV44CacheMetarMes.clear();
   smmV44CacheSimcostaMes.clear();
+  smmV44CacheCh11Mes.clear();
   smmV44CacheGradePontoMes.clear();
+}
+
+function ajustarVentoMastro10mCh11V52(ventoKt, alturaMastroM = SMM_V44_ALTURA_MASTRO_PADRAO_M, expoente = 0.11) {
+  if (ventoKt == null || !Number.isFinite(Number(ventoKt))) return null;
+  const h = Number(alturaMastroM);
+  if (!Number.isFinite(h) || h <= 0 || h >= 10.0) return Number(Number(ventoKt).toFixed(1));
+  return Number((Number(ventoKt) * Math.pow(10.0 / h, expoente)).toFixed(1));
+}
+
+function obterConfigApiCh11V52() {
+  const def = {
+    enabled: false,
+    baseUrl: '',
+    apiKey: '',
+    authHeader: 'Authorization',
+    authPrefix: 'Bearer ',
+    paramToken: '',
+    adjust10m: false,
+    updatedAt: ''
+  };
+  let fromSec = null;
+  try {
+    if (typeof sectionData !== 'undefined' && sectionData?.ch11ApiCfg && typeof sectionData.ch11ApiCfg === 'object') {
+      fromSec = sectionData.ch11ApiCfg;
+    }
+  } catch (_) {}
+  let fromLs = null;
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(SMM_CH11_CFG_KEY_V52) : null;
+    if (raw) fromLs = JSON.parse(raw);
+  } catch (_) {}
+  const merged = { ...def, ...(fromLs || {}), ...(fromSec || {}) };
+  merged.baseUrl = String(merged.baseUrl || '').trim().replace(/\/+$/, '');
+  merged.apiKey = String(merged.apiKey || '').trim();
+  merged.authHeader = String(merged.authHeader ?? 'Authorization').trim();
+  merged.authPrefix = merged.authPrefix != null ? String(merged.authPrefix) : 'Bearer ';
+  merged.paramToken = String(merged.paramToken || '').trim();
+  merged.adjust10m = Boolean(merged.adjust10m);
+  merged.enabled = Boolean(merged.enabled && merged.baseUrl && merged.apiKey);
+  return merged;
+}
+
+async function salvarConfigApiCh11V52(novoCfg = {}) {
+  const cur = obterConfigApiCh11V52();
+  const baseUrl = String(novoCfg.baseUrl ?? cur.baseUrl ?? '').trim().replace(/\/+$/, '');
+  const apiKey = String(novoCfg.apiKey ?? cur.apiKey ?? '').trim();
+  const authHeader = String(novoCfg.authHeader ?? cur.authHeader ?? 'Authorization').trim();
+  const authPrefix = novoCfg.authPrefix != null ? String(novoCfg.authPrefix) : cur.authPrefix;
+  const paramToken = String(novoCfg.paramToken ?? cur.paramToken ?? '').trim();
+  const adjust10m = novoCfg.adjust10m !== undefined ? Boolean(novoCfg.adjust10m) : cur.adjust10m;
+  const enabledFlag = novoCfg.enabled !== undefined ? Boolean(novoCfg.enabled) : cur.enabled;
+  const next = {
+    enabled: Boolean(enabledFlag && baseUrl && apiKey),
+    baseUrl,
+    apiKey,
+    authHeader,
+    authPrefix,
+    paramToken,
+    adjust10m,
+    updatedAt: new Date().toISOString()
+  };
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(SMM_CH11_CFG_KEY_V52, JSON.stringify(next));
+    }
+  } catch (_) {}
+  try {
+    if (typeof sectionData !== 'undefined' && sectionData && typeof sectionData === 'object') {
+      sectionData.ch11ApiCfg = next;
+      if (typeof salvarDadosSecaoLocal === 'function') salvarDadosSecaoLocal();
+      if (typeof salvarDadosSecaoNuvem === 'function') {
+        await salvarDadosSecaoNuvem().catch(() => {});
+      }
+    }
+  } catch (_) {}
+  resetarCachesMotorV44SMM();
+  return next;
 }
 
 // -----------------------------------------------------------------------------
@@ -461,7 +560,9 @@ function decodificarShipColabV44(shipFiles, anoFallback = 2026, mesFallback = 1)
   arr.forEach(sf => {
     const txtRaw = typeof sf === 'string' ? sf : String(sf?.text || '');
     if (!txtRaw.trim()) return;
-    const refIso = (typeof sf === 'object' && sf?.refDate) ? String(sf.refDate).slice(0, 10) : '';
+    const refIso = (typeof sf === 'object' && sf)
+      ? String((typeof refDateEfetivoArquivoSMM === 'function' ? refDateEfetivoArquivoSMM(sf) : sf.refDate) || '').slice(0, 10)
+      : '';
     const fName = (typeof sf === 'object' && (sf?.fileName || sf?.originalName)) ? String(sf.fileName || sf.originalName) : '';
     const clean = txtRaw.replace(/\r?\n/g, ' ').replace(/\s+/g, ' ').toUpperCase();
 
@@ -538,18 +639,46 @@ function decodificarShipColabV44(shipFiles, anoFallback = 2026, mesFallback = 1)
         visM = decodificarVisWmoVVV44(parseInt(tokens[0].slice(3, 5), 10));
       }
 
-      // Vento (Nddff)
+      // Vento (Nddff + eventual grupo 00fff quando ff=99)
       let ddDeg = null, windKt = null;
       if (tokens.length >= 2 && /^[0-9/](\d{2}|\/\/)(\d{2})$/.test(tokens[1])) {
         const ddStr = tokens[1].slice(1, 3);
-        const ffVal = parseFloat(tokens[1].slice(3, 5));
-        if ((ddStr === '//' || Number(ddStr) <= 36 || Number(ddStr) === 99) && ffVal >= 0 && ffVal <= 75) {
+        let ffVal = parseFloat(tokens[1].slice(3, 5));
+        if (ffVal === 99 && tokens[2] && /^00\d{3}$/.test(tokens[2])) {
+          ffVal = parseFloat(tokens[2].slice(2, 5));
+        }
+        if ((ddStr === '//' || Number(ddStr) <= 36 || Number(ddStr) === 99) && ffVal >= 0 && ffVal <= 120) {
           windKt = (iwInd === 0 || iwInd === 1) ? Number((ffVal * 1.94384).toFixed(1)) : ffVal;
           if (ddStr !== '//' && Number(ddStr) >= 1 && Number(ddStr) <= 36) {
             ddDeg = (Number(ddStr) * 10) % 360;
           }
         }
       }
+
+      // Tempo Presente Seção 1 (7wwW1W2 antes do identificador 222..)
+      const sec1Body = corpo.split(/\b222[0-9/]{2}\b/)[0] || '';
+      const sec1Tokens = sec1Body.split(/\s+/).filter(Boolean).slice(2);
+      let wwCod = null;
+      const fenomenosShip = [];
+      sec1Tokens.forEach(tk => {
+        if (wwCod != null) return;
+        if (!/^7\d{2}[0-9/]{2}$/.test(tk)) return;
+        const ww = parseInt(tk.slice(1, 3), 10);
+        if (!Number.isFinite(ww)) return;
+        wwCod = ww;
+        if (ww >= 91 && ww <= 99) fenomenosShip.push('TS', 'RA');
+        else if (ww >= 80 && ww <= 89) fenomenosShip.push('SHRA', 'RA');
+        else if (ww >= 60 && ww <= 69) fenomenosShip.push('RA');
+        else if (ww >= 50 && ww <= 59) fenomenosShip.push('DZ');
+        else if (ww >= 40 && ww <= 49) fenomenosShip.push('FG');
+        else if (ww === 10 || ww === 11 || ww === 12) fenomenosShip.push('BR');
+        else if (ww >= 13 && ww <= 17) fenomenosShip.push('TS');
+        else if (ww >= 20 && ww <= 29) {
+          if (ww === 28) fenomenosShip.push('FG');
+          else if (ww === 29) fenomenosShip.push('TS');
+          else fenomenosShip.push('RA');
+        }
+      });
 
       // Seção 2 (222..): ondas (1 instrumental, 2 vaga, 4/5 swell, 3 direção swell)
       let altInst = null, altWind = null, dirOnda = null;
@@ -615,6 +744,8 @@ function decodificarShipColabV44(shipFiles, anoFallback = 2026, mesFallback = 1)
         waveM,
         waveDir: dirOnda,
         visM,
+        wwCod,
+        fenomenos: fenomenosShip,
         fonte: 'NAVIO',
         sensorEspecifico: `FM-13 SHIP (${callsign})`
       });
@@ -626,11 +757,13 @@ function decodificarShipColabV44(shipFiles, anoFallback = 2026, mesFallback = 1)
 // -----------------------------------------------------------------------------
 // 3. COLETORES MENSAIS REAIS (IEM METAR/PLATAFORMAS + SIMCOSTA + OPEN-METEO LOTE)
 // -----------------------------------------------------------------------------
-async function _v44FetchComTimeout(url, timeoutMs = 20000) {
+async function _v44FetchComTimeout(url, timeoutMs = 20000, fetchOpts = {}) {
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
   try {
-    return await fetch(url, ctrl ? { signal: ctrl.signal } : {});
+    const opts = { ...(fetchOpts || {}) };
+    if (ctrl) opts.signal = ctrl.signal;
+    return await fetch(url, opts);
   } finally {
     if (timer) clearTimeout(timer);
   }
@@ -791,7 +924,7 @@ async function carregarSimcostaMesV44(ano, mes, onProgress = null) {
     if (!txt.trim().startsWith('[')) return [];
     const dados = JSON.parse(txt);
     const out = [];
-    for (let i = 0; i < dados.length; i += 3) {
+    for (let i = 0; i < dados.length; i++) {
       const it = dados[i];
       const dtRaw = it?.TIMESTAMP || it?.timestamp;
       if (!dtRaw) continue;
@@ -803,12 +936,15 @@ async function carregarSimcostaMesV44(ano, mes, onProgress = null) {
         return (it?.[k] === null || it?.[k] === '' || !Number.isFinite(v) || v < -90) ? null : v;
       };
       const hs = numVal('Hsig') ?? numVal('hsig');
-      const wsMs = numVal('Avg_W_Sp') ?? numVal('Gust_Sp');
+      const avgMs = numVal('Avg_W_Sp');
+      const gustMs = numVal('Gust_Sp');
+      const wsMs = avgMs ?? gustMs;
       const wd = numVal('Avg_W_Dir');
       const od = numVal('Mean_Dir');
       const waveM = (hs != null && hs >= 0.05 && hs <= 18.0) ? Number(hs.toFixed(2)) : null;
       const windKt = (wsMs != null && wsMs >= 0 && wsMs <= 60) ? Number((wsMs * 1.94384).toFixed(1)) : null;
-      if (waveM == null && windKt == null) continue;
+      const windGustKt = (gustMs != null && gustMs >= 0 && gustMs <= 75) ? Number((gustMs * 1.94384).toFixed(1)) : null;
+      if (waveM == null && windKt == null && windGustKt == null) continue;
       out.push({
         dtObs,
         ts: dtObs.getTime(),
@@ -817,7 +953,9 @@ async function carregarSimcostaMesV44(ano, mes, onProgress = null) {
         lon: meta.lon,
         areas: [meta.area],
         windKt,
+        windGustKt,
         bft: windKt != null ? nosParaBeaufortV44(windKt) : null,
+        bftGust: windGustKt != null ? nosParaBeaufortV44(windGustKt) : null,
         windDir: (wd != null && wd >= 0 && wd <= 360) ? wd : null,
         waveM,
         waveDir: (od != null && od >= 0 && od <= 360) ? od : null,
@@ -841,6 +979,298 @@ async function carregarSimcostaMesV44(ano, mes, onProgress = null) {
   const out = { list, byDayArea };
   smmV44CacheSimcostaMes.set(key, out);
   return out;
+}
+
+// -----------------------------------------------------------------------------
+// 3B. COLETOR PLUG-AND-PLAY: API CH-11 (PNBOIA / REMObs) + CSV/JSON LOCAIS
+// -----------------------------------------------------------------------------
+function _v52ParsearDataHoraCh11(raw) {
+  if (!raw) return null;
+  const s = String(raw).trim();
+  if (!s) return null;
+  let m = s.replace('T', ' ').replace('Z', '').match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:\s+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/);
+  if (m) {
+    return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)));
+  }
+  m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/);
+  if (m) {
+    return new Date(Date.UTC(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)));
+  }
+  return null;
+}
+
+function normalizarRegistroCh11V52(reg, metaFallback = null, cfg = {}) {
+  if (!reg || typeof reg !== 'object') return null;
+  const cols = {};
+  Object.keys(reg).forEach(k => {
+    if (k != null) cols[String(k).toLowerCase().trim()] = k;
+  });
+
+  const _get = (...cands) => {
+    for (const c of cands) {
+      if (Object.prototype.hasOwnProperty.call(cols, c)) return reg[cols[c]];
+    }
+    for (const c of cands) {
+      for (const [kLow, kOrig] of Object.entries(cols)) {
+        if (kLow.includes(c)) return reg[kOrig];
+      }
+    }
+    return undefined;
+  };
+  const _num = val => {
+    if (val == null || val === '') return null;
+    const s = String(val).trim().replace(',', '.');
+    if (!s || /^(nan|none|null|-9999(?:\.0)?|-999)$/i.test(s)) return null;
+    const n = Number(s);
+    return (!Number.isFinite(n) || n <= -99) ? null : n;
+  };
+  const _qcValido = (...candsFlag) => {
+    const v = _num(_get(...candsFlag));
+    if (v == null) return true;
+    return SMM_V44_QC_FLAGS_PNBOIA_ACEITAS.has(Math.trunc(v));
+  };
+
+  const dtObs = _v52ParsearDataHoraCh11(_get('date_time', 'datetime', 'timestamp', 'data_hora', 'time', 'data'));
+  if (!dtObs || Number.isNaN(dtObs.getTime())) return null;
+
+  let lat = _num(_get('latitude', 'lat'));
+  let lon = _num(_get('longitude', 'lon', 'lng'));
+  if ((lat == null || lon == null) && metaFallback) {
+    lat = metaFallback.lat;
+    lon = metaFallback.lon;
+  }
+  if (lat == null || lon == null) return null;
+
+  let areas = enquadrarAreaMetareaV44(lat, lon, true);
+  if (!areas.length && metaFallback?.area) areas = [metaFallback.area];
+  if (!areas.length) return null;
+
+  const nomeBoia = String(_get('buoy_name', 'station_name', 'estacao', 'nome', 'buoy_id') || metaFallback?.nome || 'CH11').trim();
+  const modeloBoia = String(_get('model', 'modelo', 'equipment', 'tipo') || metaFallback?.modelo || '').toUpperCase();
+  const ehSpotter = modeloBoia.includes('SPOTTER') || nomeBoia.toUpperCase().includes('SPOTTER');
+  const usaVento = (!ehSpotter) && (metaFallback ? metaFallback.usa_vento !== false : true);
+  const alturaMastro = Number(metaFallback?.altura_mastro_m || SMM_V44_ALTURA_MASTRO_PADRAO_M);
+
+  let windKt = null, windGustKt = null, windDir = null;
+  if (usaVento && _qcValido('flag_wspd', 'flag_wind', 'qc_wspd', 'qc_vento', 'flag_vento')) {
+    for (const kCand of ['wspd1', 'wspd', 'wind_speed', 'avg_w_sp', 'vel_vento', 'vento_vel']) {
+      if (Object.prototype.hasOwnProperty.call(cols, kCand)) {
+        const kOrig = cols[kCand];
+        const wRaw = _num(reg[kOrig]);
+        if (wRaw != null) {
+          const ehKt = /(?:kt|nos|knot)/i.test(kOrig);
+          windKt = ehKt ? Number(wRaw.toFixed(1)) : Number((wRaw * 1.94384).toFixed(1));
+          if (cfg?.adjust10m) windKt = ajustarVentoMastro10mCh11V52(windKt, alturaMastro);
+          break;
+        }
+      }
+    }
+    for (const kGust of ['gust', 'rajada', 'wind_gust', 'gust_sp']) {
+      if (Object.prototype.hasOwnProperty.call(cols, kGust)) {
+        const kOrig = cols[kGust];
+        const gRaw = _num(reg[kOrig]);
+        if (gRaw != null) {
+          const ehKt = /(?:kt|nos|knot)/i.test(kOrig);
+          windGustKt = ehKt ? Number(gRaw.toFixed(1)) : Number((gRaw * 1.94384).toFixed(1));
+          if (cfg?.adjust10m) windGustKt = ajustarVentoMastro10mCh11V52(windGustKt, alturaMastro);
+          break;
+        }
+      }
+    }
+    if (windKt == null && windGustKt != null) windKt = windGustKt;
+    if (windKt != null && (windKt < 0 || windKt > 90)) windKt = null;
+    if (windGustKt != null && (windGustKt < 0 || windGustKt > 110)) windGustKt = null;
+    if (_qcValido('flag_wdir', 'qc_wdir', 'flag_dir_vento')) {
+      const wdRaw = _num(_get('wdir1', 'wdir', 'wind_dir', 'avg_w_dir', 'dir_vento'));
+      if (wdRaw != null && wdRaw >= 0 && wdRaw <= 360) windDir = Number((wdRaw % 360).toFixed(1));
+    }
+  }
+
+  let waveM = null, waveDir = null;
+  if (_qcValido('flag_swvht', 'flag_wvht', 'flag_hs', 'qc_hs', 'flag_onda')) {
+    const hRaw = _num(_get('swvht1', 'swvht', 'wvht', 'hsig', 'swh', 'hs', 'altura_onda'));
+    if (hRaw != null && hRaw >= 0.05 && hRaw <= 19.9) waveM = Number(hRaw.toFixed(2));
+  }
+  if (_qcValido('flag_wvdir', 'flag_dp', 'qc_wvdir', 'flag_dir_onda')) {
+    // Prioridade para Direção de Pico (Dp / wvdir1 / peak_dir) conforme Dossiê CH-11
+    const odRaw = _num(_get('wvdir1', 'dp', 'peak_dir', 'wvdir', 'dir_onda', 'mwd'));
+    if (odRaw != null && odRaw >= 0 && odRaw <= 360) waveDir = Number((odRaw % 360).toFixed(1));
+  }
+
+  if (windKt == null && windGustKt == null && windDir == null && waveM == null && waveDir == null) return null;
+
+  return {
+    dtObs,
+    ts: dtObs.getTime(),
+    isoDate: _v44FmtIsoDateUTC(dtObs),
+    lat,
+    lon,
+    areas,
+    buoyName: nomeBoia,
+    model: modeloBoia || 'PNBOIA',
+    isSpotter: ehSpotter,
+    windKt,
+    windGustKt,
+    bft: windKt != null ? nosParaBeaufortV44(windKt) : null,
+    bftGust: windGustKt != null ? nosParaBeaufortV44(windGustKt) : null,
+    windDir,
+    waveM,
+    waveDir,
+    fonte: 'BOIAS PNBOIA (CH-11)',
+    sensorEspecifico: `PNBOIA CH-11 ${nomeBoia}`
+  };
+}
+
+function parsearArquivoLocalCh11V52(rawText, fileName = '', cfg = {}) {
+  const txt = String(rawText || '').trim();
+  if (!txt) return [];
+  const metaMatch = Object.entries(SMM_V44_BOIAS_CH11_META).find(([id, m]) => {
+    const fnLow = _v44Norm(fileName);
+    return fnLow.includes(id.replace(/_/g, ' ')) || fnLow.includes(id) || fnLow.includes(_v44Norm(m.nome.split('(')[0]));
+  });
+  const metaFallback = metaMatch ? metaMatch[1] : null;
+  let records = [];
+  if (txt.startsWith('[') || txt.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(txt);
+      if (Array.isArray(parsed)) records = parsed;
+      else if (parsed && typeof parsed === 'object') {
+        for (const k of ['data', 'results', 'items', 'records', 'observacoes']) {
+          if (Array.isArray(parsed[k])) { records = parsed[k]; break; }
+        }
+      }
+    } catch (_) {}
+  } else {
+    const lines = txt.split(/\r?\n/).filter(l => l.trim());
+    if (lines.length >= 2) {
+      const sep = (lines[0].split(';').length > lines[0].split(',').length) ? ';' : ',';
+      const hdr = lines[0].split(sep).map(h => h.replace(/^["']|["']$/g, '').trim());
+      for (let i = 1; i < lines.length; i++) {
+        const cols = lines[i].split(sep).map(v => v.replace(/^["']|["']$/g, '').trim());
+        const obj = {};
+        hdr.forEach((h, idx) => { if (h) obj[h] = cols[idx] ?? ''; });
+        records.push(obj);
+      }
+    }
+  }
+  const out = [];
+  records.forEach(r => {
+    const n = normalizarRegistroCh11V52(r, metaFallback, cfg);
+    if (n) out.push(n);
+  });
+  return out;
+}
+
+async function carregarCh11PnboiaMesV52(ano, mes, onProgress) {
+  const key = `${ano}-${_v44Pad2(mes)}`;
+  if (smmV44CacheCh11Mes.has(key)) return smmV44CacheCh11Mes.get(key);
+  const cfg = obterConfigApiCh11V52();
+  const list = [];
+  const byDayArea = new Map();
+  const pushRec = rec => {
+    if (!rec) return;
+    list.push(rec);
+    (rec.areas || []).forEach(ar => {
+      const dk = `${rec.isoDate}|${ar}`;
+      if (!byDayArea.has(dk)) byDayArea.set(dk, []);
+      byDayArea.get(dk).push(rec);
+    });
+  };
+
+  // 1) Lê eventuais CSVs/JSONs PNBOIA locais anexados no acervo para o mês
+  try {
+    const files = (typeof sectionData !== 'undefined' && Array.isArray(sectionData?.files)) ? sectionData.files : [];
+    const localFiles = files.filter(f => f && !f.isTemplate && (
+      f.category === 'pnboia' || /\b(?:pnboia|remobs|ch[-_]?11)\b/i.test(String(f.fileName || ''))
+    ));
+    for (const lf of localFiles) {
+      let raw = String(lf.text || '');
+      if (!raw && typeof garantirTextoCompletoArquivoSecaoSMM === 'function') {
+        raw = await garantirTextoCompletoArquivoSecaoSMM(lf).catch(() => '');
+      }
+      if (raw) {
+        parsearArquivoLocalCh11V52(raw, lf.fileName, cfg).forEach(rec => {
+          if (rec.isoDate.startsWith(key)) pushRec(rec);
+        });
+      }
+    }
+  } catch (_) {}
+
+  // 2) Consulta Plug-and-Play à API CH-11 se ativada e configurada
+  if (cfg.enabled && cfg.baseUrl && cfg.apiKey) {
+    if (onProgress) onProgress(`🛟 Consultando API CH-11 PNBOIA/REMObs (${_v44Pad2(mes)}/${ano})...`);
+    const ultDia = _v44UltimoDiaMes(ano, mes);
+    const dtIni = `${ano}-${_v44Pad2(mes)}-01T00:00:00Z`;
+    const dtFim = `${ano}-${_v44Pad2(mes)}-${_v44Pad2(ultDia)}T23:59:59Z`;
+    const headers = { Accept: 'application/json' };
+    if (!cfg.paramToken && cfg.authHeader) {
+      headers[cfg.authHeader] = `${cfg.authPrefix || ''}${cfg.apiKey}`;
+    }
+    const buildUrl = extraParams => {
+      const u = new URL(cfg.baseUrl);
+      u.searchParams.set('start_date', dtIni);
+      u.searchParams.set('end_date', dtFim);
+      if (cfg.paramToken) u.searchParams.set(cfg.paramToken, cfg.apiKey);
+      Object.entries(extraParams || {}).forEach(([k, v]) => { if (v != null) u.searchParams.set(k, String(v)); });
+      return u.toString();
+    };
+    let bruto = [];
+    try {
+      const r = await _v44FetchComTimeout(buildUrl(), 15000, { headers });
+      if (r && r.ok) {
+        const pl = await r.json();
+        if (Array.isArray(pl)) bruto = pl.map(it => ({ it, meta: null }));
+        else if (pl && typeof pl === 'object') {
+          for (const kl of ['data', 'results', 'items', 'records', 'observacoes']) {
+            if (Array.isArray(pl[kl])) { bruto = pl[kl].map(it => ({ it, meta: null })); break; }
+          }
+        }
+      }
+      if (!bruto.length) {
+        const resBuoys = await Promise.allSettled(Object.entries(SMM_V44_BOIAS_CH11_META).map(async ([bid, meta]) => {
+          const rb = await _v44FetchComTimeout(buildUrl({ buoy_id: bid }), 10000, { headers });
+          if (!rb || !rb.ok) return [];
+          const plb = await rb.json();
+          const arr = Array.isArray(plb) ? plb : (plb?.data || plb?.results || plb?.items || []);
+          return arr.map(it => ({ it, meta }));
+        }));
+        resBuoys.forEach(res => { if (res.status === 'fulfilled' && Array.isArray(res.value)) bruto.push(...res.value); });
+      }
+      bruto.forEach(({ it, meta }) => pushRec(normalizarRegistroCh11V52(it, meta, cfg)));
+    } catch (_) {}
+  }
+
+  const out = { list, byDayArea, enabled: cfg.enabled };
+  smmV44CacheCh11Mes.set(key, out);
+  return out;
+}
+
+async function testarConexaoApiCh11V52(cfgOverride) {
+  const cfg = { ...obterConfigApiCh11V52(), ...(cfgOverride || {}) };
+  if (!cfg.baseUrl || !cfg.apiKey) {
+    return { ok: false, error: 'Informe a URL Base da API CH-11 e a Chave API.' };
+  }
+  try {
+    const hoje = new Date();
+    const dtFim = hoje.toISOString().slice(0, 19) + 'Z';
+    const dtIni = new Date(hoje.getTime() - 48 * 3600000).toISOString().slice(0, 19) + 'Z';
+    const u = new URL(cfg.baseUrl);
+    u.searchParams.set('start_date', dtIni);
+    u.searchParams.set('end_date', dtFim);
+    if (cfg.paramToken) u.searchParams.set(cfg.paramToken, cfg.apiKey);
+    const headers = { Accept: 'application/json' };
+    if (!cfg.paramToken && cfg.authHeader) {
+      headers[cfg.authHeader] = `${cfg.authPrefix || ''}${cfg.apiKey}`;
+    }
+    const r = await _v44FetchComTimeout(u.toString(), 10000, { headers });
+    if (!r) return { ok: false, error: 'Sem resposta/timeout ao consultar a URL da CH-11 (verifique CORS e rede).' };
+    if (!r.ok) return { ok: false, status: r.status, error: `HTTP ${r.status} na API CH-11.` };
+    const pl = await r.json().catch(() => null);
+    const itens = Array.isArray(pl) ? pl : (pl?.data || pl?.results || pl?.items || pl?.records || pl?.observacoes || []);
+    return { ok: true, status: r.status, count: Array.isArray(itens) ? itens.length : 0 };
+  } catch (e) {
+    return { ok: false, error: e?.message || String(e) };
+  }
 }
 
 async function carregarGradeOpenMeteoMesLoteV44(pontos, ano, mes, opts = {}) {
@@ -1457,6 +1887,7 @@ function auditarAvisoColabV44(item, ctx = {}) {
   const metarList = ctx.metarList || [];
   const shipList = ctx.shipList || [];
   const simcostaList = ctx.simcostaList || [];
+  const ch11List = ctx.ch11List || [];
   const usarContingencia = ctx.usarContingencia !== false;
 
   const tipo = item.tipo || '';
@@ -1551,9 +1982,12 @@ function auditarAvisoColabV44(item, ctx = {}) {
     }
     const cShip = [];
     shipList.forEach(s => {
-      if (s.ts < jIniMs || s.ts > jFimMs || s.visM == null || !s.areas.includes(item.area)) return;
-      const ev = avaliarVisibilidadeFaixaV44(s.visM, s.visM < 1000, fPrev);
-      cShip.push({ p: prio[ev.ver], negD: -ev.desv, ver: ev.ver, obs: `${Math.round(s.visM)} m (${s.sensorEspecifico})`, desv: `${ev.desv} faixa(s)`, dt: _v44FmtDateUTC(s.dtObs), sens: s.sensorEspecifico });
+      if (s.ts < jIniMs || s.ts > jFimMs || !s.areas.includes(item.area)) return;
+      const temFgShip = Boolean(s.fenomenos?.includes('FG'));
+      if (s.visM == null && !temFgShip) return;
+      const visRef = s.visM != null ? s.visM : 500;
+      const ev = avaliarVisibilidadeFaixaV44(visRef, visRef < 1000 || temFgShip, fPrev);
+      cShip.push({ p: prio[ev.ver], negD: -ev.desv, ver: ev.ver, obs: `${Math.round(visRef)} m${temFgShip ? ' [ww FG]' : ''} (${s.sensorEspecifico})`, desv: `${ev.desv} faixa(s)`, dt: _v44FmtDateUTC(s.dtObs), sens: s.sensorEspecifico });
     });
     if (cShip.length) {
       cShip.sort((a, b) => (b.p - a.p) || (b.negD - a.negD));
@@ -1606,25 +2040,35 @@ function auditarAvisoColabV44(item, ctx = {}) {
     }
   }
 
-  // --- CAMADA 2: OBSERVAÇÕES REAIS NA ÁREA + BBOX ±0.8° + JANELA ±6H (SHIP + SIMCOSTA) ---
+  // --- CAMADA 2: OBSERVAÇÕES REAIS NA ÁREA + BBOX ±0.8° + JANELA ±6H (PNBOIA CH-11 + SHIP + SIMCOSTA) ---
   const cReais = [];
   const bb = item.bbox || { latMin: -38, latMax: 10, lonMin: -56, lonMax: -18 };
-  [shipList, simcostaList].forEach(lista => {
+  [
+    { lista: ch11List, srcPrio: 3 },
+    { lista: shipList, srcPrio: 2 },
+    { lista: simcostaList, srcPrio: 1 }
+  ].forEach(({ lista, srcPrio }) => {
     lista.forEach(obs => {
       if (obs.ts < jIniMs || obs.ts > jFimMs) return;
       if (!obs.areas.includes(item.area)) return;
       if (obs.lat < bb.latMin - 0.8 || obs.lat > bb.latMax + 0.8 || obs.lon < bb.lonMin - 0.8 || obs.lon > bb.lonMax + 0.8) return;
       if (ehVento && obs.bft != null && item.bftMin != null) {
-        const ev = avaliarVentoBeaufortV44(obs.bft, item.bftMin, item.bftMax);
-        cReais.push({ p: prio[ev.ver], negD: -ev.desv, ver: ev.ver, fonte: obs.fonte, obs: `Bft ${obs.bft} (${Math.round(obs.windKt)} kt)`, desv: `${ev.desv} força(s)`, dt: _v44FmtDateUTC(obs.dtObs), sens: obs.sensorEspecifico });
+        const ops = [[obs.windKt, obs.bft, 'sust']];
+        if (item.temRajada && obs.windGustKt != null) {
+          ops.push([obs.windGustKt, obs.bftGust ?? nosParaBeaufortV44(obs.windGustKt), 'rajada']);
+        }
+        ops.forEach(([vk, bf, rot]) => {
+          const ev = avaliarVentoBeaufortV44(bf, item.bftMin, item.bftMax);
+          cReais.push({ p: prio[ev.ver], negD: -ev.desv, srcPrio, ver: ev.ver, fonte: obs.fonte, obs: `Bft ${bf} (${Math.round(vk)} kt${item.temRajada ? ` [${rot}]` : ''})`, desv: `${ev.desv} força(s)`, dt: _v44FmtDateUTC(obs.dtObs), sens: obs.sensorEspecifico });
+        });
       } else if (ehOnda && obs.waveM != null && item.ondaMin != null) {
         const ev = avaliarAlturaOndaV44(obs.waveM, item.ondaMin, item.ondaMax);
-        cReais.push({ p: prio[ev.ver], negD: -ev.diff, ver: ev.ver, fonte: obs.fonte, obs: `${obs.waveM.toFixed(2)} m`, desv: `${ev.diff.toFixed(2)} m`, dt: _v44FmtDateUTC(obs.dtObs), sens: obs.sensorEspecifico });
+        cReais.push({ p: prio[ev.ver], negD: -ev.diff, srcPrio, ver: ev.ver, fonte: obs.fonte, obs: `${obs.waveM.toFixed(2)} m`, desv: `${ev.diff.toFixed(2)} m`, dt: _v44FmtDateUTC(obs.dtObs), sens: obs.sensorEspecifico });
       }
     });
   });
   if (cReais.length) {
-    cReais.sort((a, b) => (b.p - a.p) || (b.negD - a.negD));
+    cReais.sort((a, b) => (b.p - a.p) || (b.negD - a.negD) || ((b.srcPrio || 0) - (a.srcPrio || 0)));
     const w = cReais[0];
     return _finalizar(w.ver, w.fonte, w.obs, w.desv, w.dt, w.sens, 'OBSERVAÇÃO REAL');
   }
@@ -1708,6 +2152,7 @@ function _v44EhFraseVento(fUp) {
 }
 
 function _v44ColetarObsDiaArea(area, isoDate, ctx) {
+  const ch11Day = (ctx.ch11ByDayArea?.get(`${isoDate}|${area}`)) || [];
   const shipDay = (ctx.shipByDayArea?.get(`${isoDate}|${area}`)) || [];
   const simDay = (ctx.simcostaByDayArea?.get(`${isoDate}|${area}`)) || [];
   const ests = SMM_V44_METEORO_ESTACOES_AREA[area] || [];
@@ -1738,7 +2183,7 @@ function _v44ColetarObsDiaArea(area, isoDate, ctx) {
     });
   });
 
-  return { shipDay, simDay, metDay, om };
+  return { ch11Day, shipDay, simDay, metDay, om };
 }
 
 function _v44AuditarBlocoMeteoro(blocoTxt, prazo, isoDate, ctx) {
@@ -1769,6 +2214,7 @@ function _v44AuditarBlocoMeteoro(blocoTxt, prazo, isoDate, ctx) {
       const m = mediaVetorialCircularGrausV44(arr);
       if (m != null) { dirsObs.push(m); fDir.push(lbl); dDir.push(`${detLbl}: ${grausParaCardealV44(m)}`); }
     };
+    addDir(obs.ch11Day.map(x => x.windDir).filter(x => x != null), 'BOIAS PNBOIA (CH-11)', 'PNBOIA CH-11');
     addDir(obs.simDay.map(x => x.windDir).filter(x => x != null), 'BOIAS SIMCOSTA', 'SiMCosta');
     addDir(obs.shipDay.map(x => x.ddDeg).filter(x => x != null), 'OMM SHIP (MB)', 'SHIP');
     addDir(obs.metDay.map(x => x.windDir).filter(x => x != null), 'METAR', 'METAR');
@@ -1781,14 +2227,16 @@ function _v44AuditarBlocoMeteoro(blocoTxt, prazo, isoDate, ctx) {
       const cls = desv <= 45 ? 'CORRETO' : (desv <= 90 ? 'ACEITÁVEL' : 'INCORRETO');
       registros.push({ prazo, area: ar, sigla: 'Vdd', parametro: 'Direção do Vento', previsto: f.slice(0, 120), prevRef: `Dir ${refDir}`, observado: `${grausParaCardealV44(dMed)} [${dDir.join(' | ')}]`, desvio: `${Math.round(desv)}°`, fonte: Array.from(new Set(fDir)).join(' + '), classificacao: cls });
     } else {
-      registros.push({ prazo, area: ar, sigla: 'Vdd', parametro: 'Direção do Vento', previsto: f.slice(0, 120), prevRef: `Dir ${refDir}`, observado: 'Sem observação SHIP/SiMCosta/METAR/OM', desvio: '—', fonte: '—', classificacao: 'NÃO OBSERVADO' });
+      registros.push({ prazo, area: ar, sigla: 'Vdd', parametro: 'Direção do Vento', previsto: f.slice(0, 120), prevRef: `Dir ${refDir}`, observado: 'Sem observação PNBOIA/SHIP/SiMCosta/METAR/OM', desvio: '—', fonte: '—', classificacao: 'NÃO OBSERVADO' });
     }
 
     // 2) Vff — Força do Vento
     const vels = []; const fVel = []; const dVel = [];
+    const ch11V = obs.ch11Day.flatMap(x => [x.windKt, x.windGustKt]).filter(x => x != null);
+    if (ch11V.length) { vels.push(...ch11V); fVel.push('BOIAS PNBOIA (CH-11)'); dVel.push(`PNBOIA: ${Math.round(Math.max(...ch11V))}kt`); }
     const metV = obs.metDay.map(x => x.windKt).filter(x => x != null);
     if (metV.length) { vels.push(...metV); fVel.push('METAR'); dVel.push(`METAR: ${Math.round(Math.max(...metV))}kt`); }
-    const simV = obs.simDay.map(x => x.windKt).filter(x => x != null);
+    const simV = obs.simDay.flatMap(x => [x.windKt, x.windGustKt]).filter(x => x != null);
     if (simV.length) { vels.push(...simV); fVel.push('BOIAS SIMCOSTA'); dVel.push(`SiMCosta: ${Math.round(Math.max(...simV))}kt`); }
     const shpV = obs.shipDay.map(x => x.windKt).filter(x => x != null);
     if (shpV.length) { vels.push(...shpV); fVel.push('OMM SHIP (MB)'); dVel.push(`SHIP: ${Math.round(Math.max(...shpV))}kt`); }
@@ -1815,6 +2263,7 @@ function _v44AuditarBlocoMeteoro(blocoTxt, prazo, isoDate, ctx) {
       const m = mediaVetorialCircularGrausV44(arr);
       if (m != null) { dirs.push(m); fD.push(lbl); dD.push(`${det}: ${grausParaCardealV44(m)}`); }
     };
+    addD(obs.ch11Day.map(x => x.waveDir).filter(x => x != null), 'BOIAS PNBOIA (CH-11)', 'PNBOIA CH-11');
     addD(obs.simDay.map(x => x.waveDir).filter(x => x != null), 'BOIAS SIMCOSTA', 'SiMCosta');
     addD(obs.shipDay.map(x => x.waveDir).filter(x => x != null), 'SHIP FM 13-XI', 'SHIP');
     if (!dirs.length && obs.om.waveDirs.length) addD(obs.om.waveDirs, 'Open-Meteo Marine (Contingência)', 'OM Marine');
@@ -1824,7 +2273,7 @@ function _v44AuditarBlocoMeteoro(blocoTxt, prazo, isoDate, ctx) {
       const cls = desv <= 45 ? 'CORRETO' : (desv <= 90 ? 'ACEITÁVEL' : 'INCORRETO');
       registros.push({ prazo, area: ar, sigla: 'OndD', parametro: 'Direção da Onda', previsto: f.slice(0, 120), prevRef: `Dir ${refDir}`, observado: `${grausParaCardealV44(dm)} [${dD.join(' | ')}]`, desvio: `${Math.round(desv)}°`, fonte: Array.from(new Set(fD)).join(' + '), classificacao: cls });
     } else {
-      registros.push({ prazo, area: ar, sigla: 'OndD', parametro: 'Direção da Onda', previsto: f.slice(0, 120), prevRef: `Dir ${refDir}`, observado: 'Sem observação SHIP/SiMCosta/OM Marine', desvio: '—', fonte: '—', classificacao: 'NÃO OBSERVADO' });
+      registros.push({ prazo, area: ar, sigla: 'OndD', parametro: 'Direção da Onda', previsto: f.slice(0, 120), prevRef: `Dir ${refDir}`, observado: 'Sem observação PNBOIA/SHIP/SiMCosta/OM Marine', desvio: '—', fonte: '—', classificacao: 'NÃO OBSERVADO' });
     }
 
     // 4) OndH — Altura de Onda (Hs)
@@ -1837,6 +2286,8 @@ function _v44AuditarBlocoMeteoro(blocoTxt, prazo, isoDate, ctx) {
     const vMin = hsM.length ? Math.min(...hsM.map(x => x[0])) : 1.0;
     const vMax = hsM.length ? Math.max(...hsM.map(x => x[1])) : 2.5;
     const ondas = []; const fO = []; const dO = [];
+    const ch11O = obs.ch11Day.map(x => x.waveM).filter(x => x != null);
+    if (ch11O.length) { ondas.push(...ch11O); fO.push('BOIAS PNBOIA (CH-11)'); dO.push(`PNBOIA: ${Math.max(...ch11O).toFixed(1)}m`); }
     const simO = obs.simDay.map(x => x.waveM).filter(x => x != null);
     if (simO.length) { ondas.push(...simO); fO.push('BOIAS SIMCOSTA'); dO.push(`SiMCosta: ${Math.max(...simO).toFixed(1)}m`); }
     const shpO = obs.shipDay.map(x => x.waveM).filter(x => x != null);
@@ -1850,7 +2301,7 @@ function _v44AuditarBlocoMeteoro(blocoTxt, prazo, isoDate, ctx) {
       const cls = dif <= 0.5 ? 'CORRETO' : (dif <= 1.0 ? 'ACEITÁVEL' : 'INCORRETO');
       registros.push({ prazo, area: ar, sigla: 'OndH', parametro: 'Altura de Onda (Hs)', previsto: f.slice(0, 120), prevRef: `Hs ${vMin.toFixed(1)}-${vMax.toFixed(1)} m`, observado: `Máx ${oMax.toFixed(1)} m [${dO.join(' | ')}]`, desvio: `${dif.toFixed(1)} m`, fonte: Array.from(new Set(fO)).join(' + '), classificacao: cls });
     } else {
-      registros.push({ prazo, area: ar, sigla: 'OndH', parametro: 'Altura de Onda (Hs)', previsto: f.slice(0, 120), prevRef: `Hs ${vMin.toFixed(1)}-${vMax.toFixed(1)} m`, observado: 'Sem observação SHIP/SiMCosta/OM Marine', desvio: '—', fonte: '—', classificacao: 'NÃO OBSERVADO' });
+      registros.push({ prazo, area: ar, sigla: 'OndH', parametro: 'Altura de Onda (Hs)', previsto: f.slice(0, 120), prevRef: `Hs ${vMin.toFixed(1)}-${vMax.toFixed(1)} m`, observado: 'Sem observação PNBOIA/SHIP/SiMCosta/OM Marine', desvio: '—', fonte: '—', classificacao: 'NÃO OBSERVADO' });
     }
   };
 
@@ -1891,35 +2342,44 @@ function _v44AuditarBlocoMeteoro(blocoTxt, prazo, isoDate, ctx) {
     const obs = _v44ColetarObsDiaArea(ar, isoDate, ctx);
     const fenMet = [];
     obs.metDay.forEach(m => (m.fenomenos || []).forEach(fn => fenMet.push(fn)));
-    const visRestr = obs.metDay.some(m => m.visM != null && m.visM < 5000);
+    const fenShip = [];
+    obs.shipDay.forEach(s => (s.fenomenos || []).forEach(fn => fenShip.push(fn)));
+    const visRestr = obs.metDay.some(m => m.visM != null && m.visM < 5000) || obs.shipDay.some(s => s.visM != null && s.visM < 5000);
     const chuvaOm = obs.om.precipMax >= 1.0;
-    const temDados = obs.metDay.length > 0 || obs.om.windKts.length > 0;
+    const temDados = obs.metDay.length > 0 || obs.shipDay.length > 0 || obs.om.windKts.length > 0;
     if (!temDados) {
-      registros.push({ prazo, area: ar, sigla: 'WW', parametro: 'Tempo Presente', previsto: omitido ? 'Omitido (Tempo Bom)' : f.slice(0, 120), prevRef: '—', observado: 'Sem observação METAR/OM', desvio: '—', fonte: '—', classificacao: 'NÃO OBSERVADO' });
+      registros.push({ prazo, area: ar, sigla: 'WW', parametro: 'Tempo Presente', previsto: omitido ? 'Omitido (Tempo Bom)' : f.slice(0, 120), prevRef: '—', observado: 'Sem observação METAR/SHIP/OM', desvio: '—', fonte: '—', classificacao: 'NÃO OBSERVADO' });
       return;
     }
-    const fenSig = Array.from(new Set(fenMet.filter(fn => /RA|TS|SH|FG|DZ/.test(fn))));
+    const fenSigMet = Array.from(new Set(fenMet.filter(fn => /RA|TS|SH|FG|DZ/.test(fn))));
+    const fenSigShip = Array.from(new Set(fenShip.filter(fn => /RA|TS|SH|FG|DZ/.test(fn))));
+    const fenSig = Array.from(new Set([...fenSigMet, ...fenSigShip]));
+    const fonteWW = obs.metDay.length && obs.shipDay.length
+      ? 'METAR + SHIP + ERA5/OM'
+      : (obs.metDay.length ? 'METAR + ERA5/OM' : (obs.shipDay.length ? 'SHIP FM 13-XI (7ww)' : 'ERA5/Open-Meteo (Contingência)'));
     if (omitido) {
       const restr = Boolean(fenSig.length || visRestr || chuvaOm);
       const det = [];
-      if (fenSig.length) det.push(`METAR: ${fenSig.join(', ')}`);
-      if (visRestr) det.push('METAR vis < 5000m');
+      if (fenSigMet.length) det.push(`METAR: ${fenSigMet.join(', ')}`);
+      if (fenSigShip.length) det.push(`SHIP (7ww): ${fenSigShip.join(', ')}`);
+      if (visRestr) det.push('Vis < 5000m');
       if (chuvaOm) det.push(`ERA5/OM: ${obs.om.precipMax.toFixed(1)} mm/h`);
       registros.push({
         prazo, area: ar, sigla: 'WW', parametro: 'Tempo Presente',
         previsto: 'Omitido (Pressupõe Tempo Bom)', prevRef: 'Tempo Bom',
         observado: restr ? det.join(' | ') : 'Conforme (Tempo Bom)',
         desvio: restr ? 'Omissão de fenômeno significativo' : '0',
-        fonte: obs.metDay.length ? 'METAR + ERA5/OM' : 'ERA5/Open-Meteo (Contingência)',
+        fonte: fonteWW,
         classificacao: restr ? 'INCORRETO' : 'CORRETO'
       });
       return;
     }
     const fUp = _v44Norm(f);
     const temPrev = /PANCADAS|TROVOADAS|CHUVA|NEVOEIRO|NEVOA|CHUVISCO/.test(fUp);
-    const houveObs = Boolean(fenSig.length || chuvaOm || obs.metDay.some(m => (m.fenomenos || []).some(fn => /BR|FG/.test(fn))));
+    const houveObs = Boolean(fenSig.length || chuvaOm || obs.metDay.some(m => (m.fenomenos || []).some(fn => /BR|FG/.test(fn))) || fenShip.some(fn => /BR|FG/.test(fn)));
     const det = [];
-    if (fenSig.length) det.push(`METAR: ${fenSig.join(', ')}`);
+    if (fenSigMet.length) det.push(`METAR: ${fenSigMet.join(', ')}`);
+    if (fenSigShip.length) det.push(`SHIP (7ww): ${fenSigShip.join(', ')}`);
     if (chuvaOm) det.push(`ERA5/OM: ${obs.om.precipMax.toFixed(1)} mm/h`);
     let cls = 'CORRETO', desv = 'Confirmado';
     if (temPrev && !houveObs) { cls = 'ACEITÁVEL'; desv = 'Fenômeno isolado não captado'; }
@@ -1929,7 +2389,7 @@ function _v44AuditarBlocoMeteoro(blocoTxt, prazo, isoDate, ctx) {
       previsto: f.slice(0, 120), prevRef: temPrev ? 'Chuva/Fenômeno' : 'Tempo Bom',
       observado: det.length ? det.join(' | ') : 'Tempo Bom',
       desvio: desv,
-      fonte: obs.metDay.length ? 'METAR + ERA5/OM' : 'ERA5/Open-Meteo (Contingência)',
+      fonte: fonteWW,
       classificacao: cls
     });
   };
@@ -2079,7 +2539,7 @@ async function auditarMesMeteoromarinhaColabV44(boletinsHidratados, periodo, ctx
   const detDays = ctx.detalheMap || {};
   const allRows = [];
   const usedFilesSet = new Set();
-  const sensores = { ship: 0, metar: 0, plataforma: 0, simcosta: 0, contingencia: 0, naoObs: 0 };
+  const sensores = { pnboiaCh11: 0, ship: 0, metar: 0, plataforma: 0, simcosta: 0, contingencia: 0, naoObs: 0 };
   const onDayProgress = typeof ctx.onDayProgress === 'function' ? ctx.onDayProgress : null;
   let cancelled = false;
 
@@ -2144,7 +2604,8 @@ async function auditarMesMeteoromarinhaColabV44(boletinsHidratados, periodo, ctx
 function _v44ContarSensor(reg, sensores) {
   if (!reg || reg.classificacao === 'NÃO OBSERVADO') { sensores.naoObs++; return; }
   const f = _v44Norm(reg.fonte);
-  if (f.includes('SHIP')) sensores.ship++;
+  if (f.includes('PNBOIA') || f.includes('CH-11')) sensores.pnboiaCh11 = (sensores.pnboiaCh11 || 0) + 1;
+  else if (f.includes('SHIP')) sensores.ship++;
   else if (f.includes('PLATAFORMA')) sensores.plataforma++;
   else if (f.includes('SIMCOSTA')) sensores.simcosta++;
   else if (f.includes('METAR')) sensores.metar++;

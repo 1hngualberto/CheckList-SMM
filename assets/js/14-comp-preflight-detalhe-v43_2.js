@@ -1230,7 +1230,8 @@ function listarMesesDisponiveisSecaoSMM(tipo = 'AVISOS') {
   const files = (typeof sectionData !== 'undefined' && Array.isArray(sectionData?.files)) ? sectionData.files : [];
   files.forEach(f => {
     if (!f || f.isTemplate) return;
-    const ym = String(f.refDate || '').slice(0, 7);
+    const effRd = typeof refDateEfetivoArquivoSMM === 'function' ? refDateEfetivoArquivoSMM(f) : String(f.refDate || '').slice(0, 10);
+    const ym = String(effRd || '').slice(0, 7);
     const entry = ensure(ym);
     if (!entry) return;
     if (f.category === catMain) entry.primaryCount++;
@@ -1266,7 +1267,8 @@ function analisarProntidaoMesComparacaoSMM(tipo, periodo, nowRef = new Date()) {
   const files = (typeof sectionData !== 'undefined' && Array.isArray(sectionData?.files)) ? sectionData.files : [];
   const mainCat = isAv ? 'avisos' : 'meteoromarinha';
 
-  const rawMain = files.filter(f => f && f.category === mainCat && String(f.refDate || '').startsWith(per));
+  const effDateFile = f => (typeof refDateEfetivoArquivoSMM === 'function' ? refDateEfetivoArquivoSMM(f) : String(f?.refDate || '').slice(0, 10));
+  const rawMain = files.filter(f => f && f.category === mainCat && effDateFile(f).startsWith(per));
   const validMain = rawMain.filter(f => !f.isTemplate);
   const templateCount = rawMain.length - validMain.length;
 
@@ -1298,7 +1300,7 @@ function analisarProntidaoMesComparacaoSMM(tipo, periodo, nowRef = new Date()) {
         : `${validMain.length} aviso(s)${minNum != null ? ` (nº ${minNum} a ${maxNum})` : ''}${snCount ? ` • ${snCount} S/N` : ''}${templateCount ? ` • ${templateCount} modelo ignorado` : ''}`
     };
   } else {
-    const daysSet = new Set(validMain.map(f => String(f.refDate || '').slice(8, 10)).filter(Boolean));
+    const daysSet = new Set(validMain.map(f => effDateFile(f).slice(8, 10)).filter(Boolean));
     const missingDays = expectedDays.filter(dd => !daysSet.has(dd));
     const st = validMain.length === 0 ? 'MISSING' : (missingDays.length > 0 ? 'PARTIAL' : 'OK');
     grupo1 = {
@@ -1317,8 +1319,8 @@ function analisarProntidaoMesComparacaoSMM(tipo, periodo, nowRef = new Date()) {
   }
 
   // Grupo 2: Navios / SHIP
-  const shipFiles = files.filter(f => f && f.category === 'ship' && String(f.refDate || '').startsWith(per));
-  const shipDaysSet = new Set(shipFiles.map(f => String(f.refDate || '').slice(8, 10)).filter(Boolean));
+  const shipFiles = files.filter(f => f && f.category === 'ship' && effDateFile(f).startsWith(per));
+  const shipDaysSet = new Set(shipFiles.map(f => effDateFile(f).slice(8, 10)).filter(Boolean));
   const shipMissingDays = expectedDays.filter(dd => !shipDaysSet.has(dd));
   const grupo2 = {
     key: 'ship',
@@ -1628,13 +1630,18 @@ function renderizarReciboRodadaComparacaoSMM(tipo, run) {
 
   const sr = rec.sensoresResumo || null;
   const sensorsHtml = sr ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:5px;">
+    ${sr.pnboiaCh11 ? `<span class="smm-sensor-pill">🛟 PNBOIA CH-11: ${sr.pnboiaCh11}</span>` : ''}
     ${sr.ship ? `<span class="smm-sensor-pill">🚢 SHIP: ${sr.ship}</span>` : ''}
     ${sr.metar ? `<span class="smm-sensor-pill">✈️ METAR: ${sr.metar}</span>` : ''}
     ${sr.plataforma ? `<span class="smm-sensor-pill">🛢️ Plataformas @10m: ${sr.plataforma}</span>` : ''}
     ${sr.simcosta ? `<span class="smm-sensor-pill">🛟 SiMCosta: ${sr.simcosta}</span>` : ''}
     ${sr.contingencia ? `<span class="smm-sensor-pill" style="border-color:rgba(245,158,11,0.45);color:#fde68a;">🌐 Contingência ERA5/OM: ${sr.contingencia}</span>` : ''}
     ${sr.naoObs ? `<span class="smm-sensor-pill" style="border-color:rgba(148,163,184,0.35);color:#cbd5e1;">⚪ Não Obs.: ${sr.naoObs}</span>` : ''}
+    ${typeof rec.coberturaInSituPct === 'number' ? `<span class="smm-sensor-pill" style="border-color:rgba(14,165,233,0.45);">🎯 Cobertura In Situ: ${rec.coberturaInSituPct}%</span>` : ''}
   </div>` : '';
+  const confHtml = Array.isArray(rec.alertasConfianca) && rec.alertasConfianca.length
+    ? `<div style="font-size:0.71rem;color:#b45309;margin-top:4px;">🔎 <b>Auditoria de Confiança:</b> ${rec.alertasConfianca.map(esc).join(' • ')}</div>`
+    : '';
 
   const usedFiles = rec.arquivosUsados || [];
   const ignoredFiles = rec.arquivosIgnorados || [];
@@ -1660,6 +1667,7 @@ function renderizarReciboRodadaComparacaoSMM(tipo, run) {
       <span>📊 Total de linhas geradas: <b>${rec.totalLinhas || 0}</b></span>
     </div>
     ${sensorsHtml}
+    ${confHtml}
     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:0.72rem;">
       <strong>👨‍✈️ Previsores:</strong> ${prevsChips}
       <span style="color:var(--text-muted);">(${esc(detOriginStr)})</span>

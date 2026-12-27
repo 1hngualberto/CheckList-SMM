@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-theme="dhn">
+<html lang="pt-BR" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://unpkg.com https://esm.sh https://accounts.google.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; img-src 'self' data: blob: https://a.espncdn.com https://api.qrserver.com https://*.nesdis.noaa.gov https://satelite.cptec.inpe.br https://*.supabase.co; font-src 'self' data:; media-src 'self' data: blob:; worker-src 'self' blob: https://cdn.jsdelivr.net; frame-src 'self' blob: data:; connect-src 'self' data: blob: https://tessdata.projectnaptha.com https://*.supabase.co wss://*.supabase.co https://generativelanguage.googleapis.com https://api.open-meteo.com https://archive-api.open-meteo.com https://historical-forecast-api.open-meteo.com https://marine-api.open-meteo.com https://mesonet.agron.iastate.edu https://viacep.com.br https://aviationweather.gov https://www.redemet.decea.mil.br https://metar.vatsim.net https://simcosta.furg.br https://alertas2.inmet.gov.br https://apiprevmet3.inmet.gov.br https://cdn.jsdelivr.net https://unpkg.com https://esm.sh https://a.espncdn.com https://accounts.google.com https://www.googleapis.com https://script.google.com https://script.googleusercontent.com https://smm-r2-gateway.antunes-synop.workers.dev; object-src 'none'; base-uri 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://unpkg.com https://esm.sh https://accounts.google.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; img-src 'self' data: blob: https://a.espncdn.com https://api.qrserver.com https://*.nesdis.noaa.gov https://satelite.cptec.inpe.br https://*.supabase.co; font-src 'self' data:; media-src 'self' data: blob:; worker-src 'self' blob: https://cdn.jsdelivr.net; frame-src 'self' blob: data:; connect-src 'self' data: blob: https://tessdata.projectnaptha.com https://*.supabase.co wss://*.supabase.co https://generativelanguage.googleapis.com https://api.open-meteo.com https://archive-api.open-meteo.com https://historical-forecast-api.open-meteo.com https://marine-api.open-meteo.com https://mesonet.agron.iastate.edu https://viacep.com.br https://aviationweather.gov https://www.redemet.decea.mil.br https://metar.vatsim.net https://simcosta.furg.br https://alertas2.inmet.gov.br https://apiprevmet3.inmet.gov.br https://cdn.jsdelivr.net https://unpkg.com https://esm.sh https://a.espncdn.com https://accounts.google.com https://www.googleapis.com https://script.google.com https://script.googleusercontent.com https://smm-r2-gateway.antunes-synop.workers.dev https://*.marinha.mil.br https://*.workers.dev; object-src 'none'; base-uri 'self';" />
   <title>Sistema de Gestão Operacional — SMM (CHM)</title>
   <meta name="description" content="Sistema de Gestão Operacional do Serviço Meteorológico Marinho (CHM / Seção CH-12.2) — Checklist, Passagem de Serviço, Auditoria SGQ, SITREP e RH." />
   <meta property="og:type" content="website" />
@@ -19,16 +19,17 @@
   <meta name="twitter:title" content="⚓ Sistema de Gestão Operacional — SMM (CHM / CH-12.2)" />
   <meta name="twitter:description" content="Serviço Meteorológico Marinho • Checklist, Passagem de Serviço, Auditoria SGQ e Seção CH-12.2." />
   <meta name="twitter:image" content="https://1hngualberto.github.io/CheckList-SMM/assets/og/og-sistema.png" />
-  <meta name="theme-color" content="#071923" />
+  <meta name="theme-color" content="#F8FAFC" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="SMM CH-12.2" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="assets/css/smm-tokens.css?v=51.2" />
-  <link rel="stylesheet" href="assets/css/smm-styles.css?v=51.2" />
-  <link rel="stylesheet" href="assets/css/smm-shell-v51.css?v=51.2" />
+  <script>(function(){try{var t=localStorage.getItem('smm_theme_v52');if(t!=='dark'&&t!=='light')t='light';document.documentElement.setAttribute('data-theme',t);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#18181B':'#F8FAFC');}catch(_){}})();</script>
+  <link rel="stylesheet" href="assets/css/smm-tokens.css?v=52.0" />
+  <link rel="stylesheet" href="assets/css/smm-styles.css?v=52.0" />
+  <link rel="stylesheet" href="assets/css/smm-shell-v51.css?v=52.0" />
 </head>
 <body>
 
@@ -1610,10 +1611,8 @@
             </div>
           </div>
           <div class="cfg-theme-grid" id="cfgThemeCards">
-            <button type="button" class="cfg-theme-btn" data-theme-pick="dhn" onclick="selecionarTemaDiretoConfig('dhn')"><span class="cfg-theme-swatch" style="background:linear-gradient(135deg,#0B1120,#0284C7);"></span><span>🌙 Escuro Naval (Padrão)</span></button>
-            <button type="button" class="cfg-theme-btn" data-theme-pick="dhn-light" onclick="selecionarTemaDiretoConfig('dhn-light')"><span class="cfg-theme-swatch" style="background:linear-gradient(135deg,#F4F7FA,#0369A1);"></span><span>☀️ Claro Limpo (Dia)</span></button>
-            <button type="button" class="cfg-theme-btn" data-theme-pick="dark" onclick="selecionarTemaDiretoConfig('dark')"><span class="cfg-theme-swatch" style="background:linear-gradient(135deg,#07162a,#38bdf8);"></span><span>🌊 Azul Marinha Clássico</span></button>
-            <button type="button" class="cfg-theme-btn" data-theme-pick="slate" onclick="selecionarTemaDiretoConfig('slate')"><span class="cfg-theme-swatch" style="background:linear-gradient(135deg,#1e293b,#94a3b8);"></span><span>☁️ Cinza Ardósia</span></button>
+            <button type="button" class="cfg-theme-btn" data-theme-pick="light" onclick="selecionarTemaDiretoConfig('light')"><span class="cfg-theme-swatch" style="background:linear-gradient(135deg,#F8FAFC 55%,#1E293B 55%);"></span><span>☀️ Híbrido / Claro Neutro (Padrão)</span></button>
+            <button type="button" class="cfg-theme-btn" data-theme-pick="dark" onclick="selecionarTemaDiretoConfig('dark')"><span class="cfg-theme-swatch" style="background:linear-gradient(135deg,#18181B 50%,#27272A 50%);"></span><span>🌑 Dark Grafite</span></button>
           </div>
           <label style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:8px 11px;cursor:pointer;">
             <div>
@@ -1655,10 +1654,8 @@
           <div class="field">
             <label for="cfgThemeSelect">Tema de cores do painel</label>
             <select id="cfgThemeSelect">
-              <option value="dhn">🌿 Verde DHN / CHM (Padrão)</option>
-              <option value="dark">🌊 Azul Marinha (Noturno)</option>
-              <option value="dhn-light">🌿 DHN Claro Suave (Diurno)</option>
-              <option value="slate">☁️ Cinza Ardósia (Suave)</option>
+              <option value="light">☀️ Híbrido / Claro Neutro (Padrão)</option>
+              <option value="dark">🌑 Dark Grafite</option>
             </select>
           </div>
           <div class="field">
@@ -2289,6 +2286,7 @@
                       <button id="btnSecFilesSortDir" type="button" class="smm-dropdown-item" onclick="alternarOrdemNumericaAvisos()">↕️ Ordem: Desc</button>
                       <button id="btnToggleShowModelsV49" type="button" class="smm-dropdown-item" onclick="alternarMostrarModelosArquivosV49()">👁️ Modelos/Testes: Ocultos</button>
                       <button type="button" class="smm-dropdown-item" data-admin-only="1" onclick="fecharDropdownsV49();lerECorrigirAbaAtivaSecao()">🔎 Ler e Corrigir Nomes/Datas</button>
+                      <button type="button" class="smm-dropdown-item" onclick="fecharDropdownsV49();if(typeof reconciliarDatasAcervoPorNomeSMM==='function')reconciliarDatasAcervoPorNomeSMM(true)"><span>📅 Reconciliar Datas pelo Nome (SHIP/Met)</span></button>
                       <button type="button" class="smm-dropdown-item" data-admin-only="1" onclick="fecharDropdownsV49();reindexarArquivosDaNuvemSecao()">🚑 Recuperar da Nuvem</button>
                       <button type="button" class="smm-dropdown-item" data-admin-only="1" onclick="fecharDropdownsV49();deduplicarAcervoArquivosNuvemV49()">🧹 Deduplicar Acervo na Nuvem</button>
                       <div class="smm-dropdown-sep"></div>
@@ -2390,7 +2388,7 @@
             </table>
           </div>
           <div style="font-size:0.72rem;color:var(--text-muted);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
-            <span>Motor v44.0 (paridade Colab): <code>FM-13 SHIP</code> (±6h) + <code>METAR/Plataformas @10m</code> (IEM) + <code>Boias SiMCosta</code> + <code>ERA5/Open-Meteo Marine</code> multi-ponto + regra 5% de áreas. • Interface v51.2</span>
+            <span>Motor v44.2 (paridade Colab): <code>FM-13 SHIP</code> (±6h) + <code>METAR/Plataformas @10m</code> (IEM) + <code>Boias SiMCosta / PNBOIA CH-11</code> + <code>ERA5/Open-Meteo Marine</code> multi-ponto + regra 5% de áreas. • Interface v52.0</span>
             <a class="btn btn-xs" href="https://colab.research.google.com/drive/1Ry4EEISojrj6UDvjpKseglvt43w4R07W" target="_blank" rel="noreferrer" style="text-decoration:none;">↗ Abrir Notebook Colab Oficial</a>
           </div>
         </div>
@@ -2452,7 +2450,7 @@
             </table>
           </div>
           <div style="font-size:0.72rem;color:var(--text-muted);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
-            <span>Motor v44.0 (paridade Colab): 6 parâmetros SGQ (<code>WW, Vdd, Vff, OndD, OndH, Vis</code>) em 24H/48H + <code>SHIP</code> + <code>METAR @10m</code> + <code>SiMCosta</code> + <code>ERA5/Marine</code> + Detalhe (<code>dt_prev / dt_alvo</code>). • Interface v51.2</span>
+            <span>Motor v44.2 (paridade Colab): 6 parâmetros SGQ (<code>WW, Vdd, Vff, OndD, OndH, Vis</code>) em 24H/48H + <code>SHIP</code> + <code>METAR @10m</code> + <code>SiMCosta / PNBOIA CH-11</code> + <code>ERA5/Marine</code> + Detalhe (<code>dt_prev / dt_alvo</code>). • Interface v52.0</span>
             <a class="btn btn-xs" href="https://colab.research.google.com/drive/13Wd0dZUSdI9We6ctMm54tTmszsYMDaZ-" target="_blank" rel="noreferrer" style="text-decoration:none;">↗ Abrir Notebook Colab Oficial</a>
           </div>
         </div>
@@ -3889,6 +3887,33 @@
               <div id="cfgDriveTestDiagV51" style="font-size:0.72rem;margin-top:6px;display:none;line-height:1.4;"></div>
             </div>
           </div>
+          <div class="smm-sec-cfg-card" style="grid-column:1 / -1;border-color:var(--accent-border);">
+            <div style="width:100%;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <strong style="font-size:0.86rem;color:var(--accent);">🛟 API CH-11 (PNBOIA / REMObs) — Dados In Situ (Plug-and-Play)</strong>
+                <span id="cfgCh11StatusBadgeV52" class="badge badge-muted">Pronto (aguardando chave)</span>
+              </div>
+              <div style="font-size:0.74rem;color:var(--text-muted);margin:4px 0 8px;">Conecte a chave oficial da API CH-11 (PNBOIA / REMObs) assim que disponível. O motor já aplica QC Flags (0,1,2,51,53-58), regra Spotter (apenas ondas), prioridade Dp e ajuste opcional do mastro (3.5m → 10m).</div>
+              <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:8px;margin-bottom:8px;">
+                <div class="field"><label for="cfgCh11BaseUrlV52">URL Base da API CH-11</label><input id="cfgCh11BaseUrlV52" type="url" placeholder="https://.../api/v1/dados" /></div>
+                <div class="field"><label for="cfgCh11ApiKeyV52">Chave API (CH11_API_KEY)</label><input id="cfgCh11ApiKeyV52" type="password" placeholder="Cole sua chave API da CH-11" /></div>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:8px;">
+                <div class="field"><label for="cfgCh11AuthHeaderV52">Header HTTP</label><input id="cfgCh11AuthHeaderV52" type="text" value="Authorization" placeholder="Authorization ou X-API-Key" /></div>
+                <div class="field"><label for="cfgCh11AuthPrefixV52">Prefixo do Token</label><input id="cfgCh11AuthPrefixV52" type="text" value="Bearer " placeholder="Bearer  (ou vazio)" /></div>
+                <div class="field"><label for="cfgCh11ParamTokenV52">Query Param Token (opcional)</label><input id="cfgCh11ParamTokenV52" type="text" placeholder="Ex.: api_key" /></div>
+              </div>
+              <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:0.76rem;margin-bottom:8px;">
+                <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input id="cfgCh11EnabledV52" type="checkbox" /> Ativar API CH-11 nas comparações</label>
+                <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input id="cfgCh11Adjust10mV52" type="checkbox" /> Ajustar vento do mastro (3.5m → 10m)</label>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-xs btn-primary" onclick="salvarConfigApiCh11UiV52()">💾 Salvar CH-11</button>
+                <button type="button" class="btn btn-xs btn-info" onclick="testarApiCh11UiV52()">🧪 Testar Conexão CH-11</button>
+              </div>
+              <div id="cfgCh11TestDiagV52" style="font-size:0.72rem;margin-top:6px;display:none;line-height:1.4;"></div>
+            </div>
+          </div>
         </div>
       </div>
       <div class="std-modal-foot">
@@ -4094,27 +4119,27 @@
     </div>
   </div>
 
-  <script src="assets/js/00-assets-b64.js?v=51.2"></script>
-  <script src="assets/js/01-core-operacao.js?v=51.2"></script>
-  <script src="assets/js/02-sync-chat-secao.js?v=51.2"></script>
-  <script src="assets/js/03-auditoria-sgq-comando.js?v=51.2"></script>
-  <script src="assets/js/04-secao122-sitrep.js?v=51.2"></script>
-  <script src="assets/js/05-usuarios-nav.js?v=51.2"></script>
-  <script src="assets/js/06-pwa-storage-audit.js?v=51.2"></script>
-  <script src="assets/js/07-collab-merge.js?v=51.2"></script>
-  <script src="assets/js/08-ai-gemini-preditivo.js?v=51.2"></script>
-  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=51.2"></script>
-  <script src="assets/js/11-submoura-sgq-docs.js?v=51.2"></script>
-  <script src="assets/js/12-perf-odt-v43.js?v=51.2"></script>
-  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=51.2"></script>
-  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=51.2"></script>
-  <script src="assets/js/15-comp-motor-colab-v44.js?v=51.2"></script>
-  <script src="assets/js/16-ux-operacional-admin-v45.js?v=51.2"></script>
-  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=51.2"></script>
-  <script src="assets/js/18-ux-clean-v47.js?v=51.2"></script>
-  <script src="assets/js/19-secao-explorer-ferias-v48.js?v=51.2"></script>
-  <script src="assets/js/20-comp-live-monitor-v50.js?v=51.2"></script>
-  <script src="assets/js/21-storage-perf-v50.js?v=51.2"></script>
-  <script src="assets/js/22-shell-mobile-v51.js?v=51.2"></script>
+  <script src="assets/js/00-assets-b64.js?v=52.0"></script>
+  <script src="assets/js/01-core-operacao.js?v=52.0"></script>
+  <script src="assets/js/02-sync-chat-secao.js?v=52.0"></script>
+  <script src="assets/js/03-auditoria-sgq-comando.js?v=52.0"></script>
+  <script src="assets/js/04-secao122-sitrep.js?v=52.0"></script>
+  <script src="assets/js/05-usuarios-nav.js?v=52.0"></script>
+  <script src="assets/js/06-pwa-storage-audit.js?v=52.0"></script>
+  <script src="assets/js/07-collab-merge.js?v=52.0"></script>
+  <script src="assets/js/08-ai-gemini-preditivo.js?v=52.0"></script>
+  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=52.0"></script>
+  <script src="assets/js/11-submoura-sgq-docs.js?v=52.0"></script>
+  <script src="assets/js/12-perf-odt-v43.js?v=52.0"></script>
+  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=52.0"></script>
+  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=52.0"></script>
+  <script src="assets/js/15-comp-motor-colab-v44.js?v=52.0"></script>
+  <script src="assets/js/16-ux-operacional-admin-v45.js?v=52.0"></script>
+  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=52.0"></script>
+  <script src="assets/js/18-ux-clean-v47.js?v=52.0"></script>
+  <script src="assets/js/19-secao-explorer-ferias-v48.js?v=52.0"></script>
+  <script src="assets/js/20-comp-live-monitor-v50.js?v=52.0"></script>
+  <script src="assets/js/21-storage-perf-v50.js?v=52.0"></script>
+  <script src="assets/js/22-shell-mobile-v51.js?v=52.0"></script>
 </body>
 </html>

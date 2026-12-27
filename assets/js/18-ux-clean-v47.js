@@ -304,6 +304,28 @@
         bEl.className = `badge ${dcfg.enabled ? 'badge-success' : 'badge-muted'}`;
       }
     }
+    if (typeof global.obterConfigApiCh11V52 === 'function') {
+      const ccfg = global.obterConfigApiCh11V52();
+      const buEl = document.getElementById('cfgCh11BaseUrlV52');
+      const akEl = document.getElementById('cfgCh11ApiKeyV52');
+      const ahEl = document.getElementById('cfgCh11AuthHeaderV52');
+      const apEl = document.getElementById('cfgCh11AuthPrefixV52');
+      const ptEl = document.getElementById('cfgCh11ParamTokenV52');
+      const enEl = document.getElementById('cfgCh11EnabledV52');
+      const ajEl = document.getElementById('cfgCh11Adjust10mV52');
+      const stEl = document.getElementById('cfgCh11StatusBadgeV52');
+      if (buEl && !buEl.matches(':focus')) buEl.value = ccfg.baseUrl || '';
+      if (akEl && !akEl.matches(':focus')) akEl.value = ccfg.apiKey || '';
+      if (ahEl && !ahEl.matches(':focus')) ahEl.value = ccfg.authHeader || 'Authorization';
+      if (apEl && !apEl.matches(':focus')) apEl.value = ccfg.authPrefix != null ? ccfg.authPrefix : 'Bearer ';
+      if (ptEl && !ptEl.matches(':focus')) ptEl.value = ccfg.paramToken || '';
+      if (enEl) enEl.checked = Boolean(ccfg.enabled);
+      if (ajEl) ajEl.checked = Boolean(ccfg.adjust10m);
+      if (stEl) {
+        stEl.textContent = ccfg.enabled ? '🟢 API CH-11 Ativa' : 'Pronto (aguardando chave)';
+        stEl.className = `badge ${ccfg.enabled ? 'badge-success' : 'badge-muted'}`;
+      }
+    }
   }
 
   function abrirModalConfigSecaoV47() {
@@ -369,6 +391,61 @@
     }
   }
 
+  async function salvarConfigApiCh11UiV52() {
+    if (typeof global.salvarConfigApiCh11V52 !== 'function') return null;
+    const baseUrl = (document.getElementById('cfgCh11BaseUrlV52')?.value || '').trim();
+    const apiKey = (document.getElementById('cfgCh11ApiKeyV52')?.value || '').trim();
+    const authHeader = (document.getElementById('cfgCh11AuthHeaderV52')?.value || 'Authorization').trim();
+    const authPrefix = document.getElementById('cfgCh11AuthPrefixV52')?.value ?? 'Bearer ';
+    const paramToken = (document.getElementById('cfgCh11ParamTokenV52')?.value || '').trim();
+    const enabled = Boolean(document.getElementById('cfgCh11EnabledV52')?.checked);
+    const adjust10m = Boolean(document.getElementById('cfgCh11Adjust10mV52')?.checked);
+    const saved = await global.salvarConfigApiCh11V52({
+      enabled,
+      baseUrl,
+      apiKey,
+      authHeader,
+      authPrefix,
+      paramToken,
+      adjust10m
+    });
+    atualizarCamposModalConfigSecaoV47();
+    const diagEl = document.getElementById('cfgCh11TestDiagV52');
+    if (diagEl && saved.enabled) diagEl.style.display = 'none';
+    if (typeof global.mostrarToast === 'function') {
+      global.mostrarToast(saved.enabled ? '🛟 API CH-11 (PNBOIA) salva e ativada nas comparações!' : '💾 Configurações da API CH-11 salvas (ative após preencher URL + Chave API).');
+    }
+    return saved;
+  }
+
+  async function testarApiCh11UiV52() {
+    const stEl = document.getElementById('cfgCh11StatusBadgeV52');
+    const diagEl = document.getElementById('cfgCh11TestDiagV52');
+    if (stEl) { stEl.textContent = '⏳ Testando CH-11...'; stEl.className = 'badge badge-warn'; }
+    if (diagEl) { diagEl.style.display = 'none'; diagEl.textContent = ''; }
+    const saved = await salvarConfigApiCh11UiV52();
+    if (typeof global.testarConexaoApiCh11V52 !== 'function') return;
+    const res = await global.testarConexaoApiCh11V52(saved || undefined);
+    if (res?.ok) {
+      if (stEl) { stEl.textContent = '🟢 API CH-11 Conectada'; stEl.className = 'badge badge-success'; }
+      if (diagEl) {
+        diagEl.style.display = 'block';
+        diagEl.style.color = 'var(--success, #10b981)';
+        diagEl.textContent = `✅ Conexão validada (HTTP ${res.status || 200}) — ${res.count || 0} registro(s) recente(s) retornado(s).`;
+      }
+      if (typeof global.mostrarToast === 'function') global.mostrarToast(`✅ API CH-11 conectada (${res.count || 0} leituras)!`);
+    } else {
+      const errMsg = String(res?.error || 'verifique URL e chave API');
+      if (stEl) { stEl.textContent = '⚠️ Falha no teste'; stEl.className = 'badge badge-danger'; }
+      if (diagEl) {
+        diagEl.style.display = 'block';
+        diagEl.style.color = 'var(--danger, #dc2626)';
+        diagEl.textContent = `❌ ${errMsg}`;
+      }
+      if (typeof global.mostrarToast === 'function') global.mostrarToast(`❌ API CH-11: ${errMsg}`);
+    }
+  }
+
   function initUxCleanV47() {
     instalarDragDropAnexosV47();
     iniciarMonitorPostChecklistDocsV47();
@@ -399,6 +476,8 @@
   global.abrirModalConfigSecaoV47 = abrirModalConfigSecaoV47;
   global.salvarConfigDriveBridgeUiV51 = salvarConfigDriveBridgeUiV51;
   global.testarDriveBridgeUiV51 = testarDriveBridgeUiV51;
+  global.salvarConfigApiCh11UiV52 = salvarConfigApiCh11UiV52;
+  global.testarApiCh11UiV52 = testarApiCh11UiV52;
 
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') {

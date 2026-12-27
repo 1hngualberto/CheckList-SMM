@@ -243,12 +243,20 @@
     let briefingSpeechToken = 0;
     let briefingIsSpeaking = false;
     let lastMeteoCache = null;
+    const SMM_THEME_STORAGE_KEY = 'smm_theme_v52';
     const THEME_ORDER = [
-      { id: 'dhn', label: '🌿 Verde DHN / CHM (Padrão)' },
-      { id: 'dark', label: '🌊 Azul Marinha (Noturno)' },
-      { id: 'dhn-light', label: '🌿 DHN Claro Suave (Diurno)' },
-      { id: 'slate', label: '☁️ Cinza Ardósia (Suave)' }
+      { id: 'light', label: '☀️ Claro Neutro (Híbrido)' },
+      { id: 'dark', label: '🌑 Dark Grafite' }
     ];
+    function normalizarTemaSmmV52(raw) {
+      return String(raw || '').toLowerCase() === 'dark' ? 'dark' : 'light';
+    }
+    function lerTemaSalvoLocalSmmV52() {
+      try {
+        const t = localStorage.getItem(SMM_THEME_STORAGE_KEY);
+        return (t === 'dark' || t === 'light') ? t : null;
+      } catch (_) { return null; }
+    }
     const BASE_TITLE = 'Sistema de Gestão Operacional — SMM (CHM)';
     let sessionPdfEscala = null;
 
@@ -263,9 +271,10 @@
     function criarEstadoInicial(preserve) {
       const now = new Date();
       const tomorrow = new Date(now.getTime() + 86400000);
+      const localTheme = lerTemaSalvoLocalSmmV52();
       const settings = preserve?.settings
         ? {
-            theme: 'dhn', scale: 'normal', shiftStart: '07:30', soundMode: 'repeat',
+            theme: localTheme || 'light', scale: 'normal', shiftStart: '07:30', soundMode: 'repeat',
             voiceGender: 'female', voiceRate: 1.28, voiceName: '',
             simcostaApiKey: '', simcostaBuoyIds: '',
             ldmTimes: [...DEFAULT_LDM_TIMES], ldmAutoMark: true,
@@ -274,14 +283,14 @@
             ...JSON.parse(JSON.stringify(preserve.settings))
           }
         : {
-            theme: 'dhn', scale: 'normal', shiftStart: '07:30', soundMode: 'repeat',
+            theme: localTheme || 'light', scale: 'normal', shiftStart: '07:30', soundMode: 'repeat',
             voiceGender: 'female', voiceRate: 1.28, voiceName: '',
             simcostaApiKey: '', simcostaBuoyIds: '',
             ldmTimes: [...DEFAULT_LDM_TIMES], ldmAutoMark: true,
             handoverAlertTime: '06:30', handoverAlertEnabled: true, taskOverrides: {},
             portAlertOverrides: {}, customPopupAlerts: []
           };
-      if (settings.theme === 'light') settings.theme = 'dhn-light';
+      settings.theme = localTheme || normalizarTemaSmmV52(settings.theme);
       if (!settings.voiceRate || Number(settings.voiceRate) < 0.8) settings.voiceRate = 1.28;
 
       const taskStates = {};
@@ -420,7 +429,8 @@
         } else {
           state = parsed;
           if (!state.serviceDate) state.serviceDate = state.txDate || formatDateISO(new Date());
-          if (!state.settings.theme || state.settings.theme === 'light') state.settings.theme = 'dhn';
+          const savedLocalTheme = lerTemaSalvoLocalSmmV52();
+          state.settings.theme = savedLocalTheme || normalizarTemaSmmV52(state.settings.theme);
           if (!state.settings.voiceGender) state.settings.voiceGender = 'female';
           if (!state.settings.voiceRate || Number(state.settings.voiceRate) < 0.8) state.settings.voiceRate = 1.28;
           if (typeof state.settings.voiceName !== 'string') state.settings.voiceName = '';
@@ -712,10 +722,10 @@
     }
 
     function alternarTema() {
-      const cur = state.settings.theme || 'dhn';
-      const idx = THEME_ORDER.findIndex(t => t.id === cur);
-      const next = THEME_ORDER[(idx + 1) % THEME_ORDER.length];
+      const cur = normalizarTemaSmmV52(state.settings.theme);
+      const next = cur === 'dark' ? THEME_ORDER[0] : THEME_ORDER[1];
       state.settings.theme = next.id;
+      try { localStorage.setItem(SMM_THEME_STORAGE_KEY, next.id); } catch (_) {}
       salvarEstado(); aplicarTemaUI();
       mostrarToast(`🎨 Tema: ${next.label}`);
     }
@@ -725,17 +735,22 @@
       mostrarToast(state.settings.scale === 'tv' ? '🖥️ Modo TV ativado' : '💻 Modo padrão ativado');
     }
     function aplicarTemaUI() {
-      const theme = state.settings.theme || 'dhn', scale = state.settings.scale || 'normal';
+      const theme = normalizarTemaSmmV52(state.settings.theme), scale = state.settings.scale || 'normal';
+      state.settings.theme = theme;
       if (theme === _lastAppliedTheme && scale === _lastAppliedScale) return;
       _lastAppliedTheme = theme;
       _lastAppliedScale = scale;
       document.documentElement.setAttribute('data-theme', theme);
       document.documentElement.setAttribute('data-scale', scale);
+      try { localStorage.setItem(SMM_THEME_STORAGE_KEY, theme); } catch (_) {}
+      const metaColor = document.querySelector('meta[name="theme-color"]');
+      if (metaColor) metaColor.setAttribute('content', theme === 'dark' ? '#18181B' : '#F8FAFC');
       const curT = THEME_ORDER.find(t => t.id === theme) || THEME_ORDER[0];
       const btnT = document.getElementById('btnTheme');
-      if (btnT) { btnT.textContent = '🎨'; btnT.title = `Tema atual: ${curT.label} (clique para trocar)`; }
+      if (btnT) { btnT.textContent = theme === 'dark' ? '🌑' : '☀️'; btnT.title = `Tema atual: ${curT.label} (clique para trocar)`; }
       const btnTv = document.getElementById('btnTvScale');
       if (btnTv) btnTv.className = scale === 'tv' ? 'btn btn-icon btn-primary smm-desktop-tool' : 'btn btn-icon btn-info smm-desktop-tool';
+      if (typeof atualizarBotaoTemaTopbarV51 === 'function') atualizarBotaoTemaTopbarV51();
     }
 
     function abrirInlineInput(titulo, label, valorInicial, placeholder, cb) {
@@ -6472,17 +6487,19 @@
 
     function abrirModalBizu() { renderizarRamaisNoBizu(); document.getElementById('bizuBackdrop').classList.add('open'); }
     function selecionarTemaDiretoConfig(themeId) {
-      state.settings.theme = themeId || 'dhn';
+      const norm = normalizarTemaSmmV52(themeId);
+      state.settings.theme = norm;
+      try { localStorage.setItem(SMM_THEME_STORAGE_KEY, norm); } catch (_) {}
       const thSel = document.getElementById('cfgThemeSelect');
-      if (thSel) thSel.value = state.settings.theme;
+      if (thSel) thSel.value = norm;
       salvarEstado();
       aplicarTemaUI();
       atualizarBotoesTemaConfig();
-      const curT = THEME_ORDER.find(t => t.id === state.settings.theme);
-      mostrarToast(`🎨 Paleta aplicada: ${curT?.label || themeId}`);
+      const curT = THEME_ORDER.find(t => t.id === norm);
+      mostrarToast(`🎨 Paleta aplicada: ${curT?.label || norm}`);
     }
     function atualizarBotoesTemaConfig() {
-      const cur = state.settings.theme || 'dhn';
+      const cur = normalizarTemaSmmV52(state.settings.theme);
       document.querySelectorAll('#cfgThemeCards .cfg-theme-btn').forEach(b => {
         b.classList.toggle('active', b.getAttribute('data-theme-pick') === cur);
       });
@@ -6500,7 +6517,7 @@
       atualizarBadgeLixeiraSMM();
       if (typeof renderizarPainelPerfConfigSMM === 'function') renderizarPainelPerfConfigSMM();
       const thSel = document.getElementById('cfgThemeSelect');
-      if (thSel) thSel.value = state.settings.theme || 'dhn';
+      if (thSel) thSel.value = normalizarTemaSmmV52(state.settings.theme);
       const vgSel = document.getElementById('cfgVoiceGender');
       if (vgSel) vgSel.value = state.settings.voiceGender || 'female';
       const vrSel = document.getElementById('cfgVoiceRate');
@@ -6532,7 +6549,10 @@
       state.settings.handoverAlertEnabled = document.getElementById('cfgHandoverEnabled').checked;
       state.settings.ldmAutoMark = document.getElementById('cfgLdmAutoMark').checked;
       const thSel = document.getElementById('cfgThemeSelect');
-      if (thSel) state.settings.theme = thSel.value || 'dhn';
+      if (thSel) {
+        state.settings.theme = normalizarTemaSmmV52(thSel.value);
+        try { localStorage.setItem(SMM_THEME_STORAGE_KEY, state.settings.theme); } catch (_) {}
+      }
       const vgSel = document.getElementById('cfgVoiceGender');
       if (vgSel) state.settings.voiceGender = vgSel.value || 'female';
       const vrSel = document.getElementById('cfgVoiceRate');
@@ -6554,8 +6574,9 @@
       salvarEstado(); fecharModal('configBackdrop'); renderizarTudo(); mostrarToast('💾 Configurações salvas!');
     }
     function restaurarPadroesConfig() {
-      abrirConfirmacao('↻ Restaurar Padrões', 'Deseja restaurar tema (Verde DHN), voz natural (1.3x), horários do checklist, LDM e Passagem para o padrão?', () => {
-        state.settings.theme = 'dhn';
+      abrirConfirmacao('↻ Restaurar Padrões', 'Deseja restaurar tema (Claro Neutro), voz natural (1.3x), horários do checklist, LDM e Passagem para o padrão?', () => {
+        state.settings.theme = 'light';
+        try { localStorage.setItem(SMM_THEME_STORAGE_KEY, 'light'); } catch (_) {}
         state.settings.voiceGender = 'female';
         state.settings.voiceRate = 1.28;
         state.settings.voiceName = '';

@@ -227,13 +227,22 @@
 
       const files = (filesRes.ok ? filesRes.rows : []).map(row => {
         const txtPrev = String(row.text_preview || '');
+        const rawRd = String(row.ref_date || '').slice(0, 10);
+        const fnForDate = String(row.file_name || row.original_name || '');
+        let effRd = rawRd;
+        const mShip = fnForDate.match(/SHIP[_-]?(20\d{2})-(\d{2})-(\d{2})/i);
+        const mMet = fnForDate.match(/^[MC](\d{2})(\d{2})(\d{2})(?:00|12)\b/i);
+        if (mShip) effRd = `${mShip[1]}-${mShip[2]}-${mShip[3]}`;
+        else if (mMet) effRd = `20${mMet[1]}-${mMet[2]}-${mMet[3]}`;
         const f = {
           id: row.file_id || `sf_sql_${row.doc_key}`,
           docKey: row.doc_key,
           storagePath: row.storage_path || '',
           storageProvider: row.storage_provider || 'legacy_db',
           ...(row.content_hash ? { contentHash: row.content_hash } : {}),
-          refDate: row.ref_date || '',
+          refDate: effRd,
+          year: effRd.slice(0, 4),
+          month: effRd.slice(5, 7),
           category: row.category || 'outros',
           fileName: row.file_name || row.doc_key,
           originalName: row.original_name || row.file_name || '',
