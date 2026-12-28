@@ -737,6 +737,7 @@
       ship: 'Navios / SHIP',
       detalhe: 'Detalhes',
       carta_sinotica: 'Cartas Sinóticas',
+      pnboia: 'Boias PNBOIA (CH-11)',
       drive_lote: 'Rodadas'
     };
 
@@ -1022,6 +1023,7 @@
       ['ship', '🚢 Navios / SHIP'],
       ['detalhe', '📋 Detalhes de Serviço'],
       ['carta_sinotica', '🗺️ Cartas Sinóticas'],
+      ['pnboia', '🛟 Boias PNBOIA (CH-11)'],
       ['cnpa', '🚨 Alertas CNPA (3 anos)'],
       ['planilhas', '📊 Planilhas Geradas'],
       ['drive_lote', '📊 Rodadas Consolidadas']
@@ -1080,6 +1082,7 @@
                   ['ship', '🚢 Navios / SHIP'],
                   ['detalhe', '📋 Detalhes'],
                   ['carta_sinotica', '🗺️ Cartas Sinóticas'],
+                  ['pnboia', '🛟 Boias PNBOIA (CH-11)'],
                   ['cnpa', '🚨 Alertas CNPA (3 anos)'],
                   ['planilhas', '📊 Planilhas Geradas'],
                   ['drive_lote', '📊 Rodadas']
@@ -1449,14 +1452,21 @@
     });
   }
 
+  function _ehArquivoPnboiaV49(f) {
+    if (!f || typeof f !== 'object') return false;
+    return f.category === 'pnboia' || /\b(?:pnboia|remobs|ch[-_]?11)\b/i.test(String(f.fileName || ''));
+  }
+
   function filtrarArquivosPastaCompV49(tipo, ym, filesOverride = null) {
     const files = Array.isArray(filesOverride) ? filesOverride : (getSecDataV48().files || []);
     const mainCat = tipo === 'METEOROMARINHA' ? 'meteoromarinha' : 'avisos';
     let dtPrev1 = '';
     let dtPrev2 = '';
     let dtNext1 = '';
-    if (/^\d{4}-\d{2}$/.test(String(ym || ''))) {
-      const [yy, mm] = String(ym).split('-').map(n => parseInt(n, 10));
+    const ymStr = String(ym || '');
+    const ymYear = /^\d{4}-\d{2}$/.test(ymStr) ? ymStr.slice(0, 4) : '';
+    if (ymYear) {
+      const [yy, mm] = ymStr.split('-').map(n => parseInt(n, 10));
       dtPrev1 = new Date(Date.UTC(yy, mm - 1, 0)).toISOString().slice(0, 10);
       dtPrev2 = new Date(Date.UTC(yy, mm - 1, -1)).toISOString().slice(0, 10);
       dtNext1 = new Date(Date.UTC(yy, mm, 1)).toISOString().slice(0, 10);
@@ -1475,6 +1485,11 @@
       if (f.category === 'detalhe' && detMesIds.has(f.id)) {
         return true;
       }
+      if (_ehArquivoPnboiaV49(f)) {
+        if (!fym || fym === ym || rd === dtPrev1 || rd === dtNext1 || (ymYear && fym.slice(0, 4) === ymYear)) {
+          return true;
+        }
+      }
       if (tipo === 'METEOROMARINHA' && f.category === 'meteoromarinha' && (rd === dtPrev1 || rd === dtPrev2)) {
         return true;
       }
@@ -1485,10 +1500,21 @@
   function calcularHashPastaCompV49(tipo, ym, filesOverride = null) {
     const rel = filtrarArquivosPastaCompV49(tipo, ym, filesOverride);
     const engVer = String(global.SMM_V44_ENGINE_VERSION || '44.2');
+    const secCh11 = getSecDataV48()?.ch11ApiCfg;
+    const ch11Cfg = (typeof global.obterConfigApiCh11V52 === 'function')
+      ? global.obterConfigApiCh11V52()
+      : (secCh11 && typeof secCh11 === 'object' ? secCh11 : null);
+    const ch11Sig = [
+      (ch11Cfg?.enabled && String(ch11Cfg?.baseUrl || '').trim()) ? '1' : '0',
+      String(ch11Cfg?.baseUrl || '').trim().replace(/\/+$/, '').toLowerCase(),
+      ch11Cfg?.adjust10m ? '10m' : 'raw',
+      String(ch11Cfg?.authHeader || '').trim().toLowerCase(),
+      String(ch11Cfg?.paramToken || '').trim().toLowerCase()
+    ].join(':');
     const sig = rel
       .map(f => `${f.category}|${String(f.fileName || '').trim().toUpperCase()}|${_effDateV49(f)}|${Number(f.size || 0)}|${f.contentHash || ''}`)
       .sort()
-      .join('||') + `||v${engVer}`;
+      .join('||') + `||v${engVer}||ch11:${ch11Sig}`;
     let h = 2166136261;
     for (let i = 0; i < sig.length; i++) {
       h ^= sig.charCodeAt(i);
@@ -1504,7 +1530,7 @@
     let tipos = [];
     if (low === 'avisos') tipos = ['AVISOS'];
     else if (low === 'meteoromarinha') tipos = ['METEOROMARINHA'];
-    else if (low === 'ship' || low === 'detalhe') tipos = ['AVISOS', 'METEOROMARINHA'];
+    else if (low === 'ship' || low === 'detalhe' || low === 'pnboia') tipos = ['AVISOS', 'METEOROMARINHA'];
     else if (raw.toUpperCase() === 'AVISOS' || raw.toUpperCase() === 'METEOROMARINHA') tipos = [raw.toUpperCase()];
     if (!tipos.length) return;
 
@@ -1532,7 +1558,7 @@
     const low = String(cat || '').toLowerCase();
     const tipos = low === 'avisos'
       ? ['AVISOS']
-      : (low === 'meteoromarinha' ? ['METEOROMARINHA'] : ((low === 'ship' || low === 'detalhe') ? ['AVISOS', 'METEOROMARINHA'] : []));
+      : (low === 'meteoromarinha' ? ['METEOROMARINHA'] : ((low === 'ship' || low === 'detalhe' || low === 'pnboia') ? ['AVISOS', 'METEOROMARINHA'] : []));
     if (!tipos.length) return;
     const sec = getSecDataV48();
     tipos.forEach(t => {

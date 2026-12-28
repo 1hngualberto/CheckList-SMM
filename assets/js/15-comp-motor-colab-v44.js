@@ -1216,7 +1216,7 @@ async function carregarSimcostaMesV44(ano, mes, onProgress = null, opts = {}) {
       const hs = numVal('Hsig') ?? numVal('hsig');
       const avgMs = numVal('Avg_W_Sp');
       const gustMs = numVal('Gust_Sp');
-      const wsMs = avgMs ?? gustMs;
+      const wsMs = avgMs;
       const wd = numVal('Avg_W_Dir');
       const od = numVal('Mean_Dir');
       const waveM = (hs != null && hs >= 0.05 && hs <= 18.0) ? Number(hs.toFixed(2)) : null;
@@ -1265,18 +1265,129 @@ async function carregarSimcostaMesV44(ano, mes, onProgress = null, opts = {}) {
 // 3B. COLETOR PLUG-AND-PLAY: API CH-11 (PNBOIA / REMObs) + CSV/JSON LOCAIS
 // -----------------------------------------------------------------------------
 function _v52ParsearDataHoraCh11(raw) {
-  if (!raw) return null;
+  if (raw == null || raw === '') return null;
+  if (raw instanceof Date) {
+    return Number.isNaN(raw.getTime()) ? null : new Date(raw.getTime());
+  }
   const s = String(raw).trim();
   if (!s) return null;
-  let m = s.replace('T', ' ').replace('Z', '').match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:\s+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/);
-  if (m) {
-    return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)));
+
+  const _validarUtc = (ms, yCheck = null, moCheck = null, dCheck = null) => {
+    if (!Number.isFinite(ms)) return null;
+    const dt = new Date(ms);
+    if (Number.isNaN(dt.getTime())) return null;
+    const y = dt.getUTCFullYear();
+    if (y < 1970 || y > 2100) return null;
+    if (yCheck != null && (y !== yCheck || (dt.getUTCMonth() + 1) !== moCheck || dt.getUTCDate() !== dCheck)) {
+      return null;
+    }
+    return dt;
+  };
+
+  const _aplicarTzSuffix = (msBase, tzStr) => {
+    const tz = String(tzStr || '').trim();
+    if (!tz || /^(?:Z|UTC|GMT)$/i.test(tz)) return msBase;
+    const mTz = tz.match(/^([+-])(\d{2}):?(\d{2})?$/);
+    if (!mTz) return msBase;
+    const sign = mTz[1] === '-' ? -1 : 1;
+    const tzH = parseInt(mTz[2], 10);
+    const tzM = mTz[3] ? parseInt(mTz[3], 10) : 0;
+    if (tzH > 14 || tzM > 59) return NaN;
+    return msBase - sign * (tzH * 60 + tzM) * 60000;
+  };
+
+  // 1) Unix epoch (segundos ou milissegundos)
+  if (/^\d{9,16}(?:\.\d+)?$/.test(s)) {
+    const num = Number(s);
+    if (Number.isFinite(num)) {
+      const msEpoch = num >= 1e11 ? Math.round(num) : (num >= 1e8 ? Math.round(num * 1000) : NaN);
+      const dtEp = _validarUtc(msEpoch);
+      if (dtEp) return dtEp;
+    }
   }
-  m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/);
+
+  // 2) ISO 8601 / YYYY-MM-DD[T ]HH:mm[:ss[.sss]][Z|UTC|GMT|±HH:MM|±HHMM|±HH]
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T\s]+(\d{1,2}):(\d{1,2})(?::(\d{1,2})(?:\.(\d{1,6}))?)?)?(?:\s*(Z|UTC|GMT|[+-]\d{2}:?\d{2}|[+-]\d{2}))?$/i);
   if (m) {
-    return new Date(Date.UTC(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)));
+    const y = parseInt(m[1], 10), mo = parseInt(m[2], 10), d = parseInt(m[3], 10);
+    const hh = parseInt(m[4] || '0', 10), mi = parseInt(m[5] || '0', 10), ss = parseInt(m[6] || '0', 10);
+    const frac = m[7] ? Math.round(parseFloat('0.' + m[7]) * 1000) : 0;
+    if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && hh <= 23 && mi <= 59 && ss <= 59) {
+      const msBase = Date.UTC(y, mo - 1, d, hh, mi, ss, frac);
+      const dtCheck = _validarUtc(msBase, y, mo, d);
+      if (dtCheck) {
+        const msFinal = _aplicarTzSuffix(msBase, m[8]);
+        const dtFinal = _validarUtc(msFinal);
+        if (dtFinal) return dtFinal;
+      }
+    }
+  }
+
+  // 3) Formato BR DD/MM/YYYY[ HH:mm[:ss]][ Z|UTC|GMT|±HH:MM|±HHMM|±HH]
+  m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?(?:\s*(Z|UTC|GMT|[+-]\d{2}:?\d{2}|[+-]\d{2}))?$/i);
+  if (m) {
+    const d = parseInt(m[1], 10), mo = parseInt(m[2], 10), y = parseInt(m[3], 10);
+    const hh = parseInt(m[4] || '0', 10), mi = parseInt(m[5] || '0', 10), ss = parseInt(m[6] || '0', 10);
+    if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && hh <= 23 && mi <= 59 && ss <= 59) {
+      const msBase = Date.UTC(y, mo - 1, d, hh, mi, ss, 0);
+      const dtCheck = _validarUtc(msBase, y, mo, d);
+      if (dtCheck) {
+        const msFinal = _aplicarTzSuffix(msBase, m[7]);
+        const dtFinal = _validarUtc(msFinal);
+        if (dtFinal) return dtFinal;
+      }
+    }
+  }
+
+  // 4) Fallback RFC 2822 / formatos com fuso explícito aceitos pelo Date.parse
+  const parsed = Date.parse(s);
+  if (Number.isFinite(parsed)) {
+    const dtFb = _validarUtc(parsed);
+    if (dtFb) return dtFb;
   }
   return null;
+}
+
+function _v54ResolverMetaBoiaCh11(candidatosIdNome = [], metaFallback = null) {
+  const cleanList = (Array.isArray(candidatosIdNome) ? candidatosIdNome : [candidatosIdNome])
+    .map(v => String(v ?? '').trim())
+    .filter(Boolean);
+  const slugify = s => _v44Norm(s).replace(/[^A-Z0-9]+/g, '');
+  let foundMeta = null;
+
+  for (const cand of cleanList) {
+    const candLow = cand.toLowerCase().trim();
+    const candSlug = slugify(cand);
+    const candNorm = _v44Norm(cand);
+    for (const [id, m] of Object.entries(SMM_V44_BOIAS_CH11_META)) {
+      const idSlug = slugify(id);
+      const nomeSemUf = String(m.nome || '').split('(')[0].trim();
+      const nomeBaseNorm = _v44Norm(nomeSemUf);
+      const nomeSemPrefixo = nomeBaseNorm.replace(/^(?:BOIA|OND[ÓO]GRAFO|SPOTTER|BMO(?:-BR)?)\s+/, '').trim();
+      if (
+        candLow === id.toLowerCase()
+        || (candSlug && candSlug === idSlug)
+        || (candSlug && candSlug === slugify(m.nome))
+        || (candSlug && candSlug === slugify(nomeSemUf))
+        || (candSlug && nomeSemPrefixo && candSlug === slugify(nomeSemPrefixo))
+        || (candNorm.length >= 4 && nomeBaseNorm && (candNorm === nomeBaseNorm || nomeBaseNorm.includes(candNorm) || candNorm.includes(nomeBaseNorm)))
+      ) {
+        foundMeta = { ...m, id };
+        break;
+      }
+    }
+    if (foundMeta) break;
+  }
+
+  if (foundMeta && metaFallback) {
+    const fbPermite = metaFallback.usa_vento !== false && metaFallback.usaVento !== false;
+    return {
+      ...metaFallback,
+      ...foundMeta,
+      usa_vento: (foundMeta.usa_vento !== false) && fbPermite
+    };
+  }
+  return foundMeta || metaFallback || null;
 }
 
 function normalizarRegistroCh11V52(reg, metaFallback = null, cfg = {}) {
@@ -1285,18 +1396,58 @@ function normalizarRegistroCh11V52(reg, metaFallback = null, cfg = {}) {
   Object.keys(reg).forEach(k => {
     if (k != null) cols[String(k).toLowerCase().trim()] = k;
   });
+  const colEntries = Object.entries(cols);
 
-  const _get = (...cands) => {
+  const _ehColFlag = kLow => /(?:^|[_\-\s.])(?:flag|qc|qf|qual|status)(?:$|[_\-\s.\d])/.test(kLow);
+  const _ehColId = kLow => /(?:^|[_\-\s.])(?:id|uid|code|cod)(?:$|[_\-\s.\d])/.test(kLow)
+    || /^(?:platform|buoy|station|boia)_?id$/i.test(kLow);
+
+  const _findCol = (cands, opts = {}) => {
+    const allowFlag = Boolean(opts.allowFlag);
+    const allowId = Boolean(opts.allowId);
+    let emptyMatch = null;
+
+    // Passo 1: correspondência exata
     for (const c of cands) {
-      if (Object.prototype.hasOwnProperty.call(cols, c)) return reg[cols[c]];
+      const cLow = String(c).toLowerCase().trim();
+      if (!cLow || !Object.prototype.hasOwnProperty.call(cols, cLow)) continue;
+      if (!allowFlag && _ehColFlag(cLow)) continue;
+      if (!allowId && _ehColId(cLow)) continue;
+      const kOrig = cols[cLow];
+      const val = reg[kOrig];
+      const hit = { keyOrig: kOrig, keyLow: cLow, value: val };
+      if (val !== undefined && val !== null && String(val).trim() !== '') return hit;
+      if (!emptyMatch) emptyMatch = hit;
     }
+
+    // Passo 2: correspondência ancorada por fronteira de token
     for (const c of cands) {
-      for (const [kLow, kOrig] of Object.entries(cols)) {
-        if (kLow.includes(c)) return reg[kOrig];
+      const cLow = String(c).toLowerCase().trim();
+      if (!cLow) continue;
+      const esc = _v44EscapeRe(cLow);
+      const reShort = new RegExp(`^${esc}(?:_(?:deg|graus|m|kt|kts|nos|knots?|kn|ms|m_s))$`);
+      const reBoundary = new RegExp(`(?:^|[_\\-\\s.])${esc}(?:$|[_\\-\\s.])`);
+      for (const [kLow, kOrig] of colEntries) {
+        if (allowFlag) {
+          if (!_ehColFlag(kLow)) continue;
+        } else {
+          if (_ehColFlag(kLow)) continue;
+          if (!allowId && _ehColId(kLow)) continue;
+        }
+        const matched = cLow.length <= 3 ? (kLow === cLow || reShort.test(kLow)) : reBoundary.test(kLow);
+        if (!matched) continue;
+        const val = reg[kOrig];
+        const hit = { keyOrig: kOrig, keyLow: kLow, value: val };
+        if (val !== undefined && val !== null && String(val).trim() !== '') return hit;
+        if (!emptyMatch) emptyMatch = hit;
       }
     }
-    return undefined;
+    return emptyMatch;
   };
+
+  const _get = (...cands) => _findCol(cands, { allowFlag: false, allowId: false })?.value;
+  const _getId = (...cands) => _findCol(cands, { allowFlag: false, allowId: true })?.value;
+
   const _num = val => {
     if (val == null || val === '') return null;
     const s = String(val).trim().replace(',', '.');
@@ -1304,78 +1455,174 @@ function normalizarRegistroCh11V52(reg, metaFallback = null, cfg = {}) {
     const n = Number(s);
     return (!Number.isFinite(n) || n <= -99) ? null : n;
   };
-  const _qcValido = (...candsFlag) => {
-    const v = _num(_get(...candsFlag));
-    if (v == null) return true;
-    return SMM_V44_QC_FLAGS_PNBOIA_ACEITAS.has(Math.trunc(v));
+
+  const _avaliarValorQc = rawVal => {
+    if (rawVal === undefined || rawVal === null) return true;
+    const s = String(rawVal).trim();
+    if (!s || /^(nan|none|null)$/i.test(s)) return true;
+    if (/^(?:good|ok|pass|passed|valid|aprovad[oa])$/i.test(s)) return true;
+    if (/^(?:bad|fail|failed|error|invalid|suspect|reprovad[oa]|missing|nd)$/i.test(s)) return false;
+    const tokens = s.split(/[\s,;\/|]+/).filter(Boolean);
+    if (!tokens.length) return true;
+    for (const tk of tokens) {
+      const n = Number(tk.replace(',', '.'));
+      if (!Number.isFinite(n) || n < 0) return false;
+      if (!SMM_V44_QC_FLAGS_PNBOIA_ACEITAS.has(Math.trunc(n))) return false;
+    }
+    return true;
   };
 
-  const dtObs = _v52ParsearDataHoraCh11(_get('date_time', 'datetime', 'timestamp', 'data_hora', 'time', 'data'));
+  const _qcValidoCol = (candsEsp = [], candsGen = []) => {
+    const hitEsp = candsEsp.length ? _findCol(candsEsp, { allowFlag: true, allowId: false }) : null;
+    if (hitEsp && hitEsp.value !== undefined && hitEsp.value !== null && String(hitEsp.value).trim() !== '') {
+      return _avaliarValorQc(hitEsp.value);
+    }
+    const hitGen = candsGen.length ? _findCol(candsGen, { allowFlag: true, allowId: false }) : null;
+    if (hitGen && hitGen.value !== undefined && hitGen.value !== null && String(hitGen.value).trim() !== '') {
+      return _avaliarValorQc(hitGen.value);
+    }
+    return true;
+  };
+
+  const dtObs = _v52ParsearDataHoraCh11(_get('date_time', 'datetime', 'timestamp', 'data_hora', 'time_utc', 'time', 'data'));
   if (!dtObs || Number.isNaN(dtObs.getTime())) return null;
 
-  let lat = _num(_get('latitude', 'lat'));
-  let lon = _num(_get('longitude', 'lon', 'lng'));
-  if ((lat == null || lon == null) && metaFallback) {
-    lat = metaFallback.lat;
-    lon = metaFallback.lon;
-  }
-  if (lat == null || lon == null) return null;
+  const buoyIdRaw = _getId('buoy_id', 'station_id', 'boia_id', 'id_boia', 'platform_id', 'buoy', 'boia', 'station');
+  const stationIdRaw = _getId('station_id', 'platform_id');
+  const buoyNameRaw = _get('buoy_name', 'station_name', 'estacao', 'nome');
+  const metaEfetivo = _v54ResolverMetaBoiaCh11([buoyIdRaw, stationIdRaw, buoyNameRaw], metaFallback);
 
-  let areas = enquadrarAreaMetareaV44(lat, lon, true);
-  if (!areas.length && metaFallback?.area) areas = [metaFallback.area];
+  let lat = _num(_get('latitude', 'lat'));
+  let lon = _num(_get('longitude', 'lon', 'lng', 'long'));
+  if ((lat == null || lon == null) && metaEfetivo) {
+    if (lat == null && metaEfetivo.lat != null) lat = Number(metaEfetivo.lat);
+    if (lon == null && metaEfetivo.lon != null) lon = Number(metaEfetivo.lon);
+  }
+  if (lat == null || lon == null || !Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+
+  let areas = [];
+  for (let i = 0; i < SMM_V44_ORDEM_AREAS.length; i++) {
+    const ar = SMM_V44_ORDEM_AREAS[i];
+    if (_v44PontoEmPoligono(lon, lat, SMM_V44_POLIGONOS_METAREA_V[ar])) areas.push(ar);
+  }
+  if (areas.includes('SUL OCEÂNICA')) {
+    const sub = _v44SubareaSulOceanica(lat, lon);
+    if (!areas.includes(sub)) areas.push(sub);
+  }
+  if (!areas.length) areas = enquadrarAreaMetareaV44(lat, lon, true);
+  if (!areas.length && metaEfetivo?.area) areas = [metaEfetivo.area];
   if (!areas.length) return null;
 
-  const nomeBoia = String(_get('buoy_name', 'station_name', 'estacao', 'nome', 'buoy_id') || metaFallback?.nome || 'CH11').trim();
-  const modeloBoia = String(_get('model', 'modelo', 'equipment', 'tipo') || metaFallback?.modelo || '').toUpperCase();
-  const ehSpotter = modeloBoia.includes('SPOTTER') || nomeBoia.toUpperCase().includes('SPOTTER');
-  const usaVento = (!ehSpotter) && (metaFallback ? metaFallback.usa_vento !== false : true);
-  const alturaMastro = Number(metaFallback?.altura_mastro_m || SMM_V44_ALTURA_MASTRO_PADRAO_M);
+  const nomeBoia = String(buoyNameRaw || metaEfetivo?.nome || buoyIdRaw || 'CH11').trim();
+  const modeloBoia = String(_get('model', 'modelo', 'equipment', 'sensor_type', 'buoy_type', 'tipo') || metaEfetivo?.modelo || '').toUpperCase();
+  const ehSpotter = /SPOTTER/i.test(modeloBoia) || /SPOTTER/i.test(nomeBoia);
+  const ehTriaxys = /TRIAXYS|ONDOGRAFO|OND[ÓO]GRAFO|WAVERIDER|WAVE\s*BUOY/i.test(modeloBoia)
+    || /TRIAXYS|ONDOGRAFO|OND[ÓO]GRAFO/i.test(nomeBoia);
+  const ehOndografo = ehSpotter || ehTriaxys;
+  const regUsaVento = _get('usa_vento', 'usavento', 'has_wind', 'wind_enabled');
+  const metaPermiteVento = metaEfetivo ? (metaEfetivo.usa_vento !== false && metaEfetivo.usaVento !== false) : true;
+  const regPermiteVento = !(regUsaVento === false || regUsaVento === 0 || /^(?:false|0|nao|não|no)$/i.test(String(regUsaVento ?? '').trim()));
+  const usaVento = (!ehOndografo) && metaPermiteVento && regPermiteVento;
+  const alturaMastro = Number(metaEfetivo?.altura_mastro_m || SMM_V44_ALTURA_MASTRO_PADRAO_M);
+
+  const windUnitDecl = String(_get('wind_unit', 'wspd_unit', 'unit_wind', 'unidade_vento') || '').toLowerCase();
+  const _ehColunaNos = (keyOrig) => {
+    const kStr = String(keyOrig || '');
+    if (/(?:^|[_\-\s.])(?:ms|m_s|mps)(?:$|[_\-\s.\d])/i.test(kStr)) return false;
+    if (/(?:^|[_\-\s.])(?:kt|kts|nos|knots?|kn)(?:$|[_\-\s.\d])/i.test(kStr)) return true;
+    return /(?:kt|nos|knot)/i.test(windUnitDecl);
+  };
+
+  const _lerVentoSensor = (candsVal, candsFlagEsp, candsFlagGen, maxLimKt) => {
+    if (!_qcValidoCol(candsFlagEsp, candsFlagGen)) return null;
+    const hit = _findCol(candsVal, { allowFlag: false, allowId: false });
+    if (!hit) return null;
+    const raw = _num(hit.value);
+    if (raw == null) return null;
+    let valKt = _ehColunaNos(hit.keyOrig) ? Number(raw.toFixed(1)) : Number((raw * 1.94384).toFixed(1));
+    if (cfg?.adjust10m) valKt = ajustarVentoMastro10mCh11V52(valKt, alturaMastro);
+    if (valKt == null || valKt < 0 || valKt > maxLimKt) return null;
+    return valKt;
+  };
+
+  const _lerCampoComFallback = (cands1, flagsEsp1, cands2, flagsEsp2, flagsGen, parserFn) => {
+    if (_qcValidoCol(flagsEsp1, flagsGen)) {
+      const h1 = _findCol(cands1, { allowFlag: false, allowId: false });
+      const v1 = h1 ? parserFn(h1.value, h1.keyOrig) : null;
+      if (v1 != null) return v1;
+    }
+    if (cands2 && cands2.length && _qcValidoCol(flagsEsp2, flagsGen)) {
+      const h2 = _findCol(cands2, { allowFlag: false, allowId: false });
+      const v2 = h2 ? parserFn(h2.value, h2.keyOrig) : null;
+      if (v2 != null) return v2;
+    }
+    return null;
+  };
 
   let windKt = null, windGustKt = null, windDir = null;
-  if (usaVento && _qcValido('flag_wspd', 'flag_wind', 'qc_wspd', 'qc_vento', 'flag_vento')) {
-    for (const kCand of ['wspd1', 'wspd', 'wind_speed', 'avg_w_sp', 'vel_vento', 'vento_vel']) {
-      if (Object.prototype.hasOwnProperty.call(cols, kCand)) {
-        const kOrig = cols[kCand];
-        const wRaw = _num(reg[kOrig]);
-        if (wRaw != null) {
-          const ehKt = /(?:kt|nos|knot)/i.test(kOrig);
-          windKt = ehKt ? Number(wRaw.toFixed(1)) : Number((wRaw * 1.94384).toFixed(1));
-          if (cfg?.adjust10m) windKt = ajustarVentoMastro10mCh11V52(windKt, alturaMastro);
-          break;
-        }
-      }
+  if (usaVento) {
+    const wspd1Cands = ['wspd1', 'wspd1_kt', 'wspd1_kts', 'wspd1_nos', 'wspd1_knots', 'wspd1_ms', 'wspd', 'wspd_kt', 'wspd_kts', 'wspd_nos', 'wspd_knots', 'wspd_ms', 'wind_kt', 'wind_kts', 'wind_nos', 'wind_speed1', 'wind_speed1_kt', 'wind_speed', 'wind_speed_kt', 'wind_speed_nos', 'avg_w_sp', 'avg_w_sp_kt', 'vel_vento1', 'vel_vento', 'vel_vento_kt', 'vel_vento_nos', 'vento_vel', 'vento_vel_kt'];
+    const wspd2Cands = ['wspd2', 'wspd2_kt', 'wspd2_kts', 'wspd2_nos', 'wspd2_knots', 'wspd2_ms', 'wind_speed2', 'wind_speed2_kt', 'wind_speed2_nos', 'vel_vento2', 'vel_vento2_kt', 'vel_vento2_nos'];
+    const wspdFlagsGen = ['flag_wspd', 'flag_wind', 'qc_wspd', 'qc_wind', 'qc_vento', 'flag_vento', 'wspd_flag', 'wind_flag'];
+    const wspdFlags1 = ['flag_wspd1', 'qc_wspd1', 'wspd1_flag', 'wspd1_qc', 'flag_wind1', 'qc_wind1'];
+    const wspdFlags2 = ['flag_wspd2', 'qc_wspd2', 'wspd2_flag', 'wspd2_qc', 'flag_wind2', 'qc_wind2'];
+
+    windKt = _lerVentoSensor(wspd1Cands, wspdFlags1, wspdFlagsGen, 90);
+    if (windKt == null) {
+      windKt = _lerVentoSensor(wspd2Cands, wspdFlags2, wspdFlagsGen, 90);
     }
-    for (const kGust of ['gust', 'rajada', 'wind_gust', 'gust_sp']) {
-      if (Object.prototype.hasOwnProperty.call(cols, kGust)) {
-        const kOrig = cols[kGust];
-        const gRaw = _num(reg[kOrig]);
-        if (gRaw != null) {
-          const ehKt = /(?:kt|nos|knot)/i.test(kOrig);
-          windGustKt = ehKt ? Number(gRaw.toFixed(1)) : Number((gRaw * 1.94384).toFixed(1));
-          if (cfg?.adjust10m) windGustKt = ajustarVentoMastro10mCh11V52(windGustKt, alturaMastro);
-          break;
-        }
-      }
+
+    const gust1Cands = ['gust1', 'gust1_kt', 'gust1_kts', 'gust1_nos', 'gust1_knots', 'gust1_ms', 'gust', 'gust_kt', 'gust_kts', 'gust_nos', 'gust_knots', 'gust_ms', 'wind_gust1', 'wind_gust1_kt', 'wind_gust', 'wind_gust_kt', 'wind_gust_nos', 'gust_sp', 'gust_sp_kt', 'rajada1', 'rajada', 'rajada_kt', 'rajada_nos'];
+    const gust2Cands = ['gust2', 'gust2_kt', 'gust2_kts', 'gust2_nos', 'gust2_knots', 'gust2_ms', 'wind_gust2', 'wind_gust2_kt', 'wind_gust2_nos', 'rajada2', 'rajada2_kt', 'rajada2_nos'];
+    const gustFlags1 = ['flag_gust1', 'qc_gust1', 'gust1_flag', 'gust1_qc', 'flag_rajada1', 'flag_wspd1', 'qc_wspd1'];
+    const gustFlags2 = ['flag_gust2', 'qc_gust2', 'gust2_flag', 'gust2_qc', 'flag_rajada2', 'flag_wspd2', 'qc_wspd2'];
+    const gustFlagsGen = ['flag_gust', 'qc_gust', 'gust_flag', 'flag_rajada', 'flag_wspd', 'qc_wspd', 'flag_wind', 'qc_wind'];
+
+    windGustKt = _lerVentoSensor(gust1Cands, gustFlags1, gustFlagsGen, 110);
+    if (windGustKt == null) {
+      windGustKt = _lerVentoSensor(gust2Cands, gustFlags2, gustFlagsGen, 110);
     }
-    if (windKt == null && windGustKt != null) windKt = windGustKt;
-    if (windKt != null && (windKt < 0 || windKt > 90)) windKt = null;
-    if (windGustKt != null && (windGustKt < 0 || windGustKt > 110)) windGustKt = null;
-    if (_qcValido('flag_wdir', 'qc_wdir', 'flag_dir_vento')) {
-      const wdRaw = _num(_get('wdir1', 'wdir', 'wind_dir', 'avg_w_dir', 'dir_vento'));
-      if (wdRaw != null && wdRaw >= 0 && wdRaw <= 360) windDir = Number((wdRaw % 360).toFixed(1));
-    }
+
+    const _parseDir = raw => {
+      const d = _num(raw);
+      return (d != null && d >= 0 && d <= 360) ? Number((d % 360).toFixed(1)) : null;
+    };
+    windDir = _lerCampoComFallback(
+      ['wdir1', 'wdir', 'wind_dir1', 'wind_dir', 'avg_w_dir', 'dir_vento1', 'dir_vento'],
+      ['flag_wdir1', 'qc_wdir1', 'wdir1_flag', 'wdir1_qc', 'flag_wind_dir1'],
+      ['wdir2', 'wind_dir2', 'dir_vento2'],
+      ['flag_wdir2', 'qc_wdir2', 'wdir2_flag', 'wdir2_qc', 'flag_wind_dir2'],
+      ['flag_wdir', 'qc_wdir', 'wdir_flag', 'flag_dir_vento', 'qc_dir_vento'],
+      _parseDir
+    );
   }
 
-  let waveM = null, waveDir = null;
-  if (_qcValido('flag_swvht', 'flag_wvht', 'flag_hs', 'qc_hs', 'flag_onda')) {
-    const hRaw = _num(_get('swvht1', 'swvht', 'wvht', 'hsig', 'swh', 'hs', 'altura_onda'));
-    if (hRaw != null && hRaw >= 0.05 && hRaw <= 19.9) waveM = Number(hRaw.toFixed(2));
-  }
-  if (_qcValido('flag_wvdir', 'flag_dp', 'qc_wvdir', 'flag_dir_onda')) {
-    // Prioridade para Direção de Pico (Dp / wvdir1 / peak_dir) conforme Dossiê CH-11
-    const odRaw = _num(_get('wvdir1', 'dp', 'peak_dir', 'wvdir', 'dir_onda', 'mwd'));
-    if (odRaw != null && odRaw >= 0 && odRaw <= 360) waveDir = Number((odRaw % 360).toFixed(1));
-  }
+  const _parseWaveH = raw => {
+    const h = _num(raw);
+    return (h != null && h >= 0.05 && h <= 19.9) ? Number(h.toFixed(2)) : null;
+  };
+  const waveM = _lerCampoComFallback(
+    ['swvht1', 'swvht', 'wvht1', 'wvht', 'hsig', 'swh', 'hs', 'altura_onda1', 'altura_onda'],
+    ['flag_swvht1', 'qc_swvht1', 'swvht1_flag', 'swvht1_qc', 'flag_wvht1', 'qc_wvht1', 'flag_hs1', 'qc_hs1'],
+    ['swvht2', 'wvht2', 'hs2', 'altura_onda2'],
+    ['flag_swvht2', 'qc_swvht2', 'swvht2_flag', 'swvht2_qc', 'flag_wvht2', 'qc_wvht2', 'flag_hs2', 'qc_hs2'],
+    ['flag_swvht', 'flag_wvht', 'flag_hs', 'qc_swvht', 'qc_wvht', 'qc_hs', 'flag_onda', 'swvht_flag', 'wvht_flag', 'hs_flag'],
+    _parseWaveH
+  );
+
+  // Prioridade para Direção de Pico (Dp / wvdir1 / peak_dir) com fallback para sensor 2
+  const _parseWaveDir = raw => {
+    const d = _num(raw);
+    return (d != null && d >= 0 && d <= 360) ? Number((d % 360).toFixed(1)) : null;
+  };
+  const waveDir = _lerCampoComFallback(
+    ['wvdir1', 'dp1', 'dp', 'peak_dir1', 'peak_dir', 'wvdir', 'dir_onda1', 'dir_onda', 'mwd1', 'mwd'],
+    ['flag_wvdir1', 'qc_wvdir1', 'wvdir1_flag', 'wvdir1_qc', 'flag_dp1', 'qc_dp1'],
+    ['wvdir2', 'dp2', 'peak_dir2', 'dir_onda2', 'mwd2'],
+    ['flag_wvdir2', 'qc_wvdir2', 'wvdir2_flag', 'wvdir2_qc', 'flag_dp2', 'qc_dp2'],
+    ['flag_wvdir', 'flag_dp', 'qc_wvdir', 'qc_dp', 'flag_dir_onda', 'wvdir_flag'],
+    _parseWaveDir
+  );
 
   if (windKt == null && windGustKt == null && windDir == null && waveM == null && waveDir == null) return null;
 
@@ -1389,6 +1636,8 @@ function normalizarRegistroCh11V52(reg, metaFallback = null, cfg = {}) {
     buoyName: nomeBoia,
     model: modeloBoia || 'PNBOIA',
     isSpotter: ehSpotter,
+    isOndografo: ehOndografo,
+    usaVento,
     windKt,
     windGustKt,
     bft: windKt != null ? nosParaBeaufortV44(windKt) : null,
@@ -2838,6 +3087,7 @@ function auditarAvisoColabV44(item, ctx = {}) {
   }
 
   // --- CAMADA 1A: METAR COSTEIRO (<=10 km) ---
+  let metarCosteiroFallback = null;
   if (item.ehCosteiro && ehVento && item.bftMin != null && metarCostaRaio.size) {
     const c = [];
     metarList.forEach(m => {
@@ -2853,7 +3103,10 @@ function auditarAvisoColabV44(item, ctx = {}) {
     if (c.length) {
       c.sort((a, b) => (b.p - a.p) || (b.negD - a.negD) || (b.negDist - a.negDist));
       const w = c[0];
-      return _finalizar(w.ver, w.fonte, w.obs, w.desv, w.dt, w.sens, 'OBSERVAÇÃO REAL');
+      if (w.ver === 'CORRETO' || w.ver === 'ACEITÁVEL') {
+        return _finalizar(w.ver, w.fonte, w.obs, w.desv, w.dt, w.sens, 'OBSERVAÇÃO REAL');
+      }
+      metarCosteiroFallback = w;
     }
   }
 
@@ -2874,7 +3127,12 @@ function auditarAvisoColabV44(item, ctx = {}) {
     if (c.length) {
       c.sort((a, b) => (b.p - a.p) || (b.negD - a.negD) || (b.negDist - a.negDist));
       const w = c[0];
-      return _finalizar(w.ver, w.fonte, w.obs, w.desv, w.dt, w.sens, 'OBSERVAÇÃO REAL');
+      if (!metarCosteiroFallback || w.ver !== 'INCORRETO') {
+        return _finalizar(w.ver, w.fonte, w.obs, w.desv, w.dt, w.sens, 'OBSERVAÇÃO REAL');
+      }
+      if (w.negD > metarCosteiroFallback.negD) {
+        metarCosteiroFallback = w;
+      }
     }
   }
 
@@ -2890,21 +3148,33 @@ function auditarAvisoColabV44(item, ctx = {}) {
       if (obs.ts < jIniMs || obs.ts > jFimMs) return;
       if (!obs.areas.includes(item.area)) return;
       if (obs.lat < bb.latMin - 0.8 || obs.lat > bb.latMax + 0.8 || obs.lon < bb.lonMin - 0.8 || obs.lon > bb.lonMax + 0.8) return;
-      if (ehVento && obs.bft != null && item.bftMin != null) {
-        const ops = [[obs.windKt, obs.bft, 'sust']];
+      if (ehVento && (obs.bft != null || (item.temRajada && obs.windGustKt != null)) && item.bftMin != null) {
+        const ops = [];
+        if (obs.bft != null && obs.windKt != null) ops.push([obs.windKt, obs.bft, 'sust']);
         if (item.temRajada && obs.windGustKt != null) {
           ops.push([obs.windGustKt, obs.bftGust ?? nosParaBeaufortV44(obs.windGustKt), 'rajada']);
         }
         ops.forEach(([vk, bf, rot]) => {
           const ev = avaliarVentoBeaufortV44(bf, item.bftMin, item.bftMax);
-          cReais.push({ p: prio[ev.ver], negD: -ev.desv, srcPrio, ver: ev.ver, fonte: obs.fonte, obs: `Bft ${bf} (${Math.round(vk)} kt${item.temRajada ? ` [${rot}]` : ''})`, desv: `${ev.desv} força(s)`, dt: _v44FmtDateUTC(obs.dtObs), sens: obs.sensorEspecifico });
+          cReais.push({ p: prio[ev.ver], negD: -ev.desv, srcPrio, isCh11: srcPrio === 3, ver: ev.ver, fonte: obs.fonte, obs: `Bft ${bf} (${Math.round(vk)} kt${item.temRajada ? ` [${rot}]` : ''})`, desv: `${ev.desv} força(s)`, dt: _v44FmtDateUTC(obs.dtObs), sens: obs.sensorEspecifico });
         });
       } else if (ehOnda && obs.waveM != null && item.ondaMin != null) {
         const ev = avaliarAlturaOndaV44(obs.waveM, item.ondaMin, item.ondaMax);
-        cReais.push({ p: prio[ev.ver], negD: -ev.diff, srcPrio, ver: ev.ver, fonte: obs.fonte, obs: `${obs.waveM.toFixed(2)} m`, desv: `${ev.diff.toFixed(2)} m`, dt: _v44FmtDateUTC(obs.dtObs), sens: obs.sensorEspecifico });
+        cReais.push({ p: prio[ev.ver], negD: -ev.diff, srcPrio, isCh11: srcPrio === 3, ver: ev.ver, fonte: obs.fonte, obs: `${obs.waveM.toFixed(2)} m`, desv: `${ev.diff.toFixed(2)} m`, dt: _v44FmtDateUTC(obs.dtObs), sens: obs.sensorEspecifico });
       }
     });
   });
+  if (metarCosteiroFallback) {
+    const cCh11 = cReais.filter(x => x.isCh11);
+    if (cCh11.length) {
+      cCh11.sort((a, b) => (b.p - a.p) || (b.negD - a.negD));
+      const wCh11 = cCh11[0];
+      if (wCh11.p > metarCosteiroFallback.p || (wCh11.p === metarCosteiroFallback.p && wCh11.negD >= metarCosteiroFallback.negD)) {
+        return _finalizar(wCh11.ver, wCh11.fonte, wCh11.obs, wCh11.desv, wCh11.dt, wCh11.sens, 'OBSERVAÇÃO REAL');
+      }
+    }
+    return _finalizar(metarCosteiroFallback.ver, metarCosteiroFallback.fonte, metarCosteiroFallback.obs, metarCosteiroFallback.desv, metarCosteiroFallback.dt, metarCosteiroFallback.sens, 'OBSERVAÇÃO REAL');
+  }
   if (cReais.length) {
     cReais.sort((a, b) => (b.p - a.p) || (b.negD - a.negD) || ((b.srcPrio || 0) - (a.srcPrio || 0)));
     const w = cReais[0];
@@ -3099,13 +3369,17 @@ function _v44AuditarBlocoMeteoro(blocoTxt, prazo, isoDate, ctx) {
       registros.push({ prazo, area: ar, sigla: 'Vdd', parametro: 'Direção do Vento', previsto: f.slice(0, 120), prevRef: `Dir ${refDir}`, observado: 'Sem observação PNBOIA/SHIP/SiMCosta/METAR/OM', desvio: '—', fonte: '—', classificacao: 'NÃO OBSERVADO' });
     }
 
-    // 2) Vff — Força do Vento
+    // 2) Vff — Força do Vento (padroniza sustentado vs rajada de forma simétrica entre fontes)
+    const temRajadaFrase = /\bRAJAD|\bGUST/.test(_v44Norm(f));
+    const extrairVelsFonte = (arr) => temRajadaFrase
+      ? (arr || []).flatMap(x => [x?.windKt, x?.windGustKt]).filter(x => x != null)
+      : (arr || []).map(x => x?.windKt).filter(x => x != null);
     const vels = []; const fVel = []; const dVel = [];
-    const ch11V = obs.ch11Day.flatMap(x => [x.windKt, x.windGustKt]).filter(x => x != null);
+    const ch11V = extrairVelsFonte(obs.ch11Day);
     if (ch11V.length) { vels.push(...ch11V); fVel.push('BOIAS PNBOIA (CH-11)'); dVel.push(`PNBOIA: ${Math.round(Math.max(...ch11V))}kt`); }
-    const metV = obs.metDay.map(x => x.windKt).filter(x => x != null);
+    const metV = extrairVelsFonte(obs.metDay);
     if (metV.length) { vels.push(...metV); fVel.push('METAR'); dVel.push(`METAR: ${Math.round(Math.max(...metV))}kt`); }
-    const simV = obs.simDay.flatMap(x => [x.windKt, x.windGustKt]).filter(x => x != null);
+    const simV = extrairVelsFonte(obs.simDay);
     if (simV.length) { vels.push(...simV); fVel.push('BOIAS SIMCOSTA'); dVel.push(`SiMCosta: ${Math.round(Math.max(...simV))}kt`); }
     const shpV = obs.shipDay.map(x => x.windKt).filter(x => x != null);
     if (shpV.length) { vels.push(...shpV); fVel.push('OMM SHIP (MB)'); dVel.push(`SHIP: ${Math.round(Math.max(...shpV))}kt`); }
@@ -3116,7 +3390,7 @@ function _v44AuditarBlocoMeteoro(blocoTxt, prazo, isoDate, ctx) {
       const vMax = Math.max(...vels);
       const dif = (vMax >= ktMin && vMax <= ktMax) ? 0 : (vMax < ktMin ? ktMin - vMax : vMax - ktMax);
       const cls = dif <= 5 ? 'CORRETO' : (dif <= 10 ? 'ACEITÁVEL' : 'INCORRETO');
-      registros.push({ prazo, area: ar, sigla: 'Vff', parametro: 'Vento', previsto: f.slice(0, 120), prevRef: `${ktMin}-${ktMax} kt (Bf ${bfMin}/${bfMax})`, observado: `Máx ${Math.round(vMax)} kt [${dVel.join(' | ')}]`, desvio: `${Math.round(dif)} kt`, fonte: Array.from(new Set(fVel)).join(' + '), classificacao: cls });
+      registros.push({ prazo, area: ar, sigla: 'Vff', parametro: 'Vento', previsto: f.slice(0, 120), prevRef: `${ktMin}-${ktMax} kt (Bf ${bfMin}/${bfMax}${temRajadaFrase ? ' +raj' : ''})`, observado: `Máx ${Math.round(vMax)} kt [${dVel.join(' | ')}]`, desvio: `${Math.round(dif)} kt`, fonte: Array.from(new Set(fVel)).join(' + '), classificacao: cls });
     } else {
       registros.push({ prazo, area: ar, sigla: 'Vff', parametro: 'Vento', previsto: f.slice(0, 120), prevRef: `${ktMin}-${ktMax} kt (Bf ${bfMin}/${bfMax})`, observado: 'Sem observação SHIP/SiMCosta/METAR/OM', desvio: '—', fonte: '—', classificacao: 'NÃO OBSERVADO' });
     }
@@ -3219,8 +3493,9 @@ function _v44AuditarBlocoMeteoro(blocoTxt, prazo, isoDate, ctx) {
     const fenShip = [];
     obs.shipDay.forEach(s => (s.fenomenos || []).forEach(fn => fenShip.push(fn)));
     const visRestr = obs.metDay.some(m => m.visM != null && m.visM < 5000) || obs.shipDay.some(s => s.visM != null && s.visM < 5000);
-    const chuvaOm = obs.om.precipMax >= 1.0;
-    const temDados = obs.metDay.length > 0 || obs.shipDay.length > 0 || obs.om.windKts.length > 0;
+    const temObsReaisWW = obs.metDay.length > 0 || obs.shipDay.length > 0;
+    const chuvaOm = (!temObsReaisWW) && (obs.om.precipMax >= 1.0);
+    const temDados = temObsReaisWW || obs.om.windKts.length > 0 || obs.om.precipMax > 0;
     if (!temDados) {
       registros.push({ prazo, area: ar, sigla: 'WW', parametro: 'Tempo Presente', previsto: omitido ? 'Omitido (Tempo Bom)' : f.slice(0, 120), prevRef: '—', observado: 'Sem observação METAR/SHIP/OM', desvio: '—', fonte: '—', classificacao: 'NÃO OBSERVADO' });
       return;
@@ -3229,8 +3504,8 @@ function _v44AuditarBlocoMeteoro(blocoTxt, prazo, isoDate, ctx) {
     const fenSigShip = Array.from(new Set(fenShip.filter(fn => /RA|TS|SH|FG|DZ/.test(fn))));
     const fenSig = Array.from(new Set([...fenSigMet, ...fenSigShip]));
     const fonteWW = obs.metDay.length && obs.shipDay.length
-      ? 'METAR + SHIP + ERA5/OM'
-      : (obs.metDay.length ? 'METAR + ERA5/OM' : (obs.shipDay.length ? 'SHIP FM 13-XI (7ww)' : 'ERA5/Open-Meteo (Contingência)'));
+      ? 'METAR + SHIP FM 13-XI (7ww)'
+      : (obs.metDay.length ? 'METAR' : (obs.shipDay.length ? 'SHIP FM 13-XI (7ww)' : 'ERA5/Open-Meteo (Contingência)'));
     if (omitido) {
       const restr = Boolean(fenSig.length || visRestr || chuvaOm);
       const det = [];

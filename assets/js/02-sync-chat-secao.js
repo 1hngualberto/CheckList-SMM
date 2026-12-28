@@ -2238,6 +2238,7 @@
           if (f.category === 'ship') f.targetFolder = `validacao_chm/NAVIOS_SHIP/${y}/${pastaMes}/`;
           else if (f.category === 'meteoromarinha') f.targetFolder = `validacao_chm/METEOROMARINHA/${y}/${pastaMes}/`;
           else if (f.category === 'carta_sinotica') f.targetFolder = `CARTAS_SINOTICAS/${y}/${pastaMes}/`;
+          else if (f.category === 'pnboia') f.targetFolder = `validacao_chm/PNBOIA_CH11/${y}/${pastaMes}/`;
         }
       });
       if (salvarNuvem) {
@@ -3151,11 +3152,11 @@
           const txt = await file.text();
           return sanitizarTextoJsonb(limparTagsXmlParaTexto(txt.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/<style[\s\S]*?<\/style>/gi, '')));
         }
-        if (['txt', 'csv', 'log', 'md'].includes(ext)) {
+        if (['txt', 'csv', 'json', 'log', 'md'].includes(ext)) {
           const ab = await file.arrayBuffer();
           let t = new TextDecoder('utf-8', { fatal: false }).decode(ab);
           if (t.includes('\uFFFD')) t = new TextDecoder('iso-8859-1').decode(ab);
-          return sanitizarTextoJsonb(t.trim());
+          return sanitizarTextoJsonb(t.trim(), Number.MAX_SAFE_INTEGER);
         }
         if (['pdf'].includes(ext)) {
           const ab = await file.arrayBuffer();
@@ -3234,6 +3235,7 @@
         ship: '🚢 Mensagens SHIP',
         detalhe: '📋 Detalhe de Serviço',
         carta_sinotica: '🗺️ Carta Sinótica',
+        pnboia: '🛟 Boias PNBOIA (CH-11)',
         cnpa: '🚨 Alerta CNPA',
         planilhas: '📊 Planilha Gerada'
       };
@@ -3289,19 +3291,29 @@
       const ehMeteoro = /PARTE\s+UM|PARTE\s+TRES|METEOROMARINHA|PREVISAO\s+DO\s+TEMPO\s+VALIDA\s+DE|PREVISAO\s+24\s+HORAS/.test(txtNorm) || /^M\d{6}(?:00|06|12|18)\./i.test(origName) || /METEOROMARINHA/.test(nameNorm) || (/METEOROMARINHA/.test(relNorm) && !/AVISO|\bSHIP\b/.test(nameNorm));
       const ehAviso = /AVISO\s+(?:DE\s+MAU\s+TEMPO|NR|N[ºO.]|\d{1,4}\/\d{2,4})|WARNING\s+NR|GALE\s+WARNING|VENTO\s+FORTE|VENTO\s+MUITO\s+FORTE|MAR\s+GROSSO|RESSACA|CANCELAMENTO|CANCELA\s+O\s+AVISO/.test(txtNorm) || (/AVISO|MAU[\s_]*TEMPO/.test(relNorm) && !/METEOROMARINHA|\bSHIP\b/.test(nameNorm));
       const ehDetalhe = /DETALHE\s+MENSAL|ESCALA\s+DE\s+SERVICO/.test(txtNorm) || (/PREVISOR/.test(txtNorm) && /ANALISTA/.test(txtNorm)) || /DETALHE|ESCALA/.test(nameNorm) || (/DETALHE|ESCALA/.test(relNorm) && !/AVISO|METEOROMARINHA|\bSHIP\b/.test(nameNorm));
-      const catDetected = Boolean((categoriaSugerida && categoriaSugerida !== 'auto') || ehCnpa || ehCarta || ehShip || ehMeteoro || ehAviso || ehDetalhe);
+      const ehDadosTab = ['csv', 'json', 'txt'].includes(ext);
+      const ehPnboiaNomeOuPasta = /\b(?:PNBOIA|REMOBS|CH[\s_\-]?11|BMO[\s_\-]?BR|TRIAXYS|SPOTTER|ONDOGRAFO)\b/.test(nameNorm)
+        || /\b(?:PNBOIA|REMOBS|CH[\s_\-]?11|BOIAS[\s_\-]?CH11)\b/.test(relNorm);
+      const headPnboia = txtNorm.slice(0, 2500);
+      const ehPnboiaConteudo = (ext === 'csv' || ext === 'json' || /[,;"']/.test(headPnboia))
+        && /\b(?:SWVHT1?|WVDIR1?|WSPD1?|FLAG_SWVHT|FLAG_WSPD|BUOY_ID|BUOY_NAME|HSIG)\b/.test(headPnboia);
+      const ehPnboia = !ehCnpa && !ehCarta && ehDadosTab && (ehPnboiaNomeOuPasta || ehPnboiaConteudo)
+        && !ehShip && !ehMeteoro && !ehAviso && !ehDetalhe;
+      const catDetected = Boolean((categoriaSugerida && categoriaSugerida !== 'auto') || ehCnpa || ehCarta || ehShip || ehMeteoro || ehPnboia || ehAviso || ehDetalhe);
 
       if (categoriaSugerida === 'auto' || !categoriaSugerida) {
         if (ehCnpa) cat = 'cnpa';
         else if (ehCarta) cat = 'carta_sinotica';
         else if (ehShip) cat = 'ship';
         else if (ehMeteoro) cat = 'meteoromarinha';
+        else if (ehPnboia) cat = 'pnboia';
         else if (ehAviso) cat = 'avisos';
         else if (ehDetalhe) cat = 'detalhe';
       } else if (categoriaSugerida !== 'carta_sinotica') {
         // Mesmo nos cards específicos, corrige automaticamente caso o conteúdo seja claramente de outra categoria
         if (ehShip && cat !== 'ship') cat = 'ship';
         else if (ehMeteoro && !ehAviso && cat !== 'meteoromarinha') cat = 'meteoromarinha';
+        else if (ehPnboia && !ehAviso && cat !== 'pnboia') cat = 'pnboia';
         else if (ehAviso && !ehMeteoro && cat !== 'avisos') cat = 'avisos';
       }
 
@@ -3382,6 +3394,16 @@
         refDate = `${mBr[3]}-${mBr[2]}-${mBr[1]}`; dateDetected = true;
       } else if (mDetCurto && validYmd('20' + mDetCurto[3], mDetCurto[2], mDetCurto[1])) {
         refDate = `20${mDetCurto[3]}-${mDetCurto[2]}-01`; dateDetected = true;
+      }
+      if (!dateDetected && cat === 'pnboia') {
+        const txtHeadPnb = String(textoExtraido || '').slice(0, 4000);
+        const mPnbIso = txtHeadPnb.match(/(?:^|[^\d])(19\d{2}|20[0-3]\d)-([01]\d)-([0-3]\d)(?:[^\d]|$)/);
+        const mPnbBr = txtHeadPnb.match(/(?:^|[^\d])([0-3]\d)\/([01]\d)\/(19\d{2}|20[0-3]\d)(?:[^\d]|$)/);
+        if (mPnbIso && validYmd(mPnbIso[1], mPnbIso[2], mPnbIso[3])) {
+          refDate = `${mPnbIso[1]}-${mPnbIso[2]}-${mPnbIso[3]}`; dateDetected = true;
+        } else if (mPnbBr && validYmd(mPnbBr[3], mPnbBr[2], mPnbBr[1])) {
+          refDate = `${mPnbBr[3]}-${mPnbBr[2]}-${mPnbBr[1]}`; dateDetected = true;
+        }
       }
 
       // Fallback inteligente pelo caminho da pasta (ex.: 2027/01_JANEIRO/arquivo.odt ou 2028/MARCO/...)
@@ -3489,6 +3511,12 @@
         fileName = horaTag ? `CS_${ano}${mesNum}${dd}_${horaTag}.${ext}` : `CS_${ano}${mesNum}${dd}_${baseClean}.${ext}`;
         targetFolder = `cartas_sinoticas/${ano}/${pastaMes}/`;
         detectedMeta = `Carta Sinótica ${dd}/${mesNum}/${ano}${horaTag ? ' ' + horaTag : ''}`;
+      } else if (cat === 'pnboia') {
+        const baseClean = origName.replace(/\.[^.]+$/, '').replace(/[^\w\-]/g, '_').slice(0, 42);
+        fileName = /^PNBOIA_/i.test(baseClean) ? `${baseClean}.${ext}` : `PNBOIA_${refDate}_${baseClean}.${ext}`;
+        targetFolder = `validacao_chm/PNBOIA_CH11/${ano}/${pastaMes}/`;
+        const nLin = Math.max(0, String(textoExtraido || '').split(/\r?\n/).filter(l => l.trim()).length - 1);
+        detectedMeta = `Boias PNBOIA (CH-11) • ${dd}/${mesNum}/${ano}${nLin > 0 ? ` • ${nLin} linha(s)` : ''}`;
       } else if (cat === 'cnpa') {
         const baseClean = origName.replace(/\.[^.]+$/, '').replace(/[^\w\-]/g, '_').slice(0, 36);
         fileName = `Alerta_CNPA_${refDate}_${baseClean}.${ext}`;
@@ -3647,6 +3675,8 @@
           it.info.fileName = `SHIP_${newDate}.${ext}`;
         } else if (it.info.category === 'carta_sinotica') {
           it.info.targetFolder = `cartas_sinoticas/${ano}/${pastaMes}/`;
+        } else if (it.info.category === 'pnboia') {
+          it.info.targetFolder = `validacao_chm/PNBOIA_CH11/${ano}/${pastaMes}/`;
         }
       }
       renderizarTabelaConfirmUpload();
@@ -3717,6 +3747,7 @@
               <option value="meteoromarinha" ${info.category === 'meteoromarinha' ? 'selected' : ''}>🌊 Meteoromarinha</option>
               <option value="ship" ${info.category === 'ship' ? 'selected' : ''}>🚢 Mensagens SHIP</option>
               <option value="carta_sinotica" ${info.category === 'carta_sinotica' ? 'selected' : ''}>🗺️ Carta Sinótica</option>
+              <option value="pnboia" ${info.category === 'pnboia' ? 'selected' : ''}>🛟 Boias PNBOIA (CH-11)</option>
               <option value="cnpa" ${info.category === 'cnpa' ? 'selected' : ''}>🚨 Alerta CNPA (3 anos)</option>
               <option value="detalhe" ${info.category === 'detalhe' ? 'selected' : ''}>📋 Detalhe de Serviço</option>
             </select>
@@ -4688,13 +4719,14 @@
 
         let bodyRowsHtml = '';
         if (fCat === 'ALL') {
-          const catOrder = ['avisos', 'meteoromarinha', 'ship', 'detalhe', 'carta_sinotica', 'cnpa', 'planilhas', 'drive_lote'];
+          const catOrder = ['avisos', 'meteoromarinha', 'ship', 'detalhe', 'carta_sinotica', 'pnboia', 'cnpa', 'planilhas', 'drive_lote'];
           const catLabels = {
             avisos: '⚠️ Avisos de Mau Tempo',
             meteoromarinha: '🌊 Meteoromarinha (00Z / 12Z)',
             ship: '🚢 Mensagens SHIP / Navios',
             detalhe: '📋 Detalhes de Serviço',
             carta_sinotica: '🗺️ Cartas Sinóticas',
+            pnboia: '🛟 Boias PNBOIA (CH-11)',
             cnpa: '🚨 Alertas CNPA (últ. 3 anos)',
             planilhas: '📊 Planilhas Geradas (Sistema)',
             drive_lote: '📊 Rodadas Consolidadas'

@@ -413,7 +413,7 @@ async function carregarShardsArquivosSecaoSMM(yearsList = null) {
 function reconstruirMetaArquivoPorStorageKeySMM(docKey, storagePath = '', meta = {}) {
   const rawKey = String(docKey || (storagePath ? storagePath.split('/').pop() : '') || '').trim();
   const explicitName = String(meta.file_name || meta.fileName || '').trim();
-  const mKey = rawKey.match(/^sec-(avisos|meteoromarinha|ship|carta_sinotica|detalhe)-(\d{4}-\d{2}-\d{2})-(.+?)(?:-(\d{10,16}))?$/);
+  const mKey = rawKey.match(/^sec-(avisos|meteoromarinha|ship|carta_sinotica|detalhe|pnboia)-(\d{4}-\d{2}-\d{2})-(.+?)(?:-(\d{10,16}))?$/);
   const mesesMap = (typeof PASTAS_MESES_OFICIAIS === 'object' && PASTAS_MESES_OFICIAIS) ? PASTAS_MESES_OFICIAIS : {
     '01': '01_JANEIRO', '02': '02_FEVEREIRO', '03': '03_MARCO', '04': '04_ABRIL',
     '05': '05_MAIO', '06': '06_JUNHO', '07': '07_JULHO', '08': '08_AGOSTO',
@@ -433,6 +433,7 @@ function reconstruirMetaArquivoPorStorageKeySMM(docKey, storagePath = '', meta =
     'application/msword': 'doc',
     'text/plain': 'txt',
     'text/csv': 'csv',
+    'application/json': 'json',
     'text/html': 'html',
     'image/png': 'png',
     'image/jpeg': 'jpg',
@@ -444,13 +445,14 @@ function reconstruirMetaArquivoPorStorageKeySMM(docKey, storagePath = '', meta =
     const upper = fileName.toUpperCase();
     if (/^M\d{6}|METEORO/.test(upper)) category = 'meteoromarinha';
     else if (/SHIP|BBXX|NAVIO/.test(upper)) category = 'ship';
+    else if (/PNBOIA|REMOBS|CH[-_]?11|\.(CSV|JSON)$/i.test(upper) && !/DETALHE|ESCALA/.test(upper)) category = 'pnboia';
     else if (/^CS_|^C\.?20\d{2}|CARTA|SINOT|\.(PNG|JPG|JPEG|GIF|TIF|TIFF|WEBP|BMP)$/i.test(upper)) category = 'carta_sinotica';
     else if (/DETALHE|ESCALA/.test(upper)) category = 'detalhe';
     else category = 'avisos';
   }
   const rawMimeIn = String(meta.mime_type || meta.mimetype || '').split(';')[0].trim().toLowerCase();
   if (!/\.[a-z0-9]{2,5}$/i.test(fileName)) {
-    const catExtFallback = category === 'detalhe' ? 'pdf' : category === 'ship' ? 'txt' : category === 'carta_sinotica' ? 'png' : 'odt';
+    const catExtFallback = category === 'detalhe' ? 'pdf' : category === 'ship' ? 'txt' : category === 'pnboia' ? 'csv' : category === 'carta_sinotica' ? 'png' : 'odt';
     const restoredExt = MIME_TO_EXT[rawMimeIn] || catExtFallback;
     fileName = `${fileName}.${restoredExt}`;
   }
@@ -470,8 +472,9 @@ function reconstruirMetaArquivoPorStorageKeySMM(docKey, storagePath = '', meta =
   const targetFolder = category === 'meteoromarinha' ? `validacao_chm/METEOROMARINHA/${ano}/${pm}/`
     : category === 'ship' ? `comparacao_avisos/navios/${ano}/${pm}/`
       : category === 'carta_sinotica' ? `cartas_sinoticas/${ano}/${pm}/`
-        : category === 'detalhe' ? `validacao_chm/DETALHES_SERVICO/${ano}/${pm}/`
-          : `comparacao_avisos/avisos/${ano}/${pm}/`;
+        : category === 'pnboia' ? `validacao_chm/PNBOIA_CH11/${ano}/${pm}/`
+          : category === 'detalhe' ? `validacao_chm/DETALHES_SERVICO/${ano}/${pm}/`
+            : `comparacao_avisos/avisos/${ano}/${pm}/`;
 
   let numAviso = '';
   if (category === 'avisos') {

@@ -3807,7 +3807,7 @@
       (sectionData.files || []).forEach(f => {
         if (typeof ehArquivoModeloOuTesteV49 === 'function' && ehArquivoModeloOuTesteV49(f)) return;
         const cat = f.category;
-        if (cat === 'detalhe' || cat === 'cnpa' || cat === 'alerta_cnpa' || cat === 'planilhas' || cat === 'ship') return;
+        if (cat === 'detalhe' || cat === 'cnpa' || cat === 'alerta_cnpa' || cat === 'planilhas' || cat === 'ship' || cat === 'pnboia') return;
         if (cat === 'avisos' && !wantAv) return;
         if (cat === 'meteoromarinha' && !wantMm) return;
         if (cat === 'carta_sinotica' && !wantCs) return;
@@ -6352,7 +6352,7 @@
       detalhe: new Set(['pdf', 'odt', 'docx', 'doc', 'csv', 'txt', 'xls', 'xlsx', 'ods', 'png', 'jpg', 'jpeg']),
       carta_sinotica: new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'tif', 'tiff', 'bmp', 'pdf'])
     };
-    const PC_ALLOWED_EXTS = new Set(['odt', 'docx', 'doc', 'txt', 'csv', 'log', 'pdf', 'rtf', 'html', 'htm', 'xls', 'xlsx', 'ods', 'png', 'jpg', 'jpeg', 'tif', 'tiff', 'gif', 'webp', 'bmp']);
+    const PC_ALLOWED_EXTS = new Set(['odt', 'docx', 'doc', 'txt', 'csv', 'json', 'log', 'pdf', 'rtf', 'html', 'htm', 'xls', 'xlsx', 'ods', 'png', 'jpg', 'jpeg', 'tif', 'tiff', 'gif', 'webp', 'bmp']);
     const PC_FORBIDDEN_NAME_RE = /SENHA|PASSWORD|CREDENCIA|CONTATO|EMAIL|BIZU|FAXINA|EXERC[IÍ]?CIO|MACRO|C[OÓ]DIGO[\s_\-]*FONTE|DIGITADOR|TIMBRE|PASSAGEM|BRIEFING|NOTA[\s_\-]*A?[\s_\-]*IMPRENSA|MODELO|BACKUP|DATAMET|SAFETYNE|SAFETYPO|PORT18|IAC_N|BATHY|PRECIPIT|^XXX|\bXXX\b/i;
     const PC_CARTA_RE = /CARTA|SINOT|^CS[\s_\-.]?\d|^C[\s_\-.]?(?:\d{2}|\d{4})[\s_\-.]?\d{2}[\s_\-.]?\d{2}[\s_\-.]?(?:00|06|12|18)|^S[\s_\-.]?(?:\d{2}|\d{4})[\s_\-.]?\d{2}[\s_\-.]?\d{2}[\s_\-.]?(?:00|06|12|18)|\d{6,8}(?:00|06|12|18)Z?|PRESSAO|SUPERFICIE|ISOBAR|WCHARTS|AS\d{2}/i;
     const PC_OLD_SN_RE = /^SN_(?:201\d|202[0-5])\d{4}_/i;
@@ -7283,7 +7283,7 @@
 
         const existingKeys = new Set((sectionData.files || []).map(f => f.docKey).filter(Boolean));
         const existingPaths = new Set((sectionData.files || []).map(f => f.storagePath).filter(Boolean));
-        const allowedCats = new Set(['avisos', 'meteoromarinha', 'ship', 'carta_sinotica', 'detalhe']);
+        const allowedCats = new Set(['avisos', 'meteoromarinha', 'ship', 'carta_sinotica', 'detalhe', 'pnboia']);
 
         const candidatos = [];
         const seenBatchKeys = new Set();
