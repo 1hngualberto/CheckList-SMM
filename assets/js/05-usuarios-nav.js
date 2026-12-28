@@ -802,7 +802,7 @@
                 const novoTxt = await extrairTextoDeArquivoAnexado(fakeFile);
                 if (novoTxt && !ehTextoCorrompidoOuSemExtracao(novoTxt)) {
                   textoAtual = novoTxt;
-                  f.text = sanitizarTextoJsonb(novoTxt, 16000);
+                  f.text = sanitizarTextoJsonb(novoTxt, Number.MAX_SAFE_INTEGER);
                 } else if (
                   dl.bytes.length <= 8 * 1024 * 1024 &&
                   typeof extrairAvisoEscaneadoComGemini === 'function' &&
@@ -819,7 +819,7 @@
                     const txtIa = `${cab}\n${oj.texto_transcrito || ''}`.trim();
                     if (txtIa && !ehTextoCorrompidoOuSemExtracao(txtIa)) {
                       textoAtual = txtIa;
-                      f.text = sanitizarTextoJsonb(txtIa, 16000);
+                      f.text = sanitizarTextoJsonb(txtIa, Number.MAX_SAFE_INTEGER);
                       if (oj.data_referencia_iso && /^\d{4}-\d{2}-\d{2}$/.test(oj.data_referencia_iso)) {
                         f.refDate = oj.data_referencia_iso;
                       }
@@ -1024,12 +1024,21 @@
       let refDate = String(refDateFallback || formatDateISO(new Date())).slice(0, 10);
       let hora = '';
 
-      // Padrão oficial CHM: C.2026.12.22.12 ou C.2026.22.12 ou C2026122212 ou CS_20261222_12Z
+      // Padrão oficial CHM: C26122500.png (C + YYMMDDHH) ou C.2026.12.22.12 ou C2026122212 ou CS_20261222_12Z
+      const mShortC = nameNorm.match(/(?:^|[\s\\\/_\-])C(\d{2})([01]\d)([0-3]\d)(00|06|12|18)(?:[^\d]|$)/);
       const mDotFull = nameNorm.match(/\bC[._\-]?(20\d{2})[._\-](\d{2})[._\-](\d{2})[._\-]?(00|06|12|18)?Z?\b/);
       const mYmdH = comb.match(/\b(?:CS[_\-]?)?(20\d{2})[._\-]?(\d{2})[._\-]?(\d{2})[._\-T]?(00|06|12|18)?Z?\b/);
       const mBrH = comb.match(/\b(\d{2})[./\-](\d{2})[./\-](20\d{2})(?:[\s_\-T]*(00|06|12|18)Z?)?\b/);
 
-      if (mDotFull) {
+      if (mShortC) {
+        const y = `20${mShortC[1]}`;
+        const mo = parseInt(mShortC[2], 10);
+        const d = parseInt(mShortC[3], 10);
+        if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
+          refDate = `${y}-${mShortC[2]}-${mShortC[3]}`;
+        }
+        hora = mShortC[4];
+      } else if (mDotFull) {
         const y = mDotFull[1];
         const p2 = parseInt(mDotFull[2], 10);
         const p3 = parseInt(mDotFull[3], 10);
@@ -1108,7 +1117,7 @@
                 const novoTxt = await extrairTextoDeArquivoAnexado(fakeFile);
                 if (novoTxt && !ehTextoCorrompidoOuSemExtracao(novoTxt)) {
                   txt = novoTxt;
-                  f.text = sanitizarTextoJsonb(novoTxt, 16000);
+                  f.text = sanitizarTextoJsonb(novoTxt, Number.MAX_SAFE_INTEGER);
                 }
               }
             } catch (e) {}

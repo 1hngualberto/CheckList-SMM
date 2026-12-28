@@ -50,6 +50,7 @@ const smmHudTasks = new Map();
 const smmActiveLockedCalls = new Set();
 let smmHudTickTimer = null;
 let smmHudMinimized = false;
+let smmHudActiveTaskId = '';
 let smmBgNoticeTimer = null;
 
 function cancelarTarefaHudProgressoSMM(taskId) {
@@ -123,75 +124,125 @@ function finalizarBarraTopoSMM(taskId = 'default') {
   }
 }
 
+function _garantirShellHudProgressoSMM(hud) {
+  if (!hud || hud.dataset?.smmHudShell === '1') return;
+  hud.innerHTML = `
+    <div class="smm-hud-head" style="gap:6px;">
+      <div class="smm-hud-title" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+        <span class="smm-hud-spinner" aria-hidden="true"></span>
+        <span data-hud-title style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+      </div>
+      <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+        <span class="smm-hud-pct" data-hud-pct>⏳</span>
+        <button type="button" class="btn btn-xs btn-danger" data-hud-cancel style="padding:1px 7px;font-size:0.68rem;display:none;">⏹ Cancelar</button>
+        <button type="button" class="btn btn-xs btn-ghost" data-hud-min style="padding:1px 6px;font-size:0.68rem;" title="Recolher barra">—</button>
+      </div>
+    </div>
+    <div class="smm-hud-step" data-hud-step title=""></div>
+    <div class="smm-hud-track">
+      <div class="smm-hud-bar" data-hud-bar></div>
+    </div>
+    <div class="smm-hud-foot" data-hud-foot>
+      <span data-hud-count></span>
+      <span class="mono" data-hud-elapsed></span>
+    </div>`;
+  if (hud.dataset) hud.dataset.smmHudShell = '1';
+  const cBtn = hud.querySelector('[data-hud-cancel]');
+  if (cBtn && !cBtn.dataset?.smmHudBound) {
+    if (cBtn.dataset) cBtn.dataset.smmHudBound = '1';
+    cBtn.addEventListener('click', () => cancelarTarefaHudProgressoSMM(smmHudActiveTaskId));
+  }
+  const mBtn = hud.querySelector('[data-hud-min]');
+  if (mBtn && !mBtn.dataset?.smmHudBound) {
+    if (mBtn.dataset) mBtn.dataset.smmHudBound = '1';
+    mBtn.addEventListener('click', () => alternarMinimizarHudProgressoSMM());
+  }
+}
+
 function renderizarHudProgressoSMM() {
   const hud = document.getElementById('smmTaskProgressHud');
   if (!hud) return;
   const entries = Array.from(smmHudTasks.values());
+  const hasDomQuery = typeof hud.querySelector === 'function';
   if (!entries.length) {
+    smmHudActiveTaskId = '';
     hud.classList.remove('open');
     hud.setAttribute('aria-hidden', 'true');
-    hud.innerHTML = '';
+    if (!hasDomQuery) hud.innerHTML = '';
     if (smmHudTickTimer) {
       clearInterval(smmHudTickTimer);
       smmHudTickTimer = null;
     }
     return;
   }
+
   const active = entries[entries.length - 1];
+  smmHudActiveTaskId = String(active.id || '');
   const hasTot = Number(active.total) > 0;
   const cur = hasTot ? Math.min(Number(active.current || 0), Number(active.total)) : 0;
   const pct = hasTot ? Math.max(0, Math.min(100, Math.round((cur / Number(active.total)) * 100))) : null;
   const elapsedSec = ((Date.now() - active.startedAt) / 1000).toFixed(1);
   const countTxt = hasTot ? `${cur} de ${active.total}` : 'Processando em segundo plano...';
   const extraTxt = entries.length > 1 ? ` (+${entries.length - 1} em fila)` : '';
-  const cancelBtn = typeof active.cancelFn === 'function'
-    ? `<button type="button" class="btn btn-xs btn-danger" style="padding:1px 7px;font-size:0.68rem;" onclick="cancelarTarefaHudProgressoSMM('${smmEsc(active.id)}')">⏹ Cancelar</button>`
-    : '';
-  const minBtn = `<button type="button" class="btn btn-xs btn-ghost" style="padding:1px 6px;font-size:0.68rem;" onclick="alternarMinimizarHudProgressoSMM()" title="${smmHudMinimized ? 'Expandir barra' : 'Recolher barra'}">${smmHudMinimized ? '▴' : '—'}</button>`;
+  const hasCancel = typeof active.cancelFn === 'function';
 
-  if (smmHudMinimized) {
-    hud.classList.add('is-minimized');
-    hud.innerHTML = `
-      <div class="smm-hud-head" style="gap:6px;">
-        <div class="smm-hud-title" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
-          <span class="smm-hud-spinner" aria-hidden="true"></span>
-          <span>${smmEsc(active.title || 'Processando...')}</span>
-        </div>
-        <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
-          <span class="smm-hud-pct">${pct !== null ? `${pct}%` : `${elapsedSec}s`}</span>
-          ${cancelBtn}
-          ${minBtn}
-        </div>
-      </div>
-      <div class="smm-hud-track">
-        <div class="smm-hud-bar${pct === null ? ' indeterminate' : ''}" style="${pct !== null ? `width:${pct}%;` : ''}"></div>
-      </div>`;
+  // Fallback para mocks de teste sem querySelector (preserva comportamento DOM sem innerHTML no browser real)
+  if (!hasDomQuery) {
+    const cancelBtn = hasCancel
+      ? `<button type="button" class="btn btn-xs btn-danger" style="padding:1px 7px;font-size:0.68rem;" onclick="cancelarTarefaHudProgressoSMM('${smmEsc(active.id)}')">⏹ Cancelar</button>`
+      : '';
+    const minBtn = `<button type="button" class="btn btn-xs btn-ghost" style="padding:1px 6px;font-size:0.68rem;" onclick="alternarMinimizarHudProgressoSMM()" title="${smmHudMinimized ? 'Expandir barra' : 'Recolher barra'}">${smmHudMinimized ? '▴' : '—'}</button>`;
+    hud.classList.toggle('is-minimized', Boolean(smmHudMinimized));
+    hud.innerHTML = smmHudMinimized
+      ? `<div class="smm-hud-head" style="gap:6px;"><div class="smm-hud-title"><span class="smm-hud-spinner" aria-hidden="true"></span><span>${smmEsc(active.title || 'Processando...')}</span></div><div><span class="smm-hud-pct">${pct !== null ? `${pct}%` : `${elapsedSec}s`}</span>${cancelBtn}${minBtn}</div></div>`
+      : `<div class="smm-hud-head"><div class="smm-hud-title"><span class="smm-hud-spinner" aria-hidden="true"></span><span>${smmEsc(active.title || 'Processando...')}</span></div><div><span class="smm-hud-pct">${pct !== null ? `${pct}%` : '⏳'}</span>${cancelBtn}${minBtn}</div></div><div class="smm-hud-step">${smmEsc(active.step || 'Executando operação...')}</div><div class="smm-hud-track"><div class="smm-hud-bar${pct === null ? ' indeterminate' : ''}" style="${pct !== null ? `width:${pct}%;` : ''}"></div></div><div class="smm-hud-foot"><span>${smmEsc(countTxt + extraTxt)}</span><span class="mono">${elapsedSec}s</span></div>`;
     hud.classList.add('open');
     hud.setAttribute('aria-hidden', 'false');
     return;
   }
-  hud.classList.remove('is-minimized');
 
-  hud.innerHTML = `
-    <div class="smm-hud-head">
-      <div class="smm-hud-title" style="min-width:0;">
-        <span class="smm-hud-spinner" aria-hidden="true"></span>
-        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${smmEsc(active.title || 'Processando...')}</span>
-      </div>
-      <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
-        <span class="smm-hud-pct">${pct !== null ? `${pct}%` : '⏳'}</span>
-        ${cancelBtn}
-        ${minBtn}
-      </div>
-    </div>
-    <div class="smm-hud-step" title="${smmEsc(active.step || '')}">${smmEsc(active.step || 'Executando operação...')}</div>
-    <div class="smm-hud-track">
-      <div class="smm-hud-bar${pct === null ? ' indeterminate' : ''}" style="${pct !== null ? `width:${pct}%;` : ''}"></div>
-    </div>
-    <div class="smm-hud-foot">
-      <span>${smmEsc(countTxt + extraTxt)}</span>
-      <span class="mono">${elapsedSec}s • Você pode navegar entre as abas</span>
-    </div>`;
+  _garantirShellHudProgressoSMM(hud);
+
+  hud.classList.toggle('is-minimized', Boolean(smmHudMinimized));
+
+  const titleEl = hud.querySelector('[data-hud-title]');
+  if (titleEl) titleEl.textContent = active.title || 'Processando...';
+
+  const pctEl = hud.querySelector('[data-hud-pct]');
+  if (pctEl) pctEl.textContent = pct !== null ? `${pct}%` : (smmHudMinimized ? `${elapsedSec}s` : '⏳');
+
+  const cBtn = hud.querySelector('[data-hud-cancel]');
+  if (cBtn) cBtn.style.display = hasCancel ? 'inline-flex' : 'none';
+
+  const mBtn = hud.querySelector('[data-hud-min]');
+  if (mBtn) {
+    mBtn.textContent = smmHudMinimized ? '▴' : '—';
+    mBtn.title = smmHudMinimized ? 'Expandir barra' : 'Recolher barra';
+  }
+
+  const stepEl = hud.querySelector('[data-hud-step]');
+  if (stepEl) {
+    stepEl.style.display = smmHudMinimized ? 'none' : '';
+    const stepTxt = active.step || 'Executando operação...';
+    stepEl.textContent = stepTxt;
+    stepEl.title = stepTxt;
+  }
+
+  const barEl = hud.querySelector('[data-hud-bar]');
+  if (barEl) {
+    barEl.classList.toggle('indeterminate', pct === null);
+    barEl.style.width = pct !== null ? `${pct}%` : '';
+  }
+
+  const footEl = hud.querySelector('[data-hud-foot]');
+  if (footEl) footEl.style.display = smmHudMinimized ? 'none' : '';
+
+  const countEl = hud.querySelector('[data-hud-count]');
+  if (countEl) countEl.textContent = countTxt + extraTxt;
+
+  const elapsedEl = hud.querySelector('[data-hud-elapsed]');
+  if (elapsedEl) elapsedEl.textContent = `${elapsedSec}s • Você pode navegar entre as abas`;
+
   hud.classList.add('open');
   hud.setAttribute('aria-hidden', 'false');
 }
@@ -241,6 +292,11 @@ function envolverFuncaoAssincronaComProgressoSMM(fnName, opts = {}) {
   if (typeof orig !== 'function' || orig.__smmProgWrapped) return false;
   const mode = opts.mode === 'hud' ? 'hud' : 'top';
   const lockSameCall = opts.lockSameCall !== false;
+  const disableActiveBtn = opts.disableActiveBtn !== undefined
+    ? Boolean(opts.disableActiveBtn)
+    : (mode === 'hud' && lockSameCall);
+  const lockTimeoutMs = Math.max(5000, Number(opts.lockTimeoutMs || 60000));
+
   const wrapped = async function (...args) {
     if (lockSameCall && smmActiveLockedCalls.has(fnName)) {
       if (typeof mostrarToast === 'function') mostrarToast('⏳ Aguarde, esta ação ainda está em andamento...');
@@ -249,14 +305,33 @@ function envolverFuncaoAssincronaComProgressoSMM(fnName, opts = {}) {
     if (lockSameCall) smmActiveLockedCalls.add(fnName);
 
     let busyBtn = null;
-    try {
-      const act = document.activeElement;
-      if (act && act.tagName === 'BUTTON' && !act.disabled && !act.classList.contains('is-smm-busy')) {
-        busyBtn = act;
-        busyBtn.classList.add('is-smm-busy');
-        busyBtn.disabled = true;
+    if (disableActiveBtn) {
+      try {
+        const act = document.activeElement;
+        const protectedEl = act && typeof act.closest === 'function'
+          && act.closest('#smmTaskProgressHud, #smmCompLiveMonitorV50, .topbar, .smm-nav-sidebar, [data-smm-never-disable]');
+        if (act && act.tagName === 'BUTTON' && !protectedEl && !act.disabled && !act.classList.contains('is-smm-busy')) {
+          busyBtn = act;
+          busyBtn.classList.add('is-smm-busy');
+          busyBtn.disabled = true;
+        }
+      } catch (e) {}
+    }
+
+    const liberarRecursos = () => {
+      if (busyBtn) {
+        try {
+          busyBtn.classList.remove('is-smm-busy');
+          busyBtn.disabled = false;
+        } catch (e) {}
       }
-    } catch (e) {}
+      if (lockSameCall) smmActiveLockedCalls.delete(fnName);
+    };
+
+    const lockGuardTimer = setTimeout(() => {
+      liberarRecursos();
+    }, lockTimeoutMs);
+    if (typeof lockGuardTimer.unref === 'function') lockGuardTimer.unref();
 
     const taskKey = 'fn_' + fnName;
     if (mode === 'hud') {
@@ -273,15 +348,10 @@ function envolverFuncaoAssincronaComProgressoSMM(fnName, opts = {}) {
     try {
       return await orig.apply(this, args);
     } finally {
+      clearTimeout(lockGuardTimer);
       if (mode === 'hud') finalizarHudProgressoSMM(taskKey);
       else finalizarBarraTopoSMM(taskKey);
-      if (busyBtn) {
-        try {
-          busyBtn.classList.remove('is-smm-busy');
-          busyBtn.disabled = false;
-        } catch (e) {}
-      }
-      if (lockSameCall) smmActiveLockedCalls.delete(fnName);
+      liberarRecursos();
     }
   };
   wrapped.__smmProgWrapped = true;
@@ -291,24 +361,24 @@ function envolverFuncaoAssincronaComProgressoSMM(fnName, opts = {}) {
 
 function instalarWrappersProgressoSMM() {
   const specs = [
-    ['entrarComSupabaseAuth', { mode: 'top', lockSameCall: true }],
-    ['carregarDadosSecaoNuvem', { mode: 'top', lockSameCall: false }],
-    ['sincronizarAdestramentoNuvem', { mode: 'top', lockSameCall: false }],
-    ['carregarListaUsuariosSistema', { mode: 'top', lockSameCall: false }],
-    ['criarNovoUsuarioSistema', { mode: 'top', lockSameCall: true }],
-    ['salvarNovaSenhaUsuarioSistema', { mode: 'top', lockSameCall: true }],
-    ['salvarChaveGeminiSecao', { mode: 'top', lockSameCall: true }],
-    ['testarConexaoGeminiSMM', { mode: 'top', lockSameCall: true }],
-    ['carregarDiagnosticoAuditStorage', { mode: 'top', lockSameCall: false }],
-    ['sugerirLinhaAuditoriaComIA', { mode: 'hud', title: '✨ IA Gemini — Auditoria de Incorreto', step: 'Analisando justificativa e evidência...', lockSameCall: false }],
+    ['entrarComSupabaseAuth', { mode: 'top', lockSameCall: true, disableActiveBtn: false }],
+    ['carregarDadosSecaoNuvem', { mode: 'top', lockSameCall: false, disableActiveBtn: false }],
+    ['sincronizarAdestramentoNuvem', { mode: 'top', lockSameCall: false, disableActiveBtn: false }],
+    ['carregarListaUsuariosSistema', { mode: 'top', lockSameCall: false, disableActiveBtn: false }],
+    ['criarNovoUsuarioSistema', { mode: 'top', lockSameCall: true, disableActiveBtn: false }],
+    ['salvarNovaSenhaUsuarioSistema', { mode: 'top', lockSameCall: true, disableActiveBtn: false }],
+    ['salvarChaveGeminiSecao', { mode: 'top', lockSameCall: true, disableActiveBtn: false }],
+    ['testarConexaoGeminiSMM', { mode: 'top', lockSameCall: true, disableActiveBtn: false }],
+    ['carregarDiagnosticoAuditStorage', { mode: 'top', lockSameCall: false, disableActiveBtn: false }],
+    ['sugerirLinhaAuditoriaComIA', { mode: 'hud', title: '✨ IA Gemini — Auditoria de Incorreto', step: 'Analisando justificativa e evidência...', lockSameCall: false, disableActiveBtn: false }],
     ['sugerirLoteAuditoriaComIA', { mode: 'hud', title: '✨ IA Gemini — Auditoria em Lote', step: 'Analisando itens selecionados...', lockSameCall: true }],
     ['gerarResumoExecutivoComandoIA', { mode: 'hud', title: '✨ Resumo Executivo IA', step: 'Consolidando dados do Comando...', lockSameCall: true }],
     ['gerarResumoPassagemTurnoIA', { mode: 'hud', title: '✨ Resumo de Passagem IA', step: 'Montando síntese do turno...', lockSameCall: true }],
     ['importarOsAutomaticaRapida', { mode: 'hud', title: '📄 Leitor Automático de OS', step: 'Extraindo texto / OCR da OS...', lockSameCall: true }],
     ['importarOsNoModal', { mode: 'hud', title: '📄 Leitor Automático de OS', step: 'Processando documento anexo...', lockSameCall: true }],
-    ['sincronizarPastasLocaisPC', { mode: 'hud', title: '🖥️ Pastas do PC', step: 'Varrendo pastas e subpastas...', lockSameCall: false }],
-    ['sincronizarTodasPastasPC', { mode: 'hud', title: '🖥️ Sincronizando Pastas do PC', step: 'Atualizando acervo local/nuvem...', lockSameCall: false }],
-    ['importarPastaFallbackSlot', { mode: 'hud', title: '📁 Importação de Pasta & Subpastas', step: 'Lendo estrutura de pastas...', lockSameCall: false }],
+    ['sincronizarPastasLocaisPC', { mode: 'hud', title: '🖥️ Pastas do PC', step: 'Varrendo pastas e subpastas...', lockSameCall: false, disableActiveBtn: false }],
+    ['sincronizarTodasPastasPC', { mode: 'hud', title: '🖥️ Sincronizando Pastas do PC', step: 'Atualizando acervo local/nuvem...', lockSameCall: false, disableActiveBtn: false }],
+    ['importarPastaFallbackSlot', { mode: 'hud', title: '📁 Importação de Pasta & Subpastas', step: 'Lendo estrutura de pastas...', lockSameCall: false, disableActiveBtn: false }],
     ['executarMigracaoStorageSMM', { mode: 'hud', title: '☁️ Migração Supabase Storage', step: 'Movendo anexos para buckets...', lockSameCall: true }],
     ['salvarAuditoriaImediataV50', { mode: 'hud', title: '💾 Salvando Auditoria', step: 'Recalculando SGQ e sincronizando...', lockSameCall: true }],
     ['rodarComparacaoNovamentePosAuditoriaV50', { mode: 'hud', title: '🔄 Reprocessando Comparação', step: 'Preservando revisões e recalculando...', lockSameCall: true }],
@@ -319,7 +389,7 @@ function instalarWrappersProgressoSMM() {
     ['gerarPacoteZipAtendimento', { mode: 'hud', title: '📦 Pacote Atendimento (.ZIP)', step: 'Empacotando arquivos do atendimento...', lockSameCall: true }],
     ['baixarZipArquivosSelecionados', { mode: 'hud', title: '📦 Download em Lote (.ZIP)', step: 'Compactando arquivos selecionados...', lockSameCall: true }],
     ['reconciliarDatasAcervoPorNomeSMM', { mode: 'hud', title: '📅 Reconciliando Datas do Acervo', step: 'Analisando nomes oficiais e atualizando...', lockSameCall: true }],
-    ['abrirVisualizadorArquivoSecaoV45', { mode: 'hud', title: '👁️ Carregando Visualizador', step: 'Buscando arquivo na nuvem / R2 / Drive...', lockSameCall: false }],
+    ['abrirVisualizadorArquivoSecaoV45', { mode: 'hud', title: '👁️ Carregando Visualizador', step: 'Buscando arquivo na nuvem / R2 / Drive...', lockSameCall: false, disableActiveBtn: false }],
     ['reindexarArquivosDaNuvemSecao', { mode: 'hud', title: '🚑 Recuperação da Nuvem', step: 'Reindexando acervo remoto...', lockSameCall: true }],
     ['testarApiCh11UiV52', { mode: 'hud', title: '🛟 Testando API CH-11', step: 'Consultando PNBOIA / REMObs...', lockSameCall: true }],
     ['testarDriveBridgeUiV51', { mode: 'hud', title: '☁️ Testando Google Drive 5 TB', step: 'Validando Web App Bridge...', lockSameCall: true }],
@@ -355,7 +425,7 @@ let smmDebounceObserverStarted = false;
 function instalarDebounceFiltrosPesadosSMM() {
   if (smmDebounceObserverStarted) return;
   smmDebounceObserverStarted = true;
-  const ids = ['secFilesSearch', 'secAuditSearch', 'adestSmmSearch', 'licSearchIn', 'ramaisSearchInput'];
+  const ids = ['secFilesSearch', 'secAuditSearch', 'secAvisosSearch', 'secMeteoroSearch', 'adestSmmSearch', 'licSearchIn', 'ramaisSearchInput'];
   ids.forEach(id => aplicarDebounceEmInputPorIdSMM(id, 140));
   ['renderizarLicoesAprendidas', 'renderizarPainelAdestSmm'].forEach(fnName => {
     const orig = window[fnName];

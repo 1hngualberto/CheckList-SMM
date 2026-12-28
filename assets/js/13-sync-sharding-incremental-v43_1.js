@@ -10,6 +10,50 @@ const smmOpenMeteoCache = new Map();
 let smmAutoCompTimer = null;
 let smmAutoCompPendingOpts = { avisos: false, meteoro: false, motivo: '' };
 let smmCompCancelRequested = false;
+let smmCompAbortController = null;
+
+function obterOuCriarCompAbortControllerSMM(forceNew = false) {
+  if (forceNew) {
+    smmCompCancelRequested = false;
+    if (typeof globalThis !== 'undefined') globalThis.smmCompCancelRequested = false;
+  }
+  if (forceNew || !smmCompAbortController || smmCompAbortController.signal?.aborted) {
+    smmCompAbortController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    if (typeof globalThis !== 'undefined') globalThis.smmCompAbortController = smmCompAbortController;
+  }
+  return smmCompAbortController;
+}
+
+function obterCompAbortSignalSMM() {
+  return smmCompAbortController?.signal || (typeof globalThis !== 'undefined' ? globalThis.smmCompAbortController?.signal : null) || null;
+}
+
+function estaComparacaoCanceladaSMM(extraSignal = null) {
+  return Boolean(
+    smmCompCancelRequested
+    || (typeof globalThis !== 'undefined' && globalThis.smmCompCancelRequested)
+    || extraSignal?.aborted
+    || obterCompAbortSignalSMM()?.aborted
+  );
+}
+
+function limparCompAbortControllerSMM() {
+  smmCompAbortController = null;
+  if (typeof globalThis !== 'undefined') globalThis.smmCompAbortController = null;
+}
+
+if (typeof globalThis !== 'undefined') {
+  globalThis.obterOuCriarCompAbortControllerSMM = obterOuCriarCompAbortControllerSMM;
+  globalThis.obterCompAbortSignalSMM = obterCompAbortSignalSMM;
+  globalThis.estaComparacaoCanceladaSMM = estaComparacaoCanceladaSMM;
+  globalThis.limparCompAbortControllerSMM = limparCompAbortControllerSMM;
+}
+if (typeof window !== 'undefined') {
+  window.obterOuCriarCompAbortControllerSMM = obterOuCriarCompAbortControllerSMM;
+  window.obterCompAbortSignalSMM = obterCompAbortSignalSMM;
+  window.estaComparacaoCanceladaSMM = estaComparacaoCanceladaSMM;
+  window.limparCompAbortControllerSMM = limparCompAbortControllerSMM;
+}
 
 function resetarCacheShardsArquivosSMM() {
   smmSavedFileShardSigs = {};
@@ -33,6 +77,19 @@ function descreverErroHttpSupabaseSMM(status, contexto = '') {
 
 async function fetchSupabaseComAuthRetrySMM(url, fetchOpts = {}, extraHeaders = {}) {
   const anonKey = (typeof cloudSyncCfg !== 'undefined' && cloudSyncCfg?.anonKey) ? cloudSyncCfg.anonKey : '';
+  const rawOpts = (fetchOpts && typeof fetchOpts === 'object') ? fetchOpts : {};
+  const timeoutMs = Math.max(1000, Number(rawOpts.timeoutMs || 20000));
+  const extSignal = rawOpts.signal || null;
+  const cleanOpts = { ...rawOpts };
+  delete cleanOpts.timeoutMs;
+  delete cleanOpts.signal;
+
+  if (extSignal?.aborted) {
+    const abortErr = new Error('SMM_SUPABASE_ABORTED');
+    abortErr.name = 'AbortError';
+    throw abortErr;
+  }
+
   if (typeof renovarTokenSupabaseAuthSePreciso === 'function') {
     await renovarTokenSupabaseAuthSePreciso(false).catch(() => false);
   }
@@ -43,11 +100,39 @@ async function fetchSupabaseComAuthRetrySMM(url, fetchOpts = {}, extraHeaders = 
     return { ...base, ...extraHeaders };
   };
 
-  let resp = await fetch(url, { ...fetchOpts, headers: buildHeaders() });
-  if (resp && resp.status === 401 && typeof smmAuthSession !== 'undefined' && smmAuthSession?.refresh_token && typeof renovarTokenSupabaseAuthSePreciso === 'function') {
+  const runOnce = async () => {
+    if (extSignal?.aborted) {
+      const abortErr = new Error('SMM_SUPABASE_ABORTED');
+      abortErr.name = 'AbortError';
+      throw abortErr;
+    }
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    let onExtAbort = null;
+    if (ctrl && extSignal && typeof extSignal.addEventListener === 'function') {
+      onExtAbort = () => { try { ctrl.abort(extSignal.reason || new Error('SMM_SUPABASE_ABORTED')); } catch (_) {} };
+      extSignal.addEventListener('abort', onExtAbort, { once: true });
+    }
+    const timer = ctrl ? setTimeout(() => {
+      try { ctrl.abort(new Error('SMM_SUPABASE_TIMEOUT')); } catch (_) {}
+    }, timeoutMs) : null;
+    if (timer && typeof timer.unref === 'function') timer.unref();
+    try {
+      const reqOpts = { ...cleanOpts, headers: buildHeaders() };
+      if (ctrl) reqOpts.signal = ctrl.signal;
+      return await fetch(url, reqOpts);
+    } finally {
+      if (timer) clearTimeout(timer);
+      if (extSignal && onExtAbort && typeof extSignal.removeEventListener === 'function') {
+        extSignal.removeEventListener('abort', onExtAbort);
+      }
+    }
+  };
+
+  let resp = await runOnce();
+  if (resp && resp.status === 401 && !extSignal?.aborted && typeof smmAuthSession !== 'undefined' && smmAuthSession?.refresh_token && typeof renovarTokenSupabaseAuthSePreciso === 'function') {
     const renewed = await renovarTokenSupabaseAuthSePreciso(true).catch(() => false);
     if (renewed) {
-      resp = await fetch(url, { ...fetchOpts, headers: buildHeaders() });
+      resp = await runOnce();
     }
   }
   return resp;
@@ -64,9 +149,11 @@ function obterAnoShardArquivoSecaoSMM(f) {
   return 'other';
 }
 
-function sanitizarTextoShardSMM(txt, maxLen) {
+function sanitizarTextoShardSMM(txt, maxLen = 0) {
   if (typeof sanitizarTextoJsonb === 'function') return sanitizarTextoJsonb(txt, maxLen);
-  return String(txt || '').replace(/\u0000/g, '').slice(0, maxLen || 16000);
+  const clean = String(txt || '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uD800-\uDFFF]/g, '');
+  const lim = Number(maxLen || 0);
+  return lim > 0 ? clean.slice(0, lim) : clean;
 }
 
 function compactarListaArquivosParaShardSMM(filesArr, anoKey, anoAtual = new Date().getFullYear()) {
@@ -79,8 +166,10 @@ function compactarListaArquivosParaShardSMM(filesArr, anoKey, anoAtual = new Dat
     clone.originalName = sanitizarTextoShardSMM(clone.originalName || '', 260);
     const hasCloudCopy = Boolean(clone.cloudSaved && (clone.storagePath || clone.docKey));
     if (hasCloudCopy) {
-      if (!isCurrentYear || list.length > 120) {
-        const rawTxt = String(clone.text || '');
+      const rawTxt = String(clone.text || '');
+      const inlineLimit = clone.category === 'carta_sinotica' ? 200 : 12000;
+      const shouldDefer = !isCurrentYear || list.length > 120 || clone.textDeferred || rawTxt.length > inlineLimit;
+      if (shouldDefer) {
         if (rawTxt && !clone.textDeferred && clone.id && typeof smmHydratedTextCache !== 'undefined' && !smmHydratedTextCache.has(clone.id)) {
           if (smmHydratedTextCache.size > 400) {
             const firstKey = smmHydratedTextCache.keys().next().value;
@@ -90,15 +179,11 @@ function compactarListaArquivosParaShardSMM(filesArr, anoKey, anoAtual = new Dat
         }
         clone.text = sanitizarTextoShardSMM(rawTxt, 160);
         clone.textDeferred = true;
-      } else if (!clone.textDeferred) {
-        const maxLen = clone.category === 'carta_sinotica' ? 200 : 4000;
-        clone.text = sanitizarTextoShardSMM(clone.text || '', maxLen);
       } else {
-        clone.text = sanitizarTextoShardSMM(clone.text || '', 160);
+        clone.text = sanitizarTextoShardSMM(rawTxt, Number.MAX_SAFE_INTEGER);
       }
     } else {
-      const maxLen = clone.category === 'carta_sinotica' ? 600 : 8000;
-      clone.text = sanitizarTextoShardSMM(clone.text || '', maxLen);
+      clone.text = sanitizarTextoShardSMM(clone.text || '', clone.category === 'carta_sinotica' ? 600 : Number.MAX_SAFE_INTEGER);
     }
     return clone;
   }).filter(Boolean);
@@ -884,8 +969,15 @@ function registrarExecucaoNoHistoricoLeveSMM(info) {
 // -----------------------------------------------------------------------------
 function solicitarParadaComparacaoAutoSMM() {
   smmCompCancelRequested = true;
+  if (typeof globalThis !== 'undefined') globalThis.smmCompCancelRequested = true;
+  try {
+    const ctrl = smmCompAbortController || (typeof globalThis !== 'undefined' ? globalThis.smmCompAbortController : null);
+    if (ctrl && typeof ctrl.abort === 'function' && !ctrl.signal?.aborted) {
+      ctrl.abort(new Error('SMM_COMP_CANCELLED'));
+    }
+  } catch (_) {}
   if (smmAutoCompTimer) { clearTimeout(smmAutoCompTimer); smmAutoCompTimer = null; }
-  if (typeof mostrarToast === 'function') mostrarToast('⏹️ Encerrando comparação após o item atual...');
+  if (typeof mostrarToast === 'function') mostrarToast('⏹️ Interrompendo comparação imediatamente (downloads, APIs e validações)...');
   renderizarBannerAutoComparacaoSMM();
 }
 

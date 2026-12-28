@@ -116,6 +116,8 @@ async function limparCacheTemporarioPerfSMM() {
   try { if (typeof smmHydratedTextCache !== 'undefined' && smmHydratedTextCache?.clear) smmHydratedTextCache.clear(); } catch (e) {}
   try { if (typeof _subMouraBookCache === 'object' && _subMouraBookCache) _subMouraBookCache = { sig: '', data: null }; } catch (e) {}
   try { if (typeof invalidarCacheHistoricoSMM === 'function') invalidarCacheHistoricoSMM(); } catch (e) {}
+  try { if (typeof resetarCachesMotorV44SMM === 'function') resetarCachesMotorV44SMM(); } catch (e) {}
+  try { if (typeof smmOpenMeteoCache !== 'undefined' && smmOpenMeteoCache?.clear) smmOpenMeteoCache.clear(); } catch (e) {}
   try {
     if (typeof caches !== 'undefined' && caches.keys) {
       const ks = await caches.keys();

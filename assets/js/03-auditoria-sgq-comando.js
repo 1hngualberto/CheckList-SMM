@@ -6738,7 +6738,7 @@
         return { ok: false, skipped: true, reason: 'categoria fora dos 5 tipos oficiais', cloudSaved: false, errMsg: '' };
       }
       const ab = (file && typeof file.arrayBuffer === 'function') ? await file.arrayBuffer() : null;
-      const normTextoNovo = sanitizarTextoJsonb(texto || '', info.category === 'carta_sinotica' ? 600 : 16000);
+      const normTextoNovo = sanitizarTextoJsonb(texto || '', info.category === 'carta_sinotica' ? 600 : Number.MAX_SAFE_INTEGER);
       const contentHash = (typeof calcularHashConteudoArquivoSMM === 'function')
         ? calcularHashConteudoArquivoSMM(ab, normTextoNovo)
         : '';

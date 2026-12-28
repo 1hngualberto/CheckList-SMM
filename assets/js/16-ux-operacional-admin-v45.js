@@ -118,10 +118,14 @@
     }
   }
 
-  function aplicarIconesProfissionaisV45() {
+  function aplicarIconesProfissionaisV45(root = null) {
     if (typeof document === 'undefined') return;
+    const scope = (root && typeof root.querySelectorAll === 'function') ? root : document;
+    const isFullDoc = scope === document;
     Object.keys(NAV_ICON_MAP).forEach(id => {
-      const el = document.getElementById(id);
+      const el = isFullDoc
+        ? document.getElementById(id)
+        : (scope.id === id ? scope : (typeof scope.querySelector === 'function' ? scope.querySelector(`#${id}`) : null));
       if (!el) return;
       const icoKey = NAV_ICON_MAP[id];
       const navIco = el.querySelector('.nav-ico');
@@ -140,7 +144,12 @@
       el.dataset.v45SvgApplied = icoKey;
     });
 
-    document.querySelectorAll('[data-smm-icon]').forEach(el => {
+    const iconNodes = [];
+    if (!isFullDoc && typeof scope.matches === 'function' && scope.matches('[data-smm-icon]')) {
+      iconNodes.push(scope);
+    }
+    scope.querySelectorAll('[data-smm-icon]').forEach(el => iconNodes.push(el));
+    iconNodes.forEach(el => {
       const icoKey = el.getAttribute('data-smm-icon');
       if (!icoKey || el.dataset.v45SvgApplied === icoKey) return;
       if (!el.querySelector('.smm-svg-ico')) {
@@ -2186,13 +2195,16 @@
   function aplicarFacilidadesTecladoMobileV50(root = (typeof document !== 'undefined' ? document : null)) {
     if (!root || typeof root.querySelectorAll !== 'function') return 0;
     let count = 0;
-    const isNumHint = id => /cep|nip|addrnum|addrnumber|year|ano|days|dias|code|pin|numos|osnum|snid|snegc|avisos|grade|isval|qtd|seadays/i.test(id);
+    const isSearchHint = id => /search|busca|filtro|filter|query/i.test(id);
+    const isNumHint = id => !isSearchHint(id) && /cep|nip|addrnum|addrnumber|year|ano|days|dias|code|pin|numos|osnum|snid|snegc|grade|isval|qtd|seadays/i.test(id);
     const isDecHint = id => /kb|hora|hours|temporesposta/i.test(id);
     const isTelHint = id => /phone|tel|whats|ramal/i.test(id);
     const isEmailHint = id => /email|zimbra/i.test(id);
     const isNoCapHint = id => /email|zimbra|insta/i.test(id);
 
-    const inputs = root.querySelectorAll('input');
+    const inputs = [];
+    if (typeof root.matches === 'function' && root.matches('input')) inputs.push(root);
+    root.querySelectorAll('input').forEach(el => inputs.push(el));
     for (let i = 0; i < inputs.length; i++) {
       const inp = inputs[i];
       if (!inp || inp.disabled || inp.readOnly) continue;
@@ -2200,7 +2212,9 @@
       if (['hidden', 'checkbox', 'radio', 'file', 'button', 'submit', 'date', 'time', 'color', 'range'].includes(t)) continue;
       const key = `${inp.id || ''} ${inp.name || ''} ${inp.getAttribute('data-mask') || ''}`;
 
-      if ((isTelHint(key) || inp.getAttribute('data-mask') === 'phone-br') && t !== 'password') {
+      if (isSearchHint(key) || t === 'search') {
+        if (inp.getAttribute('inputmode') === 'numeric') inp.removeAttribute('inputmode');
+      } else if ((isTelHint(key) || inp.getAttribute('data-mask') === 'phone-br') && t !== 'password') {
         if (t === 'text') { try { inp.type = 'tel'; } catch (_) {} }
         if (!inp.getAttribute('inputmode')) inp.setAttribute('inputmode', 'tel');
         if (!inp.getAttribute('autocomplete')) inp.setAttribute('autocomplete', 'tel');
@@ -2287,14 +2301,36 @@
       if (chkDir) chkDir.checked = obterPrefUploadDiretoV45();
     }
     if (typeof document !== 'undefined' && document.body && typeof MutationObserver === 'function') {
+      const ignoreSel = '#smmTaskProgressHud, #smmCompLiveMonitorV50, #smmCompLiveLogV50, #secAvisosKpis, #secMeteoroKpis, #secAvisosResultBody, #secMeteoroResultBody, #secAvisosProgress, #secMeteoroProgress, #clockLocal, #clockZulu, #toastWrap, #chatMessages, #smmGuideTooltip, #scheduledList, #mmContent, #eventsList';
+      const pendingRoots = new Set();
       let timer = null;
-      const obs = new MutationObserver(() => {
-        if (timer) return;
+      const obs = new MutationObserver(mutations => {
+        for (let i = 0; i < mutations.length; i++) {
+          const mut = mutations[i];
+          const tgt = mut.target;
+          if (tgt && typeof tgt.closest === 'function' && tgt.closest(ignoreSel)) continue;
+          const added = mut.addedNodes;
+          for (let j = 0; j < added.length; j++) {
+            const node = added[j];
+            if (!node || node.nodeType !== 1) continue;
+            if (typeof node.closest === 'function' && node.closest(ignoreSel)) continue;
+            if ((typeof node.matches === 'function' && node.matches('button, input, [data-smm-icon]')) ||
+                (typeof node.querySelector === 'function' && node.querySelector('button, input, [data-smm-icon]'))) {
+              pendingRoots.add(node);
+            }
+          }
+        }
+        if (!pendingRoots.size || timer) return;
         timer = setTimeout(() => {
           timer = null;
-          aplicarIconesProfissionaisV45();
-          aplicarFacilidadesTecladoMobileV50();
-        }, 120);
+          const batch = Array.from(pendingRoots);
+          pendingRoots.clear();
+          batch.forEach(r => {
+            if (!r || !r.isConnected) return;
+            aplicarIconesProfissionaisV45(r);
+            aplicarFacilidadesTecladoMobileV50(r);
+          });
+        }, 250);
       });
       obs.observe(document.body, { childList: true, subtree: true });
     }

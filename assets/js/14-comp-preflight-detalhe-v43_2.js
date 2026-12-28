@@ -642,6 +642,13 @@ const SMM_DETALHE_GEMINI_SCHEMA = {
 
 async function extrairDetalheServicoArquivoSMM(fileObj, opts = {}) {
   if (!fileObj) return null;
+  const signal = opts?.signal || (typeof obterCompAbortSignalSMM === 'function' ? obterCompAbortSignalSMM() : null);
+  const isCancelled = () => Boolean(
+    signal?.aborted
+    || (typeof estaComparacaoCanceladaSMM === 'function' && estaComparacaoCanceladaSMM(signal))
+  );
+  if (isCancelled()) return { cancelled: true, periodo: '', days: {}, previsorDaysCount: 0, equipeDaysCount: 0 };
+
   const periodoAlvo = String(opts.periodo || fileObj.refDate?.slice(0, 7) || '').slice(0, 7);
   if (!opts.forceReextract && fileObj.detalheParsed?.days && (fileObj.detalheParsed.previsorDaysCount || 0) > 0) {
     return fileObj.detalheParsed;
@@ -658,40 +665,79 @@ async function extrairDetalheServicoArquivoSMM(fileObj, opts = {}) {
     rawPdfBytes = new Uint8Array(opts.rawBytes);
   } else if (isPdf && typeof baixarArquivoStorageOuLegadoSMM === 'function' && (fileObj.docKey || fileObj.storagePath)) {
     onProg('⏳ Baixando PDF do Detalhe de Serviço da nuvem...');
-    const dl = await baixarArquivoStorageOuLegadoSMM(fileObj.docKey || '', fileObj.storagePath || '', fileObj.storageProvider || '').catch(() => null);
+    const dl = await (
+      opts?.signal
+        ? baixarArquivoStorageOuLegadoSMM(fileObj.docKey || '', fileObj.storagePath || '', fileObj.storageProvider || '', { signal: opts.signal, timeoutMs: 15000 })
+        : baixarArquivoStorageOuLegadoSMM(fileObj.docKey || '', fileObj.storagePath || '', fileObj.storageProvider || '')
+    ).catch(() => null);
+    if (isCancelled()) return { cancelled: true, periodo: '', days: {}, previsorDaysCount: 0, equipeDaysCount: 0 };
     if (dl && dl.bytes && dl.bytes.length) rawPdfBytes = dl.bytes;
   }
+
+  if (isCancelled()) return { cancelled: true, periodo: '', days: {}, previsorDaysCount: 0, equipeDaysCount: 0 };
 
   if (isPdf && typeof garantirPdfJs === 'function' && rawPdfBytes && rawPdfBytes.length) {
     try {
       const lib = await garantirPdfJs();
+      if (isCancelled()) return { cancelled: true, periodo: '', days: {}, previsorDaysCount: 0, equipeDaysCount: 0 };
       const task = lib.getDocument({ data: new Uint8Array(rawPdfBytes.slice(0)), disableWorker: !lib.__smmWorkerOk });
       const pdf = await task.promise;
       const paginasTexto = [];
       const pageTextLens = {};
-      const numPages = Math.min(pdf.numPages || 1, 6);
+      const numPages = Math.min(pdf.numPages || 1, 30);
 
       for (let p = 1; p <= numPages; p++) {
+        if (isCancelled()) return { cancelled: true, periodo: '', days: {}, previsorDaysCount: 0, equipeDaysCount: 0 };
         const page = await pdf.getPage(p);
         const tc = await page.getTextContent();
-        const buckets = new Map();
+        const rawItems = [];
         for (const it of (tc.items || [])) {
-          const str = String(it?.str || '').trim();
-          if (!str) continue;
-          const yKey = Math.round(((it?.transform?.[5]) || 0) / 5);
-          const xVal = Number(it?.transform?.[4] || 0);
-          if (!buckets.has(yKey)) buckets.set(yKey, []);
-          buckets.get(yKey).push({ x: xVal, str });
+          const s = String(it?.str || '');
+          if (!s) continue;
+          const tf = it?.transform || [];
+          const x = Number(tf[4] || 0);
+          const y = Number(tf[5] || 0);
+          const fs = Math.max(6, Math.hypot(Number(tf[0] || 0), Number(tf[1] || 0)) || Math.abs(Number(tf[3] || 0)) || Number(it?.height || 0) || 10);
+          rawItems.push({ str: s, x, y, width: Number(it?.width || 0), fs });
         }
-        const sortedYs = Array.from(buckets.keys()).sort((a, b) => b - a);
-        const lines = sortedYs.map(yk =>
-          buckets.get(yk)
-            .sort((a, b) => a.x - b.x)
-            .map(t => t.str)
-            .join(' ')
-            .replace(/\s+/g, ' ')
-            .trim()
-        ).filter(Boolean);
+        rawItems.sort((a, b) => (b.y - a.y) || (a.x - b.x));
+        const rowGroups = [];
+        for (const it of rawItems) {
+          const tolY = Math.max(2.5, Math.min(5, it.fs * 0.38));
+          const grp = rowGroups.find(g => Math.abs(it.y - g.y) <= tolY);
+          if (grp) grp.items.push(it);
+          else rowGroups.push({ y: it.y, items: [it] });
+        }
+        const lines = rowGroups.map(grp => {
+          grp.items.sort((a, b) => a.x - b.x);
+          let lineStr = '';
+          let prev = null;
+          for (const cur of grp.items) {
+            if (!cur.str.trim()) {
+              if (lineStr && !lineStr.endsWith(' ')) lineStr += ' ';
+              continue;
+            }
+            if (!prev) {
+              lineStr = cur.str;
+              prev = cur;
+              continue;
+            }
+            const hasCoords = (prev.width > 0) || (cur.x !== prev.x);
+            if (!hasCoords) {
+              if (!lineStr.endsWith(' ') && !cur.str.startsWith(' ')) lineStr += ' ';
+              lineStr += cur.str;
+              prev = cur;
+              continue;
+            }
+            const estW = prev.width > 0 ? prev.width : (prev.str.length * Math.max(2.8, prev.fs * 0.45));
+            const gap = cur.x - (prev.x + estW);
+            const thresh = Math.max(1.5, Math.min(prev.fs, cur.fs) * 0.22);
+            if (gap > thresh && !lineStr.endsWith(' ') && !cur.str.startsWith(' ')) lineStr += ' ';
+            lineStr += cur.str;
+            prev = cur;
+          }
+          return lineStr.replace(/\s+/g, ' ').trim();
+        }).filter(Boolean);
         const pageTxt = lines.join('\n');
         paginasTexto.push(pageTxt);
         pageTextLens[p] = pageTxt.length;
@@ -699,7 +745,9 @@ async function extrairDetalheServicoArquivoSMM(fileObj, opts = {}) {
 
       const nativeAll = paginasTexto.join('\n\n').trim();
       if (nativeAll) {
-        fileObj.text = typeof sanitizarTextoJsonb === 'function' ? sanitizarTextoJsonb(nativeAll, 16000) : nativeAll.slice(0, 16000);
+        fileObj.text = typeof sanitizarTextoJsonb === 'function'
+          ? sanitizarTextoJsonb(nativeAll, Number.MAX_SAFE_INTEGER)
+          : String(nativeAll || '').replace(/\u0000/g, '');
         parsedTotal = _mesclarParsedDetalheSMM(parsedTotal, parsearDetalheServicoTextoSMM(nativeAll, periodoAlvo));
       }
 
@@ -709,10 +757,11 @@ async function extrairDetalheServicoArquivoSMM(fileObj, opts = {}) {
       if (parsedTotal.equipeDaysCount < 5 && numPages >= 2 && (pageTextLens[2] || 0) < 250) ocrPages.push(2);
 
       for (const pageNum of ocrPages) {
-        if (typeof document === 'undefined') break;
+        if (isCancelled() || typeof document === 'undefined') break;
         const labelPag = pageNum === 1 ? 'Previsores' : `Equipe (pág. ${pageNum})`;
         onProg(`🔎 Lendo página ${pageNum} (${labelPag}) por imagem/OCR...`);
         const pageObj = await pdf.getPage(pageNum);
+        if (isCancelled()) break;
         const vp1 = pageObj.getViewport({ scale: 1 });
         const scale = Math.min(2.4, Math.max(1.8, 1900 / Math.max(1, vp1.width)));
         const vp = pageObj.getViewport({ scale });
@@ -723,6 +772,7 @@ async function extrairDetalheServicoArquivoSMM(fileObj, opts = {}) {
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         await pageObj.render({ canvasContext: ctx, viewport: vp }).promise;
+        if (isCancelled()) break;
 
         let leuViaIa = false;
         if (typeof iaGeminiDisponivelSMM === 'function' && iaGeminiDisponivelSMM() && typeof executarInteracaoGeminiSMM === 'function') {
@@ -730,7 +780,7 @@ async function extrairDetalheServicoArquivoSMM(fileObj, opts = {}) {
             onProg(`🤖 Lendo tabela de ${labelPag} via IA Google Gemini...`);
             const dataUrl = canvas.toDataURL('image/png');
             const b64 = dataUrl.split(',')[1] || '';
-            if (b64) {
+            if (b64 && !isCancelled()) {
               const resIa = await executarInteracaoGeminiSMM({
                 action: 'ocr_detalhe_previsores',
                 systemInstruction: 'Extraia todas as linhas da escala de serviço do SMM (Previsores e/ou Equipe de Praça), preservando exatamente dia e mês.',
@@ -741,6 +791,7 @@ async function extrairDetalheServicoArquivoSMM(fileObj, opts = {}) {
                 jsonSchema: SMM_DETALHE_GEMINI_SCHEMA,
                 supervisorOnly: true
               });
+              if (isCancelled()) break;
               if (resIa.ok && Array.isArray(resIa.json?.linhas) && resIa.json.linhas.length >= 5) {
                 const perUse = /^\d{4}-\d{2}$/.test(resIa.json.periodo_ym || '') ? resIa.json.periodo_ym : (parsedTotal.periodo || periodoAlvo);
                 const anoUse = parseInt(String(perUse || '').slice(0, 4), 10) || new Date().getFullYear();
@@ -768,11 +819,11 @@ async function extrairDetalheServicoArquivoSMM(fileObj, opts = {}) {
           } catch (e) {}
         }
 
-        if (!leuViaIa && typeof executarOcrEmCanvas === 'function') {
+        if (!leuViaIa && !isCancelled() && typeof executarOcrEmCanvas === 'function') {
           try {
             onProg(`🔎 Extraindo ${labelPag} por OCR local no navegador...`);
             const ocrTxt = await executarOcrEmCanvas(canvas, msg => onProg(msg));
-            if (ocrTxt) {
+            if (!isCancelled() && ocrTxt) {
               parsedTotal = _mesclarParsedDetalheSMM(parsedTotal, parsearDetalheServicoTextoSMM(ocrTxt, periodoAlvo || parsedTotal.periodo));
             }
           } catch (e) {}
@@ -782,12 +833,16 @@ async function extrairDetalheServicoArquivoSMM(fileObj, opts = {}) {
       console.warn('[SMM Detalhe] Falha ao extrair PDF:', e);
     }
   } else if (parsedTotal.previsorDaysCount === 0 && parsedTotal.equipeDaysCount === 0 && typeof garantirTextoCompletoArquivoSecaoSMM === 'function') {
-    const fullTxt = await garantirTextoCompletoArquivoSecaoSMM(fileObj);
+    if (isCancelled()) return { cancelled: true, periodo: '', days: {}, previsorDaysCount: 0, equipeDaysCount: 0 };
+    const fullTxt = await garantirTextoCompletoArquivoSecaoSMM(fileObj, { signal, timeoutMs: 15000 });
+    if (isCancelled()) return { cancelled: true, periodo: '', days: {}, previsorDaysCount: 0, equipeDaysCount: 0 };
     if (fullTxt) {
       fileObj.text = fullTxt;
       parsedTotal = _mesclarParsedDetalheSMM(parsedTotal, parsearDetalheServicoTextoSMM(fullTxt, periodoAlvo));
     }
   }
+
+  if (isCancelled()) return { cancelled: true, periodo: '', days: {}, previsorDaysCount: 0, equipeDaysCount: 0 };
 
   fileObj.detalheParsed = parsedTotal;
   const perKey = periodoAlvo || parsedTotal.periodo;
@@ -804,10 +859,26 @@ async function extrairDetalheServicoArquivoSMM(fileObj, opts = {}) {
       periodo: perKey,
       sourceFileId: fileObj.id || '',
       sourceFileName: fileObj.fileName || '',
+      sourceVersionRank: Number.isFinite(Number(opts.sourceVersionRank)) ? Number(opts.sourceVersionRank) : _v54ObterRankVersaoDetalheSMM(fileObj),
       updatedAt: new Date().toISOString()
     };
   }
   return parsedTotal;
+}
+
+function _v54ObterRankVersaoDetalheSMM(fileObj) {
+  const txt = typeof normTxtSemAcento === 'function'
+    ? normTxtSemAcento(`${fileObj?.originalName || ''} ${fileObj?.fileName || ''}`)
+    : String(`${fileObj?.originalName || ''} ${fileObj?.fileName || ''}`).toUpperCase();
+  const matches = [];
+  const reAltNum = /(?:^|[^A-Z0-9])ALT[\s_\-]*0*(\d+)(?=$|[^0-9A-Z])/g;
+  let m;
+  while ((m = reAltNum.exec(txt)) !== null) {
+    matches.push(parseInt(m[1], 10));
+  }
+  if (matches.length) return Math.max(...matches);
+  if (/(?:^|[^A-Z0-9])ALT(?=$|[^A-Z0-9])/.test(txt)) return 1;
+  return 0;
 }
 
 function _encontrarArquivosDetalheMesSMM(periodo) {
@@ -826,28 +897,64 @@ function _encontrarArquivosDetalheMesSMM(periodo) {
     const nNorm = (typeof normTxtSemAcento === 'function' ? normTxtSemAcento(`${f.fileName || ''} ${f.originalName || ''}`) : String(f.fileName || '').toUpperCase());
     if (mesNome && nNorm.includes(mesNome) && nNorm.includes(yr)) return true;
     return false;
+  }).sort((a, b) => {
+    const rDiff = _v54ObterRankVersaoDetalheSMM(a) - _v54ObterRankVersaoDetalheSMM(b);
+    if (rDiff !== 0) return rDiff;
+    const upCmp = String(a?.uploadedAt || '').localeCompare(String(b?.uploadedAt || ''));
+    if (upCmp !== 0) return upCmp;
+    return String(a?.fileName || a?.originalName || '').localeCompare(String(b?.fileName || b?.originalName || ''));
   });
 }
 
 async function obterMapaDetalheMesSMM(periodo, opts = {}) {
   const per = String(periodo || '').slice(0, 7);
   if (!per) return { periodo: '', days: {}, previsorDaysCount: 0, equipeDaysCount: 0, sourceFiles: [] };
+  const signal = opts?.signal || (typeof obterCompAbortSignalSMM === 'function' ? obterCompAbortSignalSMM() : null);
   const detFiles = _encontrarArquivosDetalheMesSMM(per);
   let stored = (typeof sectionData !== 'undefined' && sectionData?.detalhesParsedByPeriod?.[per])
     ? sectionData.detalhesParsedByPeriod[per]
     : null;
+  const maxRank = detFiles.length ? Math.max(...detFiles.map(_v54ObterRankVersaoDetalheSMM)) : 0;
+  const latestDf = detFiles.length ? detFiles[detFiles.length - 1] : null;
+  const hasNewerVersion = Boolean(
+    detFiles.length && stored && (
+      maxRank > Number(stored.sourceVersionRank ?? -1)
+      || (maxRank > 0 && latestDf?.id && stored.sourceFileId && stored.sourceFileId !== latestDf.id)
+    )
+  );
 
-  if (detFiles.length && (!stored || (stored.previsorDaysCount || 0) === 0 || opts.forceReextract)) {
+  if (detFiles.length && (!stored || (stored.previsorDaysCount || 0) === 0 || opts.forceReextract || hasNewerVersion)) {
     if (opts.autoExtract) {
-      for (const df of detFiles) {
-        await extrairDetalheServicoArquivoSMM(df, { periodo: per, forceReextract: Boolean(opts.forceReextract), onProgress: opts.onProgress });
+      for (let i = 0; i < detFiles.length; i++) {
+        const df = detFiles[i];
+        if (signal?.aborted || (typeof estaComparacaoCanceladaSMM === 'function' && estaComparacaoCanceladaSMM(signal))) {
+          return { periodo: per, days: stored?.days || {}, previsorDaysCount: Number(stored?.previsorDaysCount || 0), equipeDaysCount: Number(stored?.equipeDaysCount || 0), sourceFiles: detFiles, updatedAt: stored?.updatedAt || '', cancelled: true };
+        }
+        const dfRank = _v54ObterRankVersaoDetalheSMM(df);
+        await extrairDetalheServicoArquivoSMM(df, {
+          periodo: per,
+          forceReextract: Boolean(opts.forceReextract || hasNewerVersion),
+          overwrite: i > 0 || hasNewerVersion,
+          sourceVersionRank: dfRank,
+          onProgress: opts.onProgress,
+          signal
+        });
       }
-      stored = sectionData?.detalhesParsedByPeriod?.[per] || detFiles[0]?.detalheParsed || stored;
-    } else if (detFiles[0]?.detalheParsed) {
-      stored = stored ? _mesclarParsedDetalheSMM(detFiles[0].detalheParsed, stored) : detFiles[0].detalheParsed;
-    } else if (detFiles[0]?.text) {
-      const quick = parsearDetalheServicoTextoSMM(detFiles[0].text, per);
-      stored = stored ? _mesclarParsedDetalheSMM(quick, stored) : quick;
+      stored = sectionData?.detalhesParsedByPeriod?.[per] || latestDf?.detalheParsed || stored;
+    } else {
+      let mergedMem = null;
+      for (const df of detFiles) {
+        const parsedDf = df?.detalheParsed
+          ? df.detalheParsed
+          : (df?.text ? parsearDetalheServicoTextoSMM(df.text, per) : null);
+        if (parsedDf) {
+          mergedMem = mergedMem ? _mesclarParsedDetalheSMM(mergedMem, parsedDf, { overwrite: true }) : parsedDf;
+        }
+      }
+      if (mergedMem) {
+        const canMergeStored = stored && Number(stored.sourceVersionRank ?? 0) >= maxRank;
+        stored = canMergeStored ? _mesclarParsedDetalheSMM(mergedMem, stored, { overwrite: false }) : mergedMem;
+      }
     }
   }
 

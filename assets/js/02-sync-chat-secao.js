@@ -1863,6 +1863,22 @@
       };
     }
 
+    function _sanitizarCh11CfgPublicaSMM(raw) {
+      if (!raw || typeof raw !== 'object') return null;
+      if (typeof sanitizarConfigApiCh11PublicaV52 === 'function') return sanitizarConfigApiCh11PublicaV52(raw);
+      const { apiKey: _discard, ...rest } = raw;
+      return {
+        enabled: Boolean(rest.enabled && rest.baseUrl),
+        baseUrl: String(rest.baseUrl || '').trim().replace(/\/+$/, ''),
+        authHeader: String(rest.authHeader ?? 'Authorization').trim(),
+        authPrefix: rest.authPrefix != null ? String(rest.authPrefix) : 'Bearer ',
+        paramToken: String(rest.paramToken || '').trim(),
+        adjust10m: Boolean(rest.adjust10m),
+        useWorkerProxy: true,
+        updatedAt: String(rest.updatedAt || '')
+      };
+    }
+
     function carregarDadosSecaoLocal() {
       try {
         // Blindagem v39.3: nunca persistir dados da Área Exclusiva em localStorage
@@ -1911,7 +1927,7 @@
               cmdApresentacaoNotes: typeof p.cmdApresentacaoNotes === 'string' ? p.cmdApresentacaoNotes : '',
               aiCfg: (p.aiCfg && typeof p.aiCfg === 'object') ? p.aiCfg : {},
               driveBridgeCfg: (p.driveBridgeCfg && typeof p.driveBridgeCfg === 'object') ? p.driveBridgeCfg : null,
-              ch11ApiCfg: (p.ch11ApiCfg && typeof p.ch11ApiCfg === 'object') ? p.ch11ApiCfg : null,
+              ch11ApiCfg: _sanitizarCh11CfgPublicaSMM(p.ch11ApiCfg),
               updatedAt: p.updatedAt || ''
             };
           }
@@ -1924,6 +1940,9 @@
 
     function salvarDadosSecaoLocal() {
       try { localStorage.removeItem(SECTION_CACHE_KEY); } catch (e) {}
+      if (sectionData && sectionData.ch11ApiCfg && typeof sectionData.ch11ApiCfg === 'object') {
+        sectionData.ch11ApiCfg = _sanitizarCh11CfgPublicaSMM(sectionData.ch11ApiCfg);
+      }
       if (smmAuthSession?.isSupervisor && sectionUnlocked) {
         // v53.4: debounced + idle write no IndexedDB para nao travar main thread (INP) durante cliques seguidos
         if (typeof smmIdbSetV50 === 'function') {
@@ -1972,7 +1991,7 @@
             cmdApresentacaoNotes: sectionData.cmdApresentacaoNotes || '',
             aiCfg: sectionData.aiCfg || {},
             driveBridgeCfg: sectionData.driveBridgeCfg || null,
-            ch11ApiCfg: sectionData.ch11ApiCfg || null,
+            ch11ApiCfg: _sanitizarCh11CfgPublicaSMM(sectionData.ch11ApiCfg),
             updatedAt: sectionData.updatedAt || ''
           };
           sessionStorage.setItem(SECTION_CACHE_KEY, JSON.stringify(metaOnly));
@@ -2081,9 +2100,11 @@
             const preservedDrive = (baseRemote.driveBridgeCfg && typeof baseRemote.driveBridgeCfg === 'object')
               ? baseRemote.driveBridgeCfg
               : (sectionData?.driveBridgeCfg || null);
-            const preservedCh11 = (baseRemote.ch11ApiCfg && typeof baseRemote.ch11ApiCfg === 'object')
-              ? baseRemote.ch11ApiCfg
-              : (sectionData?.ch11ApiCfg || null);
+            const preservedCh11 = _sanitizarCh11CfgPublicaSMM(
+              (baseRemote.ch11ApiCfg && typeof baseRemote.ch11ApiCfg === 'object')
+                ? baseRemote.ch11ApiCfg
+                : (sectionData?.ch11ApiCfg || null)
+            );
             sectionData = {
               pinHash: (!baseRemote.pinHash || LEGACY_SECTION_PIN_HASHES.has(baseRemote.pinHash)) ? (sectionData?.pinHash || DEFAULT_SECTION_PIN_HASH) : baseRemote.pinHash,
               files: mergedFiles,
@@ -2193,7 +2214,7 @@
       if (mShip && valid(mShip[1], mShip[2], mShip[3])) return `${mShip[1]}-${mShip[2]}-${mShip[3]}`;
       const mMet = nm.match(/^M(\d{2})(\d{2})(\d{2})(?:00|12)\b/i);
       if (mMet && valid('20' + mMet[1], mMet[2], mMet[3])) return `20${mMet[1]}-${mMet[2]}-${mMet[3]}`;
-      const mCarta = nm.match(/^C(\d{2})(\d{2})(\d{2})(?:00|12)\b/i);
+      const mCarta = nm.match(/^C(\d{2})(\d{2})(\d{2})(?:00|06|12|18)\b/i);
       if (mCarta && valid('20' + mCarta[1], mCarta[2], mCarta[3])) return `20${mCarta[1]}-${mCarta[2]}-${mCarta[3]}`;
       return String(f.refDate || '').slice(0, 10);
     }
@@ -2290,8 +2311,11 @@
       return { compactedCount, savedChars };
     }
 
-    async function garantirTextoCompletoArquivoSecaoSMM(f) {
+    async function garantirTextoCompletoArquivoSecaoSMM(f, opts = {}) {
       if (!f) return '';
+      const signal = opts?.signal || (typeof obterCompAbortSignalSMM === 'function' ? obterCompAbortSignalSMM() : null);
+      const timeoutMs = Number(opts?.timeoutMs || 15000);
+      if (signal?.aborted) return String(f.text || '');
       if (f.id && smmHydratedTextCache.has(f.id)) {
         return smmHydratedTextCache.get(f.id) || '';
       }
@@ -2300,7 +2324,13 @@
       }
       if (typeof baixarArquivoStorageOuLegadoSMM === 'function' && (f.docKey || f.storagePath)) {
         try {
-          const downloaded = await baixarArquivoStorageOuLegadoSMM(f.docKey || '', f.storagePath || '', f.storageProvider || '');
+          const downloaded = await baixarArquivoStorageOuLegadoSMM(
+            f.docKey || '',
+            f.storagePath || '',
+            f.storageProvider || '',
+            { signal, timeoutMs }
+          );
+          if (signal?.aborted) return String(f.text || '');
           if (downloaded && downloaded.bytes) {
             let txt = '';
             const mime = downloaded.mimeType || (/\.pdf$/i.test(f.fileName || f.originalName || '') ? 'application/pdf' : 'text/plain');
@@ -2310,7 +2340,7 @@
             } else if (typeof TextDecoder !== 'undefined') {
               txt = new TextDecoder('utf-8', { fatal: false }).decode(downloaded.bytes);
             }
-            txt = sanitizarTextoJsonb(txt || '', 180000);
+            txt = sanitizarTextoJsonb(txt || '', Number.MAX_SAFE_INTEGER);
             if (txt && f.id) {
               if (smmHydratedTextCache.size > 400) {
                 const firstKey = smmHydratedTextCache.keys().next().value;
@@ -2321,7 +2351,9 @@
             return txt || String(f.text || '');
           }
         } catch (errHyd) {
-          console.warn('[SMM Hydrate] Erro ao hidratar arquivo sob demanda:', f.fileName || f.id, errHyd);
+          if (!signal?.aborted) {
+            console.warn('[SMM Hydrate] Erro ao hidratar arquivo sob demanda:', f.fileName || f.id, errHyd);
+          }
         }
       }
       return String(f.text || '');
@@ -2365,7 +2397,7 @@
           if (!f) return;
           if (f._sanitizedV53 && !opts?.forceSanitize) return;
           if (!f.textDeferred) {
-            f.text = sanitizarTextoJsonb(f.text || '', f.category === 'carta_sinotica' ? 600 : 16000);
+            f.text = sanitizarTextoJsonb(f.text || '', f.category === 'carta_sinotica' ? 600 : Number.MAX_SAFE_INTEGER);
           } else {
             f.text = sanitizarTextoJsonb(f.text || '', 180);
           }
@@ -2468,18 +2500,68 @@
       }
     }
 
+    function decodificarEntidadesXmlSeguras(str) {
+      return String(str || '')
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/&#x([0-9a-fA-F]+);/gi, (_, hex) => {
+          const cp = parseInt(hex, 16);
+          if (!Number.isFinite(cp) || cp <= 0 || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF)) return '';
+          if (cp === 160) return ' ';
+          try { return String.fromCodePoint(cp); } catch (_) { return ''; }
+        })
+        .replace(/&#(\d+);/g, (_, dec) => {
+          const cp = parseInt(dec, 10);
+          if (!Number.isFinite(cp) || cp <= 0 || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF)) return '';
+          if (cp === 160) return ' ';
+          try { return String.fromCodePoint(cp); } catch (_) { return ''; }
+        })
+        .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'");
+    }
+
     function limparTagsXmlParaTexto(xml) {
-      return String(xml || '')
+      const stripped = String(xml || '')
         .replace(/<text:line-break\s*\/?>/gi, '\n')
         .replace(/<text:tab\s*\/?>/gi, ' ')
         .replace(/<text:s(?:\s+text:c="(\d+)")?\s*\/?>/gi, (_, c) => ' '.repeat(Math.min(10, parseInt(c || '1', 10) || 1)))
+        .replace(/<\/?(?:text:span|w:rPr|w:r)\b[^>]*>/gi, '')
         .replace(/<\/(?:text:p|text:h|w:p|table:table-row|w:tr)>/gi, '\n')
         .replace(/<\/(?:table:table-cell|w:tc)>/gi, ' | ')
-        .replace(/<[^>]+>/g, '')
-        .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+        .replace(/<[^>]+>/g, '');
+      return decodificarEntidadesXmlSeguras(stripped)
+        .replace(/\u00A0/g, ' ')
         .replace(/[ \t]+\n/g, '\n')
         .replace(/\n{3,}/g, '\n\n')
         .trim();
+    }
+
+    function extrairCabecalhosRodapesStylesOdt(stylesXml) {
+      const s = String(stylesXml || '');
+      if (!s) return { headers: '', footers: '' };
+      const hdrParts = [];
+      const ftrParts = [];
+      const reHdr = /<style:header(?:-left|-first)?\b[^>]*>([\s\S]*?)<\/style:header(?:-left|-first)?>/gi;
+      let mh;
+      while ((mh = reHdr.exec(s)) !== null) {
+        const clean = limparTagsXmlParaTexto(mh[1]);
+        if (clean) hdrParts.push(clean);
+      }
+      const reFtr = /<style:footer(?:-left|-first)?\b[^>]*>([\s\S]*?)<\/style:footer(?:-left|-first)?>/gi;
+      let mf;
+      while ((mf = reFtr.exec(s)) !== null) {
+        const clean = limparTagsXmlParaTexto(mf[1]);
+        if (clean) ftrParts.push(clean);
+      }
+      if (!hdrParts.length && !ftrParts.length) {
+        const mMaster = s.match(/<office:master-styles\b[^>]*>([\s\S]*?)<\/office:master-styles>/i);
+        if (mMaster) {
+          const cleanM = limparTagsXmlParaTexto(mMaster[1]);
+          if (cleanM) hdrParts.push(cleanM);
+        }
+      }
+      return {
+        headers: Array.from(new Set(hdrParts)).join('\n').trim(),
+        footers: Array.from(new Set(ftrParts)).join('\n').trim()
+      };
     }
 
     async function extrairEntradaZip(arrayBuffer, targetEntryName) {
@@ -2561,15 +2643,36 @@
     }
 
     async function descomprimirZlibBytes(u8) {
-      if (!u8 || !u8.length || typeof DecompressionStream === 'undefined') return null;
-      for (const fmt of ['deflate', 'deflate-raw']) {
+      if (!u8 || u8.length < 2 || typeof DecompressionStream === 'undefined') return null;
+      const pareceZlibRfc1950 = (u8[0] & 0x0F) === 8 && (u8[0] >> 4) <= 7 && (((u8[0] << 8) + u8[1]) % 31) === 0;
+      const formatos = pareceZlibRfc1950 ? ['deflate', 'deflate-raw'] : ['deflate-raw'];
+      for (const fmt of formatos) {
         try {
           const ds = new DecompressionStream(fmt);
           const writer = ds.writable.getWriter();
-          writer.write(u8);
-          writer.close();
-          const buf = await new Response(ds.readable).arrayBuffer();
-          return new Uint8Array(buf);
+          const reader = ds.readable.getReader();
+          const writeP = writer.write(u8).then(() => writer.close()).catch(() => {});
+          const readP = (async () => {
+            const chunks = [];
+            let total = 0;
+            while (true) {
+              const { value, done } = await reader.read();
+              if (done) break;
+              if (value && value.length) {
+                chunks.push(value);
+                total += value.length;
+              }
+            }
+            const merged = new Uint8Array(total);
+            let off = 0;
+            for (const c of chunks) { merged.set(c, off); off += c.length; }
+            return merged;
+          })();
+          const [wRes, rRes] = await Promise.allSettled([writeP, readP]);
+          if (rRes.status === 'fulfilled' && rRes.value && rRes.value.length) {
+            return rRes.value;
+          }
+          if (wRes.status === 'rejected') { /* já tratado via allSettled */ }
         } catch (e) {}
       }
       return null;
@@ -2581,27 +2684,175 @@
       s = s.replace(/\\n/g, '\n').replace(/\\r/g, '\r').replace(/\\t/g, '\t')
         .replace(/\\b/g, '').replace(/\\f/g, '\n')
         .replace(/\\\(/g, '(').replace(/\\\)/g, ')').replace(/\\\\/g, '\\');
+      if (s.length >= 4 && s.charCodeAt(0) === 0xFE && s.charCodeAt(1) === 0xFF) {
+        let u16 = '';
+        for (let i = 2; i + 1 < s.length; i += 2) {
+          const cp = (s.charCodeAt(i) << 8) | s.charCodeAt(i + 1);
+          if (cp === 9 || cp === 10 || cp === 13 || cp >= 32) u16 += String.fromCharCode(cp);
+        }
+        return u16;
+      }
       return s;
     }
 
-    function extrairOperadoresTextoPdf(streamText) {
+    function decodificarHexUtf16Pdf(hex) {
+      let h = String(hex || '').replace(/\s+/g, '');
+      if (h.length % 2 === 1) h += '0';
+      if (h.toUpperCase().startsWith('FEFF') && h.length >= 8) {
+        let out = '';
+        for (let i = 4; i + 3 < h.length; i += 4) {
+          const cp = parseInt(h.slice(i, i + 4), 16);
+          if (cp === 9 || cp === 10 || cp === 13 || (cp >= 32 && !(cp >= 0xD800 && cp <= 0xDFFF))) {
+            out += String.fromCharCode(cp);
+          }
+        }
+        return out;
+      }
+      let out = '';
+      for (let i = 0; i + 3 < h.length; i += 4) {
+        const cp = parseInt(h.slice(i, i + 4), 16);
+        if (cp === 9 || cp === 10 || cp === 13 || (cp >= 32 && !(cp >= 0xD800 && cp <= 0xDFFF))) {
+          out += String.fromCharCode(cp);
+        }
+      }
+      return out;
+    }
+
+    function parsearToUnicodeCMapPdf(streamTexts) {
+      const cmap = new Map();
+      for (const st of (streamTexts || [])) {
+        if (!st || (!st.includes('beginbfchar') && !st.includes('beginbfrange'))) continue;
+        const reChar = /beginbfchar([\s\S]*?)endbfchar/g;
+        let mc;
+        while ((mc = reChar.exec(st)) !== null) {
+          const rePair = /<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>/g;
+          let mp;
+          while ((mp = rePair.exec(mc[1])) !== null) {
+            cmap.set(mp[1].toUpperCase(), decodificarHexUtf16Pdf(mp[2]));
+          }
+        }
+        const reRange = /beginbfrange([\s\S]*?)endbfrange/g;
+        let mr;
+        while ((mr = reRange.exec(st)) !== null) {
+          const lines = mr[1].split(/\r?\n/);
+          for (const ln of lines) {
+            const mArr = ln.match(/<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>\s*\[([^\]]+)\]/);
+            if (mArr) {
+              const start = parseInt(mArr[1], 16);
+              const end = parseInt(mArr[2], 16);
+              const hexLen = mArr[1].length;
+              const vals = Array.from(mArr[3].matchAll(/<([0-9a-fA-F]+)>/g)).map(x => x[1]);
+              for (let k = start; k <= end && (k - start) < vals.length; k++) {
+                cmap.set(k.toString(16).toUpperCase().padStart(hexLen, '0'), decodificarHexUtf16Pdf(vals[k - start]));
+              }
+              continue;
+            }
+            const mRng = ln.match(/<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>/);
+            if (mRng) {
+              const start = parseInt(mRng[1], 16);
+              const end = parseInt(mRng[2], 16);
+              const hexLen = mRng[1].length;
+              let dst = parseInt(mRng[3], 16);
+              const limit = Math.min(end, start + 512);
+              for (let k = start; k <= limit; k++, dst++) {
+                if (dst >= 32 && !(dst >= 0xD800 && dst <= 0xDFFF)) {
+                  cmap.set(k.toString(16).toUpperCase().padStart(hexLen, '0'), String.fromCharCode(dst));
+                }
+              }
+            }
+          }
+        }
+      }
+      return cmap;
+    }
+
+    function decodificarHexPdfSeguro(hexRaw, cmap) {
+      const hex = String(hexRaw || '').replace(/\s+/g, '').toUpperCase();
+      if (!hex) return '';
+      if (cmap && cmap.size) {
+        let out = '';
+        let hits = 0;
+        const step = (hex.length >= 4 && hex.length % 4 === 0 && cmap.has(hex.slice(0, 4))) ? 4
+          : (cmap.has(hex.slice(0, 2)) ? 2 : (hex.length % 4 === 0 ? 4 : 2));
+        for (let i = 0; i + step <= hex.length; i += step) {
+          const tok = hex.slice(i, i + step);
+          if (cmap.has(tok)) {
+            out += cmap.get(tok);
+            hits++;
+          }
+        }
+        if (hits > 0) return out;
+      }
+      // Sem CMap: aceita UTF-16BE com BOM explícito FEFF
+      if (hex.startsWith('FEFF') && hex.length >= 8) {
+        return decodificarHexUtf16Pdf(hex);
+      }
+      // Rejeita glifos CID de 16 bits sem CMap (evita corrupção tipo \x00\x03 -> lixo)
+      if (hex.length >= 4 && hex.length % 4 === 0) {
+        let hasNullOrCtrl = false;
+        for (let i = 0; i + 1 < hex.length; i += 2) {
+          const b = parseInt(hex.slice(i, i + 2), 16);
+          if (b < 32 || b === 127) { hasNullOrCtrl = true; break; }
+        }
+        if (hasNullOrCtrl) return '';
+      }
+      // Aceita bytes hex puramente ASCII/WinAnsi legíveis (ex.: <415649534F>)
+      if (hex.length % 2 === 0) {
+        let out = '';
+        let validBytes = 0;
+        const totalBytes = hex.length / 2;
+        for (let i = 0; i < hex.length; i += 2) {
+          const b = parseInt(hex.slice(i, i + 2), 16);
+          if ((b >= 32 && b <= 126) || (b >= 192 && b <= 255)) {
+            out += String.fromCharCode(b);
+            validBytes++;
+          }
+        }
+        if (totalBytes > 0 && validBytes === totalBytes) return out;
+      }
+      return '';
+    }
+
+    function extrairOperadoresTextoPdf(streamText, cmap = null) {
       const parts = [];
-      const re = /\(((?:\\.|[^\\)])*)\)\s*Tj|\[((?:\\.|[^\]])*?)\]\s*TJ/g;
+      const re = /\(((?:\\.|[^\\)])*)\)\s*Tj|<([0-9a-fA-F\s]+)>\s*Tj|\[((?:\\.|[^\]])*?)\]\s*TJ/g;
       let m;
       while ((m = re.exec(streamText)) !== null) {
         if (m[1] !== undefined) {
           const t = decodificarStringPdfWinAnsi(m[1]).trim();
           if (t) parts.push(t);
         } else if (m[2] !== undefined) {
+          const t = decodificarHexPdfSeguro(m[2], cmap).trim();
+          if (t) parts.push(t);
+        } else if (m[3] !== undefined) {
           const inner = [];
-          const reIn = /\(((?:\\.|[^\\)])*)\)/g;
+          const reIn = /\(((?:\\.|[^\\)])*)\)|<([0-9a-fA-F\s]+)>/g;
           let m2;
-          while ((m2 = reIn.exec(m[2])) !== null) inner.push(decodificarStringPdfWinAnsi(m2[1]));
+          while ((m2 = reIn.exec(m[3])) !== null) {
+            if (m2[1] !== undefined) inner.push(decodificarStringPdfWinAnsi(m2[1]));
+            else if (m2[2] !== undefined) inner.push(decodificarHexPdfSeguro(m2[2], cmap));
+          }
           const joined = inner.join('').trim();
           if (joined) parts.push(joined);
         }
       }
       return parts.join('\n');
+    }
+
+    function textoPdfPareceCorrompido(str) {
+      const clean = String(str || '').replace(/\s+/g, '');
+      if (clean.length < 10) return true;
+      let legiveis = 0;
+      let ctrlOuEstranho = 0;
+      for (let i = 0; i < clean.length; i++) {
+        const c = clean.charCodeAt(i);
+        if ((c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 192 && c <= 255) || '.,;:/-_()[]°ºª%+='.includes(clean[i])) {
+          legiveis++;
+        } else if (c < 32 || c === 65533) {
+          ctrlOuEstranho++;
+        }
+      }
+      return (legiveis / clean.length) < 0.55 || (ctrlOuEstranho / clean.length) > 0.15;
     }
 
     function bytesParaLatin1(u8) {
@@ -2616,12 +2867,11 @@
     async function extrairTextoPdfNativo(arrayBuffer) {
       const u8 = new Uint8Array(arrayBuffer);
       const rawLatin = bytesParaLatin1(u8);
-      const blocks = [];
+      const decodedStreams = [];
       let pos = 0;
       while (pos < rawLatin.length) {
         const i = rawLatin.indexOf('stream', pos);
         if (i < 0) break;
-        // Garante que não é 'endstream'
         if (i >= 3 && rawLatin.slice(i - 3, i) === 'end') { pos = i + 6; continue; }
         let dataStart = i + 6;
         if (rawLatin[dataStart] === '\r' && rawLatin[dataStart + 1] === '\n') dataStart += 2;
@@ -2633,16 +2883,22 @@
         const chunkBytes = u8.subarray(dataStart, dataEnd);
         const chunkStr = rawLatin.slice(dataStart, dataEnd).trim();
         let decodedText = '';
+        const ehStreamTextoPuro = (chunkStr.includes('Tj') || chunkStr.includes('TJ') || chunkStr.includes('beginbfchar') || chunkStr.includes('beginbfrange'))
+          && !/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/.test(chunkStr.slice(0, Math.min(256, chunkStr.length)));
 
+        // 0) Stream texto puro legível
+        if (ehStreamTextoPuro) {
+          decodedText = chunkStr;
+        }
         // 1) ReportLab padrão: ASCII85Decode + FlateDecode
-        if (chunkStr.includes('~>') || /^[!-uz\s]{12,}$/.test(chunkStr.slice(0, Math.min(80, chunkStr.length)))) {
+        if (!decodedText && (chunkStr.includes('~>') || /^[!-uz\s]{12,}$/.test(chunkStr.slice(0, Math.min(80, chunkStr.length))))) {
           const a85 = decodificarAscii85Pdf(chunkStr);
           if (a85 && a85.length) {
             const inf = await descomprimirZlibBytes(a85);
             if (inf) decodedText = bytesParaLatin1(inf);
             else {
               const tryTxt = bytesParaLatin1(a85);
-              if (tryTxt.includes('Tj') || tryTxt.includes('TJ')) decodedText = tryTxt;
+              if (tryTxt.includes('Tj') || tryTxt.includes('TJ') || tryTxt.includes('beginbfchar') || tryTxt.includes('beginbfrange')) decodedText = tryTxt;
             }
           }
         }
@@ -2651,26 +2907,33 @@
           const infDirect = await descomprimirZlibBytes(chunkBytes);
           if (infDirect) decodedText = bytesParaLatin1(infDirect);
         }
-        // 3) Stream texto puro
-        if (!decodedText && (chunkStr.includes('BT') && (chunkStr.includes('Tj') || chunkStr.includes('TJ')))) {
+        // 3) Fallback stream texto
+        if (!decodedText && (chunkStr.includes('Tj') || chunkStr.includes('TJ') || chunkStr.includes('beginbfchar') || chunkStr.includes('beginbfrange'))) {
           decodedText = chunkStr;
         }
-        if (decodedText && (decodedText.includes('Tj') || decodedText.includes('TJ'))) {
-          const extTxt = extrairOperadoresTextoPdf(decodedText);
-          if (extTxt.trim()) blocks.push(extTxt.trim());
-        }
+        if (decodedText) decodedStreams.push(decodedText);
         pos = j + 9;
       }
-      return blocks.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+      const cmap = parsearToUnicodeCMapPdf(decodedStreams);
+      const blocks = [];
+      for (const st of decodedStreams) {
+        if (st.includes('Tj') || st.includes('TJ')) {
+          const extTxt = extrairOperadoresTextoPdf(st, cmap);
+          if (extTxt.trim() && !textoPdfPareceCorrompido(extTxt)) blocks.push(extTxt.trim());
+        }
+      }
+      const out = blocks.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+      return textoPdfPareceCorrompido(out) ? '' : out;
     }
 
-    function sanitizarTextoJsonb(str, maxLen = 16000) {
-      return String(str || '')
-        .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uD800-\uDFFF]/g, '')
-        .slice(0, maxLen);
+    function sanitizarTextoJsonb(str, maxLen = 0) {
+      const clean = String(str || '')
+        .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uD800-\uDFFF]/g, '');
+      const lim = Number(maxLen || 0);
+      return (Number.isFinite(lim) && lim > 0) ? clean.slice(0, lim) : clean;
     }
 
-    function extrairTextoLegivelBinarioDoc(ab, maxLen = 10000) {
+    function extrairTextoLegivelBinarioDoc(ab, maxLen = 0) {
       const u8 = new Uint8Array(ab);
       // 1) Extração UTF-16LE (texto real em português do Microsoft Word 97-2003 .doc)
       const utf16Blocos = [];
@@ -2727,25 +2990,58 @@
         const task = lib.getDocument({ data: new Uint8Array(ab.slice(0)), disableWorker: !lib.__smmWorkerOk });
         const pdf = await task.promise;
         const paginas = [];
-        const maxPages = Math.min(pdf.numPages || 1, 8);
+        const maxPages = Math.min(pdf.numPages || 1, 200);
         for (let p = 1; p <= maxPages; p++) {
           const page = await pdf.getPage(p);
           const tc = await page.getTextContent();
-          const lines = [];
-          let lastY = null;
-          let curLine = [];
+          const rawItems = [];
           for (const item of (tc.items || [])) {
-            const str = String(item.str || '');
-            if (!str.trim()) continue;
-            const y = Math.round((item.transform && item.transform[5]) || 0);
-            if (lastY !== null && Math.abs(y - lastY) > 4) {
-              if (curLine.length) lines.push(curLine.join(' ').replace(/\s+/g, ' ').trim());
-              curLine = [];
-            }
-            curLine.push(str);
-            lastY = y;
+            const rawStr = String(item?.str || '');
+            if (!rawStr) continue;
+            const tf = item?.transform || [];
+            const x = Number(tf[4] || 0);
+            const y = Number(tf[5] || 0);
+            const fs = Math.max(6, Math.hypot(Number(tf[0] || 0), Number(tf[1] || 0)) || Math.abs(Number(tf[3] || 0)) || Number(item?.height || 0) || 10);
+            rawItems.push({ str: rawStr, x, y, width: Number(item?.width || 0), fs });
           }
-          if (curLine.length) lines.push(curLine.join(' ').replace(/\s+/g, ' ').trim());
+          rawItems.sort((a, b) => (b.y - a.y) || (a.x - b.x));
+          const rowGroups = [];
+          for (const it of rawItems) {
+            const tolY = Math.max(2.5, Math.min(5, it.fs * 0.38));
+            const grp = rowGroups.find(g => Math.abs(it.y - g.y) <= tolY);
+            if (grp) grp.items.push(it);
+            else rowGroups.push({ y: it.y, items: [it] });
+          }
+          const lines = rowGroups.map(grp => {
+            grp.items.sort((a, b) => a.x - b.x);
+            let lineStr = '';
+            let prev = null;
+            for (const cur of grp.items) {
+              if (!cur.str.trim()) {
+                if (lineStr && !lineStr.endsWith(' ')) lineStr += ' ';
+                continue;
+              }
+              if (!prev) {
+                lineStr = cur.str;
+                prev = cur;
+                continue;
+              }
+              const hasCoords = (prev.width > 0) || (cur.x !== prev.x);
+              if (!hasCoords) {
+                if (!lineStr.endsWith(' ') && !cur.str.startsWith(' ')) lineStr += ' ';
+                lineStr += cur.str;
+                prev = cur;
+                continue;
+              }
+              const estW = prev.width > 0 ? prev.width : (prev.str.length * Math.max(2.8, prev.fs * 0.45));
+              const gap = cur.x - (prev.x + estW);
+              const thresh = Math.max(1.5, Math.min(prev.fs, cur.fs) * 0.22);
+              if (gap > thresh && !lineStr.endsWith(' ') && !cur.str.startsWith(' ')) lineStr += ' ';
+              lineStr += cur.str;
+              prev = cur;
+            }
+            return lineStr.replace(/\s+/g, ' ').trim();
+          }).filter(Boolean);
           const pTxt = lines.join('\n').trim();
           if (pTxt) paginas.push(pTxt);
         }
@@ -2763,17 +3059,30 @@
           const ab = await file.arrayBuffer();
           const u8 = new Uint8Array(ab);
           if (u8[0] === 0x50 && u8[1] === 0x4B) {
+            let bodyTxt = '';
             try {
               const xml = await extrairEntradaZip(ab, 'content.xml');
-              if (xml) return sanitizarTextoJsonb(limparTagsXmlParaTexto(xml));
+              if (xml) bodyTxt = limparTagsXmlParaTexto(xml);
             } catch (_) {}
+            let stylesInfo = { headers: '', footers: '' };
+            try {
+              const stylesXml = await extrairEntradaZip(ab, 'styles.xml');
+              if (stylesXml) stylesInfo = extrairCabecalhosRodapesStylesOdt(stylesXml);
+            } catch (_) {}
+            if (bodyTxt || stylesInfo.headers || stylesInfo.footers) {
+              const parts = [];
+              if (stylesInfo.headers && !bodyTxt.includes(stylesInfo.headers)) parts.push(stylesInfo.headers);
+              if (bodyTxt) parts.push(bodyTxt);
+              if (stylesInfo.footers && !bodyTxt.includes(stylesInfo.footers)) parts.push(stylesInfo.footers);
+              return sanitizarTextoJsonb(parts.join('\n\n').trim());
+            }
             try {
               const xmlDocx = await extrairEntradaZip(ab, 'word/document.xml');
               if (xmlDocx) return sanitizarTextoJsonb(limparTagsXmlParaTexto(xmlDocx));
             } catch (_) {}
           }
           if (u8[0] === 0xD0 && u8[1] === 0xCF && u8[2] === 0x11 && u8[3] === 0xE0) {
-            const txtDoc = extrairTextoLegivelBinarioDoc(ab, 10000);
+            const txtDoc = extrairTextoLegivelBinarioDoc(ab);
             if (txtDoc.length >= 20) return txtDoc;
           }
           // Fallback: arquivos .odt salvos como texto puro / telex FM-13 SHIP (mesmo com bytes 0x00)
@@ -2791,7 +3100,7 @@
               let tRaw = new TextDecoder('utf-8', { fatal: false }).decode(u8);
               if (tRaw.includes('\uFFFD')) tRaw = new TextDecoder('iso-8859-1').decode(u8);
               tRaw = tRaw.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, ' ').trim();
-              if (tRaw) return sanitizarTextoJsonb(tRaw, 180000);
+              if (tRaw) return sanitizarTextoJsonb(tRaw);
             }
           }
           return sanitizarTextoJsonb(`[Documento ODT salvo na nuvem: ${file.name} (${kb} KB)]`);
@@ -2826,7 +3135,7 @@
             const xmlDocx = await extrairEntradaZip(ab, 'word/document.xml') || await extrairEntradaZip(ab, 'content.xml');
             if (xmlDocx) return sanitizarTextoJsonb(limparTagsXmlParaTexto(xmlDocx));
           }
-          const txtDoc = extrairTextoLegivelBinarioDoc(ab, 10000);
+          const txtDoc = extrairTextoLegivelBinarioDoc(ab);
           if (txtDoc.length >= 20) return txtDoc;
           return sanitizarTextoJsonb(`[Documento DOC salvo na nuvem: ${file.name} (${kb} KB)]`);
         }
@@ -2973,7 +3282,7 @@
       let cat = categoriaSugerida && categoriaSugerida !== 'auto' ? categoriaSugerida : 'avisos';
       const ehImg = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'tif', 'tiff', 'bmp'].includes(ext);
       const ehCnpa = /\bCNPA\b|ALERTA[\s_\-]*CNPA/.test(nameNorm) || /\bCNPA\b/.test(relNorm) || /ALERTA\s+CNPA/.test(txtNorm);
-      const ehCarta = !ehCnpa && (/CARTA[\s_\-]*SINOT|^CS[\s_\-]*\d{6}|SINOTICA|^C[\._\-]?(?:19|20)\d{2}[\._\-]?[01]\d[\._\-]?[0-3]\d/.test(nameNorm)
+      const ehCarta = !ehCnpa && (/CARTA[\s_\-]*SINOT|^CS[\s_\-]*\d{6}|SINOTICA|^C[\._\-]?(?:19|20)\d{2}[\._\-]?[01]\d[\._\-]?[0-3]\d|^C\d{2}[01]\d[0-3]\d(?:00|06|12|18)?\b/.test(nameNorm)
         || (ehImg && !/AVISO|METEOROMARINHA|ESCALA|DETALHE/.test(nameNorm))
         || (/CARTA|SINOT/.test(relNorm) && ehImg));
       const ehShip = /\b99\d{3}\s+[1357]\d{4}\b|\bBBXX\b/.test(txtNorm) || /\bSHIP\b|\bNAVIOS\b/.test(nameNorm) || (/\bSHIP\b|\bNAVIOS?\b/.test(relNorm) && !/AVISO|METEOROMARINHA/.test(nameNorm));
@@ -3004,6 +3313,7 @@
         return yi >= 1957 && yi <= 2035 && mi >= 1 && mi <= 12 && di >= 1 && di <= 31;
       };
       const mCartaC = (origName + ' ' + relPath).match(/(?:^|[\\\/_\-\s])C[\._\-]?(19\d{2}|20\d{2})[\._\-]?([01]\d)[\._\-]?([0-3]\d)(?:[^\d]|$)/i);
+      const mCartaC2 = (origName + ' ' + relPath).match(/(?:^|[\\\/_\-\s])C(\d{2})([01]\d)([0-3]\d)(00|06|12|18)(?:[^\d]|$)/i);
       const mIsoName = origName.match(/(?:^|[^\d])(19\d{2}|20\d{2})[\-_]?([01]\d)[\-_]?([0-3]\d)(?:[^\d]|$)/);
       const mBrName = origName.match(/(?:^|[^\d])([0-3]\d)[\-_\/]([01]\d)[\-_\/](19\d{2}|20\d{2})(?:[^\d]|$)/);
       const mDdMmYyyyName = origName.match(/(?:^|[^\d])([0-3]\d)([01]\d)(19\d{2}|20\d{2})(?:[^\d]|$)/);
@@ -3012,11 +3322,11 @@
       const mTxtMes = (nameNorm + ' ' + txtNorm).match(/\b([0-3]\d)[\s\/_\-]+(JAN|FEV|FEB|MAR|ABR|APR|MAI|MAY|JUN|JUL|AGO|AUG|SET|SEP|OUT|OCT|NOV|DEZ|DEC)[\s\/_\-]+(\d{2,4})\b/);
       const mEm1 = txtNorm.match(/EMITIDO\s+AS\s+\d{4}\s*Z\s*[-–]\s*[A-Z]{3}\s*[-–]\s*(\d{2})\s*\/\s*(JAN|FEV|FEB|MAR|ABR|APR|MAI|MAY|JUN|JUL|AGO|AUG|SET|SEP|OUT|OCT|NOV|DEZ|DEC)\s*\/\s*(\d{4})/);
       const mEm2 = txtNorm.match(/EMITIDO\s+AS\s+(\d{2})\d{4}\s*UTC\s*(JAN|FEV|FEB|MAR|ABR|APR|MAI|MAY|JUN|JUL|AGO|AUG|SET|SEP|OUT|OCT|NOV|DEZ|DEC)\s*(\d{4})/);
-      const mNav = txtNorm.match(/\b(\d{2})(\d{2})(\d{2})\s*Z\s*[\/\-\s]?\s*(JAN|FEV|FEB|MAR|ABR|APR|MAI|MAY|JUN|JUL|AGO|AUG|SET|SEP|OUT|OCT|NOV|DEZ|DEC)(?:\s*[\/\-\s]?\s*(\d{2,4}))?\b/);
+      const mNav = txtNorm.match(/\b(\d{2})(\d{2})(\d{2})\s*(?:Z|UTC)\s*[\/\-\s]?\s*(JAN|FEV|FEB|MAR|ABR|APR|MAI|MAY|JUN|JUL|AGO|AUG|SET|SEP|OUT|OCT|NOV|DEZ|DEC)(?:\s*[\/\-\s]?\s*(\d{2,4}))?\b/);
       const mAvAno = (txtNorm + ' ' + nameNorm).match(/(?:AVISO\s*(?:DE\s+MAU\s+TEMPO\s*)?(?:NR|N[ºO.]?)?\s*\d{1,4}\s*\/\s*(19\d{2}|20[0-3]\d))|(?:(?:^|[\s\\\/_])\d{1,4}[\s_\-\/](19\d{2}|20[0-3]\d)\b)/);
       const mBr = txtNorm.match(/\b(\d{2})\/(\d{2})\/(\d{4})\b/);
       const mDetMesAno = (cat === 'detalhe' || /DETALHE|ESCALA/.test(nameNorm))
-        ? (nameNorm + ' ' + txtNorm).match(/(?:^|[^A-Z])(JANEIRO|FEVEREIRO|MARCO|ABRIL|MAIO|JUNHO|JULHO|AGOSTO|SETEMBRO|OUTUBRO|NOVEMBRO|DEZEMBRO)\s*[\/_\-\s]+\s*(2\s*0\s*[23]\s*\d)(?=$|[^0-9])/)
+        ? (nameNorm + ' ' + txtNorm).match(/(?:^|[^A-Z])(JANEIRO|FEVEREIRO|MARCO|ABRIL|MAIO|JUNHO|JULHO|AGOSTO|SETEMBRO|OUTUBRO|NOVEMBRO|DEZEMBRO)\s*(?:[\/_\-\s]+(?:ALT[\s_\-]*\d+|ORIGINAL|V\d+))?\s*[\/_\-\s]+\s*(2\s*0\s*[23]\s*\d)(?=$|[^0-9A-Z])/)
         : null;
       const mDetCurto = (cat === 'detalhe') ? txtNorm.match(/\b(\d{2})\/(\d{2})\/(2\d)\b/) : null;
       const MES_DET_EXT_MAP = {
@@ -3033,6 +3343,9 @@
         }
       } else if (mCartaC && validYmd(mCartaC[1], mCartaC[2], mCartaC[3])) {
         refDate = `${mCartaC[1]}-${mCartaC[2]}-${mCartaC[3]}`; dateDetected = true;
+      } else if (mCartaC2 && validYmd((parseInt(mCartaC2[1], 10) > 50 ? '19' : '20') + mCartaC2[1], mCartaC2[2], mCartaC2[3])) {
+        const y4c = (parseInt(mCartaC2[1], 10) > 50 ? '19' : '20') + mCartaC2[1];
+        refDate = `${y4c}-${mCartaC2[2]}-${mCartaC2[3]}`; dateDetected = true;
       } else if (mDetMesAno && MES_DET_EXT_MAP[mDetMesAno[1]]) {
         const yClean = mDetMesAno[2].replace(/\s+/g, '');
         if (validYmd(yClean, MES_DET_EXT_MAP[mDetMesAno[1]], '01')) {
@@ -3168,7 +3481,9 @@
         const qtdShip = (txtNorm.match(/\b99\d{3}\s+[1357]\d{4}\b/g) || []).length;
         detectedMeta = `${qtdShip} obs. SHIP detectada(s)`;
       } else if (cat === 'carta_sinotica') {
-        const mHora = nameNorm.match(/\b(00|06|12|18)Z\b/) || nameNorm.match(/(?:20\d{2}|19\d{2})[\._\-]?[01]\d[\._\-]?[0-3]\d[\._\-T]?(00|06|12|18)/);
+        const mHora = (mCartaC2 ? [null, mCartaC2[4]] : null)
+          || nameNorm.match(/\b(00|06|12|18)Z\b/)
+          || nameNorm.match(/(?:20\d{2}|19\d{2})[\._\-]?[01]\d[\._\-]?[0-3]\d[\._\-T]?(00|06|12|18)/);
         const horaTag = mHora ? `${mHora[1]}Z` : '';
         const baseClean = origName.replace(/\.[^.]+$/, '').replace(/[^\w\-]/g, '_').slice(0, 28);
         fileName = horaTag ? `CS_${ano}${mesNum}${dd}_${horaTag}.${ext}` : `CS_${ano}${mesNum}${dd}_${baseClean}.${ext}`;
@@ -3180,9 +3495,11 @@
         targetFolder = `cnpa/${ano}/${pastaMes}/`;
         detectedMeta = `Alerta CNPA (${dd}/${mesNum}/${ano})`;
       } else {
-        fileName = `Detalhe_Mensal_SMM_${nomeMesCurto}_${ano}.${ext}`;
+        const mAltVer = nameNorm.match(/(?:^|[^A-Z0-9])ALT[\s_\-]*0*(\d+)(?=$|[^0-9A-Z])/);
+        const verTag = mAltVer ? `_ALT${parseInt(mAltVer[1], 10)}` : (/(?:^|[^A-Z0-9])ALT(?=$|[^A-Z0-9])/.test(nameNorm) ? '_ALT1' : (/(?:^|[^A-Z0-9])ORIGINAL(?=$|[^A-Z0-9])/.test(nameNorm) ? '_ORIGINAL' : ''));
+        fileName = `Detalhe_Mensal_SMM_${nomeMesCurto}_${ano}${verTag}.${ext}`;
         targetFolder = `validacao_chm/DETALHES_SERVICO/${ano}/${pastaMes}/`;
-        detectedMeta = `Escala / Detalhe ${nomeMesCurto}/${ano}`;
+        detectedMeta = `Escala / Detalhe ${nomeMesCurto}/${ano}${verTag ? ' (' + verTag.slice(1) + ')' : ''}`;
       }
 
       return {
@@ -3501,7 +3818,7 @@
           const ab = (file && typeof file.arrayBuffer === 'function' && (file.size || 0) <= 15 * 1024 * 1024)
             ? await file.arrayBuffer()
             : null;
-          const normTextoNovo = sanitizarTextoJsonb(texto || '', info.category === 'carta_sinotica' ? 600 : 16000);
+          const normTextoNovo = sanitizarTextoJsonb(texto || '', info.category === 'carta_sinotica' ? 600 : Number.MAX_SAFE_INTEGER);
           const contentHash = calcularHashConteudoArquivoSMM(ab, normTextoNovo);
           const ymNovo = String(info.refDate || '').slice(0, 7);
 
@@ -4573,10 +4890,10 @@
     const MARCOS_COSTEIROS_CHM = [
       ['CHUI','ALFA'],['RIO GRANDE','ALFA'],['PELOTAS','ALFA'],['MOSTARDAS','ALFA'],['TRAMANDAI','ALFA'],['TORRES','ALFA'],['SANTA MARTA','ALFA'],['JAGUARUNA','ALFA'],
       ['LAGUNA','CHARLIE'],['IMBITUBA','CHARLIE'],['FLORIANOPOLIS','CHARLIE'],['ITAJAI','CHARLIE'],['NAVEGANTES','CHARLIE'],['PARANAGUA','CHARLIE'],['CANANEIA','CHARLIE'],['SANTOS','CHARLIE'],['SAO SEBASTIAO','CHARLIE'],['ILHABELA','CHARLIE'],['UBATUBA','CHARLIE'],['PARATY','CHARLIE'],['ILHA GRANDE','CHARLIE'],['ANGRA DOS REIS','CHARLIE'],['RIO DE JANEIRO','CHARLIE'],['ARRAIAL DO CABO','CHARLIE'],
-      ['CABO FRIO','DELTA'],['BUZIOS','DELTA'],['MACAE','DELTA'],['SAO TOME','DELTA'],['CAMPOS','DELTA'],['VITORIA','DELTA'],['SAO MATEUS','DELTA'],['ABROLHOS','DELTA'],['CARAVELAS','DELTA'],
-      ['ALCOBACA','ECHO'],['PORTO SEGURO','ECHO'],['ILHEUS','ECHO'],['SALVADOR','ECHO'],
-      ['ARACAJU','FOXTROT'],['MACEIO','FOXTROT'],['SUAPE','FOXTROT'],['RECIFE','FOXTROT'],['JOAO PESSOA','FOXTROT'],['NATAL','FOXTROT'],['CALCANHAR','FOXTROT'],
-      ['FORTALEZA','GOLF'],['PARNAIBA','GOLF'],['SAO LUIS','GOLF'],
+      ['CABO FRIO','DELTA'],['BUZIOS','DELTA'],['MACAE','DELTA'],['SAO TOME','DELTA'],['CAMPOS','DELTA'],['VITORIA','DELTA'],['SAO MATEUS','DELTA'],
+      ['ABROLHOS','ECHO'],['CARAVELAS','ECHO'],['ALCOBACA','ECHO'],['PORTO SEGURO','ECHO'],['ILHEUS','ECHO'],['SALVADOR','ECHO'],
+      ['ITAPUA','FOXTROT'],['ARACAJU','FOXTROT'],['MACEIO','FOXTROT'],['SUAPE','FOXTROT'],['RECIFE','FOXTROT'],['JOAO PESSOA','FOXTROT'],['NATAL','FOXTROT'],
+      ['TOUROS','GOLF'],['CALCANHAR','GOLF'],['FORTALEZA','GOLF'],['PARNAIBA','GOLF'],['SAO LUIS','GOLF'],
       ['ALCANTARA','HOTEL'],['BRAGANCA','HOTEL'],['BELEM','HOTEL'],['MARAJO','HOTEL'],['MACAPA','HOTEL'],['OIAPOQUE','HOTEL']
     ];
 
@@ -4609,8 +4926,13 @@
 
     function enquadrarAreaMetareaSimples(lat, lon) {
       if (lat == null || lon == null || isNaN(lat) || isNaN(lon)) return [];
-      const res = METAREA_V_ORDEM.filter(a => pontoNaAreaMetarea(lon, lat, POLIGONOS_METAREA_V[a], 0.25));
-      return res;
+      const oceanicas = new Set(['BRAVO', 'SUL OCEÂNICA', 'NORTE OCEÂNICA']);
+      return METAREA_V_ORDEM.filter(a => {
+        const poly = POLIGONOS_METAREA_V[a];
+        if (pontoEmPoligono(lon, lat, poly)) return true;
+        if (oceanicas.has(a)) return false;
+        return pontoNaAreaMetarea(lon, lat, poly, 0.25);
+      });
     }
 
     function decodificarMensagensShip(textosArray) {
@@ -4649,68 +4971,158 @@
       return obs;
     }
 
+    function _syncIsolarCorpoAviso(txtNorm) {
+      let s = String(txtNorm || '');
+      s = s.split(/VALIDO\s+ATE|VALID\s+UNTIL|EMITIDO\s+(?:AS|EM)|ISSUED\s+AT|PREVISOR(?:\(A\))?\s+DE\s+SERVICO|WWW\.MARINHA\.MIL\.BR/)[0] || s;
+      const mHdr = s.match(/\b(?:AVISO(?:\s+DE\s+[A-Z\s\/]{2,38})?(?:\s*NR|\s*N[º°O.])?\s*\d{1,4}\/\d{2,4}|CANCELAMENTO)\b/);
+      if (mHdr && mHdr.index > 0 && /MARINHA DO BRASIL|HIDROGRAFIA|SERVICO METEOROLOGICO|CHM/.test(s.slice(0, mHdr.index))) {
+        s = s.slice(mHdr.index);
+      }
+      return s
+        .replace(/(?:DIRETORIA|CENTRO|SERVICO)\s+(?:DE\s+)?(?:HIDROGRAFIA|METEOROLOGICO)[^\n]{0,90}?(?:RIO DE JANEIRO|NITEROI)(?:\s*[-\/,]\s*RJ)?/g, ' ')
+        .replace(/(?:NITEROI|RIO DE JANEIRO)\s*[-\/,]\s*RJ\b/g, ' ')
+        .replace(/\bPONTA DA ARMACAO\b/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function _syncExtrairCoordenadasPoligono(txtNorm) {
+      if (typeof _v44ExtrairCoordenadasPoligono === 'function') {
+        return _v44ExtrairCoordenadasPoligono(txtNorm);
+      }
+      const coords = [];
+      const pNum = s => parseFloat(String(s || '0').replace(',', '.'));
+      const re = /\b(\d{1,2}(?:[.,]\d+)?)\s*(?:(?:°|º)\s*(?:(\d{1,2}(?:[.,]\d+)?)\s*(?:'|’|′|MIN)?(?:\s*(\d{1,2}(?:[.,]\d+)?)\s*(?:"|”|″|SEG)?)?)?)?\s*([NS])(?:\s*\/\s*|\s*,\s*|\s*-\s*|\s*)(\d{2,3}(?:[.,]\d+)?)\s*(?:(?:°|º)\s*(?:(\d{1,2}(?:[.,]\d+)?)\s*(?:'|’|′|MIN)?(?:\s*(\d{1,2}(?:[.,]\d+)?)\s*(?:"|”|″|SEG)?)?)?)?\s*([EWO])(?![A-Z0-9])/g;
+      let mc;
+      while ((mc = re.exec(txtNorm)) !== null) {
+        let lat = pNum(mc[1]) + (mc[2] ? pNum(mc[2]) / 60 : 0) + (mc[3] ? pNum(mc[3]) / 3600 : 0);
+        if (mc[4] === 'S') lat = -lat;
+        let lon = pNum(mc[5]) + (mc[6] ? pNum(mc[6]) / 60 : 0) + (mc[7] ? pNum(mc[7]) / 3600 : 0);
+        if (mc[8] === 'W' || mc[8] === 'O') lon = -lon;
+        if (Number.isFinite(lat) && Number.isFinite(lon) && lat >= -40 && lat <= 12 && lon >= -60 && lon <= -15) {
+          coords.push([Number(lon.toFixed(5)), Number(lat.toFixed(5))]);
+        }
+      }
+      return coords;
+    }
+
+    function _syncSobreposicao5PctFallback(coords, pctMin = 5.0) {
+      const areaSig = p => {
+        let s = 0;
+        for (let i = 0; i < p.length; i++) {
+          const [x1, y1] = p[i], [x2, y2] = p[(i + 1) % p.length];
+          s += (x1 * y2 - x2 * y1);
+        }
+        return s * 0.5;
+      };
+      const orient = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+      const triangulate = poly => {
+        const ccw = areaSig(poly) < 0 ? poly.slice().reverse() : poly.slice();
+        if (ccw.length < 3) return [];
+        if (ccw.length === 3) return [ccw];
+        const idx = ccw.map((_, i) => i), tris = [];
+        let g = ccw.length * ccw.length + 10;
+        while (idx.length > 3 && g-- > 0) {
+          let ok = false;
+          for (let i = 0; i < idx.length; i++) {
+            const ia = idx[(i - 1 + idx.length) % idx.length], ib = idx[i], ic = idx[(i + 1) % idx.length];
+            const a = ccw[ia], b = ccw[ib], c = ccw[ic];
+            if (orient(a, b, c) <= 1e-11) continue;
+            let inside = false;
+            for (const ij of idx) {
+              if (ij === ia || ij === ib || ij === ic) continue;
+              const p = ccw[ij];
+              if (orient(a, b, p) >= -1e-11 && orient(b, c, p) >= -1e-11 && orient(c, a, p) >= -1e-11) { inside = true; break; }
+            }
+            if (!inside) { tris.push([a, b, c]); idx.splice(i, 1); ok = true; break; }
+          }
+          if (!ok) break;
+        }
+        if (idx.length === 3) tris.push([ccw[idx[0]], ccw[idx[1]], ccw[idx[2]]]);
+        return tris;
+      };
+      const clipTri = (subj, clip) => {
+        let out = subj.slice();
+        for (let i = 0; i < clip.length; i++) {
+          const A = clip[i], B = clip[(i + 1) % clip.length], inp = out;
+          out = [];
+          if (!inp.length) break;
+          const ins = p => orient(A, B, p) >= -1e-11;
+          const isec = (s, e) => {
+            const dx1 = e[0] - s[0], dy1 = e[1] - s[1], dx2 = B[0] - A[0], dy2 = B[1] - A[1];
+            const den = dx1 * dy2 - dy1 * dx2;
+            if (Math.abs(den) < 1e-14) return e;
+            const t = ((A[0] - s[0]) * dy2 - (A[1] - s[1]) * dx2) / den;
+            return [s[0] + t * dx1, s[1] + t * dy1];
+          };
+          let S = inp[inp.length - 1];
+          for (const E of inp) {
+            if (ins(E)) { if (!ins(S)) out.push(isec(S, E)); out.push(E); }
+            else if (ins(S)) out.push(isec(S, E));
+            S = E;
+          }
+        }
+        return out;
+      };
+      const latRef = coords.reduce((a, p) => a + p[1], 0) / coords.length;
+      const fx = Math.max(0.1, Math.cos(latRef * Math.PI / 180));
+      const proj = p => p.map(([lo, la]) => [lo * fx, la]);
+      const avProj = proj(coords);
+      const tAv = triangulate(avProj);
+      const areasInter = {};
+      let sumMar = 0;
+      METAREA_V_ORDEM.forEach(a => {
+        const tOf = triangulate(proj(POLIGONOS_METAREA_V[a]));
+        let arA = 0;
+        for (const ta of tAv) for (const tb of tOf) {
+          const cl = clipTri(ta, tb);
+          if (cl.length >= 3) arA += Math.abs(areaSig(cl));
+        }
+        if (arA > 1e-10) { areasInter[a] = arA; sumMar += arA; }
+      });
+      const denom = sumMar > 0.0005 ? sumMar : Math.abs(areaSig(avProj));
+      const sel = [];
+      if (denom > 0) {
+        METAREA_V_ORDEM.forEach(a => {
+          if (areasInter[a] && (areasInter[a] / denom) * 100 >= pctMin) sel.push(a);
+        });
+        if (!sel.length && Object.keys(areasInter).length) {
+          sel.push(Object.entries(areasInter).sort((a, b) => b[1] - a[1])[0][0]);
+        }
+      }
+      return sel;
+    }
+
     function identificarAreasNoTexto(txtNorm) {
+      const corpo = _syncIsolarCorpoAviso(txtNorm);
       // 1. Menção explícita "AREA ALFA", "SUL OCEANICA", etc.
       const explicitas = [];
       METAREA_V_ORDEM.forEach(a => {
         const aNorm = normTxtSemAcento(a);
-        if (new RegExp(`\\bAREA\\s+${aNorm}\\b`).test(txtNorm)) explicitas.push(a);
+        if (new RegExp(`\\bAREA\\s+${aNorm}\\b`).test(corpo)) explicitas.push(a);
       });
       if (explicitas.length) return explicitas;
 
-      // 2. Polígono por coordenadas no formato oficial do portal (ex.: 36S030W, 28.7S048.6W)
-      const coords = [];
-      const reCoord = /\b(\d{1,2}(?:[.,]\d+)?)\s*([NS])\s*(\d{2,3}(?:[.,]\d+)?)\s*([EW])\b/g;
-      let mc;
-      while ((mc = reCoord.exec(txtNorm)) !== null) {
-        let lat = parseFloat(mc[1].replace(',', '.'));
-        if (mc[2] === 'S') lat = -lat;
-        let lon = parseFloat(mc[3].replace(',', '.'));
-        if (mc[4] === 'W') lon = -lon;
-        coords.push([lon, lat]);
-      }
+      // 2. Polígono por coordenadas com projeção planar cos(lat), clipping poligonal e UNIAO_MAR_METAREA_V (regra >= 5%)
+      const coords = _syncExtrairCoordenadasPoligono(corpo);
       if (coords.length >= 3) {
-        const xs = coords.map(c => c[0]), ys = coords.map(c => c[1]);
-        const cx = xs.reduce((a, b) => a + b, 0) / xs.length;
-        const cy = ys.reduce((a, b) => a + b, 0) / ys.length;
-        const samples = [[cx, cy]];
-        for (let i = 0; i < coords.length; i++) {
-          const p1 = coords[i], p2 = coords[(i + 1) % coords.length];
-          samples.push([(p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2]);
-          samples.push([p1[0] * 0.7 + cx * 0.3, p1[1] * 0.7 + cy * 0.3]);
-        }
-        const minx = Math.min(...xs), maxx = Math.max(...xs), miny = Math.min(...ys), maxy = Math.max(...ys);
-        for (let gx = 1; gx <= 4; gx++) {
-          for (let gy = 1; gy <= 4; gy++) {
-            const px = minx + (maxx - minx) * gx / 5;
-            const py = miny + (maxy - miny) * gy / 5;
-            if (pontoEmPoligono(px, py, coords)) samples.push([px, py]);
-          }
-        }
-        const hits = {};
-        METAREA_V_ORDEM.forEach(a => {
-          const poly = POLIGONOS_METAREA_V[a];
-          const cnt = samples.filter(([lon, lat]) => pontoEmPoligono(lon, lat, poly)).length;
-          if (cnt > 0) hits[a] = cnt;
-        });
-        const hitEntries = Object.entries(hits);
-        if (hitEntries.length) {
-          const limiar = Math.max(1, Math.floor(samples.length * 0.12));
-          const sel = METAREA_V_ORDEM.filter(a => (hits[a] || 0) >= limiar);
-          if (sel.length) return sel;
-          hitEntries.sort((a, b) => b[1] - a[1]);
-          return [hitEntries[0][0]];
-        }
+        const res = (typeof _v44CalcularSobreposicaoMetarea5Pct === 'function')
+          ? _v44CalcularSobreposicaoMetarea5Pct(coords, 5.0).areas
+          : _syncSobreposicao5PctFallback(coords, 5.0);
+        if (res && res.length) return res;
       } else if (coords.length > 0) {
         const s = new Set();
         coords.forEach(([lon, lat]) => enquadrarAreaMetareaSimples(lat, lon).forEach(a => s.add(a)));
         if (s.size) return METAREA_V_ORDEM.filter(a => s.has(a));
       }
 
-      // 3. Marcos costeiros (ex.: ENTRE CHUI/RS E FLORIANOPOLIS/SC)
+      // 3. Marcos costeiros sobre o corpo isolado (com guarda contra RIO GRANDE DO SUL/NORTE)
       const cHits = [];
       MARCOS_COSTEIROS_CHM.forEach(([nome, area]) => {
-        if (new RegExp(`\\b${nome}\\b`).test(txtNorm)) cHits.push(area);
+        const reM = nome === 'RIO GRANDE'
+          ? /\bRIO GRANDE\b(?!\s+DO\s+(?:SUL|NORTE))/
+          : new RegExp(`\\b${nome}\\b`);
+        if (reM.test(corpo)) cHits.push(area);
       });
       if (cHits.length) {
         const idxs = cHits.map(a => ORDEM_AREAS_COSTEIRAS.indexOf(a)).filter(i => i >= 0);
@@ -4724,11 +5136,11 @@
       const soltas = [];
       METAREA_V_ORDEM.forEach(a => {
         const aNorm = normTxtSemAcento(a);
-        if (new RegExp(`\\b${aNorm}\\b`).test(txtNorm)) soltas.push(a);
+        if (new RegExp(`\\b${aNorm}\\b`).test(corpo)) soltas.push(a);
       });
       if (soltas.length) return soltas;
-      if (/\bAREA\s+OCEANICA\b|\bOCEANICA\b/.test(txtNorm)) {
-        return /\bNORTE\b/.test(txtNorm) ? ['NORTE OCEÂNICA'] : ['SUL OCEÂNICA'];
+      if (/\bAREA\s+OCEANICA\b|\bOCEANICA\b/.test(corpo)) {
+        return /\bNORTE\b/.test(corpo) ? ['NORTE OCEÂNICA'] : ['SUL OCEÂNICA'];
       }
       return [];
     }
@@ -4825,7 +5237,7 @@
     }
 
     function extrairDataNavalUtc(txtNorm, anoPadrao) {
-      const re = /\b(\d{2})(\d{2})(\d{2})\s*Z\s*[\/\-\s]?\s*(JAN|FEV|FEB|MAR|ABR|APR|MAI|MAY|JUN|JUL|AGO|AUG|SET|SEP|OUT|OCT|NOV|DEZ|DEC)(?:\s*[\/\-\s]?\s*(\d{2,4}))?\b/g;
+      const re = /\b(\d{2})(\d{2})(\d{2})\s*(?:Z|UTC)\s*[\/\-\s]?\s*(JAN|FEV|FEB|MAR|ABR|APR|MAI|MAY|JUN|JUL|AGO|AUG|SET|SEP|OUT|OCT|NOV|DEZ|DEC)(?:\s*[\/\-\s]?\s*(\d{2,4}))?\b/g;
       const datas = [];
       let m;
       while ((m = re.exec(txtNorm)) !== null) {
@@ -4833,7 +5245,8 @@
         if (mo === undefined) continue;
         let y = m[5] ? parseInt(m[5], 10) : anoPadrao;
         if (y < 100) y += 2000;
-        datas.push(new Date(Date.UTC(y, mo, parseInt(m[1], 10), parseInt(m[2], 10), parseInt(m[3], 10))));
+        const maxD = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate();
+        datas.push(new Date(Date.UTC(y, mo, Math.min(parseInt(m[1], 10), maxD), parseInt(m[2], 10), parseInt(m[3], 10))));
       }
       return datas;
     }
@@ -4860,23 +5273,52 @@
       const anoRef = parseInt(refIso.slice(0, 4), 10) || new Date().getFullYear();
       const mesRef0 = (parseInt(refIso.slice(5, 7), 10) || 1) - 1;
       const diaRef = parseInt(refIso.slice(8, 10), 10) || 1;
-      const datas = extrairDataNavalUtc(ptTxt, anoRef);
-
-      let dtIni = datas[0] || null;
-      let dtFim = datas[1] || null;
-      const parseCurto = (ddStr, hhStr, mmStr, baseDt) => {
-        const d = parseInt(ddStr, 10), h = parseInt(hhStr, 10), mi = parseInt(mmStr, 10);
-        let y = baseDt.getUTCFullYear(), m = baseDt.getUTCMonth();
-        if (d < baseDt.getUTCDate() - 15) { m++; if (m > 11) { m = 0; y++; } }
-        return new Date(Date.UTC(y, m, d, h, mi));
-      };
-      const baseEm = new Date(Date.UTC(anoRef, mesRef0, diaRef, 12, 0));
-      const mIniCurto = ptTxt.match(/A\s+PARTIR\s+DE\s+(\d{2})(\d{2})(\d{2})\s*Z/);
-      const mFimCurto = ptTxt.match(/VALIDO\s+ATE\s+(\d{2})(\d{2})(\d{2})\s*Z/);
-      if (!dtIni && mIniCurto) dtIni = parseCurto(mIniCurto[1], mIniCurto[2], mIniCurto[3], baseEm);
-      if (!dtIni) dtIni = new Date(`${refIso}T00:00:00Z`);
-      if (!dtFim && mFimCurto) dtFim = parseCurto(mFimCurto[1], mFimCurto[2], mFimCurto[3], dtIni);
-      if (!dtFim) dtFim = new Date(dtIni.getTime() + 24 * 3600000);
+      let dtIni = null;
+      let dtFim = null;
+      if (typeof _v44ExtrairVigenciaAviso === 'function') {
+        const vig = _v44ExtrairVigenciaAviso(ptTxt, refIso, fullNorm);
+        dtIni = vig.dtIni;
+        dtFim = vig.dtFim;
+      } else {
+        const parseCurto = (ddStr, hhStr, mmStr, baseDt) => {
+          const dRaw = parseInt(ddStr, 10), h = parseInt(hhStr, 10), mi = parseInt(mmStr, 10);
+          let y = baseDt.getUTCFullYear(), m = baseDt.getUTCMonth();
+          if (dRaw < baseDt.getUTCDate() - 15) { m++; if (m > 11) { m = 0; y++; } }
+          else if (dRaw > baseDt.getUTCDate() + 15) { m--; if (m < 0) { m = 11; y--; } }
+          const maxD = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+          return new Date(Date.UTC(y, m, Math.min(dRaw, maxD), h, mi));
+        };
+        const semEm = ptTxt.replace(/(?:EMITIDO\s+(?:AS|EM)|ISSUED\s+AT)\s+[^.\n]{4,56}/g, ' ');
+        const datas = extrairDataNavalUtc(semEm, anoRef);
+        const baseEm = new Date(Date.UTC(anoRef, mesRef0, diaRef, 12, 0));
+        const mIniC = ptTxt.match(/(?:A\s+PARTIR\s+D[EA]S?|INICIO\s+EM)\s+([^\n.;]{5,40})/);
+        const mFimC = ptTxt.match(/(?:VALID[OA]\s+AT[ÉE]|VALID\s+UNTIL)\s+([^\n.;]{5,40})/);
+        if (mIniC) {
+          const di = extrairDataNavalUtc(mIniC[1], anoRef);
+          if (di[0]) dtIni = di[0];
+          else {
+            const mc = mIniC[1].match(/(\d{2})(\d{2})(\d{2})\s*(?:Z|UTC)/);
+            if (mc) dtIni = parseCurto(mc[1], mc[2], mc[3], baseEm);
+          }
+        }
+        if (!dtIni) dtIni = datas[0] || new Date(`${refIso}T00:00:00Z`);
+        let fimHasYear = false;
+        if (mFimC) {
+          const df = extrairDataNavalUtc(mFimC[1], dtIni.getUTCFullYear());
+          if (df[0]) { dtFim = df[0]; fimHasYear = /\d{4}/.test(mFimC[1]); }
+          else {
+            const mc = mFimC[1].match(/(\d{2})(\d{2})(\d{2})\s*(?:Z|UTC)/);
+            if (mc) dtFim = parseCurto(mc[1], mc[2], mc[3], dtIni);
+          }
+        }
+        if (!dtFim) dtFim = datas[1] || null;
+        if (dtFim && dtFim <= dtIni && !fimHasYear && dtIni.getUTCMonth() === 11 && dtFim.getUTCMonth() <= 1) {
+          const nextY = dtIni.getUTCFullYear() + 1;
+          const maxD = new Date(Date.UTC(nextY, dtFim.getUTCMonth() + 1, 0)).getUTCDate();
+          dtFim = new Date(Date.UTC(nextY, dtFim.getUTCMonth(), Math.min(dtFim.getUTCDate(), maxD), dtFim.getUTCHours(), dtFim.getUTCMinutes()));
+        }
+        if (!dtFim || dtFim <= dtIni) dtFim = new Date(dtIni.getTime() + 24 * 3600000);
+      }
 
       let bftMin = null, bftMax = null;
       const mBft = ptTxt.match(/FORCA\s*(\d{1,2})\s*(?:A|\/|-|E)\s*(\d{1,2})/) || ptTxt.match(/FORCA\s*(\d{1,2})/);
@@ -5000,27 +5442,73 @@
       if (el) el.textContent = `${mets.length} boletim(ns) • ${ships.length} SHIP`;
     }
 
-    async function hidratarListaArquivosParaLeituraSMM(lista, progEl, label) {
-      const out = [];
+    async function hidratarListaArquivosParaLeituraSMM(lista, progEl, label, opts = {}) {
       const arr = Array.isArray(lista) ? lista : [];
-      const deferCount = arr.filter(f => f && (f.textDeferred || !f.text)).length;
-      let hydrated = 0;
+      const out = new Array(arr.length);
+      const signal = opts?.signal || (typeof obterCompAbortSignalSMM === 'function' ? obterCompAbortSignalSMM() : null);
+      const concurrency = Math.max(1, Math.min(8, Number(opts?.concurrency || 6)));
+      const timeoutMs = Math.max(2000, Number(opts?.timeoutMs || 15000));
+      const isCancelled = () => Boolean(
+        signal?.aborted
+        || (typeof estaComparacaoCanceladaSMM === 'function' && estaComparacaoCanceladaSMM(signal))
+        || (typeof smmCompCancelRequested !== 'undefined' && smmCompCancelRequested)
+        || (typeof globalThis !== 'undefined' && globalThis.smmCompCancelRequested)
+      );
+
+      const pendingIdx = [];
       for (let i = 0; i < arr.length; i++) {
         const f = arr[i];
         if (!f) continue;
         if (!f.textDeferred && f.text) {
-          out.push(f);
-          continue;
+          out[i] = f;
+        } else {
+          pendingIdx.push(i);
         }
-        hydrated++;
-        if (progEl && (hydrated === 1 || hydrated % 5 === 0 || hydrated === deferCount)) {
-          progEl.textContent = `⏳ Hidratando ${label} da nuvem (${hydrated}/${deferCount})...`;
-        }
-        const fullTxt = await garantirTextoCompletoArquivoSecaoSMM(f);
-        out.push({ ...f, text: fullTxt || f.text || '' });
-        if (hydrated % 10 === 0 && typeof smmYieldMainThread === 'function') await smmYieldMainThread();
       }
-      return out;
+      const deferCount = pendingIdx.length;
+      if (!deferCount) return out.filter(Boolean);
+
+      let cursor = 0;
+      let hydrated = 0;
+      const runOne = async (f) => {
+        if (isCancelled()) return '';
+        let gTimer = null;
+        try {
+          const hydPromise = garantirTextoCompletoArquivoSecaoSMM(f, { signal, timeoutMs });
+          const guardPromise = new Promise(resolve => {
+            gTimer = setTimeout(() => resolve(String(f.text || '')), timeoutMs + 2500);
+            if (typeof gTimer.unref === 'function') gTimer.unref();
+          });
+          return await Promise.race([hydPromise, guardPromise]);
+        } catch (_) {
+          return String(f.text || '');
+        } finally {
+          if (gTimer) clearTimeout(gTimer);
+        }
+      };
+
+      const workerCount = Math.min(concurrency, deferCount);
+      await Promise.all(Array.from({ length: workerCount }, async () => {
+        while (!isCancelled()) {
+          const myPos = cursor++;
+          if (myPos >= deferCount) break;
+          const origIdx = pendingIdx[myPos];
+          const f = arr[origIdx];
+          if (!f) continue;
+          const fullTxt = await runOne(f);
+          if (isCancelled()) break;
+          out[origIdx] = { ...f, text: fullTxt || f.text || '' };
+          hydrated++;
+          if (progEl && (hydrated === 1 || hydrated % 4 === 0 || hydrated === deferCount)) {
+            progEl.textContent = `⏳ Hidratando ${label} da nuvem (${hydrated}/${deferCount})...`;
+          }
+          if (typeof opts?.onProgress === 'function') {
+            try { opts.onProgress(hydrated, deferCount); } catch (_) {}
+          }
+          if (hydrated % 8 === 0 && typeof smmYieldMainThread === 'function') await smmYieldMainThread();
+        }
+      }));
+      return out.filter(Boolean);
     }
 
     function gerarSigArquivoCompV45(f) {
@@ -5052,11 +5540,16 @@
     }
 
     async function executarComparacaoAvisosWeb(silencioso = false, opts = {}) {
-      if (autoCompRunning.avisos) return;
       const perRaw = String(opts.periodo || document.getElementById('secAvisosPeriod')?.value || '').slice(0, 7);
+      if (autoCompRunning.avisos) {
+        if (!silencioso && typeof mostrarToast === 'function') {
+          mostrarToast('⏳ Já existe uma comparação de Avisos em andamento. Aguarde ou clique em ⏹ Parar.');
+        }
+        return { ok: false, skippedBusy: true, periodo: perRaw };
+      }
       if (!/^\d{4}-\d{2}$/.test(perRaw)) {
         if (!silencioso) mostrarToast('⚠️ Escolha primeiro o mês da comparação (MM/AAAA).');
-        return;
+        return { ok: false, blocked: true, reason: 'invalid_period', periodo: perRaw };
       }
       const per = perRaw;
       const perBr = `${per.slice(5, 7)}/${per.slice(0, 4)}`;
@@ -5082,7 +5575,7 @@
             mostrarToast(msgBlock);
           }
         }
-        return;
+        return { ok: false, blocked: true, reasons: pront.blockingReasons || [], periodo: per };
       }
       if (pront?.isPartial && !opts.confirmedPartial && !silencioso && typeof abrirConfirmacao === 'function') {
         abrirConfirmacao(
@@ -5092,7 +5585,7 @@
           `▶️ Confirmar e Rodar ${perBr}`,
           false
         );
-        return;
+        return { ok: false, awaitingConfirmation: true, periodo: per };
       }
 
       const selIdSet = Array.isArray(opts.selectedIds) && opts.selectedIds.length ? new Set(opts.selectedIds) : null;
@@ -5100,7 +5593,7 @@
       const avisosFiles = selIdSet ? avisosFilesAll.filter(f => selIdSet.has(f.id)) : avisosFilesAll;
       if (!avisosFiles.length) {
         if (!silencioso) mostrarToast(`⚠️ Nenhum Aviso de Mau Tempo válido encontrado em ${perBr}.`);
-        return;
+        return { ok: false, blocked: true, reason: 'no_files', periodo: per };
       }
 
       if (!opts.forceFull && !opts._fromBatchV49 && typeof obterInfoCachePastaCompV49 === 'function') {
@@ -5116,7 +5609,7 @@
           if (!silencioso) {
             mostrarToast(`⚡ Avisos de ${perBr} já comparados e sem divergência — resultado preservado. Marque "Forçar" para reprocessar.`);
           }
-          return currentAvisosRun;
+          return { ...(currentAvisosRun || {}), ok: true, fromCache: true, periodo: per, run: currentAvisosRun };
         }
       }
 
@@ -5159,7 +5652,7 @@
         renderizarResultadoAvisos(prevRunAv);
         if (typeof renderizarReciboRodadaComparacaoSMM === 'function') renderizarReciboRodadaComparacaoSMM('AVISOS', prevRunAv);
         if (!silencioso) mostrarToast(`⚡ Leitura rápida (${perBr}): nenhuma mudança detectada — resultado reaproveitado.`);
-        return;
+        return { ...(prevRunAv || {}), ok: true, fromCache: true, periodo: per, run: prevRunAv };
       }
 
       let avisosToProcess = avisosFiles;
@@ -5180,8 +5673,19 @@
       }
 
       autoCompRunning.avisos = true;
-      if (typeof smmCompCancelRequested !== 'undefined') smmCompCancelRequested = false;
-      if (typeof globalThis !== 'undefined') globalThis.smmCompCancelRequested = false;
+      if (!opts._fromBatchV49) {
+        if (typeof obterOuCriarCompAbortControllerSMM === 'function') obterOuCriarCompAbortControllerSMM(true);
+        else {
+          if (typeof smmCompCancelRequested !== 'undefined') smmCompCancelRequested = false;
+          if (typeof globalThis !== 'undefined') globalThis.smmCompCancelRequested = false;
+        }
+      }
+      const compSignalAv = typeof obterCompAbortSignalSMM === 'function' ? obterCompAbortSignalSMM() : null;
+      const isCancelledAv = () => Boolean(
+        (typeof estaComparacaoCanceladaSMM === 'function' && estaComparacaoCanceladaSMM(compSignalAv))
+        || (typeof smmCompCancelRequested !== 'undefined' && smmCompCancelRequested)
+        || (typeof globalThis !== 'undefined' && globalThis.smmCompCancelRequested)
+      );
       if (typeof renderizarBannerAutoComparacaoSMM === 'function') renderizarBannerAutoComparacaoSMM();
       const prog = document.getElementById('secAvisosProgress');
       const btn = document.getElementById('btnRunAvisosComp');
@@ -5227,14 +5731,29 @@
       try {
         reportAv(`📋 [${perBr}] Lendo Detalhe de Serviço e Previsores...`, 8, 'info', true);
         const detInfo = typeof obterMapaDetalheMesSMM === 'function'
-          ? await obterMapaDetalheMesSMM(per, { autoExtract: true, onProgress: m => reportAv(m, 14) })
+          ? await obterMapaDetalheMesSMM(per, { autoExtract: true, signal: compSignalAv, onProgress: m => reportAv(m, 14) })
           : { days: {}, previsorDaysCount: 0, equipeDaysCount: 0, sourceFiles: [] };
+        if (detInfo?.cancelled || isCancelledAv()) {
+          wasCancelledAv = true;
+          reportAv(`⏹ Comparação de ${perBr} cancelada durante leitura do Detalhe de Serviço.`, 95, 'warn', true);
+          return { ok: false, cancelled: true, periodo: per };
+        }
         const detalheMap = detInfo?.days || {};
 
         reportAv(`🚢 [${perBr}] Hidratando ${shipFiles.length} arquivo(s) SHIP...`, 18, 'info', true);
-        const shipHidratados = await hidratarListaArquivosParaLeituraSMM(shipFiles, prog, 'SHIP');
+        const shipHidratados = await hidratarListaArquivosParaLeituraSMM(shipFiles, prog, 'SHIP', { signal: compSignalAv, concurrency: 6, timeoutMs: 15000 });
+        if (isCancelledAv()) {
+          wasCancelledAv = true;
+          reportAv(`⏹ Comparação de ${perBr} cancelada durante hidratação SHIP.`, 95, 'warn', true);
+          return { ok: false, cancelled: true, periodo: per };
+        }
         reportAv(`⚠️ [${perBr}] Hidratando ${avisosToProcess.length} arquivo(s) de Aviso...`, 24, 'info', true);
-        const avisosHidratados = await hidratarListaArquivosParaLeituraSMM(avisosToProcess, prog, 'Avisos');
+        const avisosHidratados = await hidratarListaArquivosParaLeituraSMM(avisosToProcess, prog, 'Avisos', { signal: compSignalAv, concurrency: 6, timeoutMs: 15000 });
+        if (isCancelledAv()) {
+          wasCancelledAv = true;
+          reportAv(`⏹ Comparação de ${perBr} cancelada durante hidratação de Avisos.`, 95, 'warn', true);
+          return { ok: false, cancelled: true, periodo: per };
+        }
         const useV44 = typeof decodificarShipColabV44 === 'function' && typeof auditarAvisoColabV44 === 'function';
         const shipObs = useV44
           ? decodificarShipColabV44(shipHidratados, yyP, mmP)
@@ -5314,71 +5833,46 @@
           const mesesArr = Array.from(mesesSet.values());
           reportAv(`🛰️ [${perBr}] Carregando METAR/Plataformas, Boias SiMCosta e PNBOIA CH-11 (${mesesArr.length} mês/meses)...`, 30, 'info', true);
           const [metarResArr, simResArr, ch11ResArr] = await Promise.all([
-            Promise.all(mesesArr.map(([y, m]) => carregarMetarMesIemV44(y, m, msg => reportAv(msg, 34)))),
-            Promise.all(mesesArr.map(([y, m]) => carregarSimcostaMesV44(y, m, msg => reportAv(msg, 38)))),
+            Promise.all(mesesArr.map(([y, m]) => carregarMetarMesIemV44(y, m, msg => reportAv(msg, 34), { signal: compSignalAv }))),
+            Promise.all(mesesArr.map(([y, m]) => carregarSimcostaMesV44(y, m, msg => reportAv(msg, 38), { signal: compSignalAv }))),
             typeof carregarCh11PnboiaMesV52 === 'function'
-              ? Promise.all(mesesArr.map(([y, m]) => carregarCh11PnboiaMesV52(y, m, msg => reportAv(msg, 40))))
+              ? Promise.all(mesesArr.map(([y, m]) => carregarCh11PnboiaMesV52(y, m, msg => reportAv(msg, 40), { signal: compSignalAv })))
               : Promise.resolve([])
           ]);
           metarResArr.forEach(mr => metarList.push(...(mr?.list || [])));
           simResArr.forEach(sr => simcostaList.push(...(sr?.list || [])));
           ch11ResArr.forEach(cr => ch11List.push(...(cr?.list || [])));
-
-          // Carrega grade ERA5 / Open-Meteo em lote (pontos representativos + centroides dos avisos)
-          const ptsBatch = [];
-          const hasVis = linhas.some(it => /VISIBILIDADE|NEVOEIRO/i.test(it.tipo || ''));
-          Object.values(SMM_V44_PONTOS_REPRESENTATIVOS_AREAS).forEach(arrP => arrP.slice(0, 3).forEach(p => ptsBatch.push(p)));
-          linhas.forEach(it => {
-            if (it.bbox?.latCentro != null) ptsBatch.push([it.bbox.latCentro, it.bbox.lonCentro]);
-            (it.bbox?.pontos || []).slice(0, 2).forEach(p => ptsBatch.push(p));
-          });
-          reportAv(`🌐 [${perBr}] Carregando contingência ERA5 / Open-Meteo Marine (${ptsBatch.length} pontos em lote)...`, 44, 'info', true);
-          await Promise.all(mesesArr.map(([y, m]) => carregarGradeOpenMeteoMesLoteV44(ptsBatch, y, m, { incluirVisibilidade: hasVis })));
+          if (isCancelledAv()) {
+            wasCancelledAv = true;
+            reportAv(`⏹ Comparação de ${perBr} cancelada durante consulta às APIs in situ.`, 95, 'warn', true);
+            return { ok: false, cancelled: true, periodo: per };
+          }
         }
 
         if (!silencioso && typeof iniciarHudProgressoSMM === 'function' && typeof iniciarMonitorComparacaoV50 !== 'function') {
           iniciarHudProgressoSMM('comp_avisos', {
             title: `⚠️ Comparando Avisos — ${perBr}`,
-            step: `Validando ${linhas.length} linha(s)...`,
+            step: `Validando ${linhas.length} linha(s) (Fase 1 in situ)...`,
             current: 0,
             total: Math.max(1, linhas.length)
           });
         }
-        reportAv(`🔍 [${perBr}] Validando ${linhas.length} linha(s) de aviso(s) contra observações...`, 50, 'info', true);
+        reportAv(`🔍 [${perBr}] Fase 1: Validando ${linhas.length} linha(s) de aviso(s) contra observações in situ...`, 46, 'info', true);
 
         const sensoresResumo = { pnboiaCh11: 0, ship: 0, metar: 0, plataforma: 0, simcosta: 0, contingencia: 0, naoObs: 0 };
         const linhasFinais = [];
+        const pendentesContIndices = [];
         let avalCount = 0;
-        const liveCountsAv = { c: 0, a: 0, i: 0, n: 0 };
-        reusedRowsAv.forEach(rr => {
-          if (rr.veredito === 'CORRETO') liveCountsAv.c++;
-          else if (rr.veredito === 'ACEITÁVEL') liveCountsAv.a++;
-          else if (rr.veredito === 'INCORRETO') liveCountsAv.i++;
-          else liveCountsAv.n++;
-        });
 
         for (let i = 0; i < linhas.length; i++) {
-          const cancelNow = (typeof smmCompCancelRequested !== 'undefined' && smmCompCancelRequested) || Boolean(globalThis.smmCompCancelRequested);
-          if (cancelNow) {
+          if (isCancelledAv()) {
             wasCancelledAv = true;
             break;
           }
           const it = linhas[i];
-          if (prog) prog.textContent = `⏳ Validando ${i + 1}/${linhas.length}: Aviso ${it.numAviso} (${it.area})...`;
-          if (!silencioso && typeof atualizarHudProgressoSMM === 'function' && typeof iniciarMonitorComparacaoV50 !== 'function') {
-            atualizarHudProgressoSMM('comp_avisos', { current: i + 1, total: linhas.length, step: `Aviso ${it.numAviso} (${it.area})` });
-          }
           if (useV44) {
-            const avRes = auditarAvisoColabV44(it, { metarList, shipList: shipObs, simcostaList, ch11List, usarContingencia: true });
-            const fNorm = normTxtSemAcento(avRes.fonte || '');
-            if (avRes.veredito === 'NÃO OBSERVADO') sensoresResumo.naoObs++;
-            else if (fNorm.includes('PNBOIA') || fNorm.includes('CH-11')) sensoresResumo.pnboiaCh11++;
-            else if (fNorm.includes('NAVIO') || fNorm.includes('SHIP')) sensoresResumo.ship++;
-            else if (fNorm.includes('PLATAFORMA')) sensoresResumo.plataforma++;
-            else if (fNorm.includes('SIMCOSTA')) sensoresResumo.simcosta++;
-            else if (fNorm.includes('METAR')) sensoresResumo.metar++;
-            else sensoresResumo.contingencia++;
-            // Remove campos pesados internos de geometria antes de salvar no JSON da nuvem
+            const avRes = auditarAvisoColabV44(it, { metarList, shipList: shipObs, simcostaList, ch11List, usarContingencia: false });
+            if (avRes.veredito === 'NÃO OBSERVADO') pendentesContIndices.push(i);
             const { dtIni: _di, dtFim: _df, geom: _g, geomCosta: _gc, bbox: _bb, ...slimRow } = avRes;
             slimRow.srcFileName = avRes.arquivoOrigem || it.arquivoOrigem || it.srcFileName || '';
             linhasFinais.push(slimRow);
@@ -5396,12 +5890,97 @@
             it.obsTexto = `${fonteTxt}: ${av.resumo}`;
             linhasFinais.push(it);
           }
-          const lastRowAv = linhasFinais[linhasFinais.length - 1];
-          if (lastRowAv?.veredito === 'CORRETO') liveCountsAv.c++;
-          else if (lastRowAv?.veredito === 'ACEITÁVEL') liveCountsAv.a++;
-          else if (lastRowAv?.veredito === 'INCORRETO') liveCountsAv.i++;
-          else liveCountsAv.n++;
+          avalCount++;
+          if (i % 10 === 0 && typeof smmYieldMainThread === 'function') await smmYieldMainThread();
+        }
 
+        if (wasCancelledAv || isCancelledAv()) {
+          wasCancelledAv = true;
+          reportAv(`⏹ Comparação de ${perBr} interrompida (${avalCount}/${linhas.length} avaliado(s)); meses já salvos preservados.`, 95, 'warn', true);
+          return { ok: false, cancelled: true, periodo: per };
+        }
+
+        // Fase 2 (sob demanda): somente se houver avisos não resolvidos pelas camadas in situ
+        if (useV44 && pendentesContIndices.length > 0 && !isCancelledAv()) {
+          const mesesPendMap = new Map();
+          const ptsPend = [];
+          let hasVisPend = false;
+          let hasOndaPend = false;
+          pendentesContIndices.forEach(idxP => {
+            const itP = linhas[idxP];
+            if (!itP) return;
+            const tNorm = typeof _v44Norm === 'function' ? _v44Norm(itP.tipo || '') : String(itP.tipo || '').toUpperCase();
+            if (/VISIBILIDADE|NEVOEIRO/.test(tNorm)) hasVisPend = true;
+            if (/MAR|RESSACA/.test(tNorm)) hasOndaPend = true;
+            if (itP.dtIni && itP.dtFim && typeof _v44MesesNaJanela === 'function') {
+              _v44MesesNaJanela(new Date(itP.dtIni.getTime() - 6 * 3600000), new Date(itP.dtFim.getTime() + 6 * 3600000)).forEach(([y, m]) => {
+                mesesPendMap.set(`${y}-${m}`, [y, m]);
+              });
+            }
+            const repsP = SMM_V44_PONTOS_REPRESENTATIVOS_AREAS[itP.area] || [];
+            repsP.slice(0, 3).forEach(p => ptsPend.push(p));
+            const ehMar = (la, lo) => typeof enquadrarAreaMetareaV44 !== 'function' || enquadrarAreaMetareaV44(la, lo, false).length > 0;
+            if (itP.bbox?.latCentro != null && (!hasOndaPend || ehMar(itP.bbox.latCentro, itP.bbox.lonCentro))) {
+              ptsPend.push([itP.bbox.latCentro, itP.bbox.lonCentro]);
+            }
+            (itP.bbox?.pontos || []).slice(0, 2).forEach(p => {
+              if (!hasOndaPend || ehMar(p[0], p[1])) ptsPend.push(p);
+            });
+          });
+          const mesesPendArr = mesesPendMap.size ? Array.from(mesesPendMap.values()) : [[yyP, mmP]];
+          reportAv(`🌐 [${perBr}] Fase 2 sob demanda: carregando ERA5 / Open-Meteo apenas para ${pendentesContIndices.length} aviso(s) sem sensor in situ...`, 58, 'info', true);
+          await Promise.all(mesesPendArr.map(([y, m]) => carregarGradeOpenMeteoMesLoteV44(ptsPend, y, m, {
+            incluirVisibilidade: hasVisPend,
+            skipMarine: !hasOndaPend,
+            signal: compSignalAv
+          })));
+          if (isCancelledAv()) {
+            wasCancelledAv = true;
+            reportAv(`⏹ Comparação de ${perBr} cancelada durante contingência Open-Meteo.`, 95, 'warn', true);
+            return { ok: false, cancelled: true, periodo: per };
+          }
+          for (let j = 0; j < pendentesContIndices.length; j++) {
+            if (isCancelledAv()) { wasCancelledAv = true; break; }
+            const idxP = pendentesContIndices[j];
+            const itP = linhas[idxP];
+            const avRes2 = auditarAvisoColabV44(itP, { metarList, shipList: shipObs, simcostaList, ch11List, usarContingencia: true });
+            const { dtIni: _di2, dtFim: _df2, geom: _g2, geomCosta: _gc2, bbox: _bb2, ...slimRow2 } = avRes2;
+            slimRow2.srcFileName = avRes2.arquivoOrigem || itP.arquivoOrigem || itP.srcFileName || '';
+            linhasFinais[idxP] = slimRow2;
+          }
+          if (wasCancelledAv || isCancelledAv()) {
+            wasCancelledAv = true;
+            reportAv(`⏹ Comparação de ${perBr} interrompida durante Fase 2.`, 95, 'warn', true);
+            return { ok: false, cancelled: true, periodo: per };
+          }
+        }
+
+        const liveCountsAv = { c: 0, a: 0, i: 0, n: 0 };
+        reusedRowsAv.forEach(rr => {
+          if (rr.veredito === 'CORRETO') liveCountsAv.c++;
+          else if (rr.veredito === 'ACEITÁVEL') liveCountsAv.a++;
+          else if (rr.veredito === 'INCORRETO') liveCountsAv.i++;
+          else liveCountsAv.n++;
+        });
+        for (let i = 0; i < linhasFinais.length; i++) {
+          const rowAv = linhasFinais[i];
+          if (useV44) {
+            const fNorm = normTxtSemAcento(rowAv?.fonte || '');
+            if (rowAv?.veredito === 'NÃO OBSERVADO') sensoresResumo.naoObs++;
+            else if (fNorm.includes('PNBOIA') || fNorm.includes('CH-11')) sensoresResumo.pnboiaCh11++;
+            else if (fNorm.includes('NAVIO') || fNorm.includes('SHIP')) sensoresResumo.ship++;
+            else if (fNorm.includes('PLATAFORMA')) sensoresResumo.plataforma++;
+            else if (fNorm.includes('SIMCOSTA')) sensoresResumo.simcosta++;
+            else if (fNorm.includes('METAR')) sensoresResumo.metar++;
+            else sensoresResumo.contingencia++;
+          }
+          if (rowAv?.veredito === 'CORRETO') liveCountsAv.c++;
+          else if (rowAv?.veredito === 'ACEITÁVEL') liveCountsAv.a++;
+          else if (rowAv?.veredito === 'INCORRETO') liveCountsAv.i++;
+          else liveCountsAv.n++;
+        }
+
+        if (linhasFinais.length) {
           const liveObjAv = {
             id: 'live_av_' + per,
             tipo: 'AVISOS',
@@ -5415,31 +5994,23 @@
             globalThis.smmLiveCompRun.AVISOS = liveObjAv;
           }
           if (!silencioso && typeof atualizarKpisLiveCompV50 === 'function') {
-            atualizarKpisLiveCompV50('AVISOS', liveObjAv);
+            atualizarKpisLiveCompV50('AVISOS', liveObjAv, { force: true });
           }
           if (!silencioso && typeof agendarAtualizacaoGraficosSgqAoVivoV50 === 'function') {
             agendarAtualizacaoGraficosSgqAoVivoV50('AVISOS');
           }
           if (!silencioso && typeof atualizarProgressoComparacaoV50 === 'function') {
-            const localPct = 50 + Math.round(((i + 1) / Math.max(1, linhas.length)) * 46);
             atualizarProgressoComparacaoV50({
-              pct: calcBatchPctAv(localPct),
-              itemIdx: i + 1,
+              pct: calcBatchPctAv(92),
+              itemIdx: linhasFinais.length,
               itemTotal: linhas.length,
-              step: `Aviso ${it.numAviso} (${it.area}) → ${lastRowAv?.veredito || '—'}`,
+              step: `${linhasFinais.length} aviso(s) validado(s) (${pendentesContIndices.length} contingência sob demanda)`,
               counts: { ...liveCountsAv }
             });
           }
-          if (!silencioso && typeof registrarLogComparacaoV50 === 'function' && (lastRowAv?.veredito === 'INCORRETO' || i === 0 || (i + 1) % 15 === 0 || i === linhas.length - 1)) {
-            registrarLogComparacaoV50(`• [${i + 1}/${linhas.length}] Aviso ${it.numAviso} (${it.area}): ${lastRowAv?.veredito || '—'}`, lastRowAv?.veredito === 'INCORRETO' ? 'warn' : 'muted');
+          if (!silencioso && typeof atualizarHudProgressoSMM === 'function' && typeof iniciarMonitorComparacaoV50 !== 'function') {
+            atualizarHudProgressoSMM('comp_avisos', { current: linhasFinais.length, total: linhas.length, step: `${linhasFinais.length} linha(s) avaliada(s)` });
           }
-          avalCount++;
-          if (i % 5 === 0 && typeof smmYieldMainThread === 'function') await smmYieldMainThread();
-        }
-
-        if (wasCancelledAv) {
-          reportAv(`⏹ Comparação de ${perBr} interrompida (${avalCount}/${linhas.length} avaliado(s)); meses já salvos preservados.`, 95, 'warn', true);
-          return { cancelled: true, periodo: per };
         }
 
         const linhasProcessadas = [...reusedRowsAv, ...linhasFinais.slice(0, avalCount)];
@@ -5586,6 +6157,7 @@
         if (!silencioso) {
           mostrarToast(`✅ Avisos de ${perBr} comparados (${linhasProcessadas.length} linhas) — Recibo e Gráficos SGQ atualizados!`);
         }
+        return { ...(currentAvisosRun || {}), ok: true, periodo: per, run: currentAvisosRun };
       } catch (errAv) {
         if (ownMonitorAv && typeof finalizarMonitorComparacaoV50 === 'function') {
           finalizarMonitorComparacaoV50({
@@ -5609,6 +6181,7 @@
         if (!silencioso && typeof finalizarHudProgressoSMM === 'function') finalizarHudProgressoSMM('comp_avisos');
         autoCompRunning.avisos = false;
         if (!opts._fromBatchV49) {
+          if (typeof limparCompAbortControllerSMM === 'function') limparCompAbortControllerSMM();
           if (typeof smmCompCancelRequested !== 'undefined') smmCompCancelRequested = false;
           if (typeof globalThis !== 'undefined') globalThis.smmCompCancelRequested = false;
         }
@@ -5617,7 +6190,18 @@
       }
     }
 
-    function renderizarResultadoAvisos(run) {
+    let secAvisosPageLimit = 150;
+    let _secAvisosPagerKey = '';
+
+    function expandirTabelaAvisosSMM(mostrarTodos = false) {
+      if (mostrarTodos) secAvisosPageLimit = 1000000;
+      else secAvisosPageLimit += 150;
+      if (currentAvisosRun) renderizarResultadoAvisos(currentAvisosRun, { keepPage: true });
+    }
+    if (typeof globalThis !== 'undefined') globalThis.expandirTabelaAvisosSMM = expandirTabelaAvisosSMM;
+    if (typeof window !== 'undefined') window.expandirTabelaAvisosSMM = expandirTabelaAvisosSMM;
+
+    function renderizarResultadoAvisos(run, opts = {}) {
       const kpiEl = document.getElementById('secAvisosKpis');
       const areaEl = document.getElementById('secAvisosAreaStats');
       const tb = document.getElementById('secAvisosResultBody');
@@ -5635,6 +6219,12 @@
       const fArea = areaSel?.value || 'ALL';
       const fVer = document.getElementById('secAvisosVereditoFilter')?.value || 'ALL';
       const q = (document.getElementById('secAvisosSearch')?.value || '').trim().toLowerCase();
+      const filterSig = `${run.id || ''}|${fArea}|${fVer}|${q}`;
+      if (!opts?.keepPage && filterSig !== _secAvisosPagerKey) {
+        secAvisosPageLimit = 150;
+      }
+      _secAvisosPagerKey = filterSig;
+
       const filteredIdx = rows.map((r, idx) => ({ r, idx })).filter(({ r }) => {
         if (fArea !== 'ALL' && r.area !== fArea) return false;
         if (fVer !== 'ALL' && r.veredito !== fVer) return false;
@@ -5655,7 +6245,9 @@
       const batchStatsAv = typeof globalThis !== 'undefined' ? globalThis.smmLiveBatchStats?.AVISOS : null;
       if (filteredUnfiltered && batchStatsAv && (batchStatsAv.totalFolders > 1 || batchStatsAv.completedFolders > 0) && typeof atualizarKpisLiveCompV50 === 'function') {
         atualizarKpisLiveCompV50('AVISOS', run, { force: true });
-      } else if (kpiEl) kpiEl.innerHTML = `
+      } else if (kpiEl) {
+        if (kpiEl.dataset) delete kpiEl.dataset.smmKpiLiveShell;
+        kpiEl.innerHTML = `
         <div class="sec-kpi-card"><div class="k-lbl">Período</div><div class="k-val" style="font-size:0.95rem;color:var(--accent);">${escapeHtml(run.periodo)}${run.origem === 'DRIVE_COLAB' ? ' ☁️' : ''}</div></div>
         <div class="sec-kpi-card"><div class="k-lbl">Total Aval.</div><div class="k-val">${baseKpi.length}</div></div>
         <div class="sec-kpi-card"><div class="k-lbl">✅ Correto</div><div class="k-val" style="color:var(--success);">${c}</div></div>
@@ -5664,6 +6256,7 @@
         <div class="sec-kpi-card"><div class="k-lbl">⚪ Não Obs.</div><div class="k-val">${no}</div></div>
         <div class="sec-kpi-card"><div class="k-lbl">🎯 IAAMT</div><div class="k-val" style="color:var(--accent);">${aval ? iaamt + '%' : '—'}</div></div>
         <div class="sec-kpi-card"><div class="k-lbl">TAE Estrito</div><div class="k-val">${aval ? tae + '%' : '—'}</div></div>`;
+      }
 
       if (areaEl) {
         const areas = Array.from(new Set(rows.map(r => r.area).filter(Boolean)));
@@ -5680,7 +6273,12 @@
         return;
       }
 
-      tb.innerHTML = filteredIdx.map(({ r, idx: i }) => {
+      const visibleIdx = filteredIdx.slice(0, secAvisosPageLimit);
+      const pagerRowHtml = filteredIdx.length > visibleIdx.length
+        ? `<tr class="smm-table-pager-row"><td colspan="8" style="text-align:center;padding:10px;background:var(--bg-subtle);">Mostrando <strong>${visibleIdx.length}</strong> de <strong>${filteredIdx.length}</strong> aviso(s) <button type="button" class="btn btn-xs btn-primary" style="margin-left:8px;" onclick="expandirTabelaAvisosSMM(false)">+150 linhas</button> <button type="button" class="btn btn-xs" style="margin-left:4px;" onclick="expandirTabelaAvisosSMM(true)">Mostrar todos (${filteredIdx.length})</button></td></tr>`
+        : '';
+
+      tb.innerHTML = visibleIdx.map(({ r, idx: i }) => {
         const janelaHtml = r.janela
           ? escapeHtml(r.janela)
           : `${escapeHtml((r.dtIniISO || '').slice(5, 16).replace('T', ' '))}Z<br>→ ${escapeHtml((r.dtFimISO || '').slice(5, 16).replace('T', ' '))}Z`;
@@ -5704,7 +6302,7 @@
           <td><input class="inline-input" style="width:140px;" value="${escapeHtml(r.nota || '')}" placeholder="Revisão..." onchange="atualizarNotaRunAvisos('${run.id}',${i},this.value)" /></td>
           <td style="font-size:0.72rem;">${escapeHtml(r.previsor || '—')}</td>
         </tr>`;
-      }).join('');
+      }).join('') + pagerRowHtml;
     }
 
     function definirRunAtualComparacaoSMM(tipo, run) {
@@ -5810,11 +6408,16 @@
     }
 
     async function executarComparacaoMeteoroWeb(silencioso = false, opts = {}) {
-      if (autoCompRunning.meteoro) return;
       const perRaw = String(opts.periodo || document.getElementById('secMeteoroPeriod')?.value || '').slice(0, 7);
+      if (autoCompRunning.meteoro) {
+        if (!silencioso && typeof mostrarToast === 'function') {
+          mostrarToast('⏳ Já existe uma comparação de Meteoromarinha em andamento. Aguarde ou clique em ⏹ Parar.');
+        }
+        return { ok: false, skippedBusy: true, periodo: perRaw };
+      }
       if (!/^\d{4}-\d{2}$/.test(perRaw)) {
         if (!silencioso) mostrarToast('⚠️ Escolha primeiro o mês da comparação (MM/AAAA).');
-        return;
+        return { ok: false, blocked: true, reason: 'invalid_period', periodo: perRaw };
       }
       const per = perRaw;
       const perBr = `${per.slice(5, 7)}/${per.slice(0, 4)}`;
@@ -5839,7 +6442,7 @@
             mostrarToast(msgBlock);
           }
         }
-        return;
+        return { ok: false, blocked: true, reasons: pront.blockingReasons || [], periodo: per };
       }
       if (pront?.isPartial && !opts.confirmedPartial && !silencioso && typeof abrirConfirmacao === 'function') {
         abrirConfirmacao(
@@ -5849,7 +6452,7 @@
           `▶️ Confirmar e Rodar ${perBr}`,
           false
         );
-        return;
+        return { ok: false, awaitingConfirmation: true, periodo: per };
       }
 
       const selIdSetMm = Array.isArray(opts.selectedIds) && opts.selectedIds.length ? new Set(opts.selectedIds) : null;
@@ -5857,7 +6460,7 @@
       const metFiles = selIdSetMm ? metFilesAll.filter(f => selIdSetMm.has(f.id)) : metFilesAll;
       if (!metFiles.length) {
         if (!silencioso) mostrarToast(`⚠️ Nenhum boletim Meteoromarinha válido encontrado em ${perBr}.`);
-        return;
+        return { ok: false, blocked: true, reason: 'no_files', periodo: per };
       }
 
       if (!opts.forceFull && !opts._fromBatchV49 && typeof obterInfoCachePastaCompV49 === 'function') {
@@ -5873,7 +6476,7 @@
           if (!silencioso) {
             mostrarToast(`⚡ Meteoromarinha de ${perBr} já comparado e sem divergência — resultado preservado. Marque "Forçar" para reprocessar.`);
           }
-          return currentMeteoroRun;
+          return { ...(currentMeteoroRun || {}), ok: true, fromCache: true, periodo: per, run: currentMeteoroRun };
         }
       }
       // Inclui últimos 2 dias do mês anterior para montar pares 24H (D-1) e 48H (D-2) nos dias 01 e 02
@@ -5882,12 +6485,21 @@
       const dtMPrev2 = new Date(Date.UTC(yyM, mmM - 1, -1)).toISOString().slice(0, 10);
       const dtMNext1 = new Date(Date.UTC(yyM, mmM, 1)).toISOString().slice(0, 10);
       const perAnt = dtMPrev1.slice(0, 7);
+      const precisaViradaMesMm = !selIdSetMm || metFiles.some(f => {
+        const dd = refDateEfetivoArquivoSMM(f).slice(8, 10);
+        return dd === '01' || dd === '02';
+      });
       const metFilesContext = (sectionData.files || []).filter(f => {
         if (!f || f.category !== 'meteoromarinha' || f.isTemplate) return false;
         const eff = refDateEfetivoArquivoSMM(f);
-        return eff.startsWith(per) || eff === dtMPrev1 || eff === dtMPrev2;
+        if (eff.startsWith(per)) return selIdSetMm ? selIdSetMm.has(f.id) : true;
+        if (eff === dtMPrev1 || eff === dtMPrev2) {
+          return selIdSetMm ? (selIdSetMm.has(f.id) || precisaViradaMesMm) : true;
+        }
+        return false;
       });
       const selShipMmSet = Array.isArray(opts.shipIds) && opts.shipIds.length ? new Set(opts.shipIds) : null;
+      const selDetMmSet = Array.isArray(opts.detIds) && opts.detIds.length ? new Set(opts.detIds) : null;
       const shipFilesAllMm = (sectionData.files || []).filter(f => {
         if (!f || f.category !== 'ship') return false;
         const eff = refDateEfetivoArquivoSMM(f);
@@ -5896,7 +6508,8 @@
       const shipFiles = selShipMmSet ? shipFilesAllMm.filter(f => selShipMmSet.has(f.id)) : shipFilesAllMm;
       const detByHelperMm = typeof _encontrarArquivosDetalheMesSMM === 'function' ? _encontrarArquivosDetalheMesSMM(per) : [];
       const detHelperMmIds = new Set(detByHelperMm.map(d => d?.id).filter(Boolean));
-      const detFilesMesMm = (sectionData.files || []).filter(f => f && f.category === 'detalhe' && (refDateEfetivoArquivoSMM(f).startsWith(per) || detHelperMmIds.has(f.id)));
+      const detFilesMesAllMm = (sectionData.files || []).filter(f => f && f.category === 'detalhe' && (refDateEfetivoArquivoSMM(f).startsWith(per) || detHelperMmIds.has(f.id)));
+      const detFilesMesMm = selDetMmSet ? detFilesMesAllMm.filter(f => selDetMmSet.has(f.id)) : detFilesMesAllMm;
       const curBundleSigMm = `${gerarSigLoteCompV45(metFilesContext)}##${gerarSigLoteCompV45(shipFiles)}##${gerarSigLoteCompV45(detFilesMesMm)}`;
       const engExpectedMm = typeof SMM_V44_ENGINE_VERSION !== 'undefined' ? SMM_V44_ENGINE_VERSION : '43.2';
       const prevRunMm = (!opts.forceFull && !selIdSetMm)
@@ -5915,12 +6528,23 @@
         renderizarResultadoMeteoro(prevRunMm);
         if (typeof renderizarReciboRodadaComparacaoSMM === 'function') renderizarReciboRodadaComparacaoSMM('METEOROMARINHA', prevRunMm);
         if (!silencioso) mostrarToast(`⚡ Leitura rápida Meteoromarinha (${perBr}): nenhuma alteração detectada!`);
-        return;
+        return { ...(prevRunMm || {}), ok: true, fromCache: true, periodo: per, run: prevRunMm };
       }
 
       autoCompRunning.meteoro = true;
-      if (typeof smmCompCancelRequested !== 'undefined') smmCompCancelRequested = false;
-      if (typeof globalThis !== 'undefined') globalThis.smmCompCancelRequested = false;
+      if (!opts._fromBatchV49) {
+        if (typeof obterOuCriarCompAbortControllerSMM === 'function') obterOuCriarCompAbortControllerSMM(true);
+        else {
+          if (typeof smmCompCancelRequested !== 'undefined') smmCompCancelRequested = false;
+          if (typeof globalThis !== 'undefined') globalThis.smmCompCancelRequested = false;
+        }
+      }
+      const compSignalMm = typeof obterCompAbortSignalSMM === 'function' ? obterCompAbortSignalSMM() : null;
+      const isCancelledMm = () => Boolean(
+        (typeof estaComparacaoCanceladaSMM === 'function' && estaComparacaoCanceladaSMM(compSignalMm))
+        || (typeof smmCompCancelRequested !== 'undefined' && smmCompCancelRequested)
+        || (typeof globalThis !== 'undefined' && globalThis.smmCompCancelRequested)
+      );
       if (typeof renderizarBannerAutoComparacaoSMM === 'function') renderizarBannerAutoComparacaoSMM();
       const prog = document.getElementById('secMeteoroProgress');
       const btn = document.getElementById('btnRunMeteoroComp');
@@ -5966,17 +6590,37 @@
       try {
         reportMm(`📋 [${perBr}] Lendo Detalhe de Serviço e Previsores/Analistas...`, 8, 'info', true);
         const detInfo = typeof obterMapaDetalheMesSMM === 'function'
-          ? await obterMapaDetalheMesSMM(per, { autoExtract: true, onProgress: m => reportMm(m, 14) })
+          ? await obterMapaDetalheMesSMM(per, { autoExtract: true, signal: compSignalMm, onProgress: m => reportMm(m, 14) })
           : { days: {}, previsorDaysCount: 0, equipeDaysCount: 0, sourceFiles: [] };
+        if (detInfo?.cancelled || isCancelledMm()) {
+          wasCancelledMm = true;
+          reportMm(`⏹ Comparação Meteoromarinha de ${perBr} cancelada no Detalhe de Serviço.`, 95, 'warn', true);
+          return { ok: false, cancelled: true, periodo: per };
+        }
         const detAnt = (typeof obterMapaDetalheMesSMM === 'function' && perAnt !== per)
-          ? await obterMapaDetalheMesSMM(perAnt, { autoExtract: true }).catch(() => ({ days: {} }))
+          ? await obterMapaDetalheMesSMM(perAnt, { autoExtract: true, signal: compSignalMm }).catch(() => ({ days: {} }))
           : { days: {} };
+        if (detAnt?.cancelled || isCancelledMm()) {
+          wasCancelledMm = true;
+          reportMm(`⏹ Comparação Meteoromarinha de ${perBr} cancelada no Detalhe anterior.`, 95, 'warn', true);
+          return { ok: false, cancelled: true, periodo: per };
+        }
         const detalheMap = { ...(detAnt?.days || {}), ...(detInfo?.days || {}) };
 
         reportMm(`🚢 [${perBr}] Hidratando ${shipFiles.length} arquivo(s) SHIP...`, 18, 'info', true);
-        const shipHidratados = await hidratarListaArquivosParaLeituraSMM(shipFiles, prog, 'SHIP');
+        const shipHidratados = await hidratarListaArquivosParaLeituraSMM(shipFiles, prog, 'SHIP', { signal: compSignalMm, concurrency: 6, timeoutMs: 15000 });
+        if (isCancelledMm()) {
+          wasCancelledMm = true;
+          reportMm(`⏹ Comparação Meteoromarinha de ${perBr} cancelada na hidratação SHIP.`, 95, 'warn', true);
+          return { ok: false, cancelled: true, periodo: per };
+        }
         reportMm(`🌊 [${perBr}] Hidratando ${metFilesContext.length} boletim(ns) Meteoromarinha...`, 24, 'info', true);
-        const metHidratados = await hidratarListaArquivosParaLeituraSMM(metFilesContext, prog, 'Meteoromarinha');
+        const metHidratados = await hidratarListaArquivosParaLeituraSMM(metFilesContext, prog, 'Meteoromarinha', { signal: compSignalMm, concurrency: 6, timeoutMs: 15000 });
+        if (isCancelledMm()) {
+          wasCancelledMm = true;
+          reportMm(`⏹ Comparação Meteoromarinha de ${perBr} cancelada na hidratação de boletins.`, 95, 'warn', true);
+          return { ok: false, cancelled: true, periodo: per };
+        }
         const useV44 = typeof decodificarShipColabV44 === 'function' && typeof auditarMesMeteoromarinhaColabV44 === 'function';
         const shipObs = useV44
           ? decodificarShipColabV44(shipHidratados, yyM, mmM)
@@ -5991,17 +6635,27 @@
         if (useV44) {
           reportMm(`🛰️ [${perBr}] Carregando METAR/Plataformas, Boias SiMCosta e PNBOIA CH-11...`, 30, 'info', true);
           const [metarRes, simRes, ch11Res] = await Promise.all([
-            carregarMetarMesIemV44(yyM, mmM, msg => reportMm(msg, 35)),
-            carregarSimcostaMesV44(yyM, mmM, msg => reportMm(msg, 40)),
+            carregarMetarMesIemV44(yyM, mmM, msg => reportMm(msg, 35), { signal: compSignalMm }),
+            carregarSimcostaMesV44(yyM, mmM, msg => reportMm(msg, 40), { signal: compSignalMm }),
             typeof carregarCh11PnboiaMesV52 === 'function'
-              ? carregarCh11PnboiaMesV52(yyM, mmM, msg => reportMm(msg, 42))
+              ? carregarCh11PnboiaMesV52(yyM, mmM, msg => reportMm(msg, 42), { signal: compSignalMm })
               : Promise.resolve({ list: [], byDayArea: new Map() })
           ]);
+          if (isCancelledMm()) {
+            wasCancelledMm = true;
+            reportMm(`⏹ Comparação Meteoromarinha de ${perBr} cancelada nas APIs in situ.`, 95, 'warn', true);
+            return { ok: false, cancelled: true, periodo: per };
+          }
           ch11MmCount = ch11Res?.list?.length || 0;
           const ptsTodos = [];
           Object.values(SMM_V44_PONTOS_REPRESENTATIVOS_AREAS).forEach(arrP => arrP.forEach(p => ptsTodos.push(p)));
           reportMm(`🌐 [${perBr}] Carregando contingência ERA5 / Open-Meteo Marine (${ptsTodos.length} pontos)...`, 45, 'info', true);
-          await carregarGradeOpenMeteoMesLoteV44(ptsTodos, yyM, mmM, { incluirVisibilidade: true });
+          await carregarGradeOpenMeteoMesLoteV44(ptsTodos, yyM, mmM, { incluirVisibilidade: true, signal: compSignalMm });
+          if (isCancelledMm()) {
+            wasCancelledMm = true;
+            reportMm(`⏹ Comparação Meteoromarinha de ${perBr} cancelada na grade Open-Meteo.`, 95, 'warn', true);
+            return { ok: false, cancelled: true, periodo: per };
+          }
 
           if (!silencioso && typeof iniciarHudProgressoSMM === 'function' && typeof iniciarMonitorComparacaoV50 !== 'function') {
             iniciarHudProgressoSMM('comp_meteoro', {
@@ -6058,10 +6712,10 @@
               }
             }
           });
-          if (mmRes?.cancelled || ((typeof smmCompCancelRequested !== 'undefined' && smmCompCancelRequested) || Boolean(globalThis.smmCompCancelRequested))) {
+          if (mmRes?.cancelled || isCancelledMm()) {
             wasCancelledMm = true;
             reportMm(`⏹ Comparação Meteoromarinha de ${perBr} interrompida; meses já finalizados foram preservados.`, 95, 'warn', true);
-            return { cancelled: true, periodo: per };
+            return { ok: false, cancelled: true, periodo: per };
           }
           linhasProcessadas = mmRes.rows || [];
           sensoresResumo = mmRes.sensoresResumo || null;
@@ -6225,6 +6879,7 @@
         if (!silencioso) {
           mostrarToast(`✅ Meteoromarinha de ${perBr} comparado (${linhasProcessadas.length} linhas) — Recibo e Gráficos SGQ atualizados!`);
         }
+        return { ...(currentMeteoroRun || {}), ok: true, periodo: per, run: currentMeteoroRun };
       } catch (errMm) {
         if (ownMonitorMm && typeof finalizarMonitorComparacaoV50 === 'function') {
           finalizarMonitorComparacaoV50({
@@ -6248,6 +6903,7 @@
         if (!silencioso && typeof finalizarHudProgressoSMM === 'function') finalizarHudProgressoSMM('comp_meteoro');
         autoCompRunning.meteoro = false;
         if (!opts._fromBatchV49) {
+          if (typeof limparCompAbortControllerSMM === 'function') limparCompAbortControllerSMM();
           if (typeof smmCompCancelRequested !== 'undefined') smmCompCancelRequested = false;
           if (typeof globalThis !== 'undefined') globalThis.smmCompCancelRequested = false;
         }
@@ -6311,13 +6967,16 @@
       const batchStatsMm = typeof globalThis !== 'undefined' ? globalThis.smmLiveBatchStats?.METEOROMARINHA : null;
       if (mmUnfiltered && batchStatsMm && (batchStatsMm.totalFolders > 1 || batchStatsMm.completedFolders > 0) && typeof atualizarKpisLiveCompV50 === 'function') {
         atualizarKpisLiveCompV50('METEOROMARINHA', run, { force: true });
-      } else if (kpiEl) kpiEl.innerHTML = `
+      } else if (kpiEl) {
+        if (kpiEl.dataset) delete kpiEl.dataset.smmKpiLiveShell;
+        kpiEl.innerHTML = `
         <div class="sec-kpi-card"><div class="k-lbl">Período</div><div class="k-val" style="font-size:0.95rem;color:var(--accent);">${escapeHtml(run.periodo)}${run.origem === 'DRIVE_COLAB' ? ' ☁️' : ''}</div></div>
         <div class="sec-kpi-card"><div class="k-lbl">Total Linhas</div><div class="k-val">${base.length}</div></div>
         <div class="sec-kpi-card"><div class="k-lbl">✅ Correto</div><div class="k-val" style="color:var(--success);">${c}</div></div>
         <div class="sec-kpi-card"><div class="k-lbl">🟦 Aceitável</div><div class="k-val" style="color:var(--info,#38bdf8);">${a}</div></div>
         <div class="sec-kpi-card"><div class="k-lbl">❌ Incorreto</div><div class="k-val" style="color:var(--danger);">${inc}</div></div>
         <div class="sec-kpi-card"><div class="k-lbl">${sgqLabel}</div><div class="k-val" style="color:var(--accent);">${base.length ? taxa + '%' : '—'}</div></div>`;
+      }
 
       if (prevStatsEl) {
         const byPrev = {};

@@ -2821,7 +2821,7 @@ function baixarJson(){
         for (let i = 0; i < mutations.length; i++) {
           const mut = mutations[i];
           const tgt = mut.target;
-          if (tgt && tgt.closest && tgt.closest('#scheduledList, #mmContent, #eventsList, #chatMessages, #toastWrap, #smmTaskProgressHud, #smmGuideTooltip, #clockLocal, #clockZulu')) {
+          if (tgt && tgt.closest && tgt.closest('#scheduledList, #mmContent, #eventsList, #chatMessages, #toastWrap, #smmTaskProgressHud, #smmCompLiveMonitorV50, #smmCompLiveLogV50, #secAvisosKpis, #secMeteoroKpis, #secAvisosResultBody, #secMeteoroResultBody, #secAvisosProgress, #secMeteoroProgress, #secFilesBody, #secAtendBody, #smmGuideTooltip, #clockLocal, #clockZulu')) {
             continue;
           }
           const added = mut.addedNodes;

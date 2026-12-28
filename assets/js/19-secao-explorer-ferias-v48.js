@@ -1707,11 +1707,17 @@
   async function executarLoteComparacaoColabV49(tipo) {
     const key = tipo === 'METEOROMARINHA' ? 'METEOROMARINHA' : 'AVISOS';
     const st = activeCompStateV48[key];
+    if (st.running) {
+      if (typeof global.mostrarToast === 'function') {
+        global.mostrarToast('⏳ Comparação em lote já está em execução. Clique em ⏹ Parar para cancelar.');
+      }
+      return { ok: false, skippedBusy: true };
+    }
     const mst = compMultiStateV49[key];
     const months = mst.selectedMonths.size ? Array.from(mst.selectedMonths).sort() : (st.period ? [st.period] : []);
     if (!months.length) {
       abrirModalSelecaoLivreCompV49(key);
-      return;
+      return { ok: false, blocked: true, reason: 'no_months' };
     }
     const files = (getSecDataV48().files || []).filter(f => f && !ehArquivoModeloOuTesteV49(f));
     const mainCat = key === 'METEOROMARINHA' ? 'meteoromarinha' : 'avisos';
@@ -1720,6 +1726,12 @@
     st.running = true; st.pct = 5;
     st.log = `Preparando ${months.length} pasta(s) (${mst.fastMode && !mst.forceReprocess ? 'Modo Rápido Colab' : 'Reprocessamento Completo'})...`;
     mst.lastDiag = { skipped: [], processed: [], pending: [], ranAt: 'em andamento...', currentFolder: monthsBr[0] || '' };
+
+    if (typeof global.obterOuCriarCompAbortControllerSMM === 'function') {
+      global.obterOuCriarCompAbortControllerSMM(true);
+    } else {
+      global.smmCompCancelRequested = false;
+    }
 
     if (typeof global.iniciarLoteStatsKpiV50 === 'function') {
       global.iniciarLoteStatsKpiV50(key, months.length);
@@ -1740,148 +1752,168 @@
     renderizarSeletorArquivosCompV48(key);
 
     let wasCancelled = false;
-    for (let i = 0; i < months.length; i++) {
-      const cancelNow = (typeof smmCompCancelRequested !== 'undefined' && smmCompCancelRequested) || Boolean(global.smmCompCancelRequested);
-      if (cancelNow) {
-        wasCancelled = true;
-        months.slice(i).forEach(rem => pending.push(`${rem.split('-').reverse().join('/')} (não iniciada)`));
-        break;
-      }
+    try {
+      for (let i = 0; i < months.length; i++) {
+        const cancelNow = (typeof global.estaComparacaoCanceladaSMM === 'function' && global.estaComparacaoCanceladaSMM())
+          || (typeof smmCompCancelRequested !== 'undefined' && smmCompCancelRequested)
+          || Boolean(global.smmCompCancelRequested);
+        if (cancelNow) {
+          wasCancelled = true;
+          months.slice(i).forEach(rem => pending.push(`${rem.split('-').reverse().join('/')} (não iniciada)`));
+          break;
+        }
 
-      const ym = months[i];
-      const ymBr = ym.split('-').reverse().join('/');
-      const pctBase = Math.round((i / Math.max(1, months.length)) * 90) + 5;
-      const cacheInfo = obterInfoCachePastaCompV49(key, ym, files);
-      const [yyC, mmC] = /^\d{4}-\d{2}$/.test(ym) ? ym.split('-').map(n => parseInt(n, 10)) : [0, 0];
-      const dPrev1 = yyC ? new Date(Date.UTC(yyC, mmC - 1, 0)).toISOString().slice(0, 10) : '';
-      const dPrev2 = yyC ? new Date(Date.UTC(yyC, mmC - 1, -1)).toISOString().slice(0, 10) : '';
-      const dNext1 = yyC ? new Date(Date.UTC(yyC, mmC, 1)).toISOString().slice(0, 10) : '';
-      const mMain = files.filter(f => f.category === mainCat && _effDateV49(f).startsWith(ym));
-      const mShip = files.filter(f => {
-        if (f.category !== 'ship') return false;
-        const rd = _effDateV49(f);
-        return rd.startsWith(ym) || (dPrev1 && rd === dPrev1) || (dNext1 && rd === dNext1);
-      });
-      const mDet = _filtrarDetalhesMesV52(files, ym);
+        const ym = months[i];
+        const ymBr = ym.split('-').reverse().join('/');
+        const pctBase = Math.round((i / Math.max(1, months.length)) * 90) + 5;
+        const cacheInfo = obterInfoCachePastaCompV49(key, ym, files);
+        const [yyC, mmC] = /^\d{4}-\d{2}$/.test(ym) ? ym.split('-').map(n => parseInt(n, 10)) : [0, 0];
+        const dPrev1 = yyC ? new Date(Date.UTC(yyC, mmC - 1, 0)).toISOString().slice(0, 10) : '';
+        const dPrev2 = yyC ? new Date(Date.UTC(yyC, mmC - 1, -1)).toISOString().slice(0, 10) : '';
+        const dNext1 = yyC ? new Date(Date.UTC(yyC, mmC, 1)).toISOString().slice(0, 10) : '';
+        const mMain = files.filter(f => f.category === mainCat && _effDateV49(f).startsWith(ym));
+        const mShip = files.filter(f => {
+          if (f.category !== 'ship') return false;
+          const rd = _effDateV49(f);
+          return rd.startsWith(ym) || (dPrev1 && rd === dPrev1) || (dNext1 && rd === dNext1);
+        });
+        const mDet = _filtrarDetalhesMesV52(files, ym);
 
-      if (!mMain.length) {
-        pending.push(`${ymBr} (sem ${mainCat})`);
-        mst.lastDiag = { skipped: [...skipped], processed: [...processed], pending: [...pending], ranAt: 'em andamento...', currentFolder: ymBr };
-        if (typeof global.registrarLogComparacaoV50 === 'function') {
-          global.registrarLogComparacaoV50(`⚠️ [${ymBr}] Pulada — sem arquivos de ${mainCat}.`, 'warn');
+        if (!mMain.length) {
+          pending.push(`${ymBr} (sem ${mainCat})`);
+          mst.lastDiag = { skipped: [...skipped], processed: [...processed], pending: [...pending], ranAt: 'em andamento...', currentFolder: ymBr };
+          if (typeof global.registrarLogComparacaoV50 === 'function') {
+            global.registrarLogComparacaoV50(`⚠️ [${ymBr}] Pulada — sem arquivos de ${mainCat}.`, 'warn');
+          }
+          continue;
         }
-        continue;
-      }
-      if (!mst.forceReprocess && cacheInfo.cached) {
-        skipped.push(`${ymBr} (sem divergência)`);
-        mst.lastDiag = { skipped: [...skipped], processed: [...processed], pending: [...pending], ranAt: 'em andamento...', currentFolder: ymBr };
-        if (typeof global.registrarMesConcluidoLoteStatsV50 === 'function' && cacheInfo.savedRun?.rows) {
-          global.registrarMesConcluidoLoteStatsV50(key, cacheInfo.savedRun.rows);
+        if (mst.fastMode && !mst.forceReprocess && cacheInfo.cached) {
+          skipped.push(`${ymBr} (sem divergência)`);
+          mst.lastDiag = { skipped: [...skipped], processed: [...processed], pending: [...pending], ranAt: 'em andamento...', currentFolder: ymBr };
+          if (typeof global.registrarMesConcluidoLoteStatsV50 === 'function' && cacheInfo.savedRun?.rows) {
+            global.registrarMesConcluidoLoteStatsV50(key, cacheInfo.savedRun.rows);
+          }
+          if (typeof global.registrarLogComparacaoV50 === 'function') {
+            global.registrarLogComparacaoV50(`⚡ [${ymBr}] Já comparada e sem divergência nos arquivos — mantida em cache.`, 'ok');
+          }
+          if (typeof global.atualizarProgressoComparacaoV50 === 'function') {
+            global.atualizarProgressoComparacaoV50({
+              pct: Math.round(((i + 1) / Math.max(1, months.length)) * 95),
+              folderIdx: i + 1,
+              folderTotal: months.length,
+              folderLabel: ymBr,
+              step: `Pasta ${ymBr} em cache (${i + 1}/${months.length})`,
+              diagPatch: { skipped: [...skipped], processed: [...processed], pending: [...pending], currentFolder: '' }
+            });
+          }
+          if (i === months.length - 1 && cacheInfo.savedRun) {
+            if (key === 'AVISOS' && typeof global.renderizarResultadoAvisos === 'function') global.renderizarResultadoAvisos(cacheInfo.savedRun);
+            if (key === 'METEOROMARINHA' && typeof global.renderizarResultadoMeteoro === 'function') global.renderizarResultadoMeteoro(cacheInfo.savedRun);
+          }
+          continue;
         }
-        if (typeof global.registrarLogComparacaoV50 === 'function') {
-          global.registrarLogComparacaoV50(`⚡ [${ymBr}] Já comparada e sem divergência nos arquivos — mantida em cache.`, 'ok');
-        }
+
+        st.pct = pctBase;
+        st.log = `Processando ${ymBr} (${i + 1}/${months.length}): ${mMain.length} ${mainCat}, ${mShip.length} SHIP, ${mDet.length} det...`;
+        mst.lastDiag = { skipped: [...skipped], processed: [...processed], pending: [...pending], ranAt: 'em andamento...', currentFolder: `${ymBr} (${i + 1}/${months.length})` };
         if (typeof global.atualizarProgressoComparacaoV50 === 'function') {
           global.atualizarProgressoComparacaoV50({
-            pct: Math.round(((i + 1) / Math.max(1, months.length)) * 95),
+            pct: pctBase,
             folderIdx: i + 1,
             folderTotal: months.length,
             folderLabel: ymBr,
-            step: `Pasta ${ymBr} em cache (${i + 1}/${months.length})`,
-            diagPatch: { skipped: [...skipped], processed: [...processed], pending: [...pending], currentFolder: '' }
+            step: st.log,
+            diagPatch: { skipped: [...skipped], processed: [...processed], pending: [...pending], currentFolder: `${ymBr} (${i + 1}/${months.length})` }
           });
         }
-        if (i === months.length - 1 && cacheInfo.savedRun) {
-          if (key === 'AVISOS' && typeof global.renderizarResultadoAvisos === 'function') global.renderizarResultadoAvisos(cacheInfo.savedRun);
-          if (key === 'METEOROMARINHA' && typeof global.renderizarResultadoMeteoro === 'function') global.renderizarResultadoMeteoro(cacheInfo.savedRun);
+        renderizarSeletorArquivosCompV48(key);
+
+        let contextMet = [];
+        if (key === 'METEOROMARINHA' && dPrev1) {
+          contextMet = files.filter(f => {
+            if (f.category !== 'meteoromarinha') return false;
+            const rd = _effDateV49(f);
+            return rd === dPrev1 || rd === dPrev2;
+          });
         }
-        continue;
+        const opts = {
+          periodo: ym,
+          selectedIds: [...mMain, ...contextMet].map(f => f.id),
+          shipIds: mShip.map(f => f.id),
+          detIds: mDet.map(f => f.id),
+          confirmedPartial: true,
+          forceFull: Boolean(mst.forceReprocess || !mst.fastMode),
+          _fromBatchV49: true,
+          folderIdx: i + 1,
+          folderTotal: months.length
+        };
+        try {
+          let resRun = null;
+          if (key === 'AVISOS' && typeof global.executarComparacaoAvisosWeb === 'function') {
+            resRun = await global.executarComparacaoAvisosWeb(false, opts);
+          } else if (key === 'METEOROMARINHA' && typeof global.executarComparacaoMeteoroWeb === 'function') {
+            resRun = await global.executarComparacaoMeteoroWeb(false, opts);
+          }
+          if (resRun?.cancelled) {
+            wasCancelled = true;
+            pending.push(`${ymBr} (interrompida)`);
+            months.slice(i + 1).forEach(rem => pending.push(`${rem.split('-').reverse().join('/')} (não iniciada)`));
+            break;
+          }
+          if (!resRun || resRun.ok !== true) {
+            const motivo = resRun?.skippedBusy
+              ? 'ocupada'
+              : (resRun?.blocked
+                ? (Array.isArray(resRun.reasons) && resRun.reasons.length ? resRun.reasons[0] : (resRun.reason || 'bloqueada'))
+                : (resRun?.awaitingConfirmation ? 'aguardando confirmação' : 'não concluída'));
+            pending.push(`${ymBr} (${motivo})`);
+            if (typeof global.registrarLogComparacaoV50 === 'function') {
+              global.registrarLogComparacaoV50(`⚠️ [${ymBr}] Não concluída (${motivo}) — hash não gravado.`, 'warn');
+            }
+          } else {
+            salvarHashPastaCompV49(key, ym, cacheInfo.curHash);
+            const runRef = (getSecDataV48().runs || []).find(r => r && r.tipo === key && String(r.periodo || '').startsWith(ym));
+            if (runRef) runRef.folderHashV49 = cacheInfo.curHash;
+            processed.push(`${ymBr} (${mMain.length} arq.)`);
+            if (typeof global.registrarLogComparacaoV50 === 'function') {
+              global.registrarLogComparacaoV50(`✅ [${ymBr}] Concluída (${mMain.length} arquivo(s)).`, 'ok');
+            }
+          }
+        } catch (e) {
+          pending.push(`${ymBr} (erro: ${e?.message || e})`);
+          if (typeof global.registrarLogComparacaoV50 === 'function') {
+            global.registrarLogComparacaoV50(`❌ [${ymBr}] Erro: ${e?.message || e}`, 'err');
+          }
+        }
+        mst.lastDiag = { skipped: [...skipped], processed: [...processed], pending: [...pending], ranAt: 'em andamento...', currentFolder: '' };
       }
 
-      st.pct = pctBase;
-      st.log = `Processando ${ymBr} (${i + 1}/${months.length}): ${mMain.length} ${mainCat}, ${mShip.length} SHIP, ${mDet.length} det...`;
-      mst.lastDiag = { skipped: [...skipped], processed: [...processed], pending: [...pending], ranAt: 'em andamento...', currentFolder: `${ymBr} (${i + 1}/${months.length})` };
-      if (typeof global.atualizarProgressoComparacaoV50 === 'function') {
-        global.atualizarProgressoComparacaoV50({
-          pct: pctBase,
-          folderIdx: i + 1,
-          folderTotal: months.length,
-          folderLabel: ymBr,
-          step: st.log,
-          diagPatch: { skipped: [...skipped], processed: [...processed], pending: [...pending], currentFolder: `${ymBr} (${i + 1}/${months.length})` }
+      if (typeof global.finalizarLoteStatsKpiV50 === 'function') {
+        global.finalizarLoteStatsKpiV50(key);
+      }
+      mst.lastDiag = { skipped, processed, pending, ranAt: new Date().toLocaleTimeString('pt-BR'), currentFolder: '' };
+      st.pct = wasCancelled ? Math.round(((processed.length + skipped.length) / Math.max(1, months.length)) * 100) : 100;
+      st.running = false;
+      st.log = wasCancelled
+        ? `⏹ Interrompido: ${processed.length} processada(s) • ${skipped.length} em cache • ${pending.length} restante(s).`
+        : `✅ Concluído: ${processed.length} processada(s) • ${skipped.length} pulada(s) em cache • ${pending.length} pendência(s).`;
+
+      if (typeof global.finalizarMonitorComparacaoV50 === 'function') {
+        global.finalizarMonitorComparacaoV50({
+          status: wasCancelled ? 'cancelled' : 'done',
+          summary: st.log,
+          diag: { processed, skipped, pending }
         });
+      }
+      if (typeof global.agendarAtualizacaoGraficosSgqAoVivoV50 === 'function') {
+        global.agendarAtualizacaoGraficosSgqAoVivoV50(key, true);
       }
       renderizarSeletorArquivosCompV48(key);
-
-      let contextMet = [];
-      if (key === 'METEOROMARINHA' && dPrev1) {
-        contextMet = files.filter(f => {
-          if (f.category !== 'meteoromarinha') return false;
-          const rd = _effDateV49(f);
-          return rd === dPrev1 || rd === dPrev2;
-        });
-      }
-      const opts = {
-        periodo: ym,
-        selectedIds: [...mMain, ...contextMet].map(f => f.id),
-        shipIds: mShip.map(f => f.id),
-        detIds: mDet.map(f => f.id),
-        confirmedPartial: true,
-        forceFull: true,
-        _fromBatchV49: true,
-        folderIdx: i + 1,
-        folderTotal: months.length
-      };
-      try {
-        let resRun = null;
-        if (key === 'AVISOS' && typeof global.executarComparacaoAvisosWeb === 'function') {
-          resRun = await global.executarComparacaoAvisosWeb(false, opts);
-        } else if (key === 'METEOROMARINHA' && typeof global.executarComparacaoMeteoroWeb === 'function') {
-          resRun = await global.executarComparacaoMeteoroWeb(false, opts);
-        }
-        if (resRun && resRun.cancelled) {
-          wasCancelled = true;
-          pending.push(`${ymBr} (interrompida)`);
-          months.slice(i + 1).forEach(rem => pending.push(`${rem.split('-').reverse().join('/')} (não iniciada)`));
-          break;
-        }
-        salvarHashPastaCompV49(key, ym, cacheInfo.curHash);
-        const runRef = (getSecDataV48().runs || []).find(r => r && r.tipo === key && String(r.periodo || '').startsWith(ym));
-        if (runRef) runRef.folderHashV49 = cacheInfo.curHash;
-        processed.push(`${ymBr} (${mMain.length} arq.)`);
-        if (typeof global.registrarLogComparacaoV50 === 'function') {
-          global.registrarLogComparacaoV50(`✅ [${ymBr}] Concluída (${mMain.length} arquivo(s)).`, 'ok');
-        }
-      } catch (e) {
-        pending.push(`${ymBr} (erro: ${e?.message || e})`);
-        if (typeof global.registrarLogComparacaoV50 === 'function') {
-          global.registrarLogComparacaoV50(`❌ [${ymBr}] Erro: ${e?.message || e}`, 'err');
-        }
-      }
-      mst.lastDiag = { skipped: [...skipped], processed: [...processed], pending: [...pending], ranAt: 'em andamento...', currentFolder: '' };
+      return { ok: !wasCancelled, cancelled: wasCancelled, processed, skipped, pending };
+    } finally {
+      st.running = false;
+      if (typeof global.limparCompAbortControllerSMM === 'function') global.limparCompAbortControllerSMM();
     }
-
-    if (typeof global.finalizarLoteStatsKpiV50 === 'function') {
-      global.finalizarLoteStatsKpiV50(key);
-    }
-    mst.lastDiag = { skipped, processed, pending, ranAt: new Date().toLocaleTimeString('pt-BR'), currentFolder: '' };
-    st.pct = wasCancelled ? Math.round(((processed.length + skipped.length) / Math.max(1, months.length)) * 100) : 100;
-    st.running = false;
-    st.log = wasCancelled
-      ? `⏹ Interrompido: ${processed.length} processada(s) • ${skipped.length} em cache • ${pending.length} restante(s).`
-      : `✅ Concluído: ${processed.length} processada(s) • ${skipped.length} pulada(s) em cache • ${pending.length} pendência(s).`;
-
-    if (typeof global.finalizarMonitorComparacaoV50 === 'function') {
-      global.finalizarMonitorComparacaoV50({
-        status: wasCancelled ? 'cancelled' : 'done',
-        summary: st.log,
-        diag: { processed, skipped, pending }
-      });
-    }
-    if (typeof global.agendarAtualizacaoGraficosSgqAoVivoV50 === 'function') {
-      global.agendarAtualizacaoGraficosSgqAoVivoV50(key, true);
-    }
-    renderizarSeletorArquivosCompV48(key);
   }
 
   function listarMesesDisponiveisCompV48() {

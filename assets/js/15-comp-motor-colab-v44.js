@@ -22,8 +22,8 @@ const SMM_V44_QC_FLAGS_PNBOIA_ACEITAS = new Set([0, 1, 2, 51, 53, 54, 55, 56, 57
 const SMM_V44_BOIAS_CH11_META = {
   minuano:    { nome: 'Boia Minuano (RS)',        modelo: 'BMO',     lat: -32.90, lon: -50.80, area: 'ALFA',    usa_vento: true,  usa_onda: true, altura_mastro_m: 3.5 },
   rio_grande: { nome: 'Boia Rio Grande (RS)',     modelo: 'TRIAXYS', lat: -32.18, lon: -52.08, area: 'ALFA',    usa_vento: false, usa_onda: true, altura_mastro_m: 3.5 },
-  bmo_br_01:  { nome: 'BMO-BR-01 (Santos)',       modelo: 'BMO-BR',  lat: -25.43, lon: -45.03, area: 'BRAVO',   usa_vento: true,  usa_onda: true, altura_mastro_m: 3.5 },
-  itajai:     { nome: 'Boia Itajaí (SC)',         modelo: 'AXYS-3M', lat: -27.40, lon: -47.26, area: 'CHARLIE', usa_vento: true,  usa_onda: true, altura_mastro_m: 3.5 },
+  bmo_br_01:  { nome: 'BMO-BR-01 (Santos)',       modelo: 'BMO-BR',  lat: -25.43, lon: -45.03, area: 'CHARLIE', usa_vento: true,  usa_onda: true, altura_mastro_m: 3.5 },
+  itajai:     { nome: 'Boia Itajaí (SC)',         modelo: 'AXYS-3M', lat: -27.40, lon: -47.26, area: 'BRAVO',   usa_vento: true,  usa_onda: true, altura_mastro_m: 3.5 },
   imbituba:   { nome: 'Ondógrafo Imbituba (SC)',  modelo: 'TRIAXYS', lat: -28.23, lon: -48.65, area: 'CHARLIE', usa_vento: false, usa_onda: true, altura_mastro_m: 3.5 },
   paranagua:  { nome: 'Ondógrafo Paranaguá (PR)', modelo: 'TRIAXYS', lat: -25.55, lon: -48.31, area: 'CHARLIE', usa_vento: false, usa_onda: true, altura_mastro_m: 3.5 },
   alcatrazes: { nome: 'Spotter Alcatrazes (SP)',  modelo: 'SPOTTER', lat: -24.10, lon: -45.70, area: 'CHARLIE', usa_vento: false, usa_onda: true, altura_mastro_m: 0.5 },
@@ -182,7 +182,7 @@ const SMM_V44_MARCOS_COSTEIROS = [
   ['CIDREIRA', -30.18, -50.20, 'ALFA'], ['TRAMANDAI', -29.98, -50.13, 'ALFA'],
   ['IMBE', -29.97, -50.12, 'ALFA'], ['CAPAO DA CANOA', -29.75, -50.01, 'ALFA'],
   ['TORRES', -29.33, -49.72, 'ALFA'], ['ARARANGUA', -28.94, -49.49, 'ALFA'],
-  ['JAGUARUNA', -28.61, -49.02, 'ALFA'], ['SANTA MARTA', -28.60, -48.81, 'ALFA'],
+  ['JAGUARUNA', -28.61, -49.02, 'ALFA'], ['SANTA MARTA', -28.61, -48.83, 'ALFA'],
   ['LAGUNA', -28.48, -48.78, 'CHARLIE'], ['IMBITUBA', -28.24, -48.67, 'CHARLIE'],
   ['GAROPABA', -28.02, -48.61, 'CHARLIE'], ['FLORIANOPOLIS', -27.60, -48.55, 'CHARLIE'],
   ['TIJUCAS', -27.24, -48.63, 'CHARLIE'], ['ITAPEMA', -27.09, -48.61, 'CHARLIE'],
@@ -214,14 +214,14 @@ const SMM_V44_MARCOS_COSTEIROS = [
   ['ARACRUZ', -19.82, -40.27, 'DELTA'], ['REGENCIA', -19.65, -39.82, 'DELTA'],
   ['LINHARES', -19.39, -40.07, 'DELTA'], ['SAO MATEUS', -18.71, -39.75, 'DELTA'],
   ['CONCEICAO DA BARRA', -18.59, -39.73, 'DELTA'], ['NOVA VICOSA', -17.89, -39.37, 'DELTA'],
-  ['ABROLHOS', -17.96, -38.70, 'DELTA'], ['CARAVELAS', -17.73, -39.18, 'DELTA'],
+  ['ABROLHOS', -17.96, -38.70, 'ECHO'], ['CARAVELAS', -17.73, -39.18, 'ECHO'],
   ['ALCOBACA', -17.52, -39.19, 'ECHO'], ['PRADO', -17.34, -39.22, 'ECHO'],
   ['PORTO SEGURO', -16.45, -39.06, 'ECHO'], ['SANTA CRUZ CABRALIA', -16.28, -39.02, 'ECHO'],
   ['BELMONTE', -15.86, -38.88, 'ECHO'], ['CANAVIEIRAS', -15.67, -38.94, 'ECHO'],
   ['ILHEUS', -14.79, -39.03, 'ECHO'], ['ITACARE', -14.28, -38.99, 'ECHO'],
   ['CAMAMU', -13.94, -39.00, 'ECHO'], ['VALENCA', -13.37, -39.07, 'ECHO'],
   ['MORRO DE SAO PAULO', -13.38, -38.91, 'ECHO'], ['SALVADOR', -13.01, -38.53, 'ECHO'],
-  ['ITAPUA', -12.95, -38.35, 'ECHO'], ['CAMACARI', -12.70, -38.32, 'FOXTROT'],
+  ['ITAPUA', -12.95, -38.35, 'FOXTROT'], ['CAMACARI', -12.70, -38.32, 'FOXTROT'],
   ["GARCIA D'AVILA", -12.57, -38.00, 'FOXTROT'], ['ESTANCIA', -11.27, -37.44, 'FOXTROT'],
   ['ARACAJU', -10.95, -37.05, 'FOXTROT'], ['PENEDO', -10.29, -36.58, 'FOXTROT'],
   ['MARECHAL DEODORO', -9.71, -35.89, 'FOXTROT'], ['MACEIO', -9.66, -35.73, 'FOXTROT'],
@@ -230,8 +230,8 @@ const SMM_V44_MARCOS_COSTEIROS = [
   ['RECIFE', -8.05, -34.87, 'FOXTROT'], ['OLINDA', -8.01, -34.85, 'FOXTROT'],
   ['GOIANA', -7.56, -35.00, 'FOXTROT'], ['JOAO PESSOA', -7.12, -34.82, 'FOXTROT'],
   ['CABEDELO', -6.98, -34.83, 'FOXTROT'], ['BAIA FORMOSA', -6.37, -35.00, 'FOXTROT'],
-  ['NATAL', -5.79, -35.20, 'FOXTROT'], ['TOUROS', -5.20, -35.46, 'FOXTROT'],
-  ['CALCANHAR', -5.16, -35.48, 'FOXTROT'], ['SAO BENTO DO NORTE', -5.12, -36.03, 'GOLF'],
+  ['NATAL', -5.79, -35.20, 'FOXTROT'], ['TOUROS', -5.20, -35.46, 'GOLF'],
+  ['CALCANHAR', -5.16, -35.48, 'GOLF'], ['SAO BENTO DO NORTE', -5.12, -36.03, 'GOLF'],
   ['MACAU', -5.11, -36.63, 'GOLF'], ['AREIA BRANCA', -4.95, -37.13, 'GOLF'],
   ['MOSSORO', -5.19, -37.34, 'GOLF'], ['ICAPUI', -4.71, -37.35, 'GOLF'],
   ['ARACATI', -4.56, -37.77, 'GOLF'], ['MUCURIPE', -3.72, -38.47, 'GOLF'],
@@ -258,12 +258,22 @@ const smmV44CacheMetarMes = new Map();
 const smmV44CacheSimcostaMes = new Map();
 const smmV44CacheCh11Mes = new Map();
 const smmV44CacheGradePontoMes = new Map();
+const smmV44OgimetBreaker = { open: false, failures: 0, reason: '', openedAt: 0 };
+let _smmCh11TransientTestKeyV54 = '';
+
+function resetarOgimetCircuitBreakerV44() {
+  smmV44OgimetBreaker.open = false;
+  smmV44OgimetBreaker.failures = 0;
+  smmV44OgimetBreaker.reason = '';
+  smmV44OgimetBreaker.openedAt = 0;
+}
 
 function resetarCachesMotorV44SMM() {
   smmV44CacheMetarMes.clear();
   smmV44CacheSimcostaMes.clear();
   smmV44CacheCh11Mes.clear();
   smmV44CacheGradePontoMes.clear();
+  resetarOgimetCircuitBreakerV44();
 }
 
 function ajustarVentoMastro10mCh11V52(ventoKt, alturaMastroM = SMM_V44_ALTURA_MASTRO_PADRAO_M, expoente = 0.11) {
@@ -271,6 +281,21 @@ function ajustarVentoMastro10mCh11V52(ventoKt, alturaMastroM = SMM_V44_ALTURA_MA
   const h = Number(alturaMastroM);
   if (!Number.isFinite(h) || h <= 0 || h >= 10.0) return Number(Number(ventoKt).toFixed(1));
   return Number((Number(ventoKt) * Math.pow(10.0 / h, expoente)).toFixed(1));
+}
+
+function sanitizarConfigApiCh11PublicaV52(rawCfg = {}) {
+  const raw = (rawCfg && typeof rawCfg === 'object') ? rawCfg : {};
+  const baseUrl = String(raw.baseUrl || '').trim().replace(/\/+$/, '');
+  return {
+    enabled: Boolean(raw.enabled && baseUrl),
+    baseUrl,
+    authHeader: String(raw.authHeader ?? 'Authorization').trim(),
+    authPrefix: raw.authPrefix != null ? String(raw.authPrefix) : 'Bearer ',
+    paramToken: String(raw.paramToken || '').trim(),
+    adjust10m: Boolean(raw.adjust10m),
+    useWorkerProxy: true,
+    updatedAt: String(raw.updatedAt || '')
+  };
 }
 
 function obterConfigApiCh11V52() {
@@ -282,49 +307,54 @@ function obterConfigApiCh11V52() {
     authPrefix: 'Bearer ',
     paramToken: '',
     adjust10m: false,
+    useWorkerProxy: true,
     updatedAt: ''
   };
   let fromSec = null;
   try {
     if (typeof sectionData !== 'undefined' && sectionData?.ch11ApiCfg && typeof sectionData.ch11ApiCfg === 'object') {
+      if ('apiKey' in sectionData.ch11ApiCfg) {
+        sectionData.ch11ApiCfg = sanitizarConfigApiCh11PublicaV52(sectionData.ch11ApiCfg);
+      }
       fromSec = sectionData.ch11ApiCfg;
     }
   } catch (_) {}
   let fromLs = null;
   try {
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(SMM_CH11_CFG_KEY_V52) : null;
-    if (raw) fromLs = JSON.parse(raw);
+    if (raw) {
+      const parsedLs = JSON.parse(raw);
+      fromLs = sanitizarConfigApiCh11PublicaV52(parsedLs);
+      if (parsedLs && 'apiKey' in parsedLs) {
+        localStorage.setItem(SMM_CH11_CFG_KEY_V52, JSON.stringify(fromLs));
+      }
+    }
   } catch (_) {}
-  const merged = { ...def, ...(fromLs || {}), ...(fromSec || {}) };
-  merged.baseUrl = String(merged.baseUrl || '').trim().replace(/\/+$/, '');
-  merged.apiKey = String(merged.apiKey || '').trim();
-  merged.authHeader = String(merged.authHeader ?? 'Authorization').trim();
-  merged.authPrefix = merged.authPrefix != null ? String(merged.authPrefix) : 'Bearer ';
-  merged.paramToken = String(merged.paramToken || '').trim();
-  merged.adjust10m = Boolean(merged.adjust10m);
-  merged.enabled = Boolean(merged.enabled && merged.baseUrl && merged.apiKey);
-  return merged;
+  const pub = sanitizarConfigApiCh11PublicaV52({ ...def, ...(fromLs || {}), ...(fromSec || {}) });
+  return { ...pub, apiKey: '' };
 }
 
 async function salvarConfigApiCh11V52(novoCfg = {}) {
   const cur = obterConfigApiCh11V52();
   const baseUrl = String(novoCfg.baseUrl ?? cur.baseUrl ?? '').trim().replace(/\/+$/, '');
-  const apiKey = String(novoCfg.apiKey ?? cur.apiKey ?? '').trim();
   const authHeader = String(novoCfg.authHeader ?? cur.authHeader ?? 'Authorization').trim();
   const authPrefix = novoCfg.authPrefix != null ? String(novoCfg.authPrefix) : cur.authPrefix;
   const paramToken = String(novoCfg.paramToken ?? cur.paramToken ?? '').trim();
   const adjust10m = novoCfg.adjust10m !== undefined ? Boolean(novoCfg.adjust10m) : cur.adjust10m;
   const enabledFlag = novoCfg.enabled !== undefined ? Boolean(novoCfg.enabled) : cur.enabled;
-  const next = {
-    enabled: Boolean(enabledFlag && baseUrl && apiKey),
+  if (typeof novoCfg.apiKey === 'string') {
+    _smmCh11TransientTestKeyV54 = novoCfg.apiKey.trim();
+  }
+  const next = sanitizarConfigApiCh11PublicaV52({
+    enabled: Boolean(enabledFlag && baseUrl),
     baseUrl,
-    apiKey,
     authHeader,
     authPrefix,
     paramToken,
     adjust10m,
+    useWorkerProxy: true,
     updatedAt: new Date().toISOString()
-  };
+  });
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(SMM_CH11_CFG_KEY_V52, JSON.stringify(next));
@@ -340,7 +370,7 @@ async function salvarConfigApiCh11V52(novoCfg = {}) {
     }
   } catch (_) {}
   resetarCachesMotorV44SMM();
-  return next;
+  return { ...next, apiKey: '' };
 }
 
 // -----------------------------------------------------------------------------
@@ -492,6 +522,14 @@ function _v44DistPontoSegmentoKm(lat, lon, lat1, lon1, lat2, lon2) {
 
 function _v44DistPontoGeometriaKm(lat, lon, geom) {
   if (!geom) return 9999;
+  if (geom.type === 'multipolygon' && Array.isArray(geom.polys) && geom.polys.length) {
+    let minD = 9999;
+    for (let k = 0; k < geom.polys.length; k++) {
+      minD = Math.min(minD, _v44DistPontoGeometriaKm(lat, lon, { type: 'polygon', coords: geom.polys[k] }));
+      if (minD === 0) return 0;
+    }
+    return minD;
+  }
   if (geom.type === 'polygon' && Array.isArray(geom.coords) && geom.coords.length >= 3) {
     if (_v44PontoEmPoligono(lon, lat, geom.coords)) return 0;
     let minD = 9999;
@@ -521,8 +559,10 @@ function _v44SubareaSulOceanica(lat, lon) {
   return 'SUL OCEÂNICA - NORTE DE 25S';
 }
 
-function enquadrarAreaMetareaV44(lat, lon, incluirSubareasSO = false) {
+function enquadrarAreaMetareaV44(lat, lon, opts = false) {
   if (lat == null || lon == null || !Number.isFinite(Number(lat)) || !Number.isFinite(Number(lon))) return [];
+  const incluirSubareasSO = (typeof opts === 'object' && opts !== null) ? Boolean(opts.incluirSubareasSO) : Boolean(opts);
+  const permitirOceanicaPorBorda = (typeof opts === 'object' && opts !== null) ? Boolean(opts.permitirOceanicaPorBorda) : false;
   const la = Number(lat), lo = Number(lon);
   const out = [];
   for (let i = 0; i < SMM_V44_ORDEM_AREAS.length; i++) {
@@ -532,7 +572,8 @@ function enquadrarAreaMetareaV44(lat, lon, incluirSubareasSO = false) {
       out.push(ar);
       continue;
     }
-    // Tolerância ~0.25° (~27 km) na borda oficial igual Shapely .buffer(0.25)
+    if (SMM_V44_AREAS_OCEANICAS.has(ar) && !permitirOceanicaPorBorda) continue;
+    // Tolerância ~0.25° (~27.8 km) apenas para áreas costeiras (evita que METAR em terra invada BRAVO)
     if (_v44DistPontoGeometriaKm(la, lo, { type: 'polygon', coords: poly }) <= 27.8) {
       out.push(ar);
     }
@@ -759,14 +800,93 @@ function decodificarShipColabV44(shipFiles, anoFallback = 2026, mesFallback = 1)
 // 3. COLETORES MENSAIS REAIS (IEM METAR/PLATAFORMAS + SIMCOSTA + OPEN-METEO LOTE)
 // -----------------------------------------------------------------------------
 async function _v44FetchComTimeout(url, timeoutMs = 20000, fetchOpts = {}) {
+  const rawOpts = (fetchOpts && typeof fetchOpts === 'object') ? fetchOpts : {};
+  const extSignal = rawOpts.signal || (rawOpts.ignoreGlobalCancel
+    ? null
+    : (typeof obterCompAbortSignalSMM === 'function' ? obterCompAbortSignalSMM() : null));
+  if (extSignal?.aborted) {
+    const abortErr = new Error('SMM_V44_ABORTED');
+    abortErr.name = 'AbortError';
+    throw abortErr;
+  }
+
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+  let abortedReason = null;
+  let rejectRace = null;
+  const raceErrPromise = new Promise((_, reject) => { rejectRace = reject; });
+  // Evita unhandledRejection caso a corrida não seja aguardada
+  raceErrPromise.catch(() => {});
+
+  const fireAbort = (err) => {
+    if (!abortedReason) abortedReason = err;
+    try { ctrl?.abort(err); } catch (_) {}
+    if (rejectRace) rejectRace(err);
+  };
+
+  let onExtAbort = null;
+  if (extSignal && typeof extSignal.addEventListener === 'function') {
+    onExtAbort = () => {
+      const ae = new Error('SMM_V44_ABORTED');
+      ae.name = 'AbortError';
+      fireAbort(ae);
+    };
+    extSignal.addEventListener('abort', onExtAbort, { once: true });
+  }
+
+  const timer = setTimeout(() => {
+    const te = new Error(`SMM_V44_TIMEOUT (${timeoutMs}ms)`);
+    te.name = 'AbortError';
+    fireAbort(te);
+  }, Math.max(200, Number(timeoutMs || 20000)));
+  if (typeof timer.unref === 'function') timer.unref();
+
+  let cleaned = false;
+  const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    clearTimeout(timer);
+    if (extSignal && onExtAbort && typeof extSignal.removeEventListener === 'function') {
+      extSignal.removeEventListener('abort', onExtAbort);
+    }
+  };
+
+  const opts = { ...rawOpts };
+  delete opts.ignoreGlobalCancel;
+  if (ctrl) opts.signal = ctrl.signal;
+
   try {
-    const opts = { ...(fetchOpts || {}) };
-    if (ctrl) opts.signal = ctrl.signal;
-    return await fetch(url, opts);
-  } finally {
-    if (timer) clearTimeout(timer);
+    const resp = await Promise.race([fetch(url, opts), raceErrPromise]);
+    if (!resp) {
+      cleanup();
+      return resp;
+    }
+    const wrapBody = (fnName) => async () => {
+      if (abortedReason) {
+        cleanup();
+        throw abortedReason;
+      }
+      if (typeof resp[fnName] !== 'function') {
+        cleanup();
+        return null;
+      }
+      try {
+        return await Promise.race([resp[fnName](), raceErrPromise]);
+      } finally {
+        cleanup();
+      }
+    };
+    return {
+      ok: Boolean(resp.ok),
+      status: Number(resp.status || 0),
+      headers: resp.headers,
+      url: resp.url || url,
+      text: wrapBody('text'),
+      json: wrapBody('json'),
+      arrayBuffer: wrapBody('arrayBuffer')
+    };
+  } catch (err) {
+    cleanup();
+    throw err;
   }
 }
 
@@ -830,7 +950,8 @@ function decodificarLinhaMetarV44(icao, dtObs, metarRaw, fonteLabel = 'METAR/SPE
   let mF;
   while ((mF = reFen.exec(trechoVis)) !== null) fenomenos.push(mF[0]);
 
-  const areas = enquadrarAreaMetareaV44(meta.lat, meta.lon, false);
+  let areas = enquadrarAreaMetareaV44(meta.lat, meta.lon, { incluirSubareasSO: false, permitirOceanicaPorBorda: ehPlat });
+  if (!ehPlat) areas = areas.filter(a => !SMM_V44_AREAS_OCEANICAS.has(a));
   if (!areas.includes(meta.area)) areas.push(meta.area);
 
   return {
@@ -858,22 +979,119 @@ function decodificarLinhaMetarV44(icao, dtObs, metarRaw, fonteLabel = 'METAR/SPE
   };
 }
 
-async function carregarMetarMesIemV44(ano, mes, onProgress = null) {
+function parsearLinhasOgimetCsvV44(txt, icaoPadrao = '') {
+  const out = [];
+  const raw = String(txt || '');
+  if (!raw || /^#?Sorry/im.test(raw)) return out;
+  const lines = raw.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i].trim();
+    if (!l || l.startsWith('#')) continue;
+    const parts = l.split(',');
+    if (parts.length < 7) continue;
+    const icao = (parts[0] || icaoPadrao || '').trim().toUpperCase();
+    const yr = parseInt(parts[1], 10);
+    const mo = parseInt(parts[2], 10);
+    const dy = parseInt(parts[3], 10);
+    const hr = parseInt(parts[4], 10);
+    const mn = parseInt(parts[5], 10);
+    const metarMsg = parts.slice(6).join(',').trim();
+    if (!icao || !yr || !mo || !dy || !Number.isFinite(hr) || !metarMsg) continue;
+    const dtObs = new Date(Date.UTC(yr, mo - 1, dy, hr, Number.isFinite(mn) ? mn : 0));
+    const reg = decodificarLinhaMetarV44(icao, dtObs, metarMsg, 'METAR/SPECI - OGIMET');
+    if (reg) out.push(reg);
+  }
+  return out;
+}
+
+async function consultarOgimetFallbackEstacaoV44(icao, ano, mes, signal = null) {
+  if (smmV44OgimetBreaker.open) {
+    if ((Date.now() - (smmV44OgimetBreaker.openedAt || 0)) < 600000) {
+      return { ok: false, circuitOpen: true, list: [] };
+    }
+    resetarOgimetCircuitBreakerV44();
+  }
+  const ultDia = _v44UltimoDiaMes(ano, mes);
+  const begin = `${ano}${_v44Pad2(mes)}010000`;
+  const end = `${ano}${_v44Pad2(mes)}${_v44Pad2(ultDia)}2359`;
+  const proxyBase = (typeof SMM_R2_GATEWAY_URL_V50 === 'string' && SMM_R2_GATEWAY_URL_V50)
+    ? SMM_R2_GATEWAY_URL_V50
+    : 'https://smm-r2-gateway.antunes-synop.workers.dev';
+  const url = `${proxyBase}/proxy/ogimet?lugar=${encodeURIComponent(icao)}&begin=${begin}&end=${end}`;
+  try {
+    const r = await _v44FetchComTimeout(url, 8500, signal ? { signal } : {});
+    if (!r) {
+      smmV44OgimetBreaker.failures++;
+      if (smmV44OgimetBreaker.failures >= 2) {
+        smmV44OgimetBreaker.open = true;
+        smmV44OgimetBreaker.reason = 'empty_response';
+        smmV44OgimetBreaker.openedAt = Date.now();
+      }
+      return { ok: false, list: [] };
+    }
+    const blockedHeader = r.headers?.get?.('X-Ogimet-Blocked') === '1';
+    const txt = await r.text().catch(() => '');
+    if (r.status === 429 || r.status === 503 || blockedHeader || /#?\s*Sorry\b|quota|too many/i.test(txt)) {
+      smmV44OgimetBreaker.open = true;
+      smmV44OgimetBreaker.failures++;
+      smmV44OgimetBreaker.reason = 'rate_limit_sorry';
+      smmV44OgimetBreaker.openedAt = Date.now();
+      return { ok: false, circuitOpen: true, status: r.status, list: [] };
+    }
+    if (!r.ok) {
+      smmV44OgimetBreaker.failures++;
+      if (smmV44OgimetBreaker.failures >= 2) {
+        smmV44OgimetBreaker.open = true;
+        smmV44OgimetBreaker.reason = `http_${r.status}`;
+        smmV44OgimetBreaker.openedAt = Date.now();
+      }
+      return { ok: false, status: r.status, list: [] };
+    }
+    smmV44OgimetBreaker.failures = 0;
+    return { ok: true, list: parsearLinhasOgimetCsvV44(txt, icao) };
+  } catch (e) {
+    if (signal?.aborted) throw e;
+    smmV44OgimetBreaker.failures++;
+    if (smmV44OgimetBreaker.failures >= 2) {
+      smmV44OgimetBreaker.open = true;
+      smmV44OgimetBreaker.reason = 'timeout_or_network';
+      smmV44OgimetBreaker.openedAt = Date.now();
+    }
+    return { ok: false, list: [] };
+  }
+}
+
+async function carregarMetarMesIemV44(ano, mes, onProgress = null, opts = {}) {
   const key = `${ano}-${_v44Pad2(mes)}`;
   if (smmV44CacheMetarMes.has(key)) return smmV44CacheMetarMes.get(key);
+  const signal = opts?.signal || (typeof obterCompAbortSignalSMM === 'function' ? obterCompAbortSignalSMM() : null);
   const ultDia = _v44UltimoDiaMes(ano, mes);
-  const stations = Object.keys(SMM_V44_TODAS_ESTACOES_METAR).sort().join(',');
+  const stationsArr = Object.keys(SMM_V44_TODAS_ESTACOES_METAR).sort();
+  const stations = stationsArr.join(',');
   const url = `https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py?station=${encodeURIComponent(stations)}&data=metar&year1=${ano}&month1=${mes}&day1=1&hour1=0&minute1=0&year2=${ano}&month2=${mes}&day2=${ultDia}&hour2=23&minute2=59&tz=Etc%2FUTC&format=onlycomma&nometa=yes`;
 
   const list = [];
   const byDayIcao = new Map();
   const seen = new Set();
+  const addReg = (reg) => {
+    if (!reg) return;
+    const sk = `${reg.icao}|${reg.isoDate}|${reg.ts}`;
+    if (seen.has(sk)) return;
+    seen.add(sk);
+    list.push(reg);
+    const dk = `${reg.isoDate}|${reg.icao}`;
+    if (!byDayIcao.has(dk)) byDayIcao.set(dk, []);
+    byDayIcao.get(dk).push(reg);
+  };
   if (onProgress) onProgress(`✈️ Consultando METAR/SPECI costeiro + plataformas (${_v44Pad2(mes)}/${ano})...`);
 
+  let iemOk = false;
+  let ogimetOk = false;
   try {
-    const r = await _v44FetchComTimeout(url, 25000);
+    const r = await _v44FetchComTimeout(url, 25000, signal ? { signal } : {});
     if (r && r.ok) {
       const txt = await r.text();
+      iemOk = true;
       const lines = txt.split(/\r?\n/);
       for (let i = 0; i < lines.length; i++) {
         const l = lines[i];
@@ -886,28 +1104,48 @@ async function carregarMetarMesIemV44(ano, mes, onProgress = null) {
         const raw = l.slice(idx2 + 1).trim();
         const mDt = dtStr.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
         if (!mDt) continue;
-        const sk = `${icao}|${dtStr}`;
-        if (seen.has(sk)) continue;
         const dtObs = new Date(Date.UTC(+mDt[1], +mDt[2] - 1, +mDt[3], +mDt[4], +mDt[5]));
         const reg = decodificarLinhaMetarV44(icao, dtObs, raw);
-        if (!reg) continue;
-        seen.add(sk);
-        list.push(reg);
-        const dk = `${reg.isoDate}|${icao}`;
-        if (!byDayIcao.has(dk)) byDayIcao.set(dk, []);
-        byDayIcao.get(dk).push(reg);
+        addReg(reg);
       }
     }
   } catch (e) {}
 
-  const out = { list, byDayIcao };
-  smmV44CacheMetarMes.set(key, out);
+  if (!iemOk && !signal?.aborted && !smmV44OgimetBreaker.open && stationsArr.length) {
+    if (onProgress) onProgress(`✈️ IEM indisponível — tentando fallback OGIMET (${_v44Pad2(mes)}/${ano})...`);
+    const firstOg = await consultarOgimetFallbackEstacaoV44(stationsArr[0], ano, mes, signal).catch(() => ({ ok: false, list: [] }));
+    if (firstOg?.ok) {
+      ogimetOk = true;
+      (firstOg.list || []).forEach(addReg);
+    }
+    let cursor = 1;
+    if (!signal?.aborted && !smmV44OgimetBreaker.open && cursor < stationsArr.length) {
+      const workers = Array.from({ length: 3 }, async () => {
+        while (!signal?.aborted && !smmV44OgimetBreaker.open) {
+          const idx = cursor++;
+          if (idx >= stationsArr.length) break;
+          const resOg = await consultarOgimetFallbackEstacaoV44(stationsArr[idx], ano, mes, signal).catch(() => ({ ok: false, list: [] }));
+          if (resOg?.ok) {
+            ogimetOk = true;
+            (resOg.list || []).forEach(addReg);
+          }
+        }
+      });
+      await Promise.all(workers);
+    }
+  }
+
+  const out = { list, byDayIcao, iemOk, ogimetOk };
+  if ((iemOk || ogimetOk) && !signal?.aborted) {
+    smmV44CacheMetarMes.set(key, out);
+  }
   return out;
 }
 
-async function carregarSimcostaMesV44(ano, mes, onProgress = null) {
+async function carregarSimcostaMesV44(ano, mes, onProgress = null, opts = {}) {
   const key = `${ano}-${_v44Pad2(mes)}`;
   if (smmV44CacheSimcostaMes.has(key)) return smmV44CacheSimcostaMes.get(key);
+  const signal = opts?.signal || (typeof obterCompAbortSignalSMM === 'function' ? obterCompAbortSignalSMM() : null);
   const ultDia = _v44UltimoDiaMes(ano, mes);
   const tsIni = Math.floor(Date.UTC(ano, mes - 1, 1, 0, 0, 0) / 1000);
   const tsFim = Math.floor(Date.UTC(ano, mes - 1, ultDia, 23, 59, 59) / 1000);
@@ -916,19 +1154,52 @@ async function carregarSimcostaMesV44(ano, mes, onProgress = null) {
   const entries = Object.entries(SMM_V44_BOIAS_SIMCOSTA);
   const list = [];
   const byDayArea = new Map();
+  let okResponses = 0;
 
   const results = await Promise.allSettled(entries.map(async ([boiaId, meta]) => {
+    if (signal?.aborted) return [];
     const paramsQ = 'Hsig,Avg_W_Sp,Gust_Sp,Avg_W_Dir,Mean_Dir';
     const simKey = (typeof state !== 'undefined' && state?.settings?.simcostaApiKey) ? String(state.settings.simcostaApiKey).trim() : '';
     const proxyUrl = `https://smm-r2-gateway.antunes-synop.workers.dev/proxy/simcosta?boiaID=${boiaId}&time1=${tsIni}&time2=${tsFim}&params=${paramsQ}`;
     const directUrl = `https://simcosta.furg.br/api/intrans_data?boiaID=${boiaId}&type=json&time1=${tsIni}&time2=${tsFim}&params=${paramsQ}`;
-    let r = await _v44FetchComTimeout(proxyUrl, 8500, simKey ? { headers: { 'X-Simcosta-Key': simKey } } : {});
-    if (!r || !r.ok) {
-      r = await _v44FetchComTimeout(directUrl, 8500, simKey ? { headers: { 'x-api-key': simKey } } : {});
+    let txt = '';
+    let gotOk = false;
+    try {
+      const rProxy = await _v44FetchComTimeout(proxyUrl, 8500, {
+        ...(simKey ? { headers: { 'X-Simcosta-Key': simKey } } : {}),
+        ...(signal ? { signal } : {})
+      });
+      if (rProxy && rProxy.ok) {
+        const bodyProxy = await rProxy.text();
+        if (bodyProxy.trim().startsWith('[')) {
+          txt = bodyProxy;
+          gotOk = true;
+        }
+      }
+    } catch (errProxy) {
+      if (signal?.aborted) throw errProxy;
     }
-    if (!r || !r.ok) return [];
-    const txt = await r.text();
-    if (!txt.trim().startsWith('[')) return [];
+
+    if (!gotOk && !signal?.aborted) {
+      try {
+        const rDirect = await _v44FetchComTimeout(directUrl, 8500, {
+          ...(simKey ? { headers: { 'x-api-key': simKey } } : {}),
+          ...(signal ? { signal } : {})
+        });
+        if (rDirect && rDirect.ok) {
+          const bodyDirect = await rDirect.text();
+          if (bodyDirect.trim().startsWith('[')) {
+            txt = bodyDirect;
+            gotOk = true;
+          }
+        }
+      } catch (errDirect) {
+        if (signal?.aborted) throw errDirect;
+      }
+    }
+
+    if (!gotOk || !txt) return [];
+    okResponses++;
     const dados = JSON.parse(txt);
     const out = [];
     for (let i = 0; i < dados.length; i++) {
@@ -983,8 +1254,10 @@ async function carregarSimcostaMesV44(ano, mes, onProgress = null) {
     });
   });
 
-  const out = { list, byDayArea };
-  smmV44CacheSimcostaMes.set(key, out);
+  const out = { list, byDayArea, okResponses };
+  if (okResponses > 0 && !signal?.aborted) {
+    smmV44CacheSimcostaMes.set(key, out);
+  }
   return out;
 }
 
@@ -1168,9 +1441,28 @@ function parsearArquivoLocalCh11V52(rawText, fileName = '', cfg = {}) {
   return out;
 }
 
-async function carregarCh11PnboiaMesV52(ano, mes, onProgress) {
+async function _chamarProxyCh11WorkerV54(payload, timeoutMs = 15000, signal = null) {
+  const proxyBase = (typeof SMM_R2_GATEWAY_URL_V50 === 'string' && SMM_R2_GATEWAY_URL_V50)
+    ? SMM_R2_GATEWAY_URL_V50
+    : 'https://smm-r2-gateway.antunes-synop.workers.dev';
+  const token = (typeof smmAuthSession !== 'undefined' && smmAuthSession?.access_token) ? smmAuthSession.access_token : '';
+  const headers = {
+    'Accept': 'application/json',
+    'Content-Type': 'application/json'
+  };
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  return await _v44FetchComTimeout(`${proxyBase}/proxy/ch11`, timeoutMs, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(payload || {}),
+    ...(signal ? { signal } : {})
+  });
+}
+
+async function carregarCh11PnboiaMesV52(ano, mes, onProgress, opts = {}) {
   const key = `${ano}-${_v44Pad2(mes)}`;
   if (smmV44CacheCh11Mes.has(key)) return smmV44CacheCh11Mes.get(key);
+  const signal = opts?.signal || (typeof obterCompAbortSignalSMM === 'function' ? obterCompAbortSignalSMM() : null);
   const cfg = obterConfigApiCh11V52();
   const list = [];
   const byDayArea = new Map();
@@ -1191,9 +1483,10 @@ async function carregarCh11PnboiaMesV52(ano, mes, onProgress) {
       f.category === 'pnboia' || /\b(?:pnboia|remobs|ch[-_]?11)\b/i.test(String(f.fileName || ''))
     ));
     for (const lf of localFiles) {
+      if (signal?.aborted) break;
       let raw = String(lf.text || '');
       if (!raw && typeof garantirTextoCompletoArquivoSecaoSMM === 'function') {
-        raw = await garantirTextoCompletoArquivoSecaoSMM(lf).catch(() => '');
+        raw = await garantirTextoCompletoArquivoSecaoSMM(lf, { signal, timeoutMs: 15000 }).catch(() => '');
       }
       if (raw) {
         parsearArquivoLocalCh11V52(raw, lf.fileName, cfg).forEach(rec => {
@@ -1203,28 +1496,28 @@ async function carregarCh11PnboiaMesV52(ano, mes, onProgress) {
     }
   } catch (_) {}
 
-  // 2) Consulta Plug-and-Play à API CH-11 se ativada e configurada
-  if (cfg.enabled && cfg.baseUrl && cfg.apiKey) {
+  // 2) Consulta Plug-and-Play à API CH-11 via proxy autenticado /proxy/ch11 (chave no Secret CH11_API_KEY)
+  let remoteAttempted = false;
+  let remoteOk = false;
+  if (cfg.enabled && cfg.baseUrl && !signal?.aborted) {
+    remoteAttempted = true;
     if (onProgress) onProgress(`🛟 Consultando API CH-11 PNBOIA/REMObs (${_v44Pad2(mes)}/${ano})...`);
     const ultDia = _v44UltimoDiaMes(ano, mes);
     const dtIni = `${ano}-${_v44Pad2(mes)}-01T00:00:00Z`;
     const dtFim = `${ano}-${_v44Pad2(mes)}-${_v44Pad2(ultDia)}T23:59:59Z`;
-    const headers = { Accept: 'application/json' };
-    if (!cfg.paramToken && cfg.authHeader) {
-      headers[cfg.authHeader] = `${cfg.authPrefix || ''}${cfg.apiKey}`;
-    }
-    const buildUrl = extraParams => {
-      const u = new URL(cfg.baseUrl);
-      u.searchParams.set('start_date', dtIni);
-      u.searchParams.set('end_date', dtFim);
-      if (cfg.paramToken) u.searchParams.set(cfg.paramToken, cfg.apiKey);
-      Object.entries(extraParams || {}).forEach(([k, v]) => { if (v != null) u.searchParams.set(k, String(v)); });
-      return u.toString();
+    const basePayload = {
+      baseUrl: cfg.baseUrl,
+      start_date: dtIni,
+      end_date: dtFim,
+      authHeader: cfg.authHeader,
+      authPrefix: cfg.authPrefix,
+      paramToken: cfg.paramToken
     };
     let bruto = [];
     try {
-      const r = await _v44FetchComTimeout(buildUrl(), 15000, { headers });
+      const r = await _chamarProxyCh11WorkerV54(basePayload, 15000, signal);
       if (r && r.ok) {
+        remoteOk = true;
         const pl = await r.json();
         if (Array.isArray(pl)) bruto = pl.map(it => ({ it, meta: null }));
         else if (pl && typeof pl === 'object') {
@@ -1233,10 +1526,12 @@ async function carregarCh11PnboiaMesV52(ano, mes, onProgress) {
           }
         }
       }
-      if (!bruto.length) {
+      if (!bruto.length && !signal?.aborted) {
         const resBuoys = await Promise.allSettled(Object.entries(SMM_V44_BOIAS_CH11_META).map(async ([bid, meta]) => {
-          const rb = await _v44FetchComTimeout(buildUrl({ buoy_id: bid }), 10000, { headers });
+          if (signal?.aborted) return [];
+          const rb = await _chamarProxyCh11WorkerV54({ ...basePayload, buoy_id: bid }, 10000, signal);
           if (!rb || !rb.ok) return [];
+          remoteOk = true;
           const plb = await rb.json();
           const arr = Array.isArray(plb) ? plb : (plb?.data || plb?.results || plb?.items || []);
           return arr.map(it => ({ it, meta }));
@@ -1247,31 +1542,35 @@ async function carregarCh11PnboiaMesV52(ano, mes, onProgress) {
     } catch (_) {}
   }
 
-  const out = { list, byDayArea, enabled: cfg.enabled };
-  smmV44CacheCh11Mes.set(key, out);
+  const out = { list, byDayArea, enabled: cfg.enabled, remoteOk };
+  if ((!remoteAttempted || remoteOk) && !signal?.aborted) {
+    smmV44CacheCh11Mes.set(key, out);
+  }
   return out;
 }
 
 async function testarConexaoApiCh11V52(cfgOverride) {
-  const cfg = { ...obterConfigApiCh11V52(), ...(cfgOverride || {}) };
-  if (!cfg.baseUrl || !cfg.apiKey) {
-    return { ok: false, error: 'Informe a URL Base da API CH-11 e a Chave API.' };
+  const cfg = sanitizarConfigApiCh11PublicaV52({ ...obterConfigApiCh11V52(), ...(cfgOverride || {}) });
+  if (!cfg.baseUrl) {
+    return { ok: false, error: 'Informe a URL Base da API CH-11.' };
   }
   try {
     const hoje = new Date();
     const dtFim = hoje.toISOString().slice(0, 19) + 'Z';
     const dtIni = new Date(hoje.getTime() - 48 * 3600000).toISOString().slice(0, 19) + 'Z';
-    const u = new URL(cfg.baseUrl);
-    u.searchParams.set('start_date', dtIni);
-    u.searchParams.set('end_date', dtFim);
-    if (cfg.paramToken) u.searchParams.set(cfg.paramToken, cfg.apiKey);
-    const headers = { Accept: 'application/json' };
-    if (!cfg.paramToken && cfg.authHeader) {
-      headers[cfg.authHeader] = `${cfg.authPrefix || ''}${cfg.apiKey}`;
+    const r = await _chamarProxyCh11WorkerV54({
+      baseUrl: cfg.baseUrl,
+      start_date: dtIni,
+      end_date: dtFim,
+      authHeader: cfg.authHeader,
+      authPrefix: cfg.authPrefix,
+      paramToken: cfg.paramToken
+    }, 12000, null);
+    if (!r) return { ok: false, error: 'Sem resposta/timeout ao consultar /proxy/ch11.' };
+    if (!r.ok) {
+      const errPl = await r.json().catch(() => null);
+      return { ok: false, status: r.status, error: String(errPl?.error || `HTTP ${r.status} no proxy CH-11.`) };
     }
-    const r = await _v44FetchComTimeout(u.toString(), 10000, { headers });
-    if (!r) return { ok: false, error: 'Sem resposta/timeout ao consultar a URL da CH-11 (verifique CORS e rede).' };
-    if (!r.ok) return { ok: false, status: r.status, error: `HTTP ${r.status} na API CH-11.` };
     const pl = await r.json().catch(() => null);
     const itens = Array.isArray(pl) ? pl : (pl?.data || pl?.results || pl?.items || pl?.records || pl?.observacoes || []);
     return { ok: true, status: r.status, count: Array.isArray(itens) ? itens.length : 0 };
@@ -1280,8 +1579,15 @@ async function testarConexaoApiCh11V52(cfgOverride) {
   }
 }
 
+function _v44EhPontoMarinhoV44(lat, lon) {
+  const la = Number(lat), lo = Number(lon);
+  if (!Number.isFinite(la) || !Number.isFinite(lo)) return false;
+  return enquadrarAreaMetareaV44(la, lo, false).length > 0;
+}
+
 async function carregarGradeOpenMeteoMesLoteV44(pontos, ano, mes, opts = {}) {
   // pontos: array de [lat, lon]
+  const signal = opts?.signal || (typeof obterCompAbortSignalSMM === 'function' ? obterCompAbortSignalSMM() : null);
   const ultDia = _v44UltimoDiaMes(ano, mes);
   const dtIniMes = `${ano}-${_v44Pad2(mes)}-01`;
   const hoje = new Date();
@@ -1306,15 +1612,10 @@ async function carregarGradeOpenMeteoMesLoteV44(pontos, ano, mes, opts = {}) {
     if (!smmV44CacheGradePontoMes.has(obj.pk)) faltantes.push(obj);
   });
 
-  // Batch de até 8 pontos por chamada HTTP (Open-Meteo aceita listas de lat/lon!)
-  const chunkSize = 8;
-  for (let i = 0; i < faltantes.length; i += chunkSize) {
-    const chunk = faltantes.slice(i, i + chunkSize);
-    const lats = chunk.map(x => x.la).join(',');
-    const lons = chunk.map(x => x.lo).join(',');
-    const chunkSeries = chunk.map(() => new Map());
-
-    const urlsAtm = ehMesCorrente
+  const buildAtmUrls = (subChunk) => {
+    const lats = subChunk.map(x => x.la).join(',');
+    const lons = subChunk.map(x => x.lo).join(',');
+    return ehMesCorrente
       ? [
           `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&start_date=${dtIniMes}&end_date=${dtFimEf}&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,cloud_cover_low,relative_humidity_2m,temperature_2m,dew_point_2m,precipitation&wind_speed_unit=kn&timezone=UTC`,
           `https://archive-api.open-meteo.com/v1/archive?latitude=${lats}&longitude=${lons}&start_date=${dtIniMes}&end_date=${dtFimEf}&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,cloud_cover_low,relative_humidity_2m,temperature_2m,dew_point_2m,precipitation&wind_speed_unit=kn&timezone=UTC`
@@ -1323,26 +1624,49 @@ async function carregarGradeOpenMeteoMesLoteV44(pontos, ano, mes, opts = {}) {
           `https://archive-api.open-meteo.com/v1/archive?latitude=${lats}&longitude=${lons}&start_date=${dtIniMes}&end_date=${dtFimEf}&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,cloud_cover_low,relative_humidity_2m,temperature_2m,dew_point_2m,precipitation&wind_speed_unit=kn&timezone=UTC`,
           `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&start_date=${dtIniMes}&end_date=${dtFimEf}&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,cloud_cover_low,relative_humidity_2m,temperature_2m,dew_point_2m,precipitation&wind_speed_unit=kn&timezone=UTC`
         ];
+  };
 
-    const urlMarine = `https://marine-api.open-meteo.com/v1/marine?latitude=${lats}&longitude=${lons}&start_date=${dtIniMes}&end_date=${dtFimEf}&hourly=wave_height,wave_direction&timezone=UTC`;
+  // Batch de até 8 pontos por chamada HTTP (Open-Meteo aceita listas de lat/lon!)
+  const chunkSize = 8;
+  for (let i = 0; i < faltantes.length; i += chunkSize) {
+    if (signal?.aborted) break;
+    const chunk = faltantes.slice(i, i + chunkSize);
+    const lats = chunk.map(x => x.la).join(',');
+    const lons = chunk.map(x => x.lo).join(',');
+    const chunkSeries = chunk.map(() => new Map());
+    const urlsAtm = buildAtmUrls(chunk);
+
+    // Somente pontos dentro da grade marítima METAREA V vão para marine-api (evita pontos terrestres retornando tudo null)
+    const marineIndices = [];
+    if (!opts.skipMarine) {
+      chunk.forEach((pt, idx) => {
+        if (_v44EhPontoMarinhoV44(pt.la, pt.lo)) marineIndices.push(idx);
+      });
+    }
+    const urlMarine = marineIndices.length
+      ? `https://marine-api.open-meteo.com/v1/marine?latitude=${marineIndices.map(idx => chunk[idx].la).join(',')}&longitude=${marineIndices.map(idx => chunk[idx].lo).join(',')}&start_date=${dtIniMes}&end_date=${dtFimEf}&hourly=wave_height,wave_direction&timezone=UTC`
+      : null;
     const urlVis = opts.incluirVisibilidade
       ? `https://historical-forecast-api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&start_date=${dtIniMes}&end_date=${dtFimEf}&hourly=visibility,cloud_cover_low&timezone=UTC`
       : null;
 
     const reqs = [
-      _v44FetchComTimeout(urlsAtm[0], 18000).then(r => r.ok ? r.json() : null).catch(() => null),
-      _v44FetchComTimeout(urlMarine, 18000).then(r => r.ok ? r.json() : null).catch(() => null),
-      urlVis ? _v44FetchComTimeout(urlVis, 15000).then(r => r.ok ? r.json() : null).catch(() => null) : Promise.resolve(null)
+      _v44FetchComTimeout(urlsAtm[0], 18000, signal ? { signal } : {}).then(r => (r && r.ok) ? r.json() : null).catch(() => null),
+      urlMarine ? _v44FetchComTimeout(urlMarine, 18000, signal ? { signal } : {}).then(r => (r && r.ok) ? r.json() : null).catch(() => null) : Promise.resolve(null),
+      urlVis ? _v44FetchComTimeout(urlVis, 15000, signal ? { signal } : {}).then(r => (r && r.ok) ? r.json() : null).catch(() => null) : Promise.resolve(null)
     ];
 
     const [jAtm1, jMar, jVis] = await Promise.all(reqs);
+    if (signal?.aborted) break;
     const atmArr1 = jAtm1 ? (Array.isArray(jAtm1) ? jAtm1 : [jAtm1]) : [];
     const marArr = jMar ? (Array.isArray(jMar) ? jMar : [jMar]) : [];
     const visArr = jVis ? (Array.isArray(jVis) ? jVis : [jVis]) : [];
 
-    const ingestAtm = (arrJson, label) => {
-      arrJson.forEach((item, idx) => {
-        const map = chunkSeries[idx]; if (!map || !item?.hourly?.time) return;
+    const ingestAtm = (arrJson, label, indexMap = null) => {
+      arrJson.forEach((item, pos) => {
+        const targetIdx = indexMap ? indexMap[pos] : pos;
+        const map = chunkSeries[targetIdx];
+        if (!map || !item?.hourly?.time) return;
         const h = item.hourly;
         const times = h.time;
         for (let k = 0; k < times.length; k++) {
@@ -1369,15 +1693,23 @@ async function carregarGradeOpenMeteoMesLoteV44(pontos, ano, mes, opts = {}) {
     const lbl2 = urlsAtm[1].includes('archive') ? 'Reanálise ERA5 / Open-Meteo (Contingência)' : 'Grade Previsão Open-Meteo (Contingência)';
     ingestAtm(atmArr1, lbl1);
 
-    // Se algum ponto ainda não tem vento (ex.: falha ou mês corrente com dias recentes nulos no ERA5), consulta fallback
-    const needsFallback = chunkSeries.some(m => !m.size || Array.from(m.values()).some(v => v.windKt == null));
-    if (needsFallback) {
-      const jAtm2 = await _v44FetchComTimeout(urlsAtm[1], 18000).then(r => r.ok ? r.json() : null).catch(() => null);
-      if (jAtm2) ingestAtm(Array.isArray(jAtm2) ? jAtm2 : [jAtm2], lbl2);
+    // Fallback SOMENTE para os pontos do chunk que realmente ficaram sem windKt (evita reconsultar todo o chunk por 1 nulo)
+    const fbIndices = [];
+    chunkSeries.forEach((m, idx) => {
+      if (!m.size || Array.from(m.values()).some(v => v.windKt == null)) fbIndices.push(idx);
+    });
+    if (fbIndices.length && !signal?.aborted) {
+      const fbUrls = buildAtmUrls(fbIndices.map(idx => chunk[idx]));
+      const jAtm2 = await _v44FetchComTimeout(fbUrls[1], 18000, signal ? { signal } : {})
+        .then(r => (r && r.ok) ? r.json() : null)
+        .catch(() => null);
+      if (jAtm2 && !signal?.aborted) ingestAtm(Array.isArray(jAtm2) ? jAtm2 : [jAtm2], lbl2, fbIndices);
     }
 
-    marArr.forEach((item, idx) => {
-      const map = chunkSeries[idx]; if (!map || !item?.hourly?.time) return;
+    marArr.forEach((item, pos) => {
+      const targetIdx = marineIndices[pos];
+      const map = chunkSeries[targetIdx];
+      if (!map || !item?.hourly?.time) return;
       const h = item.hourly;
       for (let k = 0; k < h.time.length; k++) {
         const tsKey = h.time[k];
@@ -1404,7 +1736,11 @@ async function carregarGradeOpenMeteoMesLoteV44(pontos, ano, mes, opts = {}) {
     });
 
     chunk.forEach((obj, idx) => {
-      smmV44CacheGradePontoMes.set(obj.pk, chunkSeries[idx]);
+      const serieMap = chunkSeries[idx];
+      if (!signal?.aborted && serieMap && serieMap.size > 0) {
+        const hasUsefulData = Array.from(serieMap.values()).some(v => v.windKt != null || v.waveM != null || v.visGradeM != null);
+        if (hasUsefulData) smmV44CacheGradePontoMes.set(obj.pk, serieMap);
+      }
     });
   }
 
@@ -1466,24 +1802,309 @@ function _v44PadronizarTipoAviso(ptTxt, origName = '') {
   return det(_v44Norm(ptTxt)) || det(_v44Norm(origName)) || 'VENTO FORTE';
 }
 
+function _v44ParseCoordNum(s) {
+  return parseFloat(String(s || '0').replace(',', '.'));
+}
+
 function _v44ExtrairCoordenadasPoligono(txtNorm) {
   const coords = [];
-  const re = /\b(\d{1,2}(?:[.,]\d+)?)\s*([NS])\s*(\d{2,3}(?:[.,]\d+)?)\s*([EW])\b/g;
+  const re = /\b(\d{1,2}(?:[.,]\d+)?)\s*(?:(?:°|º)\s*(?:(\d{1,2}(?:[.,]\d+)?)\s*(?:'|’|′|MIN)?(?:\s*(\d{1,2}(?:[.,]\d+)?)\s*(?:"|”|″|SEG)?)?)?)?\s*([NS])(?:\s*\/\s*|\s*,\s*|\s*-\s*|\s*)(\d{2,3}(?:[.,]\d+)?)\s*(?:(?:°|º)\s*(?:(\d{1,2}(?:[.,]\d+)?)\s*(?:'|’|′|MIN)?(?:\s*(\d{1,2}(?:[.,]\d+)?)\s*(?:"|”|″|SEG)?)?)?)?\s*([EWO])(?![A-Z0-9])/g;
   let mc;
   while ((mc = re.exec(txtNorm)) !== null) {
-    let lat = parseFloat(mc[1].replace(',', '.'));
-    if (mc[2] === 'S') lat = -lat;
-    let lon = parseFloat(mc[3].replace(',', '.'));
-    if (mc[4] === 'W') lon = -lon;
-    if (lat >= -40 && lat <= 12 && lon >= -60 && lon <= -15) {
-      coords.push([lon, lat]);
+    let lat = _v44ParseCoordNum(mc[1])
+      + (mc[2] ? _v44ParseCoordNum(mc[2]) / 60 : 0)
+      + (mc[3] ? _v44ParseCoordNum(mc[3]) / 3600 : 0);
+    if (mc[4] === 'S') lat = -lat;
+    let lon = _v44ParseCoordNum(mc[5])
+      + (mc[6] ? _v44ParseCoordNum(mc[6]) / 60 : 0)
+      + (mc[7] ? _v44ParseCoordNum(mc[7]) / 3600 : 0);
+    if (mc[8] === 'W' || mc[8] === 'O') lon = -lon;
+    if (Number.isFinite(lat) && Number.isFinite(lon) && lat >= -40 && lat <= 12 && lon >= -60 && lon <= -15) {
+      coords.push([Number(lon.toFixed(5)), Number(lat.toFixed(5))]);
     }
   }
   return coords;
 }
 
+function _v44IsolarCorpoAvisoParaMarcos(ptTxt) {
+  let s = _v44Norm(ptTxt);
+  s = s.split(/VALIDO\s+ATE|VALID\s+UNTIL|EMITIDO\s+(?:AS|EM)|ISSUED\s+AT|PREVISOR(?:\(A\))?\s+DE\s+SERVICO|WWW\.MARINHA\.MIL\.BR/)[0] || s;
+  const mHdr = s.match(/\b(?:AVISO(?:\s+DE\s+[A-Z\s\/]{2,38})?(?:\s*NR|\s*N[º°O.])?\s*\d{1,4}\/\d{2,4}|CANCELAMENTO)\b/);
+  if (mHdr && mHdr.index > 0 && /MARINHA DO BRASIL|HIDROGRAFIA|SERVICO METEOROLOGICO|CHM/.test(s.slice(0, mHdr.index))) {
+    s = s.slice(mHdr.index);
+  }
+  s = s
+    .replace(/(?:DIRETORIA|CENTRO|SERVICO)\s+(?:DE\s+)?(?:HIDROGRAFIA|METEOROLOGICO)[^\n]{0,90}?(?:RIO DE JANEIRO|NITEROI)(?:\s*[-\/,]\s*RJ)?/g, ' ')
+    .replace(/(?:NITEROI|RIO DE JANEIRO)\s*[-\/,]\s*RJ\b/g, ' ')
+    .replace(/\bPONTA DA ARMACAO\b/g, ' ');
+  return s.replace(/\s+/g, ' ').trim();
+}
+
+function _v44AreaAssinadaPoligono(poly) {
+  if (!Array.isArray(poly) || poly.length < 3) return 0;
+  let sum = 0;
+  for (let i = 0, n = poly.length; i < n; i++) {
+    const [x1, y1] = poly[i];
+    const [x2, y2] = poly[(i + 1) % n];
+    sum += (x1 * y2 - x2 * y1);
+  }
+  return sum * 0.5;
+}
+
+function _v44OrientSeg(a, b, c) {
+  return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+}
+
+function _v44SegmentosCruzamProprios(p1, p2, q1, q2) {
+  const eps = 1e-10;
+  const d1 = _v44OrientSeg(p1, p2, q1);
+  const d2 = _v44OrientSeg(p1, p2, q2);
+  const d3 = _v44OrientSeg(q1, q2, p1);
+  const d4 = _v44OrientSeg(q1, q2, p2);
+  return ((d1 > eps && d2 < -eps) || (d1 < -eps && d2 > eps))
+    && ((d3 > eps && d4 < -eps) || (d3 < -eps && d4 > eps));
+}
+
+function _v44PoligonoAutoIntersecta(poly) {
+  const n = poly.length;
+  if (n < 4) return false;
+  for (let i = 0; i < n; i++) {
+    const a1 = poly[i], a2 = poly[(i + 1) % n];
+    for (let j = i + 2; j < n; j++) {
+      if (i === 0 && j === n - 1) continue;
+      const b1 = poly[j], b2 = poly[(j + 1) % n];
+      if (_v44SegmentosCruzamProprios(a1, a2, b1, b2)) return true;
+    }
+  }
+  return false;
+}
+
+function _v44ConvexHull(pts) {
+  const uniq = [];
+  const seen = new Set();
+  (pts || []).forEach(([x, y]) => {
+    const k = `${Number(x).toFixed(6)}|${Number(y).toFixed(6)}`;
+    if (!seen.has(k)) { seen.add(k); uniq.push([Number(x), Number(y)]); }
+  });
+  if (uniq.length <= 2) return uniq;
+  uniq.sort((a, b) => (a[0] - b[0]) || (a[1] - b[1]));
+  const lower = [];
+  for (const p of uniq) {
+    while (lower.length >= 2 && _v44OrientSeg(lower[lower.length - 2], lower[lower.length - 1], p) <= 1e-12) {
+      lower.pop();
+    }
+    lower.push(p);
+  }
+  const upper = [];
+  for (let i = uniq.length - 1; i >= 0; i--) {
+    const p = uniq[i];
+    while (upper.length >= 2 && _v44OrientSeg(upper[upper.length - 2], upper[upper.length - 1], p) <= 1e-12) {
+      upper.pop();
+    }
+    upper.push(p);
+  }
+  lower.pop();
+  upper.pop();
+  return lower.concat(upper);
+}
+
+function _v44GarantirPoligonoSimplesCCW(coords) {
+  const clean = [];
+  for (const pt of (coords || [])) {
+    if (!pt || !Number.isFinite(pt[0]) || !Number.isFinite(pt[1])) continue;
+    const prev = clean[clean.length - 1];
+    if (prev && Math.abs(prev[0] - pt[0]) < 1e-9 && Math.abs(prev[1] - pt[1]) < 1e-9) continue;
+    clean.push([Number(pt[0]), Number(pt[1])]);
+  }
+  if (clean.length > 2) {
+    const first = clean[0], last = clean[clean.length - 1];
+    if (Math.abs(first[0] - last[0]) < 1e-9 && Math.abs(first[1] - last[1]) < 1e-9) clean.pop();
+  }
+  if (clean.length < 3) return clean;
+  if (_v44PoligonoAutoIntersecta(clean) || Math.abs(_v44AreaAssinadaPoligono(clean)) < 1e-10) {
+    return _v44ConvexHull(clean);
+  }
+  return _v44AreaAssinadaPoligono(clean) < 0 ? clean.slice().reverse() : clean;
+}
+
+function _v44PontoNoTriangulo(p, a, b, c) {
+  const eps = 1e-11;
+  const c1 = _v44OrientSeg(a, b, p);
+  const c2 = _v44OrientSeg(b, c, p);
+  const c3 = _v44OrientSeg(c, a, p);
+  return c1 >= -eps && c2 >= -eps && c3 >= -eps;
+}
+
+function _v44TriangularPoligono(rawPoly) {
+  const pts = _v44GarantirPoligonoSimplesCCW(rawPoly);
+  if (pts.length < 3) return [];
+  if (pts.length === 3) return [pts];
+  const idx = pts.map((_, i) => i);
+  const tris = [];
+  let guard = pts.length * pts.length + 10;
+  while (idx.length > 3 && guard-- > 0) {
+    let clipped = false;
+    const m = idx.length;
+    for (let i = 0; i < m; i++) {
+      const ia = idx[(i - 1 + m) % m];
+      const ib = idx[i];
+      const ic = idx[(i + 1) % m];
+      const a = pts[ia], b = pts[ib], c = pts[ic];
+      if (_v44OrientSeg(a, b, c) <= 1e-11) continue;
+      let containsOther = false;
+      for (let j = 0; j < m; j++) {
+        const ij = idx[j];
+        if (ij === ia || ij === ib || ij === ic) continue;
+        if (_v44PontoNoTriangulo(pts[ij], a, b, c)) {
+          containsOther = true;
+          break;
+        }
+      }
+      if (!containsOther) {
+        tris.push([a, b, c]);
+        idx.splice(i, 1);
+        clipped = true;
+        break;
+      }
+    }
+    if (!clipped) break;
+  }
+  if (idx.length === 3) {
+    const t = [pts[idx[0]], pts[idx[1]], pts[idx[2]]];
+    if (Math.abs(_v44AreaAssinadaPoligono(t)) > 1e-12) tris.push(t);
+  }
+  return tris;
+}
+
+function _v44CliparPoligonoConvexo(subjPoly, clipPoly) {
+  let output = subjPoly.slice();
+  const clipCCW = _v44AreaAssinadaPoligono(clipPoly) < 0 ? clipPoly.slice().reverse() : clipPoly;
+  for (let i = 0; i < clipCCW.length; i++) {
+    const A = clipCCW[i];
+    const B = clipCCW[(i + 1) % clipCCW.length];
+    const input = output;
+    output = [];
+    if (!input.length) break;
+    const inside = (p) => _v44OrientSeg(A, B, p) >= -1e-11;
+    const intersect = (s, e) => {
+      const dx1 = e[0] - s[0], dy1 = e[1] - s[1];
+      const dx2 = B[0] - A[0], dy2 = B[1] - A[1];
+      const denom = dx1 * dy2 - dy1 * dx2;
+      if (Math.abs(denom) < 1e-14) return e;
+      const t = ((A[0] - s[0]) * dy2 - (A[1] - s[1]) * dx2) / denom;
+      return [s[0] + t * dx1, s[1] + t * dy1];
+    };
+    let S = input[input.length - 1];
+    for (const E of input) {
+      if (inside(E)) {
+        if (!inside(S)) output.push(intersect(S, E));
+        output.push(E);
+      } else if (inside(S)) {
+        output.push(intersect(S, E));
+      }
+      S = E;
+    }
+  }
+  return output;
+}
+
+function _v44ProjetarPlanar(coords, latRef) {
+  const fx = Math.max(0.1, Math.cos(Number(latRef || 0) * Math.PI / 180));
+  return (coords || []).map(([lo, la]) => [lo * fx, la]);
+}
+
+function _v44DesprojetarPlanar(coords, latRef) {
+  const fx = Math.max(0.1, Math.cos(Number(latRef || 0) * Math.PI / 180));
+  return (coords || []).map(([x, y]) => [Number((x / fx).toFixed(5)), Number(Number(y).toFixed(5))]);
+}
+
+function _v44IntersecaoPoligonos(polyA, polyB) {
+  const trisA = _v44TriangularPoligono(polyA);
+  const trisB = _v44TriangularPoligono(polyB);
+  const pieces = [];
+  let areaSum = 0;
+  for (let i = 0; i < trisA.length; i++) {
+    for (let j = 0; j < trisB.length; j++) {
+      const clipped = _v44CliparPoligonoConvexo(trisA[i], trisB[j]);
+      if (clipped.length >= 3) {
+        const area = Math.abs(_v44AreaAssinadaPoligono(clipped));
+        if (area > 1e-10) {
+          pieces.push(clipped);
+          areaSum += area;
+        }
+      }
+    }
+  }
+  return { pieces, area: areaSum };
+}
+
+function _v44CalcularSobreposicaoMetarea5Pct(coords, pctMin = 5.0) {
+  const polyGeo = _v44GarantirPoligonoSimplesCCW(coords);
+  if (polyGeo.length < 3) return { areas: [], pctPorArea: {}, clippedByArea: {}, polyAvisoSimples: polyGeo };
+  const latRef = polyGeo.reduce((acc, p) => acc + p[1], 0) / polyGeo.length;
+  const avProj = _v44ProjetarPlanar(polyGeo, latRef);
+  const areaAvProj = Math.abs(_v44AreaAssinadaPoligono(avProj));
+
+  const areaPorArea = {};
+  const clippedByArea = {};
+  let areaUniaoMar = 0;
+  SMM_V44_ORDEM_AREAS.forEach(ar => {
+    const polyOfProj = _v44ProjetarPlanar(SMM_V44_POLIGONOS_METAREA_V[ar], latRef);
+    const inter = _v44IntersecaoPoligonos(avProj, polyOfProj);
+    if (inter.area > 1e-10) {
+      areaPorArea[ar] = inter.area;
+      areaUniaoMar += inter.area;
+      const geoPieces = inter.pieces.map(pc => _v44DesprojetarPlanar(pc, latRef));
+      clippedByArea[ar] = geoPieces.length === 1
+        ? { type: 'polygon', coords: geoPieces[0] }
+        : { type: 'multipolygon', polys: geoPieces };
+    }
+  });
+
+  const denom = areaUniaoMar > 0.0005 ? areaUniaoMar : areaAvProj;
+  const pctRaw = {};
+  const areas = [];
+  const pctPorArea = {};
+  if (denom > 0) {
+    SMM_V44_ORDEM_AREAS.forEach(ar => {
+      if (!(ar in areaPorArea)) return;
+      const pct = (areaPorArea[ar] / denom) * 100.0;
+      pctRaw[ar] = pct;
+      if (pct >= pctMin) {
+        areas.push(ar);
+        pctPorArea[ar] = Number(pct.toFixed(1));
+      }
+    });
+  }
+  if (!areas.length && Object.keys(pctRaw).length) {
+    const best = Object.entries(pctRaw).sort((a, b) => b[1] - a[1])[0];
+    areas.push(best[0]);
+    pctPorArea[best[0]] = Number(best[1].toFixed(1));
+  }
+  return { areas, pctPorArea, clippedByArea, polyAvisoSimples: polyGeo };
+}
+
+function _v44CriarBboxDeGeom(geom, fallbackPoly = null) {
+  let pts = [];
+  if (geom?.type === 'point' && Array.isArray(geom.coords)) pts = [geom.coords];
+  else if ((geom?.type === 'line' || geom?.type === 'polygon') && Array.isArray(geom.coords)) pts = geom.coords;
+  else if (geom?.type === 'multipolygon' && Array.isArray(geom.polys)) pts = geom.polys.flat();
+  if (!pts.length && Array.isArray(fallbackPoly)) pts = fallbackPoly;
+  if (!pts.length) pts = [[-45, -24]];
+  const lons = pts.map(c => c[0]), lats = pts.map(c => c[1]);
+  const latMin = Math.min(...lats), latMax = Math.max(...lats);
+  const lonMin = Math.min(...lons), lonMax = Math.max(...lons);
+  return {
+    latMin: latMin - 1.0, latMax: latMax + 1.0,
+    lonMin: lonMin - 1.0, lonMax: lonMax + 1.0,
+    latCentro: (latMin + latMax) / 2,
+    lonCentro: (lonMin + lonMax) / 2,
+    pontos: pts.slice(0, 16).map(c => [c[1], c[0]])
+  };
+}
+
 function _v44IdentificarAreas5Pct(ptTxt, origName, tipoAviso, pctMin = 5.0) {
-  const textoUtil = _v44Norm(ptTxt).split(/VALIDO\s+ATE|VALID\s+UNTIL/)[0] || '';
+  const textoUtil = _v44IsolarCorpoAvisoParaMarcos(ptTxt);
   const nomeUp = _v44Norm(origName);
   const ehRessaca = tipoAviso.includes('RESSACA');
   const ehOceanicoExp = /AREA\s+OCEANICA|OCEANIC\s+AREA/.test(textoUtil) || nomeUp.includes('OCEANICA');
@@ -1492,49 +2113,23 @@ function _v44IdentificarAreas5Pct(ptTxt, origName, tipoAviso, pctMin = 5.0) {
   const coords = _v44ExtrairCoordenadasPoligono(textoUtil);
   let areas = [];
   const pctPorArea = {};
+  let clippedByArea = {};
   let origemArea = 'TEXTO';
   let geomAviso = null;
   let geomCosta = null;
   let marcosTrecho = [];
 
-  // CASO 1: Polígono de coordenadas (>= 3 pontos) com amostragem densa (regra >= 5%)
+  // CASO 1: Polígono de coordenadas (>= 3 pontos) com projeção planar cos(lat), clipping poligonal e UNIAO_MAR_METAREA_V (regra >= 5%)
   if (coords.length >= 3) {
-    const xs = coords.map(c => c[0]), ys = coords.map(c => c[1]);
-    const minx = Math.min(...xs), maxx = Math.max(...xs), miny = Math.min(...ys), maxy = Math.max(...ys);
-    const insideSamples = [];
-    for (let gx = 0; gx < 10; gx++) {
-      for (let gy = 0; gy < 10; gy++) {
-        const px = minx + (maxx - minx) * (gx + 0.5) / 10;
-        const py = miny + (maxy - miny) * (gy + 0.5) / 10;
-        if (_v44PontoEmPoligono(px, py, coords)) insideSamples.push([px, py]);
-      }
-    }
-    const cx = xs.reduce((a, b) => a + b, 0) / xs.length;
-    const cy = ys.reduce((a, b) => a + b, 0) / ys.length;
-    if (!insideSamples.length) insideSamples.push([cx, cy]);
-
-    const hits = {};
-    SMM_V44_ORDEM_AREAS.forEach(ar => {
-      const polyOf = SMM_V44_POLIGONOS_METAREA_V[ar];
-      const cnt = insideSamples.filter(([lo, la]) => _v44PontoEmPoligono(lo, la, polyOf)).length;
-      if (cnt > 0) hits[ar] = (cnt / insideSamples.length) * 100;
-    });
-    SMM_V44_ORDEM_AREAS.forEach(ar => {
-      if ((hits[ar] || 0) >= pctMin) {
-        areas.push(ar);
-        pctPorArea[ar] = Number(hits[ar].toFixed(1));
-      }
-    });
-    if (!areas.length && Object.keys(hits).length) {
-      const best = Object.entries(hits).sort((a, b) => b[1] - a[1])[0];
-      areas = [best[0]];
-      pctPorArea[best[0]] = Number(best[1].toFixed(1));
-    }
-    geomAviso = { type: 'polygon', coords };
+    const resClip = _v44CalcularSobreposicaoMetarea5Pct(coords, pctMin);
+    areas = resClip.areas;
+    Object.assign(pctPorArea, resClip.pctPorArea);
+    clippedByArea = resClip.clippedByArea || {};
+    geomAviso = { type: 'polygon', coords: resClip.polyAvisoSimples.length >= 3 ? resClip.polyAvisoSimples : coords };
     origemArea = 'COORDENADAS (POLÍGONO >= 5%)';
   }
 
-  // CASO 2: Marcos costeiros (com guarda contra nomes ambíguos e RIO GRANDE DO SUL/NORTE)
+  // CASO 2: Marcos costeiros (com isolamento de corpo contra cabeçalho/rodapé e RIO GRANDE DO SUL/NORTE)
   if (!areas.length) {
     const idxs = [];
     for (let i = 0; i < SMM_V44_MARCOS_COSTEIROS.length; i++) {
@@ -1552,14 +2147,23 @@ function _v44IdentificarAreas5Pct(ptTxt, origName, tipoAviso, pctMin = 5.0) {
       geomAviso = geomCosta;
       origemArea = 'SEGMENTO COSTEIRO';
       const set = new Set();
-      for (let t = 0; t <= 10; t++) {
-        const lo = coords[0][0] + (coords[1][0] - coords[0][0]) * t / 10;
-        const la = coords[0][1] + (coords[1][1] - coords[0][1]) * t / 10;
-        enquadrarAreaMetareaV44(la, lo, false).forEach(a => {
-          if (!(ehRessaca && SMM_V44_AREAS_OCEANICAS.has(a))) set.add(a);
+      const segPtsPorArea = {};
+      for (let t = 0; t <= 20; t++) {
+        const lo = coords[0][0] + (coords[1][0] - coords[0][0]) * t / 20;
+        const la = coords[0][1] + (coords[1][1] - coords[0][1]) * t / 20;
+        enquadrarAreaMetareaV44(la, lo, { incluirSubareasSO: false, permitirOceanicaPorBorda: !ehCosteiroExp }).forEach(a => {
+          if (ehRessaca && SMM_V44_AREAS_OCEANICAS.has(a)) return;
+          set.add(a);
+          if (!segPtsPorArea[a]) segPtsPorArea[a] = [];
+          segPtsPorArea[a].push([Number(lo.toFixed(5)), Number(la.toFixed(5))]);
         });
       }
       areas = SMM_V44_ORDEM_AREAS.filter(a => set.has(a));
+      areas.forEach(a => {
+        const ptsA = segPtsPorArea[a] || [];
+        if (ptsA.length >= 2) clippedByArea[a] = { type: 'line', coords: ptsA };
+        else if (ptsA.length === 1) clippedByArea[a] = { type: 'point', coords: ptsA[0] };
+      });
     } else if (idxs.length) {
       const loI = Math.min(...idxs), hiI = Math.max(...idxs);
       marcosTrecho = SMM_V44_MARCOS_COSTEIROS.slice(loI, hiI + 1);
@@ -1590,18 +2194,9 @@ function _v44IdentificarAreas5Pct(ptTxt, origName, tipoAviso, pctMin = 5.0) {
   areas.forEach(a => { if (!(a in pctPorArea)) pctPorArea[a] = 100.0; });
 
   if (!geomAviso) geomAviso = { type: 'polygon', coords: SMM_V44_POLIGONOS_METAREA_V[areas[0]] || SMM_V44_POLIGONOS_METAREA_V.CHARLIE };
-  const allCoords = geomAviso.type === 'point' ? [geomAviso.coords] : geomAviso.coords;
-  const lons = allCoords.map(c => c[0]), lats = allCoords.map(c => c[1]);
-  const latMin = Math.min(...lats), latMax = Math.max(...lats), lonMin = Math.min(...lons), lonMax = Math.max(...lons);
-  const bbox = {
-    latMin: latMin - 1.0, latMax: latMax + 1.0,
-    lonMin: lonMin - 1.0, lonMax: lonMax + 1.0,
-    latCentro: (latMin + latMax) / 2,
-    lonCentro: (lonMin + lonMax) / 2,
-    pontos: allCoords.map(c => [c[1], c[0]])
-  };
+  const bbox = _v44CriarBboxDeGeom(geomAviso);
 
-  return { areas, pctPorArea, origemArea, bbox, geomAviso, geomCosta, ehCosteiro, marcosTrecho };
+  return { areas, pctPorArea, clippedByArea, origemArea, bbox, geomAviso, geomCosta, ehCosteiro, marcosTrecho };
 }
 
 function extrairParametrosPrevistosColabV44(ptTxt, tipoAviso) {
@@ -1686,6 +2281,217 @@ function extrairParametrosPrevistosColabV44(ptTxt, tipoAviso) {
   return info;
 }
 
+const SMM_V44_MESES_EXTENSO = {
+  JANEIRO: 0, FEVEREIRO: 1, MARCO: 2, ABRIL: 3, MAIO: 4, JUNHO: 5,
+  JULHO: 6, AGOSTO: 7, SETEMBRO: 8, OUTUBRO: 9, NOVEMBRO: 10, DEZEMBRO: 11
+};
+
+function _v44ParseCurtoDataNaval(ddS, hhS, mmS, base) {
+  const dRaw = parseInt(ddS, 10), h = parseInt(hhS, 10), mi = parseInt(mmS, 10);
+  const b = (base instanceof Date && !isNaN(base.getTime())) ? base : new Date();
+  let y = b.getUTCFullYear(), m = b.getUTCMonth();
+  const baseDay = b.getUTCDate();
+  if (dRaw < baseDay - 15) {
+    m++;
+    if (m > 11) { m = 0; y++; }
+  } else if (dRaw > baseDay + 15) {
+    m--;
+    if (m < 0) { m = 11; y--; }
+  }
+  const maxD = _v44UltimoDiaMes(y, m + 1);
+  const d = Math.min(dRaw, maxD);
+  return new Date(Date.UTC(y, m, d, h, mi));
+}
+
+function _v44ParseTokenDataAviso(frag, baseRef, anoFallback) {
+  const s = _v44Norm(frag).replace(/\s+/g, ' ').trim();
+  if (!s) return null;
+  const mFull = s.match(/\b(\d{2})(\d{2})(\d{2})\s*(?:Z|UTC)\s*[\/\-\s]?\s*(JAN|FEV|FEB|MAR|ABR|APR|MAI|MAY|JUN|JUL|AGO|AUG|SET|SEP|OUT|OCT|NOV|DEZ|DEC)(?:\s*[\/\-\s]?\s*(\d{2,4}))?\b/);
+  if (mFull && (mFull[4] in SMM_V44_MESES_SIG)) {
+    const mo0 = SMM_V44_MESES_SIG[mFull[4]] - 1;
+    let y = mFull[5] ? parseInt(mFull[5], 10) : anoFallback;
+    if (y < 100) y += 2000;
+    const d = Math.min(parseInt(mFull[1], 10), _v44UltimoDiaMes(y, mo0 + 1));
+    return {
+      date: new Date(Date.UTC(y, mo0, d, parseInt(mFull[2], 10), parseInt(mFull[3], 10))),
+      hasExplicitMonth: true,
+      hasExplicitYear: Boolean(mFull[5])
+    };
+  }
+  const mCurto = s.match(/\b(\d{2})(\d{2})(\d{2})\s*(?:Z|UTC)\b/);
+  if (mCurto) {
+    return {
+      date: _v44ParseCurtoDataNaval(mCurto[1], mCurto[2], mCurto[3], baseRef),
+      hasExplicitMonth: false,
+      hasExplicitYear: false
+    };
+  }
+  const mBr = s.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?:\s*(?:AS|A)?\s*(\d{1,2})(?:H|:)(\d{2})?\s*(?:Z|UTC)?)?\b/);
+  if (mBr) {
+    const mo0 = parseInt(mBr[2], 10) - 1;
+    let y = mBr[3] ? parseInt(mBr[3], 10) : anoFallback;
+    if (y < 100) y += 2000;
+    if (mo0 >= 0 && mo0 <= 11) {
+      const h = mBr[4] != null ? parseInt(mBr[4], 10) : 0;
+      const mi = mBr[5] != null ? parseInt(mBr[5], 10) : 0;
+      const d = Math.min(parseInt(mBr[1], 10), _v44UltimoDiaMes(y, mo0 + 1));
+      return {
+        date: new Date(Date.UTC(y, mo0, d, h, mi)),
+        hasExplicitMonth: true,
+        hasExplicitYear: Boolean(mBr[3])
+      };
+    }
+  }
+  const mExt = s.match(/\b(\d{1,2})\s+DE\s+(JANEIRO|FEVEREIRO|MARCO|ABRIL|MAIO|JUNHO|JULHO|AGOSTO|SETEMBRO|OUTUBRO|NOVEMBRO|DEZEMBRO)(?:\s+DE\s+(\d{4}))?(?:\s*(?:AS|A)?\s*(\d{1,2})\s*(?:H|:)\s*(\d{2})?\s*(?:Z|UTC)?)?\b/);
+  if (mExt && (mExt[2] in SMM_V44_MESES_EXTENSO)) {
+    const mo0 = SMM_V44_MESES_EXTENSO[mExt[2]];
+    const y = mExt[3] ? parseInt(mExt[3], 10) : anoFallback;
+    const h = mExt[4] != null ? parseInt(mExt[4], 10) : 0;
+    const mi = mExt[5] != null ? parseInt(mExt[5], 10) : 0;
+    const d = Math.min(parseInt(mExt[1], 10), _v44UltimoDiaMes(y, mo0 + 1));
+    return {
+      date: new Date(Date.UTC(y, mo0, d, h, mi)),
+      hasExplicitMonth: true,
+      hasExplicitYear: Boolean(mExt[3])
+    };
+  }
+  return null;
+}
+
+function _v44ExtrairMarinhaInforma(fullNorm, anoFallback) {
+  const flat = _v44Norm(fullNorm).replace(/\s+/g, ' ');
+  if (!/MARINHAINFORMA|MARINHA\s+INFORMA/.test(flat) && !/\bENTRE\s+(?:A\s+(?:MADRUGADA|MANHA|TARDE|NOITE)\s+DO\s+DIA|OS\s+DIAS)\b/.test(flat)) {
+    return null;
+  }
+  const periodoHora = (tok, hh, mm) => {
+    if (hh != null) return [parseInt(hh, 10), parseInt(mm || '0', 10)];
+    const t = _v44Norm(tok);
+    if (t.includes('MADRUGADA')) return [3, 0];
+    if (t.includes('MANHA')) return [9, 0];
+    if (t.includes('TARDE')) return [15, 0];
+    if (t.includes('NOITE')) return [21, 0];
+    return [12, 0];
+  };
+  const mInt = flat.match(/(?:ENTRE|DE)\s+(?:(?:A|O)\s+)?(MADRUGADA|MANHA|TARDE|NOITE)?\s*(?:D[OA]S?\s+DIAS?|OS\s+DIAS?)?\s*(\d{1,2})(?:\s*(?:AS|A)\s*(\d{1,2})\s*(?:H|:)\s*(\d{2})?)?(?:\s+DE\s+(JANEIRO|FEVEREIRO|MARCO|ABRIL|MAIO|JUNHO|JULHO|AGOSTO|SETEMBRO|OUTUBRO|NOVEMBRO|DEZEMBRO)(?:\s+DE\s+(\d{4}))?)?\s+(?:E|A|ATE)\s+(?:(?:A|O)\s+)?(MADRUGADA|MANHA|TARDE|NOITE)?\s*(?:D[OA]S?\s+DIA)?\s*(\d{1,2})(?:\s*(?:AS|A)\s*(\d{1,2})\s*(?:H|:)\s*(\d{2})?)?\s+DE\s+(JANEIRO|FEVEREIRO|MARCO|ABRIL|MAIO|JUNHO|JULHO|AGOSTO|SETEMBRO|OUTUBRO|NOVEMBRO|DEZEMBRO)(?:\s+DE\s+(\d{4}))?/);
+  if (!mInt) return null;
+  const d1 = parseInt(mInt[2], 10);
+  const mo2 = SMM_V44_MESES_EXTENSO[mInt[11]];
+  const mo1 = mInt[5] ? SMM_V44_MESES_EXTENSO[mInt[5]] : mo2;
+  if (mo1 == null || mo2 == null) return null;
+  let y1 = mInt[6] ? parseInt(mInt[6], 10) : (mInt[12] ? parseInt(mInt[12], 10) : anoFallback);
+  let y2 = mInt[12] ? parseInt(mInt[12], 10) : y1;
+  if (!mInt[6] && mInt[12] && mo1 === 11 && mo2 === 0) y1 = y2 - 1;
+  if (!mInt[12] && mo1 === 11 && mo2 === 0) y2 = y1 + 1;
+  const [h1, mi1] = periodoHora(mInt[1], mInt[3], mInt[4]);
+  const [h2, mi2] = periodoHora(mInt[7], mInt[9], mInt[10]);
+  const dtIni = new Date(Date.UTC(y1, mo1, Math.min(d1, _v44UltimoDiaMes(y1, mo1 + 1)), h1, mi1));
+  const dtFim = new Date(Date.UTC(y2, mo2, Math.min(parseInt(mInt[8], 10), _v44UltimoDiaMes(y2, mo2 + 1)), h2, mi2));
+  return {
+    dtIni,
+    dtFim,
+    iniInfo: { date: dtIni, hasExplicitMonth: true, hasExplicitYear: Boolean(mInt[6] || mInt[12]) },
+    fimInfo: { date: dtFim, hasExplicitMonth: true, hasExplicitYear: Boolean(mInt[12]) || (mo1 === 11 && mo2 === 0) }
+  };
+}
+
+function _v44ExtrairVigenciaAviso(ptTxt, refIso, fullNorm = '') {
+  const refS = String(refIso || '').slice(0, 10) || _v44FmtIsoDateUTC(new Date());
+  const anoRef = parseInt(refS.slice(0, 4), 10) || 2026;
+  const mesRef0 = (parseInt(refS.slice(5, 7), 10) || 1) - 1;
+  const diaRef = parseInt(refS.slice(8, 10), 10) || 1;
+  const basePadrao = new Date(Date.UTC(anoRef, mesRef0, diaRef, 12, 0));
+
+  const flat = _v44Norm(ptTxt).replace(/\s+/g, ' ');
+  const fullFlat = _v44Norm(fullNorm || ptTxt).replace(/\s+/g, ' ');
+
+  // 1) Emissão explícita (sem nunca ser usada como dtIni)
+  let dtEmissao = null;
+  const mEm = fullFlat.match(/(?:EMITIDO\s+(?:AS|EM)|ISSUED\s+AT)\s+([^.\n]{4,48}?)(?=\s+(?:A\s+PARTIR|INICIO|VALIDO|AVISO|METAREA)|$)/);
+  if (mEm) {
+    const emTok = _v44ParseTokenDataAviso(mEm[1], basePadrao, anoRef);
+    if (emTok?.date) dtEmissao = emTok.date;
+  }
+  if (!dtEmissao) {
+    const mRodUtc = fullFlat.match(/\b(\d{2})(\d{2})(\d{2})\s*UTC\s*(JAN|FEV|FEB|MAR|ABR|APR|MAI|MAY|JUN|JUL|AGO|AUG|SET|SEP|OUT|OCT|NOV|DEZ|DEC)\s*(\d{4})?\b/);
+    if (mRodUtc && (mRodUtc[4] in SMM_V44_MESES_SIG)) {
+      const mo0 = SMM_V44_MESES_SIG[mRodUtc[4]] - 1;
+      const yEm = mRodUtc[5] ? parseInt(mRodUtc[5], 10) : anoRef;
+      dtEmissao = new Date(Date.UTC(yEm, mo0, parseInt(mRodUtc[1], 10), parseInt(mRodUtc[2], 10), parseInt(mRodUtc[3], 10)));
+    }
+  }
+  const baseEm = dtEmissao || basePadrao;
+  const anoBase = baseEm.getUTCFullYear();
+
+  // 2) Início real explícito (A PARTIR DE/DAS, INICIO EM, VALIDO DE)
+  let iniInfo = null;
+  const mIni = flat.match(/(?:A\s+PARTIR\s+D[EA]S?|INICIO\s+EM)\s+([^.\n]{5,44}?)(?=\s+(?:VALIDO|ATE\b|VALID\s+UNTIL|EMITIDO|$)|$)/)
+    || flat.match(/VALID[OA]\s+DE\s+([^.\n]{5,36}?)(?=\s+(?:A|ATE)\s+)/);
+  if (mIni) {
+    iniInfo = _v44ParseTokenDataAviso(mIni[1], baseEm, anoBase);
+  }
+
+  // 3) Término real explícito (VALIDO ATE, VALID UNTIL, A ... após VALIDO DE)
+  let fimInfo = null;
+  const baseFim = iniInfo?.date || baseEm;
+  const mFim = flat.match(/(?:VALID[OA]\s+ATE|VALID\s+UNTIL)\s+([^.\n]{5,44}?)(?=\s+(?:EMITIDO|METAREA|PREVISOR|$)|$)/)
+    || flat.match(/VALID[OA]\s+DE\s+[^.\n]{5,36}?\s+(?:A|ATE)\s+([^.\n]{5,44}?)(?=\s+(?:EMITIDO|METAREA|PREVISOR|$)|$)/);
+  if (mFim) {
+    fimInfo = _v44ParseTokenDataAviso(mFim[1], baseFim, baseFim.getUTCFullYear());
+  }
+
+  // 4) Formato #MarinhaInforma (datas por extenso)
+  if (!iniInfo || !fimInfo) {
+    const mi = _v44ExtrairMarinhaInforma(fullFlat, anoBase);
+    if (mi) {
+      if (!iniInfo) iniInfo = mi.iniInfo;
+      if (!fimInfo) fimInfo = mi.fimInfo;
+    }
+  }
+
+  // 5) Fallback posicional fora do trecho de Emissão
+  if (!iniInfo || !fimInfo) {
+    const semEmissao = flat.replace(/(?:EMITIDO\s+(?:AS|EM)|ISSUED\s+AT)\s+[^.\n]{4,56}/g, ' ');
+    const reFull = /\b(\d{2})(\d{2})(\d{2})\s*(?:Z|UTC)\s*[\/\-\s]?\s*(JAN|FEV|FEB|MAR|ABR|APR|MAI|MAY|JUN|JUL|AGO|AUG|SET|SEP|OUT|OCT|NOV|DEZ|DEC)(?:\s*[\/\-\s]?\s*(\d{2,4}))?\b/g;
+    const extra = [];
+    let mf;
+    while ((mf = reFull.exec(semEmissao)) !== null) {
+      const mo0 = SMM_V44_MESES_SIG[mf[4]] - 1;
+      let y = mf[5] ? parseInt(mf[5], 10) : anoBase;
+      if (y < 100) y += 2000;
+      extra.push({
+        date: new Date(Date.UTC(y, mo0, parseInt(mf[1], 10), parseInt(mf[2], 10), parseInt(mf[3], 10))),
+        hasExplicitMonth: true,
+        hasExplicitYear: Boolean(mf[5])
+      });
+    }
+    if (!iniInfo && extra[0]) iniInfo = extra[0];
+    if (!fimInfo && extra[1]) fimInfo = extra[1];
+    else if (!fimInfo && extra[0] && iniInfo && extra[0].date > iniInfo.date) fimInfo = extra[0];
+  }
+
+  let dtIni = iniInfo?.date || new Date(Date.UTC(anoRef, mesRef0, diaRef, 0, 0));
+  let dtFim = fimInfo?.date || null;
+
+  // Virada de ano DEZ -> JAN sem reduzir validade para 24h fixas
+  if (dtFim && dtFim <= dtIni) {
+    const mIni0 = dtIni.getUTCMonth();
+    const mFim0 = dtFim.getUTCMonth();
+    if (!fimInfo?.hasExplicitYear && mIni0 === 11 && mFim0 <= 1) {
+      const nextY = dtIni.getUTCFullYear() + 1;
+      const dClamp = Math.min(dtFim.getUTCDate(), _v44UltimoDiaMes(nextY, mFim0 + 1));
+      dtFim = new Date(Date.UTC(nextY, mFim0, dClamp, dtFim.getUTCHours(), dtFim.getUTCMinutes()));
+    } else if (iniInfo && !iniInfo.hasExplicitYear && mIni0 === 0 && dtFim.getUTCMonth() === 0 && dtIni > dtFim) {
+      const prevY = dtIni.getUTCFullYear() - 1;
+      const dClamp = Math.min(dtIni.getUTCDate(), _v44UltimoDiaMes(prevY, mIni0 + 1));
+      dtIni = new Date(Date.UTC(prevY, mIni0, dClamp, dtIni.getUTCHours(), dtIni.getUTCMinutes()));
+    }
+  }
+  if (!dtFim || dtFim <= dtIni) {
+    dtFim = new Date(dtIni.getTime() + 24 * 3600000);
+  }
+  return { dtEmissao, dtIni, dtFim };
+}
+
 function parsearAvisoColabV44(fileObj, detalheMap = null) {
   const raw = String(fileObj?.text || '');
   const fullNorm = _v44Norm(raw);
@@ -1707,27 +2513,8 @@ function parsearAvisoColabV44(fileObj, detalheMap = null) {
 
   const numAviso = meta.numAviso || fileObj?.numAviso || String(fileObj?.fileName || 'S/N').replace(/\.[^.]+$/, '');
   const refIso = String(fileObj?.refDate || '').slice(0, 10) || _v44FmtIsoDateUTC(new Date());
-  const anoRef = parseInt(refIso.slice(0, 4), 10) || 2026;
-  const mesRef0 = (parseInt(refIso.slice(5, 7), 10) || 1) - 1;
-  const diaRef = parseInt(refIso.slice(8, 10), 10) || 1;
 
-  // Datas UTC (reutiliza extrairDataNavalUtc se disponível)
-  const datas = (typeof extrairDataNavalUtc === 'function') ? extrairDataNavalUtc(ptTxt, anoRef) : [];
-  let dtIni = datas[0] || null;
-  let dtFim = datas[1] || null;
-  const parseCurto = (ddS, hhS, mmS, base) => {
-    const d = parseInt(ddS, 10), h = parseInt(hhS, 10), mi = parseInt(mmS, 10);
-    let y = base.getUTCFullYear(), m = base.getUTCMonth();
-    if (d < base.getUTCDate() - 15) { m++; if (m > 11) { m = 0; y++; } }
-    return new Date(Date.UTC(y, m, d, h, mi));
-  };
-  const baseEm = new Date(Date.UTC(anoRef, mesRef0, diaRef, 12, 0));
-  const mIniC = ptTxt.match(/A\s+PARTIR\s+DE\s+(\d{2})(\d{2})(\d{2})\s*Z/);
-  const mFimC = ptTxt.match(/VALIDO\s+ATE\s+(\d{2})(\d{2})(\d{2})\s*Z/);
-  if (!dtIni && mIniC) dtIni = parseCurto(mIniC[1], mIniC[2], mIniC[3], baseEm);
-  if (!dtIni) dtIni = new Date(Date.UTC(anoRef, mesRef0, diaRef, 0, 0));
-  if (!dtFim && mFimC) dtFim = parseCurto(mFimC[1], mFimC[2], mFimC[3], dtIni);
-  if (!dtFim || dtFim <= dtIni) dtFim = new Date(dtIni.getTime() + 24 * 3600000);
+  const { dtEmissao, dtIni, dtFim } = _v44ExtrairVigenciaAviso(ptTxt, refIso, fullNorm);
 
   const areaInfo = _v44IdentificarAreas5Pct(ptTxt, origName, tipo, 5.0);
   const parametros = extrairParametrosPrevistosColabV44(ptTxt, tipo);
@@ -1751,12 +2538,15 @@ function parsearAvisoColabV44(fileObj, detalheMap = null) {
     familia: _v44FamiliaTipoAviso(tipo),
     areas: areaInfo.areas,
     pctPorArea: areaInfo.pctPorArea,
+    clippedByArea: areaInfo.clippedByArea,
     origemArea: areaInfo.origemArea,
     bbox: areaInfo.bbox,
     geomAviso: areaInfo.geomAviso,
     geomCosta: areaInfo.geomCosta,
     ehCosteiro: areaInfo.ehCosteiro,
     marcosTrecho: areaInfo.marcosTrecho,
+    dtEmissao,
+    dtEmissaoISO: dtEmissao ? dtEmissao.toISOString() : '',
     dtIni,
     dtFim,
     dtIniISO: dtIni.toISOString(),
@@ -1772,13 +2562,22 @@ function consolidarAvisosPorAreaV44(avisosParsed) {
   (avisosParsed || []).filter(Boolean).forEach(av => {
     const k = `${av.numAviso}||${av.familia}`;
     if (!agrup.has(k)) {
-      agrup.set(k, { ...av, areas: [...av.areas], pctPorArea: { ...av.pctPorArea }, marcosTrecho: [...(av.marcosTrecho || [])] });
+      agrup.set(k, {
+        ...av,
+        areas: [...av.areas],
+        pctPorArea: { ...av.pctPorArea },
+        clippedByArea: { ...(av.clippedByArea || {}) },
+        marcosTrecho: [...(av.marcosTrecho || [])]
+      });
     } else {
       const cur = agrup.get(k);
       const u = new Set([...cur.areas, ...av.areas]);
       cur.areas = SMM_V44_ORDEM_AREAS.filter(a => u.has(a));
       Object.entries(av.pctPorArea || {}).forEach(([ar, pct]) => {
         cur.pctPorArea[ar] = Math.max(cur.pctPorArea[ar] || 0, pct);
+      });
+      Object.entries(av.clippedByArea || {}).forEach(([ar, gm]) => {
+        if (!cur.clippedByArea[ar]) cur.clippedByArea[ar] = gm;
       });
       cur.ehCosteiro = cur.ehCosteiro || av.ehCosteiro;
       if ((!cur.previsor || cur.previsor === '—') && av.previsor && av.previsor !== '—') {
@@ -1796,11 +2595,24 @@ function consolidarAvisosPorAreaV44(avisosParsed) {
       const ptsArea = (av.marcosTrecho || []).filter(m => m[3] === area).map(m => [m[2], m[1]]);
       const subGeomCosta = ptsArea.length >= 2
         ? { type: 'line', coords: ptsArea }
-        : (ptsArea.length === 1 ? { type: 'point', coords: ptsArea[0] } : av.geomCosta);
+        : (ptsArea.length === 1 ? { type: 'point', coords: ptsArea[0] } : (av.clippedByArea?.[area] || { type: 'polygon', coords: SMM_V44_POLIGONOS_METAREA_V[area] }));
       const polyOf = SMM_V44_POLIGONOS_METAREA_V[area];
-      const subGeom = (av.tipo.includes('RESSACA') && subGeomCosta)
-        ? subGeomCosta
-        : (av.geomAviso || (polyOf ? { type: 'polygon', coords: polyOf } : null));
+      let subGeom = null;
+      if (av.tipo.includes('RESSACA') && subGeomCosta) {
+        subGeom = subGeomCosta;
+      } else if (av.clippedByArea?.[area]) {
+        subGeom = av.clippedByArea[area];
+      } else if (av.geomAviso?.type === 'polygon' && polyOf) {
+        const interArea = _v44IntersecaoPoligonos(av.geomAviso.coords, polyOf);
+        if (interArea.pieces.length === 1) subGeom = { type: 'polygon', coords: interArea.pieces[0] };
+        else if (interArea.pieces.length > 1) subGeom = { type: 'multipolygon', polys: interArea.pieces };
+        else subGeom = { type: 'polygon', coords: polyOf };
+      } else if (ptsArea.length) {
+        subGeom = subGeomCosta;
+      } else {
+        subGeom = polyOf ? { type: 'polygon', coords: polyOf } : av.geomAviso;
+      }
+      const subBbox = _v44CriarBboxDeGeom(subGeom, polyOf);
 
       expandidos.push({
         id: `${av.fileId}_${av.numAviso}_${area}`.replace(/[^a-zA-Z0-9_\-]/g, '_'),
@@ -1810,6 +2622,8 @@ function consolidarAvisosPorAreaV44(avisosParsed) {
         ehCosteiro: ehCostInd,
         pctNaArea: av.pctPorArea?.[area] ?? 100.0,
         origemArea: av.origemArea,
+        dtEmissao: av.dtEmissao || null,
+        dtEmissaoISO: av.dtEmissaoISO || '',
         dtIni: av.dtIni,
         dtFim: av.dtFim,
         dtIniISO: av.dtIniISO,
@@ -1823,7 +2637,7 @@ function consolidarAvisosPorAreaV44(avisosParsed) {
         visMax: av.parametros.visMax,
         visFaixaPrev: av.parametros.visFaixaPrev,
         previsto: av.parametros.resumoPrevisto,
-        bbox: av.bbox,
+        bbox: subBbox,
         geom: subGeom,
         geomCosta: subGeomCosta || subGeom,
         previsor: av.previsor,
@@ -1914,24 +2728,41 @@ function auditarAvisoColabV44(item, ctx = {}) {
     obsTexto: ver === 'NÃO OBSERVADO' ? 'NÃO OBSERVADO' : `${fonte}: ${valObs}${desvio && desvio !== '—' ? ` (desvio: ${desvio})` : ''}`
   });
 
-  // Helper: estações METAR dentro do raio (costa <= 10 km; plataforma <= 20 km)
+  // Helper: estações METAR dentro do raio E estritamente pertencentes à área auditada
   const metarCostaRaio = new Map();
   const metarPlatRaio = new Map();
   Object.entries(SMM_V44_ESTACOES_METAR_COSTA).forEach(([icao, m]) => {
+    if (m.area !== item.area) return;
     const d = _v44DistPontoGeometriaKm(m.lat, m.lon, item.geomCosta || item.geom);
     if (d <= 10.0) metarCostaRaio.set(icao, d);
   });
   Object.entries(SMM_V44_PLATAFORMAS_OFFSHORE).forEach(([icao, m]) => {
+    if (m.area !== item.area) return;
     const d = _v44DistPontoGeometriaKm(m.lat, m.lon, item.geom);
     if (d <= 20.0) metarPlatRaio.set(icao, d);
   });
 
-  // Helper: pontos de contingência Open-Meteo dentro do aviso + pontos representativos da área
+  // Helper: pontos de contingência Open-Meteo dentro do recorte da área + pontos representativos da área
+  const polyArea = SMM_V44_POLIGONOS_METAREA_V[item.area];
+  const pontoPertenceArea = (la, lo) => {
+    if (!polyArea) return true;
+    if (_v44PontoEmPoligono(lo, la, polyArea)) return true;
+    return enquadrarAreaMetareaV44(la, lo, false).includes(item.area);
+  };
   const getPontosConsulta = () => {
-    const pts = (item.bbox?.pontos || []).slice(0, 4);
-    if (item.bbox?.latCentro != null) pts.push([item.bbox.latCentro, item.bbox.lonCentro]);
     const reps = SMM_V44_PONTOS_REPRESENTATIVOS_AREAS[item.area] || [];
-    reps.slice(0, 3).forEach(p => pts.push(p));
+    const pts = ehOnda ? reps.slice(0, 3) : [];
+    const cand = [];
+    if (item.bbox?.latCentro != null && pontoPertenceArea(item.bbox.latCentro, item.bbox.lonCentro)) {
+      cand.push([item.bbox.latCentro, item.bbox.lonCentro]);
+    }
+    (item.bbox?.pontos || []).slice(0, 8).forEach(p => {
+      if (pontoPertenceArea(p[0], p[1])) cand.push(p);
+    });
+    cand.forEach(p => {
+      if (!ehOnda || _v44EhPontoMarinhoV44(p[0], p[1])) pts.push(p);
+    });
+    if (!ehOnda) reps.slice(0, 3).forEach(p => pts.push(p));
     return pts.slice(0, 6);
   };
 
@@ -2090,27 +2921,57 @@ function auditarAvisoColabV44(item, ctx = {}) {
 // -----------------------------------------------------------------------------
 // 5. MOTOR COMPLETO DE METEOROMARINHA (24H/48H — 6 PARÂMETROS SGQ)
 // -----------------------------------------------------------------------------
-function _v44ObterBloco24h(texto, dtAlvo) {
+function _v44ObterBloco24h(texto, dtAlvo, opts = {}) {
   if (!texto) return null;
   const dStr = `${_v44Pad2(dtAlvo.getUTCDate())}0000`;
-  const mIni = texto.match(new RegExp(`PREVIS[ÃA]O DO TEMPO V[ÁA]LIDA DE ${dStr}`, 'i'))
-    || texto.match(/PARTE TR[ÊE]S\s*-\s*PREVIS[ÃA]O DO TEMPO/i);
+  const reIni = new RegExp(`PREVIS[ÃA]O\\s+DO\\s+TEMPO[\\s\\r\\n]+V[ÁA]LIDA\\s+DE\\s+${dStr}`, 'i');
+  let mIni = texto.match(reIni);
+  if (!mIni && !opts?.strictDate) {
+    const mP3 = texto.match(/PARTE TR[ÊE]S\s*-\s*PREVIS[ÃA]O\s+DO\s+TEMPO/i);
+    if (mP3) {
+      const trechoP3 = texto.slice(mP3.index, mP3.index + 160);
+      const mValOutro = trechoP3.match(/V[ÁA]LIDA\s+DE\s+(\d{2})0000/i);
+      if (!mValOutro || mValOutro[1] === _v44Pad2(dtAlvo.getUTCDate())) {
+        mIni = mP3;
+      }
+    }
+  }
   if (!mIni) return null;
   const next = new Date(dtAlvo.getTime() + 86400000);
   const dNext = `${_v44Pad2(next.getUTCDate())}0000`;
   const rest = texto.slice(mIni.index);
-  const mFim = rest.match(new RegExp(`PREVIS[ÃA]O DO TEMPO V[ÁA]LIDA DE ${dNext}`, 'i'));
+  const mFim = rest.match(new RegExp(`PREVIS[ÃA]O\\s+DO\\s+TEMPO[\\s\\r\\n]+V[ÁA]LIDA\\s+DE\\s+${dNext}`, 'i'));
   return (mFim && mFim.index > 30) ? rest.slice(0, mFim.index).trim() : rest.trim();
 }
 
 function _v44ObterBloco48h(texto, dtAlvo) {
   if (!texto) return null;
   const dStr = `${_v44Pad2(dtAlvo.getUTCDate())}0000`;
-  const re = new RegExp(`PREVIS[ÃA]O DO TEMPO V[ÁA]LIDA DE ${dStr}`, 'gi');
+  const re = new RegExp(`PREVIS[ÃA]O\\s+DO\\s+TEMPO[\\s\\r\\n]+V[ÁA]LIDA\\s+DE\\s+${dStr}`, 'gi');
   let last = null, m;
   while ((m = re.exec(texto)) !== null) last = m;
   if (last) return texto.slice(last.index).trim();
   return null;
+}
+
+function _v44LimparDatasDeFraseMeteoro(frase) {
+  return _v44Norm(frase)
+    .replace(/\b(?:A\s+PARTIR\s+D[EA]S?|AT[ÉE](?:\s+AS)?|APOS|DESDE|ENTRE|EM|NO\s+DIA|DIA)\s+(?:\d{2,4}\s*(?:Z|UTC|H)\s+DE\s+)?\d{1,2}\/\d{1,2}(?:\/\d{2,4})?(?:\s+(?:AS\s+)?\d{2,4}\s*(?:Z|UTC|H))?\b/g, ' ')
+    .replace(/\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/g, ' ')
+    .replace(/\b\d{1,2}\/\d{1,2}\s*(?:AS|-)?\s*\d{2,4}\s*(?:Z|UTC|H)\b/g, ' ')
+    .replace(/\b0\d\/(?:0[1-9]|1[0-2])\b/g, ' ');
+}
+
+function _v44HoraBoletimMeteoro(b) {
+  const nm = _v44Norm(b?.fileName || b?.originalName || '');
+  const mName = nm.match(/\bM\d{6}(00|12)\b/) || nm.match(/\b(00|12)Z\b/);
+  if (mName) return parseInt(mName[1], 10);
+  const txtHead = _v44Norm(String(b?.text || '').slice(0, 700));
+  const mTxt = txtHead.match(/METEOROMARINHA[\s\S]{0,80}?\b(00|12)00\s*(?:Z|UTC)\b/)
+    || txtHead.match(/\bEMITID[OA]\s+AS\s+(?:\d{2})?(00|12)00\s*(?:Z|UTC)\b/)
+    || txtHead.match(/\b(00|12)00\s*(?:Z|UTC)\b/);
+  if (mTxt) return parseInt(mTxt[1], 10);
+  return -1;
 }
 
 function _v44NormalizarLinhasBoletim(texto) {
@@ -2203,12 +3064,13 @@ function _v44AuditarBlocoMeteoro(blocoTxt, prazo, isoDate, ctx) {
   const _auditarVento = (f, ar) => {
     const obs = _v44ColetarObsDiaArea(ar, isoDate, ctx);
     const { angulos: angPrev, refStr: refDir } = extrairDirecoesPrevistasV44(f);
+    const fSemDatas = _v44LimparDatasDeFraseMeteoro(f);
     const paresBf = [];
     const reBf = /\b(\d{1,2})\/(\d{1,2})\b/g;
     let mb;
-    while ((mb = reBf.exec(f)) !== null) {
+    while ((mb = reBf.exec(fSemDatas)) !== null) {
       const a = parseInt(mb[1], 10), b = parseInt(mb[2], 10);
-      if (a <= 12 && b <= 12) paresBf.push([a, b]);
+      if (a >= 0 && b <= 12 && a <= b) paresBf.push([a, b]);
     }
     const bfMin = paresBf.length ? Math.min(...paresBf.map(x => x[0])) : 3;
     const bfMax = paresBf.length ? Math.max(...paresBf.map(x => x[1])) : 5;
@@ -2284,11 +3146,16 @@ function _v44AuditarBlocoMeteoro(blocoTxt, prazo, isoDate, ctx) {
     }
 
     // 4) OndH — Altura de Onda (Hs)
+    const fSemDatasOnda = _v44LimparDatasDeFraseMeteoro(f);
     const hsM = [];
     const reHs = /(\d+[.,]\d+|\d+)\/(\d+[.,]\d+|\d+)/g;
     let mh;
-    while ((mh = reHs.exec(f)) !== null) {
-      hsM.push([parseFloat(mh[1].replace(',', '.')), parseFloat(mh[2].replace(',', '.'))]);
+    while ((mh = reHs.exec(fSemDatasOnda)) !== null) {
+      const h1 = parseFloat(mh[1].replace(',', '.'));
+      const h2 = parseFloat(mh[2].replace(',', '.'));
+      if (Number.isFinite(h1) && Number.isFinite(h2) && h1 <= h2 && h2 <= 18) {
+        hsM.push([h1, h2]);
+      }
     }
     const vMin = hsM.length ? Math.min(...hsM.map(x => x[0])) : 1.0;
     const vMax = hsM.length ? Math.max(...hsM.map(x => x[1])) : 2.5;
@@ -2520,12 +3387,19 @@ function _v44ConsolidarRegistrosDiaPrazo(isoDate, prazo, registros, previsor, an
 }
 
 async function auditarMesMeteoromarinhaColabV44(boletinsHidratados, periodo, ctx = {}) {
-  // Mapeia boletins por data de emissão (isoDate)
+  // Mapeia boletins por data de emissão (priorizando 12Z sobre 00Z; desempate por tamanho de texto)
   const porData = new Map();
   (boletinsHidratados || []).forEach(b => {
     const dt = (typeof refDateEfetivoArquivoSMM === 'function' ? refDateEfetivoArquivoSMM(b) : String(b?.refDate || '').slice(0, 10));
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dt)) return;
-    if (!porData.has(dt) || String(b.text || '').length > String(porData.get(dt).text || '').length) {
+    if (!porData.has(dt)) {
+      porData.set(dt, b);
+      return;
+    }
+    const cur = porData.get(dt);
+    const hNovo = _v44HoraBoletimMeteoro(b);
+    const hCur = _v44HoraBoletimMeteoro(cur);
+    if (hNovo > hCur || (hNovo === hCur && String(b.text || '').length > String(cur.text || '').length)) {
       porData.set(dt, b);
     }
   });
@@ -2551,7 +3425,10 @@ async function auditarMesMeteoromarinhaColabV44(boletinsHidratados, periodo, ctx
   let cancelled = false;
 
   for (let d = 1; d <= ultDia; d++) {
-    const cancelNow = (typeof smmCompCancelRequested !== 'undefined' && smmCompCancelRequested) || Boolean(globalThis.smmCompCancelRequested);
+    const cancelNow = (typeof estaComparacaoCanceladaSMM === 'function' && estaComparacaoCanceladaSMM(ctx.signal))
+      || (typeof smmCompCancelRequested !== 'undefined' && smmCompCancelRequested)
+      || Boolean(globalThis.smmCompCancelRequested)
+      || Boolean(ctx.signal?.aborted);
     if (cancelNow) {
       cancelled = true;
       break;
@@ -2570,10 +3447,10 @@ async function auditarMesMeteoromarinhaColabV44(boletinsHidratados, periodo, ctx
     const anAlvo = stdAn(detDays[isoAlvo]?.analistaDia || detDays[isoAlvo]?.analistaNoite || detDays[isoD1]?.analistaDia || '—');
     const dayRows = [];
 
-    // 24H (emitido D-1; fallback se boletim já tiver a data do próprio dia)
+    // 24H (emitido D-1; fallback em bAlvo apenas se trouxer bloco explícito para dtAlvo)
     let txt24 = bD1 ? _v44ObterBloco24h(bD1.text, dtAlvo) : null;
     let src24 = bD1;
-    if (!txt24 && bAlvo) { txt24 = _v44ObterBloco24h(bAlvo.text, dtAlvo); src24 = bAlvo; }
+    if (!txt24 && bAlvo) { txt24 = _v44ObterBloco24h(bAlvo.text, dtAlvo, { strictDate: true }); src24 = bAlvo; }
     if (txt24) {
       usedFilesSet.add(src24.fileName);
       const prev24 = stdPrev(detDays[isoD1]?.previsor1 || detDays[isoAlvo]?.previsor1 || '—');

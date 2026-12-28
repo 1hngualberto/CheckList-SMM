@@ -3933,10 +3933,10 @@
                 <strong style="font-size:0.86rem;color:var(--accent);">🛟 API CH-11 (PNBOIA / REMObs) — Dados In Situ (Plug-and-Play)</strong>
                 <span id="cfgCh11StatusBadgeV52" class="badge badge-muted">Pronto (aguardando chave)</span>
               </div>
-              <div style="font-size:0.74rem;color:var(--text-muted);margin:4px 0 8px;">Conecte a chave oficial da API CH-11 (PNBOIA / REMObs) assim que disponível. O motor já aplica QC Flags (0,1,2,51,53-58), regra Spotter (apenas ondas), prioridade Dp e ajuste opcional do mastro (3.5m → 10m).</div>
+              <div style="font-size:0.74rem;color:var(--text-muted);margin:4px 0 8px;">Conecte a API CH-11 (PNBOIA / REMObs). Por segurança, a chave <code>CH11_API_KEY</code> deve ficar configurada como Secret no Cloudflare Worker (<code>/proxy/ch11</code>) e nunca é salva em texto claro no navegador ou Supabase. O motor já aplica QC Flags (0,1,2,51,53-58), regra Spotter (apenas ondas), prioridade Dp e ajuste opcional do mastro (3.5m → 10m).</div>
               <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:8px;margin-bottom:8px;">
                 <div class="field"><label for="cfgCh11BaseUrlV52">URL Base da API CH-11</label><input id="cfgCh11BaseUrlV52" type="url" placeholder="https://.../api/v1/dados" /></div>
-                <div class="field"><label for="cfgCh11ApiKeyV52">Chave API (CH11_API_KEY)</label><input id="cfgCh11ApiKeyV52" type="password" placeholder="Cole sua chave API da CH-11" /></div>
+                <div class="field"><label for="cfgCh11ApiKeyV52">Chave API (Secret CH11_API_KEY no Cloudflare Worker)</label><input id="cfgCh11ApiKeyV52" type="password" placeholder="Configurada no Worker Secret CH11_API_KEY (não persistida)" autocomplete="off" /></div>
               </div>
               <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:8px;">
                 <div class="field"><label for="cfgCh11AuthHeaderV52">Header HTTP</label><input id="cfgCh11AuthHeaderV52" type="text" value="Authorization" placeholder="Authorization ou X-API-Key" /></div>

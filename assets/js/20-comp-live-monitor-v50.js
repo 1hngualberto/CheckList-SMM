@@ -68,6 +68,9 @@
       try { global.solicitarParadaComparacaoAutoSMM(); } catch (_) {}
       return;
     }
+    if (flag) {
+      try { global.smmCompAbortController?.abort(new Error('SMM_COMP_CANCELLED')); } catch (_) {}
+    }
     try {
       // eslint-disable-next-line no-undef
       if (typeof smmCompCancelRequested !== 'undefined') smmCompCancelRequested = flag;
@@ -79,7 +82,7 @@
       // eslint-disable-next-line no-undef
       if (typeof smmCompCancelRequested !== 'undefined' && smmCompCancelRequested) return true;
     } catch (_) {}
-    return Boolean(global.smmCompCancelRequested);
+    return Boolean(global.smmCompCancelRequested || global.smmCompAbortController?.signal?.aborted);
   }
 
   /* --------------------------------------------------------------------------
@@ -873,6 +876,61 @@
     }
   }
 
+  function _garantirShellKpisLiveCompV50(kpiEl, key) {
+    if (!kpiEl) return;
+    if (kpiEl.dataset?.smmKpiLiveShell === key) return;
+    if (key === 'AVISOS') {
+      kpiEl.innerHTML = `
+        <div class="sec-kpi-card">
+          <div class="k-lbl">Período <span class="smm-comp-live-badge" data-kpi="liveTag" style="display:none;">● Ao vivo</span></div>
+          <div class="k-val" style="font-size:0.92rem;color:var(--accent);">
+            <span data-kpi="period">—</span>
+            <div data-kpi="folderBadge" style="font-size:0.66rem;color:#94a3b8;font-weight:700;display:none;"></div>
+          </div>
+          <div class="smm-kpi-mode-switch" data-kpi="modeSwitch" style="display:none;">
+            <button type="button" class="btn btn-xs" data-kpi="btnMonth">Mês atual</button>
+            <button type="button" class="btn btn-xs" data-kpi="btnBatch">Acum. lote</button>
+          </div>
+        </div>
+        <div class="sec-kpi-card"><div class="k-lbl">Total Aval.</div><div class="k-val" data-kpi="total">0</div></div>
+        <div class="sec-kpi-card"><div class="k-lbl">✅ Correto</div><div class="k-val" style="color:var(--success);" data-kpi="c">0</div></div>
+        <div class="sec-kpi-card"><div class="k-lbl">🟦 Aceitável</div><div class="k-val" style="color:var(--info,#38bdf8);" data-kpi="a">0</div></div>
+        <div class="sec-kpi-card"><div class="k-lbl">❌ Incorreto</div><div class="k-val" style="color:var(--danger);" data-kpi="inc">0</div></div>
+        <div class="sec-kpi-card"><div class="k-lbl">⚪ Não Obs.</div><div class="k-val" data-kpi="no">0</div></div>
+        <div class="sec-kpi-card"><div class="k-lbl">🎯 IAAMT</div><div class="k-val" style="color:var(--accent);" data-kpi="iaamt">—</div></div>
+        <div class="sec-kpi-card"><div class="k-lbl">TAE Estrito</div><div class="k-val" data-kpi="tae">—</div></div>`;
+    } else {
+      kpiEl.innerHTML = `
+        <div class="sec-kpi-card">
+          <div class="k-lbl">Período <span class="smm-comp-live-badge" data-kpi="liveTag" style="display:none;">● Ao vivo</span></div>
+          <div class="k-val" style="font-size:0.92rem;color:var(--accent);">
+            <span data-kpi="period">—</span>
+            <div data-kpi="folderBadge" style="font-size:0.66rem;color:#94a3b8;font-weight:700;display:none;"></div>
+          </div>
+          <div class="smm-kpi-mode-switch" data-kpi="modeSwitch" style="display:none;">
+            <button type="button" class="btn btn-xs" data-kpi="btnMonth">Mês atual</button>
+            <button type="button" class="btn btn-xs" data-kpi="btnBatch">Acum. lote</button>
+          </div>
+        </div>
+        <div class="sec-kpi-card"><div class="k-lbl">Total Linhas</div><div class="k-val" data-kpi="total">0</div></div>
+        <div class="sec-kpi-card"><div class="k-lbl">✅ Correto</div><div class="k-val" style="color:var(--success);" data-kpi="c">0</div></div>
+        <div class="sec-kpi-card"><div class="k-lbl">🟦 Aceitável</div><div class="k-val" style="color:var(--info,#38bdf8);" data-kpi="a">0</div></div>
+        <div class="sec-kpi-card"><div class="k-lbl">❌ Incorreto</div><div class="k-val" style="color:var(--danger);" data-kpi="inc">0</div></div>
+        <div class="sec-kpi-card"><div class="k-lbl" data-kpi="taxaLabel">🎯 SGQ (C+A Parâm.)</div><div class="k-val" style="color:var(--accent);" data-kpi="taxa">—</div></div>`;
+    }
+    if (kpiEl.dataset) kpiEl.dataset.smmKpiLiveShell = key;
+    const bM = kpiEl.querySelector('[data-kpi="btnMonth"]');
+    const bB = kpiEl.querySelector('[data-kpi="btnBatch"]');
+    if (bM && !bM.dataset?.smmKpiBound) {
+      if (bM.dataset) bM.dataset.smmKpiBound = '1';
+      bM.addEventListener('click', () => alternarModoKpiLiveCompV50(key, 'month'));
+    }
+    if (bB && !bB.dataset?.smmKpiBound) {
+      if (bB.dataset) bB.dataset.smmKpiBound = '1';
+      bB.addEventListener('click', () => alternarModoKpiLiveCompV50(key, 'batch'));
+    }
+  }
+
   function atualizarKpisLiveCompV50(tipo, runObj, opts = {}) {
     if (typeof document === 'undefined' || !runObj) return;
     const key = tipo === 'METEOROMARINHA' ? 'METEOROMARINHA' : 'AVISOS';
@@ -881,7 +939,9 @@
     kpiLiveLastPaintMs[key] = now;
 
     const kpiEl = document.getElementById(key === 'METEOROMARINHA' ? 'secMeteoroKpis' : 'secAvisosKpis');
-    if (!kpiEl) return;
+    if (!kpiEl || typeof kpiEl.querySelector !== 'function') return;
+
+    _garantirShellKpisLiveCompV50(kpiEl, key);
 
     const batch = global.smmLiveBatchStats[key];
     const hasBatch = Boolean(batch && (batch.totalFolders > 1 || batch.completedFolders > 0));
@@ -894,38 +954,51 @@
     const folderBadge = runObj.folderTotal > 1
       ? `Pasta ${runObj.folderIdx || 1}/${runObj.folderTotal}`
       : '';
-    const liveTag = runObj.isLive ? `<span class="smm-comp-live-badge">● Ao vivo</span>` : '';
-    const toggleHtml = hasBatch
-      ? `<div class="smm-kpi-mode-switch">
-           <button type="button" class="btn btn-xs ${viewMode === 'month' ? 'btn-primary' : ''}" onclick="alternarModoKpiLiveCompV50('${key}','month')">Mês atual</button>
-           <button type="button" class="btn btn-xs ${viewMode === 'batch' ? 'btn-primary' : ''}" onclick="alternarModoKpiLiveCompV50('${key}','batch')">Acum. lote</button>
-         </div>`
-      : '';
-
     const periodLabel = viewMode === 'batch'
       ? `LOTE (${(batch?.completedFolders || 0) + (runObj.isLive ? 1 : 0)}/${batch?.totalFolders || 1})`
       : String(runObj.periodo || '—');
 
+    const setSlot = (name, val) => {
+      const el = kpiEl.querySelector(`[data-kpi="${name}"]`);
+      if (el) el.textContent = String(val);
+    };
+
+    const liveTagEl = kpiEl.querySelector('[data-kpi="liveTag"]');
+    if (liveTagEl) liveTagEl.style.display = runObj.isLive ? 'inline-flex' : 'none';
+
+    setSlot('period', periodLabel);
+
+    const fbEl = kpiEl.querySelector('[data-kpi="folderBadge"]');
+    if (fbEl) {
+      fbEl.textContent = folderBadge;
+      fbEl.style.display = folderBadge ? 'block' : 'none';
+    }
+
+    const msEl = kpiEl.querySelector('[data-kpi="modeSwitch"]');
+    if (msEl) msEl.style.display = hasBatch ? '' : 'none';
+
+    const btnM = kpiEl.querySelector('[data-kpi="btnMonth"]');
+    const btnB = kpiEl.querySelector('[data-kpi="btnBatch"]');
+    if (btnM) btnM.classList.toggle('btn-primary', viewMode === 'month');
+    if (btnB) btnB.classList.toggle('btn-primary', viewMode === 'batch');
+
     if (key === 'AVISOS') {
       const k = calcularKpisAvisosLista(rowsUse);
-      kpiEl.innerHTML = `
-        <div class="sec-kpi-card"><div class="k-lbl">Período ${liveTag}</div><div class="k-val" style="font-size:0.92rem;color:var(--accent);">${esc(periodLabel)}${folderBadge ? `<div style="font-size:0.66rem;color:#94a3b8;font-weight:700;">${esc(folderBadge)}</div>` : ''}</div>${toggleHtml}</div>
-        <div class="sec-kpi-card"><div class="k-lbl">Total Aval.</div><div class="k-val">${k.total}</div></div>
-        <div class="sec-kpi-card"><div class="k-lbl">✅ Correto</div><div class="k-val" style="color:var(--success);">${k.c}</div></div>
-        <div class="sec-kpi-card"><div class="k-lbl">🟦 Aceitável</div><div class="k-val" style="color:var(--info,#38bdf8);">${k.a}</div></div>
-        <div class="sec-kpi-card"><div class="k-lbl">❌ Incorreto</div><div class="k-val" style="color:var(--danger);">${k.inc}</div></div>
-        <div class="sec-kpi-card"><div class="k-lbl">⚪ Não Obs.</div><div class="k-val">${k.no}</div></div>
-        <div class="sec-kpi-card"><div class="k-lbl">🎯 IAAMT</div><div class="k-val" style="color:var(--accent);">${k.iaamt != null ? k.iaamt + '%' : '—'}</div></div>
-        <div class="sec-kpi-card"><div class="k-lbl">TAE Estrito</div><div class="k-val">${k.tae != null ? k.tae + '%' : '—'}</div></div>`;
+      setSlot('total', k.total);
+      setSlot('c', k.c);
+      setSlot('a', k.a);
+      setSlot('inc', k.inc);
+      setSlot('no', k.no);
+      setSlot('iaamt', k.iaamt != null ? k.iaamt + '%' : '—');
+      setSlot('tae', k.tae != null ? k.tae + '%' : '—');
     } else {
       const k = calcularKpisMeteoroLista(rowsUse);
-      kpiEl.innerHTML = `
-        <div class="sec-kpi-card"><div class="k-lbl">Período ${liveTag}</div><div class="k-val" style="font-size:0.92rem;color:var(--accent);">${esc(periodLabel)}${folderBadge ? `<div style="font-size:0.66rem;color:#94a3b8;font-weight:700;">${esc(folderBadge)}</div>` : ''}</div>${toggleHtml}</div>
-        <div class="sec-kpi-card"><div class="k-lbl">Total Linhas</div><div class="k-val">${k.total}</div></div>
-        <div class="sec-kpi-card"><div class="k-lbl">✅ Correto</div><div class="k-val" style="color:var(--success);">${k.c}</div></div>
-        <div class="sec-kpi-card"><div class="k-lbl">🟦 Aceitável</div><div class="k-val" style="color:var(--info,#38bdf8);">${k.a}</div></div>
-        <div class="sec-kpi-card"><div class="k-lbl">❌ Incorreto</div><div class="k-val" style="color:var(--danger);">${k.inc}</div></div>
-        <div class="sec-kpi-card"><div class="k-lbl">${esc(k.label)}</div><div class="k-val" style="color:var(--accent);">${k.taxa != null ? k.taxa + '%' : '—'}</div></div>`;
+      setSlot('total', k.total);
+      setSlot('c', k.c);
+      setSlot('a', k.a);
+      setSlot('inc', k.inc);
+      setSlot('taxaLabel', k.label);
+      setSlot('taxa', k.taxa != null ? k.taxa + '%' : '—');
     }
 
     // Se a sub-aba local Gráficos estiver aberta, atualiza também

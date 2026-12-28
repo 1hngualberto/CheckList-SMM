@@ -322,8 +322,12 @@
       if (enEl) enEl.checked = Boolean(ccfg.enabled);
       if (ajEl) ajEl.checked = Boolean(ccfg.adjust10m);
       if (stEl) {
-        stEl.textContent = ccfg.enabled ? '🟢 API CH-11 Ativa' : 'Pronto (aguardando chave)';
+        stEl.textContent = ccfg.enabled ? '🟢 API CH-11 Ativa (Proxy Seguro)' : 'Pronto (Configure Secret CH11_API_KEY)';
         stEl.className = `badge ${ccfg.enabled ? 'badge-success' : 'badge-muted'}`;
+      }
+      if (akEl && !akEl.matches(':focus')) {
+        akEl.value = '';
+        akEl.placeholder = 'Secret CH11_API_KEY no Cloudflare Worker (nunca salva no navegador/nuvem)';
       }
     }
   }
@@ -409,11 +413,15 @@
       paramToken,
       adjust10m
     });
+    const akEl = document.getElementById('cfgCh11ApiKeyV52');
+    if (akEl) akEl.value = '';
     atualizarCamposModalConfigSecaoV47();
     const diagEl = document.getElementById('cfgCh11TestDiagV52');
     if (diagEl && saved.enabled) diagEl.style.display = 'none';
     if (typeof global.mostrarToast === 'function') {
-      global.mostrarToast(saved.enabled ? '🛟 API CH-11 (PNBOIA) salva e ativada nas comparações!' : '💾 Configurações da API CH-11 salvas (ative após preencher URL + Chave API).');
+      global.mostrarToast(saved.enabled
+        ? '🛟 Config CH-11 salva! Autenticação usa o Secret CH11_API_KEY no Cloudflare Worker (zero exposição no cliente).'
+        : '💾 Config CH-11 salva (informe URL Base + ative; chave fica no Worker Secret CH11_API_KEY).');
     }
     return saved;
   }
@@ -427,15 +435,15 @@
     if (typeof global.testarConexaoApiCh11V52 !== 'function') return;
     const res = await global.testarConexaoApiCh11V52(saved || undefined);
     if (res?.ok) {
-      if (stEl) { stEl.textContent = '🟢 API CH-11 Conectada'; stEl.className = 'badge badge-success'; }
+      if (stEl) { stEl.textContent = '🟢 API CH-11 Conectada (Proxy)'; stEl.className = 'badge badge-success'; }
       if (diagEl) {
         diagEl.style.display = 'block';
         diagEl.style.color = 'var(--success, #10b981)';
-        diagEl.textContent = `✅ Conexão validada (HTTP ${res.status || 200}) — ${res.count || 0} registro(s) recente(s) retornado(s).`;
+        diagEl.textContent = `✅ Conexão validada via /proxy/ch11 (HTTP ${res.status || 200}) — ${res.count || 0} registro(s) recente(s) retornado(s).`;
       }
       if (typeof global.mostrarToast === 'function') global.mostrarToast(`✅ API CH-11 conectada (${res.count || 0} leituras)!`);
     } else {
-      const errMsg = String(res?.error || 'verifique URL e chave API');
+      const errMsg = String(res?.error || 'verifique URL e Secret CH11_API_KEY no Worker');
       if (stEl) { stEl.textContent = '⚠️ Falha no teste'; stEl.className = 'badge badge-danger'; }
       if (diagEl) {
         diagEl.style.display = 'block';
@@ -450,9 +458,26 @@
     instalarDragDropAnexosV47();
     iniciarMonitorPostChecklistDocsV47();
     if (typeof document !== 'undefined' && document.body && typeof MutationObserver === 'function') {
+      const ignoreSel = '#smmTaskProgressHud, #smmCompLiveMonitorV50, #smmCompLiveLogV50, #secAvisosKpis, #secMeteoroKpis, #secAvisosResultBody, #secMeteoroResultBody, #secAvisosProgress, #secMeteoroProgress, #clockLocal, #clockZulu, #toastWrap, #chatMessages, #smmGuideTooltip, #scheduledList, #mmContent, #eventsList';
       let tm = null;
-      const obs = new MutationObserver(() => {
-        if (tm) return;
+      const obs = new MutationObserver(mutations => {
+        let shouldInstall = false;
+        for (let i = 0; i < mutations.length && !shouldInstall; i++) {
+          const mut = mutations[i];
+          const tgt = mut.target;
+          if (tgt && typeof tgt.closest === 'function' && tgt.closest(ignoreSel)) continue;
+          const added = mut.addedNodes;
+          for (let j = 0; j < added.length; j++) {
+            const node = added[j];
+            if (!node || node.nodeType !== 1) continue;
+            if ((typeof node.matches === 'function' && node.matches('[data-drop-cat], input[type="file"]')) ||
+                (typeof node.querySelector === 'function' && node.querySelector('[data-drop-cat], input[type="file"]'))) {
+              shouldInstall = true;
+              break;
+            }
+          }
+        }
+        if (!shouldInstall || tm) return;
         tm = setTimeout(() => {
           tm = null;
           instalarDragDropAnexosV47();

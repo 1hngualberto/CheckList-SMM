@@ -210,10 +210,28 @@ async function verificarEMesclarAntesDeSalvarSMM(roomId, localObj, applyMergedFn
   }
 }
 
-function enfileirarSalvamentoSalaSMM(roomId, taskFn) {
-  const prev = smmRoomSaveQueue[roomId] || Promise.resolve();
-  const next = prev.catch(() => {}).then(taskFn);
-  smmRoomSaveQueue[roomId] = next;
+function enfileirarSalvamentoSalaSMM(roomId, taskFn, opts = {}) {
+  const rid = String(roomId || 'default');
+  const timeoutMs = Math.max(2000, Number(opts?.timeoutMs || 35000));
+  const prev = smmRoomSaveQueue[rid] || Promise.resolve();
+  const next = prev.catch(() => {}).then(() => {
+    let timer = null;
+    const watchdog = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        reject(new Error(`SMM_SAVE_QUEUE_TIMEOUT:${rid}`));
+      }, timeoutMs);
+      if (typeof timer.unref === 'function') timer.unref();
+    });
+    return Promise.race([Promise.resolve().then(() => taskFn()), watchdog])
+      .finally(() => {
+        if (timer) clearTimeout(timer);
+      });
+  });
+  const tail = next.catch(() => {});
+  smmRoomSaveQueue[rid] = tail;
+  tail.finally(() => {
+    if (smmRoomSaveQueue[rid] === tail) delete smmRoomSaveQueue[rid];
+  });
   return next;
 }
 

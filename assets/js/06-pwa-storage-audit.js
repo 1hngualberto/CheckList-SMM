@@ -357,9 +357,81 @@ async function uploadArquivoStorageOuLegadoSMM(folder, docKey, abOrBytes, fileNa
   }
 }
 
-async function baixarArquivoStorageOuLegadoSMM(docKey, storagePath = '', storageProvider = '') {
+async function baixarArquivoStorageOuLegadoSMM(docKey, storagePath = '', storageProvider = '', opts = {}) {
+  const _hasTimer = typeof setTimeout === 'function' && typeof clearTimeout === 'function';
+  const _lerRespTimeoutLocal = async (resp, mode = 'arrayBuffer', ms = 15000, sig = null) => {
+    if (!resp || typeof resp[mode] !== 'function') return null;
+    if (sig?.aborted) {
+      const ae = new Error('SMM_STORAGE_ABORTED');
+      ae.name = 'AbortError';
+      throw ae;
+    }
+    let tm = null;
+    let onAb = null;
+    try {
+      const ps = [resp[mode]()];
+      if (ms > 0 && _hasTimer) {
+        ps.push(new Promise((_, reject) => {
+          tm = setTimeout(() => {
+            const te = new Error('SMM_STORAGE_BODY_TIMEOUT');
+            te.name = 'AbortError';
+            reject(te);
+          }, ms);
+          if (typeof tm.unref === 'function') tm.unref();
+        }));
+      }
+      if (sig && typeof sig.addEventListener === 'function') {
+        ps.push(new Promise((_, reject) => {
+          onAb = () => {
+            const ae = new Error('SMM_STORAGE_ABORTED');
+            ae.name = 'AbortError';
+            reject(ae);
+          };
+          sig.addEventListener('abort', onAb, { once: true });
+        }));
+      }
+      return ps.length === 1 ? await ps[0] : await Promise.race(ps);
+    } finally {
+      if (tm && _hasTimer) clearTimeout(tm);
+      if (sig && onAb && typeof sig.removeEventListener === 'function') {
+        sig.removeEventListener('abort', onAb);
+      }
+    }
+  };
+  const _fetchSinalTimeoutLocal = async (url, init = {}, ms = 15000, sig = null) => {
+    if (sig?.aborted) {
+      const ae = new Error('SMM_STORAGE_ABORTED');
+      ae.name = 'AbortError';
+      throw ae;
+    }
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    let onAb = null;
+    if (ctrl && sig && typeof sig.addEventListener === 'function') {
+      onAb = () => { try { ctrl.abort(sig.reason || new Error('SMM_STORAGE_ABORTED')); } catch (_) {} };
+      sig.addEventListener('abort', onAb, { once: true });
+    }
+    const tm = (ctrl && _hasTimer) ? setTimeout(() => {
+      try { ctrl.abort(new Error('SMM_STORAGE_TIMEOUT')); } catch (_) {}
+    }, ms) : null;
+    if (tm && typeof tm.unref === 'function') tm.unref();
+    try {
+      const fOpts = { ...(init || {}) };
+      if (ctrl) fOpts.signal = ctrl.signal;
+      return await fetch(url, fOpts);
+    } finally {
+      if (tm && _hasTimer) clearTimeout(tm);
+      if (sig && onAb && typeof sig.removeEventListener === 'function') {
+        sig.removeEventListener('abort', onAb);
+      }
+    }
+  };
+
+  const extSignal = opts?.signal || (typeof obterCompAbortSignalSMM === 'function' ? obterCompAbortSignalSMM() : null);
+  const timeoutMs = Math.max(2000, Number(opts?.timeoutMs || 15000));
+  if (extSignal?.aborted) return null;
   if (!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey) return null;
   await renovarTokenSupabaseAuthSePreciso();
+  if (extSignal?.aborted) return null;
 
   // Resolve storageProvider e metadados pelo índice em memória se disponíveis
   let effectiveProvider = String(storageProvider || '').trim();
@@ -379,6 +451,7 @@ async function baixarArquivoStorageOuLegadoSMM(docKey, storagePath = '', storage
   const recordDiag = (step, status) => { diag.tries.push({ step, status }); };
 
   const tryGdrive = async () => {
+    if (extSignal?.aborted) return null;
     if (!(effectiveProvider === 'gdrive' || String(storagePath || '').startsWith('gdrive:'))) return null;
     const fid = String(storagePath || '').replace(/^gdrive:/, '').trim();
     if (!fid || typeof baixarArquivoDoGoogleDriveBridgeSMM !== 'function') {
@@ -399,74 +472,86 @@ async function baixarArquivoStorageOuLegadoSMM(docKey, storagePath = '', storage
   };
 
   const tryR2 = async () => {
+    if (extSignal?.aborted) return null;
     const r2UrlBase = typeof SMM_R2_GATEWAY_URL_V50 === 'string' ? SMM_R2_GATEWAY_URL_V50 : '';
     if (!r2UrlBase || !candidatePaths.length || !smmAuthSession?.access_token) {
       recordDiag('r2', !smmAuthSession?.access_token ? 'sem sessão' : 'sem path');
       return null;
     }
     for (const p of candidatePaths) {
+      if (extSignal?.aborted) break;
       try {
-        const dlR2 = await fetch(`${r2UrlBase}/objects/${encodeStorageObjectPath(p)}`, {
-          headers: { 'Authorization': `Bearer ${smmAuthSession.access_token}` }
-        });
-        if (dlR2.ok) {
-          const ab = await dlR2.arrayBuffer();
+        const dlR2 = await _fetchSinalTimeoutLocal(
+          `${r2UrlBase}/objects/${encodeStorageObjectPath(p)}`,
+          { headers: { 'Authorization': `Bearer ${smmAuthSession.access_token}` } },
+          timeoutMs,
+          extSignal
+        );
+        if (dlR2 && dlR2.ok) {
+          const ab = await _lerRespTimeoutLocal(dlR2, 'arrayBuffer', timeoutMs, extSignal);
+          if (!ab) continue;
           recordDiag(`r2:${p}`, '200 OK');
           return {
             bytes: new Uint8Array(ab),
-            mimeType: dlR2.headers.get('content-type') || 'application/octet-stream',
+            mimeType: dlR2.headers?.get?.('content-type') || 'application/octet-stream',
             fileName: foundFileName || p.split('/').pop() || docKey,
             source: 'r2'
           };
         }
-        recordDiag(`r2:${p}`, `HTTP ${dlR2.status}`);
+        recordDiag(`r2:${p}`, `HTTP ${dlR2?.status || 0}`);
       } catch (e) {
-        recordDiag(`r2:${p}`, 'erro rede/CORS');
+        if (extSignal?.aborted) { recordDiag(`r2:${p}`, 'cancelado'); break; }
+        recordDiag(`r2:${p}`, e?.name === 'AbortError' ? 'timeout' : 'erro rede/CORS');
       }
     }
     return null;
   };
 
   const trySupaStorage = async () => {
+    if (extSignal?.aborted) return null;
     if (!candidatePaths.length || smmStorageBucketReady === false || !smmAuthSession?.access_token) {
       recordDiag('storage', smmStorageBucketReady === false ? 'bucket ausente' : (!smmAuthSession?.access_token ? 'sem sessão' : 'sem path'));
       return null;
     }
     for (const p of candidatePaths) {
+      if (extSignal?.aborted) break;
       try {
         const dlUrl = `${cloudSyncCfg.url.replace(/\/+$/, '')}/storage/v1/object/authenticated/${SMM_STORAGE_BUCKET}/${encodeStorageObjectPath(p)}`;
         const r = typeof fetchSupabaseComAuthRetrySMM === 'function'
-          ? await fetchSupabaseComAuthRetrySMM(dlUrl, {}, {})
-          : await fetch(dlUrl, {
+          ? await fetchSupabaseComAuthRetrySMM(dlUrl, { signal: extSignal, timeoutMs }, {})
+          : await _fetchSinalTimeoutLocal(dlUrl, {
             headers: {
               'apikey': cloudSyncCfg.anonKey,
               'Authorization': `Bearer ${smmAuthSession.access_token}`
             }
-          });
-        if (r.ok) {
+          }, timeoutMs, extSignal);
+        if (r && r.ok) {
           smmStorageBucketReady = true;
-          const ab = await r.arrayBuffer();
+          const ab = await _lerRespTimeoutLocal(r, 'arrayBuffer', timeoutMs, extSignal);
+          if (!ab) continue;
           recordDiag(`storage:${p}`, '200 OK');
           return {
             bytes: new Uint8Array(ab),
-            mimeType: r.headers.get('content-type') || 'application/octet-stream',
+            mimeType: r.headers?.get?.('content-type') || 'application/octet-stream',
             fileName: foundFileName || p.split('/').pop() || docKey,
             source: 'storage'
           };
         }
-        recordDiag(`storage:${p}`, `HTTP ${r.status}`);
-        if (r.status === 400 || r.status === 404) {
-          const errTxt = await r.text().catch(() => '');
-          if (/bucket.*not found|not_found/i.test(errTxt)) { smmStorageBucketReady = false; break; }
+        recordDiag(`storage:${p}`, `HTTP ${r?.status || 0}`);
+        if (r && (r.status === 400 || r.status === 404)) {
+          const errTxt = await _lerRespTimeoutLocal(r, 'text', 4000, extSignal).catch(() => '');
+          if (/bucket.*not found|not_found/i.test(errTxt || '')) { smmStorageBucketReady = false; break; }
         }
       } catch (e) {
-        recordDiag(`storage:${p}`, 'erro rede');
+        if (extSignal?.aborted) { recordDiag(`storage:${p}`, 'cancelado'); break; }
+        recordDiag(`storage:${p}`, e?.name === 'AbortError' ? 'timeout' : 'erro rede');
       }
     }
     return null;
   };
 
   const tryLegacyDb = async () => {
+    if (extSignal?.aborted) return null;
     const queries = [];
     if (docKey) {
       queries.push({
@@ -482,12 +567,13 @@ async function baixarArquivoStorageOuLegadoSMM(docKey, storagePath = '', storage
       });
     }
     for (const q of queries) {
+      if (extSignal?.aborted) break;
       try {
         const r = typeof fetchSupabaseComAuthRetrySMM === 'function'
-          ? await fetchSupabaseComAuthRetrySMM(q.url, {}, { 'Accept': 'application/json' })
-          : await fetch(q.url, { headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Accept': 'application/json' }) });
-        if (r.ok) {
-          const rows = await r.json();
+          ? await fetchSupabaseComAuthRetrySMM(q.url, { signal: extSignal, timeoutMs }, { 'Accept': 'application/json' })
+          : await _fetchSinalTimeoutLocal(q.url, { headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Accept': 'application/json' }) }, timeoutMs, extSignal);
+        if (r && r.ok) {
+          const rows = await _lerRespTimeoutLocal(r, 'json', timeoutMs, extSignal);
           const b64 = rows?.[0]?.data_base64;
           if (b64) {
             const bin = atob(b64);
@@ -503,10 +589,11 @@ async function baixarArquivoStorageOuLegadoSMM(docKey, storagePath = '', storage
           }
           recordDiag(q.lbl, 'vazio (sem registro)');
         } else {
-          recordDiag(q.lbl, `HTTP ${r.status}`);
+          recordDiag(q.lbl, `HTTP ${r?.status || 0}`);
         }
       } catch (e) {
-        recordDiag(q.lbl, 'erro rede');
+        if (extSignal?.aborted) { recordDiag(q.lbl, 'cancelado'); break; }
+        recordDiag(q.lbl, e?.name === 'AbortError' ? 'timeout' : 'erro rede');
       }
     }
     return null;
@@ -523,6 +610,7 @@ async function baixarArquivoStorageOuLegadoSMM(docKey, storagePath = '', storage
 
   try {
     for (const fn of runners) {
+      if (extSignal?.aborted) break;
       const hit = await fn();
       if (hit && hit.bytes) {
         globalThis.__smmLastDownloadDiag = diag;

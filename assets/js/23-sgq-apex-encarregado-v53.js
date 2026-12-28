@@ -1909,14 +1909,34 @@
       run();
     }
     if (typeof MutationObserver === 'function' && document.body) {
-      let raf = 0;
-      const obs = new MutationObserver(() => {
-        if (raf) return;
-        const sched = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (fn => setTimeout(fn, 16));
-        raf = sched(() => {
-          raf = 0;
-          decorarModaisExpansiveisV53(document);
-        });
+      const ignoreSel = '#smmTaskProgressHud, #smmCompLiveMonitorV50, #smmCompLiveLogV50, #secAvisosKpis, #secMeteoroKpis, #secAvisosResultBody, #secMeteoroResultBody, #secAvisosProgress, #secMeteoroProgress, #clockLocal, #clockZulu, #toastWrap, #chatMessages, #smmGuideTooltip, #scheduledList, #mmContent, #eventsList';
+      const pendingModals = new Set();
+      let obsTimer = null;
+      const obs = new MutationObserver(mutations => {
+        for (let i = 0; i < mutations.length; i++) {
+          const mut = mutations[i];
+          const tgt = mut.target;
+          if (tgt && typeof tgt.closest === 'function' && tgt.closest(ignoreSel)) continue;
+          const added = mut.addedNodes;
+          for (let j = 0; j < added.length; j++) {
+            const node = added[j];
+            if (!node || node.nodeType !== 1) continue;
+            if (typeof node.closest === 'function' && node.closest(ignoreSel)) continue;
+            if ((typeof node.matches === 'function' && node.matches(MODAL_SELECTORS_V53)) ||
+                (typeof node.querySelector === 'function' && node.querySelector(MODAL_SELECTORS_V53))) {
+              pendingModals.add(node);
+            }
+          }
+        }
+        if (!pendingModals.size || obsTimer) return;
+        obsTimer = setTimeout(() => {
+          obsTimer = null;
+          const batch = Array.from(pendingModals);
+          pendingModals.clear();
+          batch.forEach(r => {
+            if (r && r.isConnected) decorarModaisExpansiveisV53(r);
+          });
+        }, 180);
       });
       obs.observe(document.body, { childList: true, subtree: true });
     }
