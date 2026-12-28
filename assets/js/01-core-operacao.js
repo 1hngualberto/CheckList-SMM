@@ -598,30 +598,37 @@
     }
 
     function getCustomChecklistCfgV46() {
-      const def = { hidden: {}, renamed: {}, added: {}, mmOrder: [], mmOverrides: {}, taskOrder: [] };
+      const def = { hidden: {}, deleted: {}, renamed: {}, added: {}, mmOrder: [], mmOverrides: {}, taskOrder: [], taskOverrides: {} };
       if (!state || !state.settings) return def;
       if (!state.settings.customChecklistV46 || typeof state.settings.customChecklistV46 !== 'object') {
         state.settings.customChecklistV46 = { ...def };
       }
       const c = state.settings.customChecklistV46;
       if (!c.hidden || typeof c.hidden !== 'object') c.hidden = {};
+      if (!c.deleted || typeof c.deleted !== 'object') c.deleted = {};
       if (!c.renamed || typeof c.renamed !== 'object') c.renamed = {};
       if (!c.added || typeof c.added !== 'object') c.added = {};
       if (!Array.isArray(c.mmOrder)) c.mmOrder = [];
       if (!c.mmOverrides || typeof c.mmOverrides !== 'object') c.mmOverrides = {};
       if (!Array.isArray(c.taskOrder)) c.taskOrder = [];
+      if (!c.taskOverrides || typeof c.taskOverrides !== 'object') c.taskOverrides = {};
       return c;
     }
 
     function getAllScheduledTasks() {
       const cfg = getCustomChecklistCfgV46();
-      const base = DEFAULT_SCHEDULED_TASKS.filter(t => !cfg.hidden?.[`fixed:${t.id}`]).map(t => {
-        const ov = (state.settings.taskOverrides && state.settings.taskOverrides[t.id]) || {};
+      const base = DEFAULT_SCHEDULED_TASKS.filter(t => !cfg.hidden?.[`fixed:${t.id}`] && !cfg.deleted?.[`fixed:${t.id}`]).map(t => {
+        const ovLegacy = (state.settings.taskOverrides && state.settings.taskOverrides[t.id]) || {};
+        const ov = (cfg.taskOverrides && cfg.taskOverrides[t.id]) || {};
+        const noTime = ov.noTime !== undefined ? Boolean(ov.noTime) : ehFainaSemHorarioSMM({ time: ov.time ?? ovLegacy.time ?? t.time });
+        const timeVal = noTime ? '' : String(ov.time !== undefined ? ov.time : (ovLegacy.time || t.time || ''));
         return {
           ...t,
-          title: cfg.renamed?.[`fixed:${t.id}`] || t.title,
-          time: ov.time || t.time,
-          alertEnabled: typeof ov.alertEnabled === 'boolean' ? ov.alertEnabled : t.alertEnabled,
+          title: ov.title || cfg.renamed?.[`fixed:${t.id}`] || t.title,
+          desc: ov.desc !== undefined ? String(ov.desc) : (t.desc || ''),
+          noTime,
+          time: timeVal,
+          alertEnabled: typeof ov.alertEnabled === 'boolean' ? ov.alertEnabled : (typeof ovLegacy.alertEnabled === 'boolean' ? ovLegacy.alertEnabled : (!noTime && t.alertEnabled)),
           isCustom: false
         };
       });
@@ -684,11 +691,11 @@
       const base = METEOROMARINHA_STEPS.filter(s => {
         if (isP18 && port18Skip.has(s.id)) return false;
         if (is00z && s.id === 'port18_sigad') return false;
-        if (cfg.hidden?.[`mm:${s.id}`]) return false;
+        if (cfg.hidden?.[`mm:${s.id}`] || cfg.deleted?.[`mm:${s.id}`]) return false;
         return true;
       }).map(applyMeta);
       const added = (Array.isArray(cfg.added?.mm) ? cfg.added.mm : [])
-        .filter(x => x && !cfg.hidden?.[`mm:${x.id}`])
+        .filter(x => x && !cfg.hidden?.[`mm:${x.id}`] && !cfg.deleted?.[`mm:${x.id}`])
         .map(applyMeta);
       const all = [...base, ...added];
       const mmOrder = Array.isArray(cfg.mmOrder) ? cfg.mmOrder : [];

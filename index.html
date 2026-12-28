@@ -26,7 +26,8 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
-  <script>(function(){try{var t=localStorage.getItem('smm_theme_v52');if(t!=='dark'&&t!=='light')t='light';document.documentElement.setAttribute('data-theme',t);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#18181B':'#F8FAFC');}catch(_){}})();</script>
+  <script>(function(){try{var t=localStorage.getItem('smm_theme_v52');if(t!=='dark'&&t!=='light')t='light';document.documentElement.setAttribute('data-theme',t);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#18181B':'#F8FAFC');var qs=new URLSearchParams(window.location.search);var ehPub=qs.has('adestramento')||qs.has('ficha')||qs.has('cadastro')||qs.has('portal')||qs.has('sitrep')||qs.has('pesquisa')||qs.get('modo')==='checklist'||qs.get('skipIntro')==='1';if(!ehPub)document.documentElement.classList.add('smm-boot-intro');}catch(_){}})();</script>
+  <style>html.smm-boot-intro #smmIntroOverlay{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;flex-direction:column;overflow:hidden;background:radial-gradient(circle at 50% 44%,#0d3b46 0%,#06202a 48%,#020c14 100%);color:#f8fafc;opacity:1;}</style>
   <link rel="stylesheet" href="assets/css/smm-tokens.css?v=53.4" />
   <link rel="stylesheet" href="assets/css/smm-styles.css?v=53.4" />
   <link rel="stylesheet" href="assets/css/smm-shell-v51.css?v=53.4" />
@@ -3907,8 +3908,11 @@
             <button type="button" class="btn btn-sm btn-warn" onclick="fecharModal('secSettingsModalV47');abrirModalAlertasPopupSMM()">Configurar Alertas</button>
           </div>
           <div class="smm-sec-cfg-card">
-            <div><strong style="font-size:0.84rem;">🌊 Etapas do Meteoromarinha (12Z &amp; 00Z)</strong><div style="font-size:0.74rem;color:var(--text-muted);margin-top:3px;">Renomeie, adicione, oculte ou reordene botões do Meteoromarinha Diário (vale para 12Z e 00Z).</div></div>
-            <button type="button" class="btn btn-sm btn-primary" onclick="fecharModal('secSettingsModalV47');abrirModalPersonalizarChecklistV46('meteoro')">Editar Meteoromarinha</button>
+            <div><strong style="font-size:0.84rem;">🧩 Checklist &amp; Meteoromarinha (100% Editável)</strong><div style="font-size:0.74rem;color:var(--text-muted);margin-top:3px;">Edite, exclua, adicione ou reordene qualquer tarefa do Checklist e do Meteoromarinha (12Z &amp; 00Z).</div></div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm btn-success" onclick="fecharModal('secSettingsModalV47');abrirModalPersonalizarChecklistV46('fainas')">📋 Editar Fainas</button>
+              <button type="button" class="btn btn-sm btn-primary" onclick="fecharModal('secSettingsModalV47');abrirModalPersonalizarChecklistV46('meteoro')">Editar Meteoromarinha</button>
+            </div>
           </div>
           <div class="smm-sec-cfg-card" style="grid-column:1 / -1;border-color:rgba(56,189,248,0.35);">
             <div style="width:100%;">
@@ -3958,6 +3962,38 @@
                 <button type="button" class="btn btn-xs btn-info" onclick="testarApiCh11UiV52()">🧪 Testar Conexão CH-11</button>
               </div>
               <div id="cfgCh11TestDiagV52" style="font-size:0.72rem;margin-top:6px;display:none;line-height:1.4;"></div>
+            </div>
+          </div>
+          <div class="smm-sec-cfg-card" data-admin-only="1" style="grid-column:1 / -1;border-color:rgba(245,158,11,0.35);">
+            <div style="width:100%;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <strong style="font-size:0.86rem;color:var(--warn, #f59e0b);">📥 Importar Planilha Atual do Sub Moura (.ODS / .XLSX)</strong>
+                <span class="badge badge-muted">Manutenção Admin • Carga Inicial / Migração</span>
+              </div>
+              <div style="font-size:0.74rem;color:var(--text-muted);margin:4px 0 8px;">Anexe a planilha SafetyNET ou SafetyCast-Iridium atual já preenchida pelo serviço para extrair automaticamente os registros diários e atualizar as planilhas do sistema.</div>
+              <div style="display:grid;grid-template-columns:1fr 1.2fr 1.6fr auto;gap:8px;align-items:end;">
+                <div class="field">
+                  <label for="cfgSubMouraImpCanalV54">Canal</label>
+                  <select id="cfgSubMouraImpCanalV54">
+                    <option value="AUTO">Auto-detectar (.ODS/.XLSX)</option>
+                    <option value="INMARSAT">SafetyNET (INMARSAT)</option>
+                    <option value="IRIDIUM">SafetyCast (IRIDIUM)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="cfgSubMouraImpModoV54">Mesclagem</label>
+                  <select id="cfgSubMouraImpModoV54">
+                    <option value="fill_empty">Só preencher dias/campos vazios</option>
+                    <option value="overwrite">Sobrescrever datas existentes</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="cfgSubMouraImpFileV54">Planilha (.ODS ou .XLSX)</label>
+                  <input id="cfgSubMouraImpFileV54" type="file" accept=".ods,.xlsx" />
+                </div>
+                <button type="button" class="btn btn-sm btn-warn" style="font-weight:800;" onclick="importarPlanilhaSubMouraUiV54()">📥 Extrair e Atualizar</button>
+              </div>
+              <div id="cfgSubMouraImpDiagV54" style="font-size:0.73rem;margin-top:6px;display:none;line-height:1.45;"></div>
             </div>
           </div>
         </div>

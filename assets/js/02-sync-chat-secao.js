@@ -1650,6 +1650,7 @@
     let smmIntroTimer = null;
     let smmIntroHideTimer = null;
     function fecharVinhetaSMM() {
+      if (typeof document !== 'undefined') document.documentElement.classList.remove('smm-boot-intro');
       const ov = document.getElementById('smmIntroOverlay');
       if (!ov || !ov.classList.contains('open')) return;
       if (smmIntroTimer) { clearTimeout(smmIntroTimer); smmIntroTimer = null; }
@@ -1664,7 +1665,10 @@
 
     function reproduzirVinhetaSMM(autoPlay = false) {
       const ov = document.getElementById('smmIntroOverlay');
-      if (!ov) return;
+      if (!ov) {
+        if (typeof document !== 'undefined') document.documentElement.classList.remove('smm-boot-intro');
+        return;
+      }
       aplicarBrasaoOficialCH122();
       if (smmIntroTimer) { clearTimeout(smmIntroTimer); smmIntroTimer = null; }
       if (smmIntroHideTimer) { clearTimeout(smmIntroHideTimer); smmIntroHideTimer = null; }
@@ -1675,7 +1679,10 @@
       ov.classList.add('open');
       if (stage) void stage.offsetWidth;
       if (bar) { bar.style.animation = 'none'; void bar.offsetWidth; bar.style.animation = ''; }
-      requestAnimationFrame(() => ov.classList.add('is-visible'));
+      requestAnimationFrame(() => {
+        ov.classList.add('is-visible');
+        if (typeof document !== 'undefined') document.documentElement.classList.remove('smm-boot-intro');
+      });
       smmIntroTimer = setTimeout(() => fecharVinhetaSMM(), autoPlay ? 7200 : 7500);
     }
 
@@ -1686,27 +1693,32 @@
       const qs = new URLSearchParams(window.location.search);
       const adestToken = qs.get('adestramento');
       if (adestToken && typeof iniciarModoPapeletaPublica === 'function') {
+        if (typeof document !== 'undefined') document.documentElement.classList.remove('smm-boot-intro');
         aplicarBrasaoOficialCH122();
         iniciarModoPapeletaPublica(adestToken);
         return;
       }
       const fichaToken = qs.get('ficha');
       if (fichaToken && typeof iniciarModoFichaPublica === 'function') {
+        if (typeof document !== 'undefined') document.documentElement.classList.remove('smm-boot-intro');
         aplicarBrasaoOficialCH122();
         iniciarModoFichaPublica(fichaToken);
         return;
       }
       if ((qs.get('cadastro') || qs.get('portal')) && typeof iniciarModoPortalGeralPublico === 'function') {
+        if (typeof document !== 'undefined') document.documentElement.classList.remove('smm-boot-intro');
         aplicarBrasaoOficialCH122();
         iniciarModoPortalGeralPublico();
         return;
       }
       if (qs.get('sitrep') && typeof iniciarModoSitrepPublico === 'function') {
+        if (typeof document !== 'undefined') document.documentElement.classList.remove('smm-boot-intro');
         aplicarBrasaoOficialCH122();
         iniciarModoSitrepPublico();
         return;
       }
       if ((qs.get('pesquisa') || qs.has('pesquisa')) && typeof iniciarModoPesquisaPublicaV53 === 'function') {
+        if (typeof document !== 'undefined') document.documentElement.classList.remove('smm-boot-intro');
         aplicarBrasaoOficialCH122();
         iniciarModoPesquisaPublicaV53(qs.get('t') || qs.get('token') || '', qs.get('link') || qs.get('nome') || qs.get('slug') || qs.get('pesquisa') || '');
         return;

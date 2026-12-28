@@ -1526,7 +1526,6 @@
           <button type="button" class="btn btn-sm ${cards.notaImprensa ? 'btn-primary' : 'btn-ghost'}" onclick="alternarCardMontavelV45('notaImprensa')">${cards.notaImprensa ? '✓' : '+'} Nota à Imprensa</button>
           <button type="button" class="btn btn-sm ${cards.alertaCnpa ? 'btn-primary' : 'btn-ghost'}" onclick="alternarCardMontavelV45('alertaCnpa')">${cards.alertaCnpa ? '✓' : '+'} Alerta CNPA</button>
           <button type="button" class="btn btn-sm ${st.settings?.audioEnabled === false ? 'btn-ghost' : 'btn-success'}" onclick="alternarSomChecklistFsV48()" title="Ativar ou silenciar o som ao clicar no envio">${st.settings?.audioEnabled === false ? '🔇 Som Mudo' : '🔊 Som Ativo'}</button>
-          <button type="button" class="btn btn-sm btn-ghost" onclick="abrirModalPersonalizarChecklistV46()">⚙️ Personalizar</button>
           <button type="button" class="btn btn-sm btn-info" onclick="baixarChecklistHtmlSeparadoV45()">⬇️ Baixar HTML Completo</button>
           <button type="button" class="btn btn-sm btn-warn" onclick="fecharChecklistTelaCheiaV45()">↩️ Retornar</button>
         </div>
@@ -1685,7 +1684,11 @@
     if (customModalTabV52 === 'meteoro') {
       const baseMm = Array.isArray(global.METEOROMARINHA_STEPS) ? global.METEOROMARINHA_STEPS : [];
       const addedMm = Array.isArray(cfg.added?.mm) ? cfg.added.mm : [];
-      const mmMerged = [...baseMm.map(s => ({ ...s, isExtra: false })), ...addedMm.map(s => ({ ...s, isExtra: true }))];
+      const deletedMap = cfg.deleted || {};
+      const mmMerged = [
+        ...baseMm.filter(s => !deletedMap[`mm:${s.id}`]).map(s => ({ ...s, isExtra: false })),
+        ...addedMm.filter(s => !deletedMap[`mm:${s.id}`]).map(s => ({ ...s, isExtra: true }))
+      ];
       const mmOrder = Array.isArray(cfg.mmOrder) ? cfg.mmOrder : [];
       const idxMm = new Map(mmOrder.map((id, i) => [id, i]));
       mmMerged.sort((a, b) => (idxMm.has(a.id) ? idxMm.get(a.id) : 9999) - (idxMm.has(b.id) ? idxMm.get(b.id) : 9999));
@@ -1721,7 +1724,7 @@
             <div style="display:flex;gap:3px;">
               <button type="button" class="btn btn-xs btn-ghost" onclick="moverEtapaMeteoroV52('${esc(s.id)}',-1)" title="Subir">↑</button>
               <button type="button" class="btn btn-xs btn-ghost" onclick="moverEtapaMeteoroV52('${esc(s.id)}',1)" title="Descer">↓</button>
-              ${s.isExtra ? `<button type="button" class="btn btn-xs btn-danger" onclick="removerEtapaMeteoroCustomV52('${esc(s.id)}')" title="Excluir etapa">🗑️</button>` : ''}
+              <button type="button" class="btn btn-xs btn-danger" onclick="excluirEtapaMeteoroV54('${esc(s.id)}')" title="Excluir etapa do Meteoromarinha">🗑️</button>
             </div>
           </div>`;
       }).join('');
@@ -1729,7 +1732,7 @@
       body.innerHTML = `${tabsBar}
         <div style="display:flex;flex-direction:column;gap:10px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:var(--accent-soft);border:1px solid var(--accent-border);border-radius:8px;padding:8px 10px;">
-            <span style="font-size:0.76rem;color:var(--text);"><b>Sincronização 12Z &amp; 00Z:</b> toda alteração feita aqui (renomear, ocultar, Manual/Automático, reordenar ou incluir etapa) vale automaticamente para as rodadas <b>12Z (Diurna)</b> e <b>00Z (Noturna)</b>, mantendo <i>PORT 18</i> exclusivo da 12Z.</span>
+            <span style="font-size:0.76rem;color:var(--text);"><b>Edição Completa 12Z &amp; 00Z:</b> renomeie, exclua, adicione, oculte ou reordene qualquer etapa do Meteoromarinha (vale automaticamente para <b>12Z</b> e <b>00Z</b>, mantendo <i>PORT 18</i> exclusivo da 12Z).</span>
             <button type="button" class="btn btn-xs btn-warn" onclick="restaurarEtapasMeteoroPadraoV52()">↺ Restaurar Padrão</button>
           </div>
           <div style="display:grid;grid-template-columns:1.3fr 100px 1.3fr auto;gap:6px;align-items:end;padding:9px 10px;border:1px solid var(--success-border);background:var(--success-soft);border-radius:8px;">
@@ -1745,53 +1748,92 @@
     }
 
     const baseTasks = Array.isArray(global.DEFAULT_SCHEDULED_TASKS) ? global.DEFAULT_SCHEDULED_TASKS : [];
-    const baseHtml = baseTasks.map(t => {
-      const hidden = Boolean(hiddenMap[`fixed:${t.id}`]);
-      return `<label style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid var(--border);border-radius:7px;background:var(--bg-subtle);cursor:pointer;">
-        <span style="font-size:0.77rem;"><strong class="mono">${esc(t.time)}</strong> — ${esc(t.title)}</span>
-        <input type="checkbox" ${hidden ? '' : 'checked'} onchange="alternarVisibilidadeFainaPadraoV46('${esc(t.id)}', this.checked)" />
-      </label>`;
-    }).join('');
-    const customHtml = customList.map((t, idx) => {
-      const noT = Boolean(t.noTime || !String(t.time || '').trim());
-      return `
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid var(--accent-border);border-radius:7px;background:var(--accent-soft);">
-        <span style="font-size:0.77rem;"><strong class="mono">${noT ? 'Livre' : esc(t.time)}</strong> — ${esc(t.title)} ${t.desc ? `<small style="color:var(--text-muted);">(${esc(t.desc)})</small>` : ''}</span>
-        <button type="button" class="btn btn-xs btn-danger" onclick="removerFainaCustomizadaV46(${idx})">🗑️</button>
-      </div>`;
-    }).join('') || '<div style="font-size:0.74rem;color:var(--text-muted);">Nenhuma faina personalizada adicionada ainda.</div>';
+    const deletedMapFainas = cfg.deleted || {};
+    const taskOverridesMap = cfg.taskOverrides || {};
+    const legacyOverrides = st?.settings?.taskOverrides || {};
+    const combinedEditable = [
+      ...baseTasks.filter(t => !deletedMapFainas[`fixed:${t.id}`]).map(t => {
+        const ov = taskOverridesMap[t.id] || {};
+        const ovLeg = legacyOverrides[t.id] || {};
+        const noT = ov.noTime !== undefined ? Boolean(ov.noTime) : !String(ov.time ?? ovLeg.time ?? t.time ?? '').trim();
+        return {
+          id: t.id,
+          isCustom: false,
+          visible: !hiddenMap[`fixed:${t.id}`],
+          title: ov.title || cfg.renamed?.[`fixed:${t.id}`] || t.title || '',
+          desc: ov.desc !== undefined ? ov.desc : (t.desc || ''),
+          time: noT ? '' : String(ov.time !== undefined ? ov.time : (ovLeg.time || t.time || '')),
+          noTime: noT
+        };
+      }),
+      ...customList.filter(t => t && !deletedMapFainas[`cust:${t.id}`]).map((t, cIdx) => {
+        const noT = Boolean(t.noTime || !String(t.time || '').trim());
+        return {
+          id: t.id || `cust_idx_${cIdx}`,
+          isCustom: true,
+          visible: !hiddenMap[`cust:${t.id}`],
+          title: t.title || '',
+          desc: t.desc || '',
+          time: noT ? '' : String(t.time || ''),
+          noTime: noT
+        };
+      })
+    ];
+    const orderList = Array.isArray(cfg.taskOrder) ? cfg.taskOrder : [];
+    const orderMap = new Map(orderList.map((id, i) => [id, i]));
+    combinedEditable.sort((a, b) => {
+      const ia = orderMap.has(a.id) ? orderMap.get(a.id) : null;
+      const ib = orderMap.has(b.id) ? orderMap.get(b.id) : null;
+      if (ia !== null && ib !== null) return ia - ib;
+      if (ia !== null) return -1;
+      if (ib !== null) return 1;
+      if (a.noTime !== b.noTime) return a.noTime ? 1 : -1;
+      return String(a.time || '').localeCompare(String(b.time || ''));
+    });
 
-    const orderHtml = allOrdered.map((t, idx) => {
-      const noT = Boolean(t.noTime || !String(t.time || '').trim());
-      return `<div draggable="true" ondragstart="window._smmTaskCfgDragId='${esc(t.id)}'" ondragover="event.preventDefault()" ondrop="event.preventDefault();if(window._smmTaskCfgDragId&&typeof reordenarFainaChecklistV52==='function'){reordenarFainaChecklistV52(window._smmTaskCfgDragId,'${esc(t.id)}');abrirModalPersonalizarChecklistV46('fainas');}" style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 8px;border:1px solid var(--border);border-radius:6px;background:var(--bg-subtle);cursor:grab;font-size:0.75rem;">
-        <span>⠿ <b class="mono">${noT ? 'Livre' : esc(t.time)}</b> — ${esc(t.title)}</span>
-        <span class="mono" style="font-size:0.68rem;color:var(--text-dim);">#${idx + 1}</span>
-      </div>`;
-    }).join('');
+    const fainasRowsHtml = combinedEditable.map((t, idx) => `
+      <div draggable="true"
+           ondragstart="window._smmTaskCfgDragId='${esc(t.id)}'"
+           ondragover="event.preventDefault()"
+           ondrop="event.preventDefault();if(window._smmTaskCfgDragId&&typeof reordenarFainaChecklistV52==='function'){reordenarFainaChecklistV52(window._smmTaskCfgDragId,'${esc(t.id)}');abrirModalPersonalizarChecklistV46('fainas');}"
+           style="display:grid;grid-template-columns:22px 24px 92px 1.2fr 1.1fr auto;gap:6px;align-items:center;padding:6px 8px;border:1px solid ${t.isCustom ? 'var(--accent-border)' : 'var(--border)'};border-radius:8px;background:${t.isCustom ? 'var(--accent-soft)' : 'var(--bg-subtle)'};">
+        <span title="Arraste para reordenar" style="cursor:grab;color:var(--text-dim);text-align:center;font-weight:800;">⠿</span>
+        <input type="checkbox" ${t.visible ? 'checked' : ''} title="Ativar / Ocultar no Checklist" onchange="${t.isCustom ? `atualizarFainaChecklistV54('${esc(t.id)}',true,{hidden:!this.checked})` : `alternarVisibilidadeFainaPadraoV46('${esc(t.id)}',this.checked)`}" />
+        <div style="display:flex;flex-direction:column;gap:2px;">
+          <input class="inline-input mono" type="time" value="${esc(t.noTime ? '' : t.time)}" ${t.noTime ? 'disabled' : ''} onchange="atualizarFainaChecklistV54('${esc(t.id)}',${t.isCustom},{time:this.value,noTime:false})" style="width:100%;font-size:0.74rem;${t.noTime ? 'opacity:0.45;' : ''}" />
+          <label style="display:flex;align-items:center;gap:3px;font-size:0.65rem;color:var(--text-muted);cursor:pointer;">
+            <input type="checkbox" ${t.noTime ? 'checked' : ''} onchange="atualizarFainaChecklistV54('${esc(t.id)}',${t.isCustom},{noTime:this.checked,time:this.checked?'':''})" />
+            <span>Livre</span>
+          </label>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:2px;min-width:0;">
+          <input class="inline-input" type="text" value="${esc(t.title)}" placeholder="Título da faina *" onchange="atualizarFainaChecklistV54('${esc(t.id)}',${t.isCustom},{title:this.value})" style="width:100%;font-weight:700;font-size:0.78rem;" />
+          <span class="mono" style="font-size:0.64rem;color:var(--text-dim);">#${idx + 1} ${t.isCustom ? '• Personalizada' : '• Padrão'}</span>
+        </div>
+        <input class="inline-input" type="text" value="${esc(t.desc)}" placeholder="Descrição / orientação (opcional)" onchange="atualizarFainaChecklistV54('${esc(t.id)}',${t.isCustom},{desc:this.value})" style="width:100%;font-size:0.74rem;" />
+        <div style="display:flex;gap:3px;">
+          <button type="button" class="btn btn-xs btn-ghost" onclick="moverFainaChecklistV54('${esc(t.id)}',-1)" title="Subir">↑</button>
+          <button type="button" class="btn btn-xs btn-ghost" onclick="moverFainaChecklistV54('${esc(t.id)}',1)" title="Descer">↓</button>
+          <button type="button" class="btn btn-xs btn-danger" onclick="excluirFainaChecklistV54('${esc(t.id)}',${t.isCustom})" title="Excluir faina do Checklist">🗑️</button>
+        </div>
+      </div>`).join('') || '<div class="empty-state" style="padding:18px;">Todas as tarefas foram excluídas. Adicione uma nova acima ou clique em Restaurar Padrão.</div>';
 
     body.innerHTML = `${tabsBar}
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-        <div style="display:flex;flex-direction:column;gap:8px;">
-          <strong style="font-size:0.80rem;color:var(--accent);">1. Tarefas Fixas do Checklist (Ativar / Ocultar)</strong>
-          <div class="smm-modal-scroll-list smm-modal-scroll-sub" style="display:flex;flex-direction:column;gap:5px;">${baseHtml}</div>
-          <strong style="font-size:0.78rem;color:var(--accent);margin-top:4px;">3. Ordem no Checklist (Arraste para posicionar)</strong>
-          <div class="smm-modal-scroll-list smm-modal-scroll-sub" style="display:flex;flex-direction:column;gap:4px;">${orderHtml}</div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:var(--accent-soft);border:1px solid var(--accent-border);border-radius:8px;padding:8px 10px;">
+          <span style="font-size:0.76rem;color:var(--text);"><b>Checklist 100% Editável:</b> edite horário/título/descrição, arraste para reordenar, exclua qualquer tarefa (inclusive as fixas) ou adicione novas fainas.</span>
+          <button type="button" class="btn btn-xs btn-warn" onclick="restaurarFainasChecklistPadraoV54()">↺ Restaurar Padrão</button>
         </div>
-        <div style="display:flex;flex-direction:column;gap:8px;">
-          <strong style="font-size:0.80rem;color:var(--success);">2. Adicionar Nova Tarefa (Com ou Sem Horário)</strong>
-          <label style="display:flex;align-items:center;gap:6px;font-size:0.75rem;cursor:pointer;">
-            <input id="chkCustNoTime" type="checkbox" onchange="const t=document.getElementById('chkCustTime');if(t){t.disabled=this.checked;t.style.opacity=this.checked?'0.45':'1';if(this.checked)t.value='';}" />
-            <span>Sem horário específico (Livre — pode arrastar para qualquer posição)</span>
-          </label>
-          <div style="display:grid;grid-template-columns:92px 1fr;gap:6px;">
-            <div class="field"><label>Hora (opc.)</label><input id="chkCustTime" class="mono" type="time" value="14:00" /></div>
-            <div class="field"><label>Título *</label><input id="chkCustTitle" type="text" placeholder="Ex.: Conferir boia Cabo Frio" /></div>
+        <div style="display:grid;grid-template-columns:130px 1fr 1.1fr auto;gap:6px;align-items:end;padding:9px 10px;border:1px solid var(--success-border);background:var(--success-soft);border-radius:8px;">
+          <div>
+            <label style="display:flex;align-items:center;gap:4px;font-size:0.70rem;margin-bottom:3px;cursor:pointer;"><input id="chkCustNoTime" type="checkbox" onchange="const t=document.getElementById('chkCustTime');if(t){t.disabled=this.checked;t.style.opacity=this.checked?'0.45':'1';if(this.checked)t.value='';}" /> Sem horário (Livre)</label>
+            <input id="chkCustTime" class="mono" type="time" value="14:00" style="width:100%;" />
           </div>
-          <div class="field"><label>Descrição / Orientação (opc.)</label><input id="chkCustDesc" type="text" placeholder="Reflete automaticamente no Checklist e no HTML completo" /></div>
-          <button type="button" class="btn btn-sm btn-success" onclick="adicionarFainaCustomizadaV46()">➕ Incluir no Checklist</button>
-          <strong style="font-size:0.78rem;color:var(--text-muted);margin-top:6px;">Tarefas Personalizadas (${customList.length})</strong>
-          <div class="smm-modal-scroll-list smm-modal-scroll-sub" style="display:flex;flex-direction:column;gap:5px;">${customHtml}</div>
+          <div class="field"><label for="chkCustTitle">Nova Tarefa do Checklist *</label><input id="chkCustTitle" type="text" placeholder="Ex.: Conferir boia Cabo Frio" /></div>
+          <div class="field"><label for="chkCustDesc">Descrição / Orientação (opc.)</label><input id="chkCustDesc" type="text" placeholder="Reflete no Checklist e no HTML completo" /></div>
+          <button type="button" class="btn btn-sm btn-success" onclick="adicionarFainaCustomizadaV46()">➕ Incluir</button>
         </div>
+        <div class="smm-modal-scroll-list" style="display:flex;flex-direction:column;gap:5px;">${fainasRowsHtml}</div>
       </div>`;
     modal.classList.add('open');
   }
@@ -1892,9 +1934,20 @@
   }
 
   function removerEtapaMeteoroCustomV52(stepId) {
+    excluirEtapaMeteoroV54(stepId);
+  }
+
+  function excluirEtapaMeteoroV54(stepId) {
     const cfg = typeof global.getSmmCustomChecklistCfgV46 === 'function' ? global.getSmmCustomChecklistCfgV46() : null;
-    if (!cfg || !Array.isArray(cfg.added?.mm)) return;
-    cfg.added.mm = cfg.added.mm.filter(x => x && x.id !== stepId);
+    if (!cfg || !stepId) return;
+    if (!cfg.deleted || typeof cfg.deleted !== 'object') cfg.deleted = {};
+    const addedMm = Array.isArray(cfg.added?.mm) ? cfg.added.mm : [];
+    const ehExtra = addedMm.some(x => x && x.id === stepId);
+    if (ehExtra) {
+      cfg.added.mm = addedMm.filter(x => x && x.id !== stepId);
+    } else {
+      cfg.deleted[`mm:${stepId}`] = true;
+    }
     if (cfg.hidden) delete cfg.hidden[`mm:${stepId}`];
     if (cfg.mmOverrides) delete cfg.mmOverrides[stepId];
     if (Array.isArray(cfg.mmOrder)) cfg.mmOrder = cfg.mmOrder.filter(id => id !== stepId);
@@ -1908,9 +1961,100 @@
     cfg.mmOverrides = {};
     if (cfg.added) cfg.added.mm = [];
     if (cfg.hidden) Object.keys(cfg.hidden).forEach(k => { if (k.startsWith('mm:')) delete cfg.hidden[k]; });
+    if (cfg.deleted) Object.keys(cfg.deleted).forEach(k => { if (k.startsWith('mm:')) delete cfg.deleted[k]; });
     if (cfg.renamed) Object.keys(cfg.renamed).forEach(k => { if (k.startsWith('mm:')) delete cfg.renamed[k]; });
     _sincronizarPosEdicaoMeteoroV52(true);
-    if (typeof global.mostrarToast === 'function') global.mostrarToast('↺ Etapas do Meteoromarinha (12Z & 00Z) restauradas para o padrão!');
+  }
+
+  function atualizarFainaChecklistV54(taskId, isCustom, patch = {}) {
+    const st = getSmmStateV45();
+    if (!st || !taskId) return;
+    const cfg = typeof global.getSmmCustomChecklistCfgV46 === 'function' ? global.getSmmCustomChecklistCfgV46() : null;
+    if (!cfg) return;
+    if (isCustom) {
+      const cust = (Array.isArray(st.customTasks) ? st.customTasks : []).find(x => x && x.id === taskId);
+      if (cust) {
+        if (patch.title !== undefined && String(patch.title).trim()) cust.title = String(patch.title).trim();
+        if (patch.desc !== undefined) cust.desc = String(patch.desc).trim();
+        if (patch.noTime !== undefined) cust.noTime = Boolean(patch.noTime);
+        if (patch.time !== undefined) {
+          cust.time = cust.noTime ? '' : String(patch.time || '').trim();
+          cust.noTime = !cust.time;
+        }
+        cust.alertEnabled = !cust.noTime;
+      }
+      if (patch.hidden !== undefined) {
+        if (!cfg.hidden) cfg.hidden = {};
+        if (patch.hidden) cfg.hidden[`cust:${taskId}`] = true;
+        else delete cfg.hidden[`cust:${taskId}`];
+      }
+    } else {
+      if (!cfg.taskOverrides || typeof cfg.taskOverrides !== 'object') cfg.taskOverrides = {};
+      const cur = cfg.taskOverrides[taskId] || {};
+      const next = { ...cur };
+      if (patch.title !== undefined && String(patch.title).trim()) next.title = String(patch.title).trim();
+      if (patch.desc !== undefined) next.desc = String(patch.desc).trim();
+      if (patch.noTime !== undefined) next.noTime = Boolean(patch.noTime);
+      if (patch.time !== undefined) {
+        next.time = next.noTime ? '' : String(patch.time || '').trim();
+        if (!next.time && patch.noTime === undefined) next.noTime = true;
+      }
+      cfg.taskOverrides[taskId] = next;
+    }
+    if (typeof global.salvarEstado === 'function') global.salvarEstado();
+    if (typeof global.renderizarTudo === 'function') global.renderizarTudo();
+    renderizarFullscreenChecklistV45();
+    if (patch.noTime !== undefined) abrirModalPersonalizarChecklistV46('fainas');
+  }
+
+  function moverFainaChecklistV54(taskId, delta) {
+    const cfg = typeof global.getSmmCustomChecklistCfgV46 === 'function' ? global.getSmmCustomChecklistCfgV46() : null;
+    if (!cfg || !taskId) return;
+    const allIds = getSmmScheduledTasksV45().map(t => t.id);
+    const cur = allIds.indexOf(taskId);
+    const nxt = cur + Number(delta || 0);
+    if (cur < 0 || nxt < 0 || nxt >= allIds.length) return;
+    const [m] = allIds.splice(cur, 1);
+    allIds.splice(nxt, 0, m);
+    cfg.taskOrder = allIds;
+    if (typeof global.salvarEstado === 'function') global.salvarEstado();
+    if (typeof global.renderizarTudo === 'function') global.renderizarTudo();
+    renderizarFullscreenChecklistV45();
+    abrirModalPersonalizarChecklistV46('fainas');
+  }
+
+  function excluirFainaChecklistV54(taskId, isCustom) {
+    const st = getSmmStateV45();
+    const cfg = typeof global.getSmmCustomChecklistCfgV46 === 'function' ? global.getSmmCustomChecklistCfgV46() : null;
+    if (!st || !cfg || !taskId) return;
+    if (isCustom && Array.isArray(st.customTasks)) {
+      st.customTasks = st.customTasks.filter(x => x && x.id !== taskId);
+    } else {
+      if (!cfg.deleted || typeof cfg.deleted !== 'object') cfg.deleted = {};
+      cfg.deleted[`fixed:${taskId}`] = true;
+    }
+    if (cfg.hidden) { delete cfg.hidden[`fixed:${taskId}`]; delete cfg.hidden[`cust:${taskId}`]; }
+    if (cfg.taskOverrides) delete cfg.taskOverrides[taskId];
+    if (Array.isArray(cfg.taskOrder)) cfg.taskOrder = cfg.taskOrder.filter(id => id !== taskId);
+    if (typeof global.salvarEstado === 'function') global.salvarEstado();
+    if (typeof global.renderizarTudo === 'function') global.renderizarTudo();
+    renderizarFullscreenChecklistV45();
+    abrirModalPersonalizarChecklistV46('fainas');
+  }
+
+  function restaurarFainasChecklistPadraoV54() {
+    const st = getSmmStateV45();
+    const cfg = typeof global.getSmmCustomChecklistCfgV46 === 'function' ? global.getSmmCustomChecklistCfgV46() : null;
+    if (!st || !cfg) return;
+    cfg.taskOrder = [];
+    cfg.taskOverrides = {};
+    if (cfg.hidden) Object.keys(cfg.hidden).forEach(k => { if (k.startsWith('fixed:') || k.startsWith('cust:')) delete cfg.hidden[k]; });
+    if (cfg.deleted) Object.keys(cfg.deleted).forEach(k => { if (k.startsWith('fixed:') || k.startsWith('cust:')) delete cfg.deleted[k]; });
+    if (cfg.renamed) Object.keys(cfg.renamed).forEach(k => { if (k.startsWith('fixed:')) delete cfg.renamed[k]; });
+    if (typeof global.salvarEstado === 'function') global.salvarEstado();
+    if (typeof global.renderizarTudo === 'function') global.renderizarTudo();
+    renderizarFullscreenChecklistV45();
+    abrirModalPersonalizarChecklistV46('fainas');
   }
 
   function alternarVisibilidadeFainaPadraoV46(taskId, visible) {
@@ -2287,9 +2431,36 @@
   }
 
   /* --------------------------------------------------------------------------
+     SILENCIADOR GLOBAL DE TOASTS DE CONFIRMAÇÃO / SUCESSO (v54.4)
+     Mantém somente erros (❌) e alertas operacionais críticos (⚠️ / 🚫 / 🚨)
+     -------------------------------------------------------------------------- */
+  function ehToastCriticoOuErroV54(msg, opts = {}) {
+    if (opts && typeof opts === 'object' && opts.force === true) return true;
+    const tp = typeof opts === 'string'
+      ? opts.toLowerCase()
+      : String(opts?.type || '').toLowerCase();
+    if (tp === 'error' || tp === 'danger' || tp === 'warn' || tp === 'warning') return true;
+    const txt = String(msg ?? '').trim();
+    if (!txt) return false;
+    return /(?:⚠️|❌|🚫|🚨)|\berro\b|\bfalh|\binválid|\bobrigat|\bselecione\b|\bpreencha\b|\bsem conex|\bbloquead|não foi possível|\bnegad|\btimeout\b|\bexcedid|\bincorret[oa]|\bnão encontrad|não configurad/i.test(txt);
+  }
+
+  function instalarSilenciadorToastsRotinaV54() {
+    if (typeof global.mostrarToast !== 'function' || global.mostrarToast.__smmQuietToastWrappedV54) return;
+    const orig = global.mostrarToast;
+    const wrapped = function (msg, opts = {}) {
+      if (!ehToastCriticoOuErroV54(msg, opts)) return;
+      return orig.call(this, msg, opts);
+    };
+    wrapped.__smmQuietToastWrappedV54 = true;
+    global.mostrarToast = wrapped;
+  }
+
+  /* --------------------------------------------------------------------------
      INICIALIZACAO GLOBAL
      -------------------------------------------------------------------------- */
   function initUxOperacionalV45() {
+    instalarSilenciadorToastsRotinaV54();
     vincularMascarasGlobaisV45();
     vincularEnterParaAvancarMobileV50();
     aplicarFacilidadesTecladoMobileV50();
@@ -2400,7 +2571,14 @@
   global.moverEtapaMeteoroV52 = moverEtapaMeteoroV52;
   global.adicionarEtapaMeteoroCustomV52 = adicionarEtapaMeteoroCustomV52;
   global.removerEtapaMeteoroCustomV52 = removerEtapaMeteoroCustomV52;
+  global.excluirEtapaMeteoroV54 = excluirEtapaMeteoroV54;
   global.restaurarEtapasMeteoroPadraoV52 = restaurarEtapasMeteoroPadraoV52;
+  global.atualizarFainaChecklistV54 = atualizarFainaChecklistV54;
+  global.moverFainaChecklistV54 = moverFainaChecklistV54;
+  global.excluirFainaChecklistV54 = excluirFainaChecklistV54;
+  global.restaurarFainasChecklistPadraoV54 = restaurarFainasChecklistPadraoV54;
+  global.ehToastCriticoOuErroV54 = ehToastCriticoOuErroV54;
+  global.instalarSilenciadorToastsRotinaV54 = instalarSilenciadorToastsRotinaV54;
   global.alternarVisibilidadeFainaPadraoV46 = alternarVisibilidadeFainaPadraoV46;
   global.adicionarFainaCustomizadaV46 = adicionarFainaCustomizadaV46;
   global.removerFainaCustomizadaV46 = removerFainaCustomizadaV46;

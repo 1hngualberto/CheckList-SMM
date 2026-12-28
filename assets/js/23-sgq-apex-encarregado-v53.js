@@ -1674,6 +1674,7 @@
     const trisVis = obterTrimestresDisponiveisCicloSGQV53(cicloAno);
     const resumo = resumoTrimestralAtendimentoV53(list, sla);
     const cols = triFiltro !== 'ALL' ? [triFiltro] : trisVis;
+    const feidCfg = typeof global.obterMetasFeidSMM === 'function' ? global.obterMetasFeidSMM() : { feidRef: 'FEID 12-01/2024', IATEND: 95 };
     const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Ficha Oficial SGQ — Atendimento ao Cliente</title>
       <style>body{font-family:Calibri,Arial,sans-serif;padding:28px;color:#0f172a;background:#fff;max-width:940px;margin:0 auto;}
       h1{font-size:17px;text-align:center;margin:0 0 4px;} .sub{text-align:center;font-size:12px;color:#475569;margin-bottom:14px;}
@@ -1682,7 +1683,7 @@
       @media print{button{display:none!important;}}</style></head><body>
       <div style="text-align:right;margin-bottom:8px;"><button onclick="window.print()">🖨️ Imprimir / Salvar PDF</button></div>
       <h1>MARINHA DO BRASIL — CENTRO DE HIDROGRAFIA DA MARINHA (CH-12.2)</h1>
-      <div class="sub">QUADRO OFICIAL SGQ — ATENDIMENTO AO CLIENTE (PRAZO META: ≤ ${sla} DIAS ÚTEIS • CICLO ${esc(cicloAno === 'ALL' ? 'CONSOLIDADO' : cicloAno)})</div>
+      <div class="sub">QUADRO OFICIAL SGQ — ATENDIMENTO AO CLIENTE (PRAZO META: ≤ ${sla} DIAS ÚTEIS • META ${esc(feidCfg.feidRef)}: ≥ ${feidCfg.IATEND}% • CICLO ${esc(cicloAno === 'ALL' ? 'CONSOLIDADO' : cicloAno)})</div>
       <table><thead><tr><th>INDICADOR / MÉTRICA</th>${cols.map(t => `<th>${esc(TRI_FULL_DESC[t] || t)}</th>`).join('')}</tr></thead><tbody>
         <tr><td>Solicitações Recebidas</td>${cols.map(t => `<td>${resumo[t]?.total ?? 0}</td>`).join('')}</tr>
         <tr><td>Atendidas no Prazo (≤ ${sla} d.u.)</td>${cols.map(t => `<td>${resumo[t]?.noPrazo ?? 0}</td>`).join('')}</tr>

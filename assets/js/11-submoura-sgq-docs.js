@@ -117,6 +117,109 @@ let sgqIdModalTri = null;
 let smmSyncLivroTimerId = null;
 let _subMouraBookCache = { sig: '', data: null };
 
+const SMM_SUBMOURA_ZOOM_KEY = 'smm_submoura_font_scale_v54';
+const SMM_FEID_DEFAULTS_V54 = {
+  feidRef: 'FEID 12-01/2024',
+  IAAMT: 85,
+  IAMET24: 95,
+  IAMET48: 95,
+  ITRMET: 95,
+  IATEND: 95
+};
+
+function obterZoomSubMouraV54() {
+  try {
+    const n = Number(localStorage.getItem(SMM_SUBMOURA_ZOOM_KEY));
+    if (Number.isFinite(n) && n >= 85 && n <= 160) return Math.round(n);
+  } catch (_) {}
+  return 100;
+}
+
+function aplicarZoomPreviaFichaIdV54() {
+  const pct = obterZoomSubMouraV54();
+  const lbl = document.getElementById('sgqIdZoomPctLblV54');
+  if (lbl) lbl.textContent = `${pct}%`;
+  const page = document.querySelector('#sgqIdPreviewBody .sgq-id-print-page');
+  if (page) page.style.zoom = (pct / 100).toFixed(2);
+}
+
+function definirZoomSubMouraV54(pct) {
+  const clamped = Math.max(85, Math.min(160, Math.round(Number(pct) || 100)));
+  try { localStorage.setItem(SMM_SUBMOURA_ZOOM_KEY, String(clamped)); } catch (_) {}
+  if (document.getElementById('subMouraSheetsBackdrop')?.classList.contains('open')) {
+    renderizarModalPlanilhasSubMoura();
+  }
+  if (document.getElementById('sgqIdPreviewBackdrop')?.classList.contains('open')) {
+    aplicarZoomPreviaFichaIdV54();
+  }
+  return clamped;
+}
+
+function ajustarZoomSubMouraV54(delta) {
+  return definirZoomSubMouraV54(obterZoomSubMouraV54() + Number(delta || 0));
+}
+
+function _normPctMetaV54(v, fallback) {
+  const raw = String(v ?? '').replace(',', '.').replace(/[^\d.]/g, '');
+  const n = Number(raw);
+  return (raw !== '' && Number.isFinite(n) && n >= 1 && n <= 100) ? Math.round(n * 10) / 10 : fallback;
+}
+
+function obterMetasFeidSMM() {
+  const raw = (typeof sectionData !== 'undefined' && sectionData?.sgqFeidConfig && typeof sectionData.sgqFeidConfig === 'object')
+    ? sectionData.sgqFeidConfig : {};
+  return {
+    feidRef: String(raw.feidRef || SMM_FEID_DEFAULTS_V54.feidRef).trim() || SMM_FEID_DEFAULTS_V54.feidRef,
+    IAAMT: _normPctMetaV54(raw.IAAMT, SMM_FEID_DEFAULTS_V54.IAAMT),
+    IAMET24: _normPctMetaV54(raw.IAMET24, SMM_FEID_DEFAULTS_V54.IAMET24),
+    IAMET48: _normPctMetaV54(raw.IAMET48, SMM_FEID_DEFAULTS_V54.IAMET48),
+    ITRMET: _normPctMetaV54(raw.ITRMET, SMM_FEID_DEFAULTS_V54.ITRMET),
+    IATEND: _normPctMetaV54(raw.IATEND, SMM_FEID_DEFAULTS_V54.IATEND)
+  };
+}
+
+function obterIndicadorOficialComMetaSMM(indKey) {
+  const base = SMM_SGQ_INDICADORES_OFICIAIS.find(x => x.key === indKey) || SMM_SGQ_INDICADORES_OFICIAIS[0];
+  const cfg = obterMetasFeidSMM();
+  let metaPct = base.metaPct;
+  if (base.key === 'IAAMT') metaPct = cfg.IAAMT;
+  else if (base.key === 'IAMET24') metaPct = cfg.IAMET24;
+  else if (base.key === 'IAMET48') metaPct = cfg.IAMET48;
+  else if (base.key.startsWith('ITRMET_')) metaPct = cfg.ITRMET;
+  else if (base.key === 'IATEND') metaPct = cfg.IATEND;
+  const metaTxt = Number.isInteger(metaPct) ? String(metaPct) : String(metaPct).replace('.', ',');
+  return {
+    ...base,
+    metaPct,
+    metaLabel: `≥ ${metaTxt}%`,
+    feidRef: cfg.feidRef
+  };
+}
+
+async function salvarMetasFeidSMM(patch = {}) {
+  if (typeof sectionData === 'undefined' || !sectionData) return obterMetasFeidSMM();
+  const cur = obterMetasFeidSMM();
+  const next = {
+    feidRef: String(patch.feidRef !== undefined ? patch.feidRef : cur.feidRef).trim() || SMM_FEID_DEFAULTS_V54.feidRef,
+    IAAMT: _normPctMetaV54(patch.IAAMT !== undefined ? patch.IAAMT : cur.IAAMT, cur.IAAMT),
+    IAMET24: _normPctMetaV54(patch.IAMET24 !== undefined ? patch.IAMET24 : cur.IAMET24, cur.IAMET24),
+    IAMET48: _normPctMetaV54(patch.IAMET48 !== undefined ? patch.IAMET48 : cur.IAMET48, cur.IAMET48),
+    ITRMET: _normPctMetaV54(patch.ITRMET !== undefined ? patch.ITRMET : cur.ITRMET, cur.ITRMET),
+    IATEND: _normPctMetaV54(patch.IATEND !== undefined ? patch.IATEND : cur.IATEND, cur.IATEND)
+  };
+  sectionData.sgqFeidConfig = next;
+  if (typeof salvarDadosSecaoNuvem === 'function') await salvarDadosSecaoNuvem().catch(() => {});
+  if (typeof renderizarGraficosSgq === 'function') renderizarGraficosSgq();
+  if (typeof renderizarPainelComando === 'function') renderizarPainelComando();
+  if (typeof renderizarCentralApresentacaoSgqSubMoura === 'function') renderizarCentralApresentacaoSgqSubMoura();
+  if (typeof renderizarSeletorArquivosCompV48 === 'function') {
+    renderizarSeletorArquivosCompV48('AVISOS');
+    renderizarSeletorArquivosCompV48('METEOROMARINHA');
+  }
+  if (typeof propagarAlteracaoSistemaSMM === 'function') propagarAlteracaoSistemaSMM('sgq');
+  return next;
+}
+
 // -----------------------------------------------------------------------------
 // 1. INTEGRAÇÃO DIÁRIA DA ABA TRANSMISSÕES (LOTES DE AVISOS & HISTÓRICO)
 // -----------------------------------------------------------------------------
@@ -372,7 +475,9 @@ function obterLivroTransmissoesConsolidadoSMM(filtroAno = null) {
     ? _smmHistoryCacheVer
     : ((typeof localStorage !== 'undefined' && typeof HISTORY_KEY !== 'undefined') ? (localStorage.getItem(HISTORY_KEY) || '').length : 0);
   const seedCount = (typeof SMM_SUBMOURA_TX_SEED === 'object' && SMM_SUBMOURA_TX_SEED) ? Object.keys(SMM_SUBMOURA_TX_SEED).length : 0;
-  const sig = `${seedCount}|${histVer}|${state?.txDate || ''}|${state?.avisosEmitidos || ''}|${JSON.stringify(state?.txMeta || {})}`;
+  const secBook = (typeof sectionData === 'object' && sectionData?.txHistoryBook && typeof sectionData.txHistoryBook === 'object') ? sectionData.txHistoryBook : {};
+  const secBookSig = `${Object.keys(secBook).length}|${sectionData?.txHistoryBookUpdatedAt || ''}`;
+  const sig = `${seedCount}|${histVer}|${secBookSig}|${state?.txDate || ''}|${state?.avisosEmitidos || ''}|${JSON.stringify(state?.txMeta || {})}`;
 
   let fullBook = (_subMouraBookCache && _subMouraBookCache.sig === sig && _subMouraBookCache.data) ? _subMouraBookCache.data : null;
   if (!fullBook) {
@@ -384,6 +489,28 @@ function obterLivroTransmissoesConsolidadoSMM(filtroAno = null) {
         fullBook[dt] = { ...SMM_SUBMOURA_TX_SEED[dt] };
       });
     }
+
+    // 1B) Planilhas importadas / sincronizadas na nuvem da Seção (sectionData.txHistoryBook)
+    Object.keys(secBook).forEach(dt => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dt)) return;
+      const imp = secBook[dt];
+      if (!imp || typeof imp !== 'object') return;
+      const ovCh = imp._overwriteChannels || {};
+      const cur = fullBook[dt] ? { ...fullBook[dt] } : {};
+      if (ovCh.INMARSAT) {
+        if (Array.isArray(imp.sn07)) cur.sn07 = [...imp.sn07]; else delete cur.sn07;
+        if (Array.isArray(imp.sn19)) cur.sn19 = [...imp.sn19]; else delete cur.sn19;
+      }
+      if (ovCh.IRIDIUM) {
+        if (Array.isArray(imp.ir07)) cur.ir07 = [...imp.ir07]; else delete cur.ir07;
+        if (Array.isArray(imp.ir19)) cur.ir19 = [...imp.ir19]; else delete cur.ir19;
+      }
+      fullBook[dt] = mesclarRegistroDiaSMM(cur, imp);
+      if (ovCh.INMARSAT || ovCh.IRIDIUM) {
+        if (Array.isArray(imp.av) && imp.av.length) fullBook[dt].av = imp.av;
+        else if (imp.nil) { delete fullBook[dt].av; fullBook[dt].nil = 1; }
+      }
+    });
 
     // 2) Histórico diário consolidado (localStorage + Supabase permanent room)
     const histMap = typeof carregarMapaHistorico === 'function' ? carregarMapaHistorico() : {};
@@ -1203,6 +1330,7 @@ function renderizarModalPlanilhasSubMoura(scrollToToday = false) {
     return `<tr ${trIdAttr} class="${clsTr} ${todayCls}">${tds}<td style="text-align:center;">${stTag}</td><td style="text-align:center;">${editBtn}</td></tr>`;
   }).join('');
 
+  const zoomPctV54 = obterZoomSubMouraV54();
   body.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:8px 10px;">
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
@@ -1214,6 +1342,11 @@ function renderizarModalPlanilhasSubMoura(scrollToToday = false) {
         <select class="inline-input" style="width:120px;" onchange="subMouraModalMes=Number(this.value);renderizarModalPlanilhasSubMoura()">
           ${SMM_SUBMOURA_MESES_ABR.map((mName, idx) => `<option value="${idx + 1}" ${(idx + 1) === subMouraModalMes ? 'selected' : ''}>${mName} / ${subMouraModalAno}</option>`).join('')}
         </select>
+        <div style="display:inline-flex;align-items:center;gap:3px;border:1px solid var(--border-strong);border-radius:7px;padding:2px 4px;background:var(--bg-card);" title="Ajustar tamanho da fonte da planilha">
+          <button type="button" class="btn btn-xs" style="padding:2px 7px;font-weight:800;" onclick="ajustarZoomSubMouraV54(-15)" title="Diminuir letras">A−</button>
+          <button type="button" class="btn btn-xs btn-ghost mono" style="padding:2px 6px;font-size:0.70rem;" onclick="definirZoomSubMouraV54(100)" title="Tamanho padrão (100%)">${zoomPctV54}%</button>
+          <button type="button" class="btn btn-xs" style="padding:2px 7px;font-weight:800;" onclick="ajustarZoomSubMouraV54(15)" title="Aumentar letras">A+</button>
+        </div>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
         <button type="button" class="btn btn-xs btn-success" style="font-weight:800;" onclick="baixarPlanilhaSubMouraOds('${subMouraModalCanal}', ${subMouraModalAno})">📗 Baixar .ODS (${subMouraModalAno})</button>
@@ -1228,7 +1361,7 @@ function renderizarModalPlanilhasSubMoura(scrollToToday = false) {
       <span style="color:var(--text-muted);">Alimentada automaticamente pelo dia a dia na aba Transmissões (linhas em verde = Avisos de Mau Tempo).</span>
     </div>
     ${editHtml}
-    <div id="smSubMouraTableScroll" style="overflow:auto;max-height:70vh;border:1px solid var(--border);border-radius:8px;">
+    <div id="smSubMouraTableScroll" style="overflow:auto;max-height:70vh;border:1px solid var(--border);border-radius:8px;--smm-sub-zoom:${(zoomPctV54 / 100).toFixed(2)};">
       <table class="submoura-ods-table">
         <thead><tr>${hdrCells.map(c => `<th>${esc(c)}</th>`).join('')}<th>ITRMET</th><th>Ação</th></tr></thead>
         <tbody>${trs}</tbody>
@@ -1535,7 +1668,7 @@ function resolverTrimestreEfetivoIndicadorSMM(indKey, cicloAno, triFinalNum) {
 }
 
 function obterSerie4TrimestresIndicadorSMM(indKey, cicloAno, triFinalNum) {
-  const indCfg = SMM_SGQ_INDICADORES_OFICIAIS.find(x => x.key === indKey) || SMM_SGQ_INDICADORES_OFICIAIS[0];
+  const indCfg = obterIndicadorOficialComMetaSMM(indKey);
   const reqCiclo = Number(cicloAno);
   const reqTri = Number(triFinalNum);
   const { effectiveCiclo, effectiveTri, recuou } = resolverTrimestreEfetivoIndicadorSMM(indKey, reqCiclo, reqTri);
@@ -2106,13 +2239,20 @@ async function abrirPreviaFichaIdOficialSMM(indKey, cicloAno, triNum) {
   const triUse = def ? def.tri : Number(triNum);
   const { indCfg, effectiveCiclo, effectiveTri, recuou } = obterSerie4TrimestresIndicadorSMM(indKey, anoUse, triUse);
   const recBadge = recuou ? ` (Recuo auto → ${effectiveTri}TRIM${effectiveCiclo})` : '';
+  const zoomPctId = obterZoomSubMouraV54();
   document.getElementById('sgqIdPreviewTitle').textContent = `📄 ${indCfg.fileSlug}_${effectiveTri}TRIM${effectiveCiclo} — Prévia Fiel A4${recBadge}`;
   document.getElementById('sgqIdPreviewBody').innerHTML = montarHtmlFichaIdOficialA4SMM(indKey, anoUse, triUse);
   document.getElementById('sgqIdPreviewFoot').innerHTML = `
+    <div style="display:inline-flex;align-items:center;gap:4px;margin-right:auto;" title="Ajustar zoom visual da prévia">
+      <button type="button" class="btn btn-xs" style="padding:2px 8px;font-weight:800;" onclick="ajustarZoomSubMouraV54(-15)">A−</button>
+      <button id="sgqIdZoomPctLblV54" type="button" class="btn btn-xs btn-ghost mono" style="padding:2px 7px;" onclick="definirZoomSubMouraV54(100)">${zoomPctId}%</button>
+      <button type="button" class="btn btn-xs" style="padding:2px 8px;font-weight:800;" onclick="ajustarZoomSubMouraV54(15)">A+</button>
+    </div>
     <button type="button" class="btn" onclick="fecharModal('sgqIdPreviewBackdrop')">Fechar</button>
     <button type="button" class="btn btn-info" onclick="baixarFichaIdOdtSMM('${indKey}', ${anoUse}, ${triUse})">📝 Baixar .ODT (Editável)</button>
     <button type="button" class="btn btn-primary" style="font-weight:800;" onclick="imprimirFichaIdOficialA4SMM('${indKey}', ${anoUse}, ${triUse})">🖨️ Imprimir / Salvar PDF A4</button>`;
   document.getElementById('sgqIdPreviewBackdrop')?.classList.add('open');
+  aplicarZoomPreviaFichaIdV54();
 }
 
 // -----------------------------------------------------------------------------
@@ -2219,7 +2359,8 @@ function renderizarCentralApresentacaoSgqSubMoura() {
   const cfg = obterCfgFichasIdSGQ();
   const years = Array.from(new Set([2025, 2026, 2027, new Date().getFullYear(), new Date().getFullYear() + 1, sgqIdModalCiclo])).sort();
 
-  const cardsHtml = SMM_SGQ_INDICADORES_OFICIAIS.map(ind => {
+  const cardsHtml = SMM_SGQ_INDICADORES_OFICIAIS.map(indRaw => {
+    const ind = obterIndicadorOficialComMetaSMM(indRaw.key);
     const { points, currentPt, effectiveCiclo, effectiveTri, recuou } = obterSerie4TrimestresIndicadorSMM(ind.key, sgqIdModalCiclo, sgqIdModalTri);
     const val = currentPt?.main;
     const okMeta = val == null ? true : val >= ind.metaPct;
@@ -2587,6 +2728,438 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
     document.getElementById('printArea')?.classList.remove('is-multipage-print');
   });
 }
+
+// -----------------------------------------------------------------------------
+// 8. IMPORTADOR OCULTO DA PLANILHA ATUAL DO SUB MOURA (.ODS / .XLSX) (v54.4)
+// -----------------------------------------------------------------------------
+function _decodificarXmlEntidadesSMM(str) {
+  return String(str ?? '')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;|&#39;/g, "'")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+}
+
+async function lerEntradasZipPlanilhaSubMouraV54(arrayBuffer) {
+  const u8 = arrayBuffer instanceof Uint8Array ? arrayBuffer : new Uint8Array(arrayBuffer);
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  let eocd = -1;
+  for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65558); i--) {
+    if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error('Arquivo inválido (estrutura ZIP .ODS/.XLSX não encontrada).');
+  const cdEntries = dv.getUint16(eocd + 10, true);
+  let off = dv.getUint32(eocd + 16, true);
+  const dec = new TextDecoder('utf-8');
+  const entries = new Map();
+
+  for (let i = 0; i < cdEntries; i++) {
+    if (dv.getUint32(off, true) !== 0x02014b50) break;
+    const compMethod = dv.getUint16(off + 10, true);
+    const compSize = dv.getUint32(off + 20, true);
+    const nameLen = dv.getUint16(off + 28, true);
+    const extraLen = dv.getUint16(off + 30, true);
+    const commentLen = dv.getUint16(off + 32, true);
+    const localOff = dv.getUint32(off + 42, true);
+    const name = dec.decode(u8.subarray(off + 46, off + 46 + nameLen));
+    off += 46 + nameLen + extraLen + commentLen;
+    if (!/(\.xml|\.rels)$/i.test(name)) continue;
+
+    const lNameLen = dv.getUint16(localOff + 26, true);
+    const lExtraLen = dv.getUint16(localOff + 28, true);
+    const dataStart = localOff + 30 + lNameLen + lExtraLen;
+    const raw = u8.subarray(dataStart, dataStart + compSize);
+    if (compMethod === 0) {
+      entries.set(name, dec.decode(raw));
+    } else if (compMethod === 8) {
+      if (typeof DecompressionStream !== 'undefined') {
+        const ds = new DecompressionStream('deflate-raw');
+        const writer = ds.writable.getWriter();
+        writer.write(raw);
+        writer.close();
+        const buf = await new Response(ds.readable).arrayBuffer();
+        entries.set(name, dec.decode(buf));
+      } else if (typeof require === 'function') {
+        const zlib = require('zlib');
+        entries.set(name, zlib.inflateRawSync(raw).toString('utf8'));
+      } else {
+        throw new Error('Navegador sem suporte a DecompressionStream para descompactar planilha.');
+      }
+    }
+  }
+  return entries;
+}
+
+function extrairMatrizesOdsXmlV54(contentXml) {
+  const xml = String(contentXml || '');
+  const tables = [];
+  const rxTbl = /<table:table\b[^>]*table:name="([^"]+)"[^>]*>([\s\S]*?)<\/table:table>/gi;
+  let tm;
+  while ((tm = rxTbl.exec(xml)) !== null) {
+    const sheetName = _decodificarXmlEntidadesSMM(tm[1]);
+    const body = tm[2];
+    const matrix = [];
+    const rxRow = /<table:table-row\b([^>]*)>([\s\S]*?)<\/table:table-row>/gi;
+    let rm;
+    while ((rm = rxRow.exec(body)) !== null) {
+      const rowAttrs = rm[1] || '';
+      const rowRep = Math.min(200, Math.max(1, Number((rowAttrs.match(/table:number-rows-repeated="(\d+)"/i) || [])[1] || 1)));
+      const rowXml = rm[2] || '';
+      const cells = [];
+      const rxCell = /<table:(?:covered-)?table-cell\b([^>]*?)(?:\/>|>([\s\S]*?)<\/table:(?:covered-)?table-cell>)/gi;
+      let cm;
+      while ((cm = rxCell.exec(rowXml)) !== null) {
+        const cAttrs = cm[1] || '';
+        const cInner = cm[2] || '';
+        const colRep = Math.min(40, Math.max(1, Number((cAttrs.match(/table:number-columns-repeated="(\d+)"/i) || [])[1] || 1)));
+        const txt = _decodificarXmlEntidadesSMM(cInner.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
+        for (let k = 0; k < colRep && cells.length < 48; k++) cells.push(txt);
+      }
+      while (cells.length && !cells[cells.length - 1]) cells.pop();
+      if (cells.length) {
+        for (let r = 0; r < rowRep && matrix.length < 400; r++) matrix.push(cells);
+      }
+    }
+    if (matrix.length) tables.push({ name: sheetName, rows: matrix });
+  }
+  return tables;
+}
+
+function _excelColRefParaIdxV54(ref) {
+  const letters = String(ref || '').replace(/[^A-Z]/gi, '').toUpperCase();
+  let col = 0;
+  for (let i = 0; i < letters.length; i++) col = col * 26 + (letters.charCodeAt(i) - 64);
+  return Math.max(0, col - 1);
+}
+
+function _converterValorCelulaXlsxV54(rawVal, typeAttr, isFirstCol = false) {
+  const s = String(rawVal ?? '').trim();
+  if (!s) return '';
+  if (typeAttr === 's' || typeAttr === 'str' || typeAttr === 'inlineStr' || typeAttr === 'b') return s;
+  if (/^\d+(?:\.\d+)?$/.test(s)) {
+    const num = Number(s);
+    if (isFirstCol && num > 40000 && num < 70000) {
+      const wholeDays = Math.floor(num);
+      const frac = num - wholeDays;
+      const ms = Date.UTC(1899, 11, 30) + wholeDays * 86400000;
+      const dt = new Date(ms);
+      const d = dt.getUTCDate();
+      const m = dt.getUTCMonth() + 1;
+      const y = dt.getUTCFullYear();
+      const totMin = Math.round(frac * 1440);
+      const hh = Math.floor(totMin / 60) % 24;
+      const mm = totMin % 60;
+      if (totMin > 0) return `${d}/${m}/${String(y).slice(-2)} ${hh}:${String(mm).padStart(2, '0')}`;
+      return `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`;
+    }
+    if (!isFirstCol && num > 0 && num < 1) {
+      const totMin = Math.round(num * 1440);
+      const hh = String(Math.floor(totMin / 60) % 24).padStart(2, '0');
+      const mm = String(totMin % 60).padStart(2, '0');
+      return `${hh}:${mm}`;
+    }
+  }
+  return s;
+}
+
+function extrairMatrizesXlsxEntriesV54(entries) {
+  const wbXml = entries.get('xl/workbook.xml') || '';
+  const relsXml = entries.get('xl/_rels/workbook.xml.rels') || '';
+  const sstXml = entries.get('xl/sharedStrings.xml') || '';
+  const sharedStrings = [];
+  if (sstXml) {
+    const rxSi = /<si\b[^>]*>([\s\S]*?)<\/si>/gi;
+    let m;
+    while ((m = rxSi.exec(sstXml)) !== null) {
+      const txt = _decodificarXmlEntidadesSMM(m[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
+      sharedStrings.push(txt);
+    }
+  }
+  const relMap = new Map();
+  const rxRel = /<Relationship\b[^>]*Id="([^"]+)"[^>]*Target="([^"]+)"/gi;
+  let rm;
+  while ((rm = rxRel.exec(relsXml)) !== null) {
+    let tgt = rm[2].replace(/^\/+/, '');
+    if (!tgt.startsWith('xl/')) tgt = `xl/${tgt}`;
+    relMap.set(rm[1], tgt);
+  }
+  const sheetSpecs = [];
+  const rxSh = /<sheet\b[^>]*name="([^"]+)"[^>]*r:id="([^"]+)"/gi;
+  let sm;
+  while ((sm = rxSh.exec(wbXml)) !== null) {
+    const pathTarget = relMap.get(sm[2]);
+    if (pathTarget && entries.has(pathTarget)) sheetSpecs.push({ name: _decodificarXmlEntidadesSMM(sm[1]), path: pathTarget });
+  }
+  if (!sheetSpecs.length) {
+    for (const k of entries.keys()) {
+      if (/^xl\/worksheets\/sheet\d+\.xml$/i.test(k)) sheetSpecs.push({ name: k.split('/').pop(), path: k });
+    }
+  }
+
+  return sheetSpecs.map(sp => {
+    const wsXml = entries.get(sp.path) || '';
+    const matrix = [];
+    const rxRow = /<row\b[^>]*>([\s\S]*?)<\/row>/gi;
+    let rowM;
+    while ((rowM = rxRow.exec(wsXml)) !== null) {
+      const cells = [];
+      const rxC = /<c\b([^>]*)>([\s\S]*?)<\/c>/gi;
+      let cm;
+      while ((cm = rxC.exec(rowM[1])) !== null) {
+        const attrs = cm[1] || '';
+        const body = cm[2] || '';
+        const rAttr = (attrs.match(/\br="([A-Z]+\d+)"/i) || [])[1] || '';
+        const tAttr = (attrs.match(/\bt="([^"]+)"/i) || [])[1] || '';
+        const colIdx = rAttr ? _excelColRefParaIdxV54(rAttr) : cells.length;
+        let val = '';
+        if (tAttr === 'inlineStr') {
+          val = _decodificarXmlEntidadesSMM(body.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
+        } else {
+          const vMatch = body.match(/<v\b[^>]*>([\s\S]*?)<\/v>/i);
+          const rawV = vMatch ? _decodificarXmlEntidadesSMM(vMatch[1]) : '';
+          if (tAttr === 's' && /^\d+$/.test(rawV)) val = sharedStrings[Number(rawV)] || '';
+          else val = _converterValorCelulaXlsxV54(rawV, tAttr, colIdx === 0);
+        }
+        while (cells.length <= colIdx) cells.push('');
+        cells[colIdx] = val;
+      }
+      while (cells.length && !cells[cells.length - 1]) cells.pop();
+      if (cells.length) matrix.push(cells);
+    }
+    return { name: sp.name, rows: matrix };
+  }).filter(s => s.rows.length > 0);
+}
+
+function _parseDataDiaColSubMouraV54(col0) {
+  const s = String(col0 || '').trim();
+  if (!s) return null;
+  let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})\b/);
+  if (m) {
+    let y = Number(m[3]);
+    if (y < 100) y += 2000;
+    const mo = Number(m[2]), d = Number(m[1]);
+    if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
+      return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    }
+  }
+  m = s.match(/^(20\d{2})-(\d{2})-(\d{2})\b/);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  return null;
+}
+
+function parsearMatrizesPlanilhaSubMouraV54(sheetsList, canalHint = 'AUTO', fileName = '') {
+  const sheets = Array.isArray(sheetsList) ? sheetsList : [];
+  let canal = (canalHint === 'INMARSAT' || canalHint === 'IRIDIUM') ? canalHint : '';
+  const fnUp = String(fileName || '').toUpperCase();
+  const hdrJoined = sheets.slice(0, 2).flatMap(s => (s.rows || []).slice(0, 3).flat()).join(' ').toUpperCase();
+  if (!canal) {
+    if (/IRIDIUM|SAFETYCAST|TAMANHO\s*\(KB\)/.test(hdrJoined) || /IRIDIUM|SAFETYCAST/.test(fnUp)) canal = 'IRIDIUM';
+    else if (/INMARSAT|EGC\s*ID/.test(hdrJoined) || /SAFETYNET|INMARSAT/.test(fnUp)) canal = 'INMARSAT';
+    else canal = 'INMARSAT';
+  }
+  const slotPrefix = canal === 'IRIDIUM' ? 'ir' : 'sn';
+  const records = {};
+  let diasLidos = 0;
+
+  sheets.forEach(sh => {
+    (sh.rows || []).forEach(cells => {
+      if (!Array.isArray(cells) || !cells.length) return;
+      const col0 = String(cells[0] || '').trim();
+      const iso = _parseDataDiaColSubMouraV54(col0);
+      if (!iso) return;
+      if (!records[iso]) { records[iso] = {}; diasLidos++; }
+
+      const up0 = col0.toUpperCase();
+      if (up0.includes('AVISO')) {
+        const avList = [];
+        for (let i = 1; i < cells.length; i += 5) {
+          const ins = String(cells[i] || '').trim();
+          const trm = String(cells[i + 1] || '').trim();
+          const nr = String(cells[i + 2] || '').trim();
+          const ref = String(cells[i + 3] || '').trim();
+          const extra = String(cells[i + 4] || '').trim();
+          if (!ins && !trm && !nr && !ref && !extra) continue;
+          if (/^NIL\.?$/i.test(nr) && (!ins || /^NIL\.?$/i.test(ins)) && !ref) continue;
+          const obj = { nr: nr || '' };
+          obj[slotPrefix] = [
+            /^NIL\.?$/i.test(ins) ? '' : ins,
+            /^NIL\.?$/i.test(trm) ? '' : trm,
+            ref,
+            extra
+          ];
+          avList.push(obj);
+        }
+        if (avList.length) {
+          records[iso].av = avList;
+          delete records[iso].nil;
+        } else if (cells.some(c => /^NIL\.?$/i.test(String(c || '').trim()))) {
+          if (!records[iso].av) records[iso].nil = 1;
+        }
+        return;
+      }
+
+      const is07 = /(?:^|\s)0?7:25\b/.test(up0);
+      const is19 = /(?:^|\s)19:25\b/.test(up0);
+      if (!is07 && !is19) return;
+      const c1 = String(cells[1] || '').trim();
+      const c2 = String(cells[2] || '').trim();
+      const c3 = String(cells[3] || '').trim();
+      const c4 = String(cells[4] || '').trim();
+      const c5 = String(cells[5] || '').trim();
+      // Suporta layout original (col 3 = Ref, col 4 = EGC/KB) e layout exportado pelo sistema (col 3 vazio, col 4 = Ref, col 5 = EGC/KB)
+      const refVal = c3 ? c3 : c4;
+      const extraVal = c3 ? c4 : c5;
+      if (c1 || c2 || refVal || extraVal) {
+        records[iso][`${slotPrefix}${is07 ? '07' : '19'}`] = [c1, c2, refVal, extraVal];
+      }
+    });
+  });
+
+  return {
+    canal,
+    sheetsCount: sheets.length,
+    diasComLinha: diasLidos,
+    records
+  };
+}
+
+function mesclarDadosImportadosSubMouraV54(parsed, mode = 'fill_empty', targetSecObj = null) {
+  const secObj = targetSecObj || (typeof sectionData === 'object' ? sectionData : null);
+  if (!secObj) throw new Error('Objeto sectionData indisponível.');
+  if (!secObj.txHistoryBook || typeof secObj.txHistoryBook !== 'object') secObj.txHistoryBook = {};
+  const book = secObj.txHistoryBook;
+  const canal = parsed?.canal === 'IRIDIUM' ? 'IRIDIUM' : 'INMARSAT';
+  const slotPrefix = canal === 'IRIDIUM' ? 'ir' : 'sn';
+  const keysSlots = [`${slotPrefix}07`, `${slotPrefix}19`];
+  const baseBook = typeof obterLivroTransmissoesConsolidadoSMM === 'function' ? obterLivroTransmissoesConsolidadoSMM(null) : {};
+  const overwrite = mode === 'overwrite';
+
+  let insertedDays = 0;
+  let updatedDays = 0;
+  let skippedExisting = 0;
+
+  Object.keys(parsed?.records || {}).forEach(iso => {
+    const src = parsed.records[iso];
+    if (!src || typeof src !== 'object') return;
+    const hasPayload = keysSlots.some(k => Array.isArray(src[k]) && src[k].some(Boolean)) || (Array.isArray(src.av) && src.av.length) || Boolean(src.nil);
+    if (!hasPayload) return;
+
+    const existing = baseBook[iso] || {};
+    const curBookEntry = book[iso] && typeof book[iso] === 'object' ? { ...book[iso] } : {};
+    let touched = false;
+
+    keysSlots.forEach(k => {
+      if (!Array.isArray(src[k]) || !src[k].some(Boolean)) return;
+      const curSlot = Array.isArray(curBookEntry[k]) ? curBookEntry[k] : (Array.isArray(existing[k]) ? existing[k] : ['', '', '', '']);
+      if (overwrite) {
+        curBookEntry[k] = [...src[k]];
+        touched = true;
+      } else {
+        const merged = [0, 1, 2, 3].map(idx => (curSlot[idx] ? curSlot[idx] : (src[k][idx] || '')));
+        if (JSON.stringify(merged) !== JSON.stringify(curSlot)) {
+          curBookEntry[k] = merged;
+          touched = true;
+        } else if (curSlot.some(Boolean)) {
+          skippedExisting++;
+        }
+      }
+    });
+
+    if (Array.isArray(src.av) && src.av.length) {
+      if (overwrite || !Array.isArray(existing.av) || !existing.av.length) {
+        const prevAv = Array.isArray(existing.av) ? existing.av : [];
+        curBookEntry.av = src.av.map((item, idx) => {
+          const old = prevAv[idx] || {};
+          return {
+            nr: item.nr || old.nr || '',
+            sn: canal === 'INMARSAT' ? (item.sn || ['', '', '', '']) : (old.sn || ['', '', '', '']),
+            ir: canal === 'IRIDIUM' ? (item.ir || ['', '', '', '']) : (old.ir || ['', '', '', ''])
+          };
+        });
+        delete curBookEntry.nil;
+        touched = true;
+      }
+    } else if (src.nil && (overwrite || (!existing.av && !existing.nil))) {
+      if (overwrite) delete curBookEntry.av;
+      curBookEntry.nil = 1;
+      touched = true;
+    }
+
+    if (overwrite) {
+      curBookEntry._overwriteChannels = { ...(curBookEntry._overwriteChannels || {}), [canal]: true };
+    }
+    if (touched) {
+      if (!book[iso] && !existing.sn07 && !existing.ir07) insertedDays++;
+      else updatedDays++;
+      book[iso] = curBookEntry;
+    }
+  });
+
+  secObj.txHistoryBookUpdatedAt = new Date().toISOString();
+  _subMouraBookCache.sig = '';
+  return { canal, mode, insertedDays, updatedDays, skippedExisting };
+}
+
+async function extrairEMesclarArquivoPlanilhaSubMouraV54(fileOrBuf, fileName = 'planilha.ods', canalHint = 'AUTO', mode = 'fill_empty', targetSecObj = null) {
+  const buf = (fileOrBuf && typeof fileOrBuf.arrayBuffer === 'function')
+    ? await fileOrBuf.arrayBuffer()
+    : fileOrBuf;
+  const entries = await lerEntradasZipPlanilhaSubMouraV54(buf);
+  const isOds = /\.ods$/i.test(fileName) || entries.has('content.xml');
+  const sheets = isOds
+    ? extrairMatrizesOdsXmlV54(entries.get('content.xml') || '')
+    : extrairMatrizesXlsxEntriesV54(entries);
+  if (!sheets.length) throw new Error('Nenhuma aba com dados legíveis encontrada no arquivo.');
+  const parsed = parsearMatrizesPlanilhaSubMouraV54(sheets, canalHint, fileName);
+  const stats = mesclarDadosImportadosSubMouraV54(parsed, mode, targetSecObj);
+  return { ...stats, sheetsCount: parsed.sheetsCount, diasComLinha: parsed.diasComLinha };
+}
+
+async function importarPlanilhaSubMouraUiV54() {
+  const fileEl = document.getElementById('cfgSubMouraImpFileV54');
+  const canalHint = document.getElementById('cfgSubMouraImpCanalV54')?.value || 'AUTO';
+  const mode = document.getElementById('cfgSubMouraImpModoV54')?.value || 'fill_empty';
+  const diagEl = document.getElementById('cfgSubMouraImpDiagV54');
+  const file = fileEl?.files?.[0];
+  if (!file) {
+    if (typeof mostrarToast === 'function') mostrarToast('⚠️ Selecione o arquivo .ODS ou .XLSX da planilha do Sub Moura.', 'warn');
+    return null;
+  }
+  if (diagEl) {
+    diagEl.style.display = 'block';
+    diagEl.style.color = 'var(--text-muted)';
+    diagEl.textContent = `⏳ Lendo ${file.name}...`;
+  }
+  try {
+    const res = await extrairEMesclarArquivoPlanilhaSubMouraV54(file, file.name, canalHint, mode);
+    if (typeof salvarDadosSecaoNuvem === 'function') await salvarDadosSecaoNuvem().catch(() => {});
+    if (document.getElementById('subMouraSheetsBackdrop')?.classList.contains('open')) {
+      renderizarModalPlanilhasSubMoura();
+    }
+    if (typeof renderizarCentralApresentacaoSgqSubMoura === 'function') {
+      renderizarCentralApresentacaoSgqSubMoura();
+    }
+    if (diagEl) {
+      diagEl.style.display = 'block';
+      diagEl.style.color = 'var(--success, #10b981)';
+      diagEl.textContent = `✅ Canal ${res.canal}: ${res.sheetsCount} aba(s) lida(s), ${res.insertedDays} dia(s) novo(s) e ${res.updatedDays} dia(s) atualizado(s) (modo: ${mode === 'overwrite' ? 'Sobrescrever' : 'Só vazios'}).`;
+    }
+    if (fileEl) fileEl.value = '';
+    return res;
+  } catch (e) {
+    if (diagEl) {
+      diagEl.style.display = 'block';
+      diagEl.style.color = 'var(--danger, #f87171)';
+      diagEl.textContent = `❌ Falha ao importar planilha: ${e?.message || e}`;
+    }
+    if (typeof mostrarToast === 'function') mostrarToast(`❌ Falha ao importar planilha: ${e?.message || e}`, 'error');
+    return null;
+  }
+}
+
 if (typeof renderizarLotesAvisosTransmissoes === 'function') renderizarLotesAvisosTransmissoes();
 if (typeof verificarLembreteApresentacaoComando === 'function') verificarLembreteApresentacaoComando();
 

@@ -863,7 +863,7 @@
   let secFilesTreeModeV49 = 'mes'; // 'mes' | 'tri'
   let secFilesShowModelsV49 = false;
   let secFilesSidebarCollapsedV49 = false;
-  let secFilesExpandedCatV49 = 'ALL';
+  let secFilesExpandedCatV49 = null;
   let secFilesLastCatV49 = 'ALL';
 
   function ehArquivoModeloOuTesteV49(item) {
@@ -1013,6 +1013,8 @@
     const fTri = document.getElementById('secFilterTri')?.value || 'ALL';
     if (fCat !== secFilesLastCatV49) {
       secFilesLastCatV49 = fCat;
+      secFilesExpandedCatV49 = fCat;
+    } else if (secFilesExpandedCatV49 === null && (fMes !== 'ALL' || fTri !== 'ALL') && secFilesLastCatV49 === fCat) {
       secFilesExpandedCatV49 = fCat;
     }
 
@@ -2059,7 +2061,10 @@
     const no = rows.filter(r => r.veredito === 'NÃO OBSERVADO').length;
     const totAval = c + a + inc;
     const totAll = Math.max(1, rows.length);
-    const meta = key === 'METEOROMARINHA' ? 95 : 85;
+    const feidCfg = typeof global.obterMetasFeidSMM === 'function'
+      ? global.obterMetasFeidSMM()
+      : { IAAMT: 85, IAMET24: 95 };
+    const meta = key === 'METEOROMARINHA' ? feidCfg.IAMET24 : feidCfg.IAAMT;
     let pctMain = totAval ? Math.round(((c + a) / totAval) * 1000) / 10 : 0;
     if (key === 'METEOROMARINHA' && rows.some(r => r.sgqC != null)) {
       const sC = rows.reduce((acc, r) => acc + (r.sgqC || 0), 0);

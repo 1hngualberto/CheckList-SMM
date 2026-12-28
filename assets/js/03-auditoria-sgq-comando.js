@@ -1078,11 +1078,15 @@
       ).toUpperCase().trim();
       if (!norm) return null;
 
+      const feidMeta = typeof obterMetasFeidSMM === 'function'
+        ? obterMetasFeidSMM()
+        : { feidRef: 'FEID 12-01/2024', IAAMT: 85, IAMET24: 95, IAMET48: 95, ITRMET: 95, IATEND: 95 };
+
       if (/\bIAAMT\b/.test(norm)) {
         return {
           sigla: 'IAAMT',
           titulo: 'IAAMT — Índice de Assertividade dos Avisos de Mau Tempo',
-          texto: 'Fórmula: (Correto + Aceitável) / Avaliados × 100%.\nExclui Não Observado e Cancelamento.\nMeta oficial FEID 12-01/2024: ≥ 85%.'
+          texto: `Fórmula: (Correto + Aceitável) / Avaliados × 100%.\nExclui Não Observado e Cancelamento.\nMeta oficial ${feidMeta.feidRef}: ≥ ${feidMeta.IAAMT}%.`
         };
       }
       if (/SCORE\s*PONDERADO|MEDIA\s*PONDERADA/.test(norm)) {
@@ -1110,14 +1114,14 @@
         return {
           sigla: 'SGQ',
           titulo: 'Índice SGQ — Sistema de Gestão da Qualidade',
-          texto: 'Fórmula: (Correto + Aceitável) / Parâmetros Avaliados × 100% nos boletins Meteoromarinha (24H e 48H).\nMeta oficial SGQ: ≥ 95%.'
+          texto: `Fórmula: (Correto + Aceitável) / Parâmetros Avaliados × 100% nos boletins Meteoromarinha (24H e 48H).\nMeta oficial SGQ: ≥ ${feidMeta.IAMET24}% (24H) / ≥ ${feidMeta.IAMET48}% (48H).`
         };
       }
       if (/\bFEID\b/.test(norm)) {
         return {
           sigla: 'FEID',
           titulo: 'FEID — Ficha de Especificação de Indicador de Desempenho',
-          texto: 'Documento normativo oficial (FEID 12-01/2024) que estabelece metas, fórmulas e regras de validação meteorológica da Marinha do Brasil.'
+          texto: `Documento normativo oficial (${feidMeta.feidRef}) que estabelece metas, fórmulas e regras de validação meteorológica da Marinha do Brasil.`
         };
       }
       return null;
@@ -1143,16 +1147,20 @@
       ).toUpperCase();
       const tit = String(title || origKey || 'Gráfico SGQ').trim();
 
+      const feidExp = typeof obterMetasFeidSMM === 'function'
+        ? obterMetasFeidSMM()
+        : { feidRef: 'FEID 12-01/2024', IAAMT: 85, IAMET24: 95, IAMET48: 95 };
+
       if (norm.includes('EVOLUCAO PLURIANUAL') && norm.includes('IAAMT ANUAL')) {
         return {
           titulo: 'Evolução Plurianual — IAAMT vs TAE vs Score',
-          texto: '• Ciclos SGQ: Dezembro pertence ao 1º Trimestre do ciclo seguinte (ex.: Dez/2026 entra no Ciclo 2027).\n• IAAMT Anual (azul): (Correto + Aceitável) / Avaliados × 100% — meta FEID ≥ 85% (Não Observado e Cancelamento excluídos).\n• TAE Estrito (verde): Correto / Avaliados × 100% (acerto cravado, sem tolerância).\n• Score Ponderado (roxo): (Correto × 1,0 + Aceitável × 0,7) / Avaliados × 100%.'
+          texto: `• Ciclos SGQ: Dezembro pertence ao 1º Trimestre do ciclo seguinte (ex.: Dez/2026 entra no Ciclo 2027).\n• IAAMT Anual (azul): (Correto + Aceitável) / Avaliados × 100% — meta ${feidExp.feidRef} ≥ ${feidExp.IAAMT}% (Não Observado e Cancelamento excluídos).\n• TAE Estrito (verde): Correto / Avaliados × 100% (acerto cravado, sem tolerância).\n• Score Ponderado (roxo): (Correto × 1,0 + Aceitável × 0,7) / Avaliados × 100%.`
         };
       }
       if (norm.includes('COMPARATIVO TRIMESTRAL DO IAAMT POR ANO')) {
         return {
           titulo: 'Comparativo Trimestral do IAAMT por Ciclo',
-          texto: 'Compara lado a lado o IAAMT (Correto + Aceitável) dos 4 trimestres (1TRIM DEZ–FEV, 2TRIM MAR–MAI, 3TRIM JUN–AGO, 4TRIM SET–NOV) ao longo dos ciclos frente à meta de 85%.'
+          texto: `Compara lado a lado o IAAMT (Correto + Aceitável) dos 4 trimestres (1TRIM DEZ–FEV, 2TRIM MAR–MAI, 3TRIM JUN–AGO, 4TRIM SET–NOV) ao longo dos ciclos frente à meta de ${feidExp.IAAMT}%.`
         };
       }
       if (norm.includes('AVALIACAO QUANTITATIVA TRIMESTRAL')) {
@@ -1164,7 +1172,7 @@
       if (norm.includes('CORRETO + ACEITAVEL') && norm.includes('IAAMT')) {
         return {
           titulo: 'Conformidade Trimestral — IAAMT (%)',
-          texto: 'Percentual oficial de assertividade trimestral: Correto + Aceitável (%) comparado ao percentual de Incorreto (%) frente à meta FEID ≥ 85%.'
+          texto: `Percentual oficial de assertividade trimestral: Correto + Aceitável (%) comparado ao percentual de Incorreto (%) frente à meta ${feidExp.feidRef} ≥ ${feidExp.IAAMT}%.`
         };
       }
       if (norm.includes('INDICES SGQ POR AREA')) {
@@ -1188,26 +1196,27 @@
       if (norm.startsWith('AVALIACAO -') || norm.includes('AVALIACAO - ')) {
         return {
           titulo: tit,
-          texto: 'Proporção percentual entre Correto, Aceitável, Incorreto e Não Observado neste recorte. Meta FEID para (Correto + Aceitável): ≥ 85%.'
+          texto: `Proporção percentual entre Correto, Aceitável, Incorreto e Não Observado neste recorte. Meta FEID para (Correto + Aceitável): ≥ ${feidExp.IAAMT}%.`
         };
       }
       if (norm.includes('INDICE DE ASSERTIVIDADE TRIMESTRAL SGQ')) {
         return {
           titulo: 'Assertividade Trimestral — Meteoromarinha (24H vs 48H)',
-          texto: 'Soma os parâmetros individuais avaliados (WW, Vdd, Vff, OndD, OndH, Vis) em 24H e 48H. Meta oficial SGQ: ≥ 95% de (C+A). Em 48H, Tempo Presente e Visibilidade são Não Observados (N).'
+          texto: `Soma os parâmetros individuais avaliados (WW, Vdd, Vff, OndD, OndH, Vis) em 24H e 48H. Meta oficial SGQ: ≥ ${feidExp.IAMET24}% (24H) / ≥ ${feidExp.IAMET48}% (48H) de (C+A). Em 48H, Tempo Presente e Visibilidade são Não Observados (N).`
         };
       }
       if (norm.includes('BOLETIM 24H POR TRIMESTRE') || norm.includes('BOLETIM 48H POR TRIMESTRE')) {
         const prz = norm.includes('48H') ? '48H' : '24H';
+        const mPrz = prz === '48H' ? feidExp.IAMET48 : feidExp.IAMET24;
         return {
           titulo: `Boletim ${prz} por Trimestre`,
-          texto: `Conformidade trimestral do prazo ${prz} no Meteoromarinha: (Correto + Aceitável) vs Incorreto sobre parâmetros observados. Meta oficial: ≥ 95%.`
+          texto: `Conformidade trimestral do prazo ${prz} no Meteoromarinha: (Correto + Aceitável) vs Incorreto sobre parâmetros observados. Meta oficial: ≥ ${mPrz}%.`
         };
       }
       if (norm.includes('INDICE SGQ LIQUIDO') && norm.includes('AREA MARITIMA')) {
         return {
           titulo: 'Índice SGQ Líquido por Área Marítima (24H vs 48H)',
-          texto: 'Desempenho (C+A) por área METAREA V (Alfa a Sul Oceânica) comparando boletins de 24H e 48H frente à meta de 95%.'
+          texto: `Desempenho (C+A) por área METAREA V (Alfa a Sul Oceânica) comparando boletins de 24H e 48H frente à meta de ${feidExp.IAMET24}%.`
         };
       }
       if (norm.includes('CONFORMIDADE (C+A) POR PARAMETRO METEOROLOGICO')) {
@@ -2533,7 +2542,9 @@
         return `<div class="empty-state" style="padding:28px;">Nenhum dado de Avisos de Mau Tempo encontrado para o filtro selecionado.</div>`;
       }
       const fMonthTag = fMonth === 'ALL' ? '' : ` • Mês ${fMonth}`;
-      const META_IAAMT = 85;
+      const feidCfgAv = typeof obterMetasFeidSMM === 'function' ? obterMetasFeidSMM() : { feidRef: 'FEID 12-01/2024', IAAMT: 85 };
+      const FEID_REF = feidCfgAv.feidRef || 'FEID 12-01/2024';
+      const META_IAAMT = feidCfgAv.IAAMT;
       const PESO_SCORE_ACEITAVEL = 0.7;
       const tris = ['1º TRI', '2º TRI', '3º TRI', '4º TRI'];
       const triShort = ['1TRIM', '2TRIM', '3TRIM', '4TRIM'];
@@ -2605,7 +2616,7 @@
         return `<input class="${cls}" type="text" inputmode="numeric" data-unit="" data-empty-text="0" value="${isEmpty ? '' : (val ?? '')}" placeholder="—" aria-label="${escapeHtml(s.colHeader)} ${campo}" onchange="editarCelulaSgqAvisos('${s.slotCiclo}','${s.tri}','${campo}',this.value)" onkeydown="if(event.key==='Enter')this.blur()" />`;
       };
       const iaamtTblHtml = `<table id="tblExcelIaamt" class="excel-doc-table" border="1" cellspacing="0" cellpadding="4">
-        <tr><th colspan="5" style="background:#1B365D;color:#FFFFFF;font-size:12.5px;font-weight:bold;text-align:center;border:1px solid #BFBFBF;padding:6px;">IAAMT ${secGrafWindowMode === 'ROLLING4' ? escapeHtml(triStats.map(s => s.colHeader).join(' • ')) : escapeHtml(fYear === 'ALL' ? 'CONSOLIDADO (edição: ciclo ' + cicloAlvo + ')' : fYear)} — FEID 12-01/2024 (META &gt;= ${META_IAAMT}% | PERIODICIDADE: TRIMESTRAL)</th></tr>
+        <tr><th colspan="5" style="background:#1B365D;color:#FFFFFF;font-size:12.5px;font-weight:bold;text-align:center;border:1px solid #BFBFBF;padding:6px;">IAAMT ${secGrafWindowMode === 'ROLLING4' ? escapeHtml(triStats.map(s => s.colHeader).join(' • ')) : escapeHtml(fYear === 'ALL' ? 'CONSOLIDADO (edição: ciclo ' + cicloAlvo + ')' : fYear)} — ${escapeHtml(FEID_REF)} (META &gt;= ${META_IAAMT}% | PERIODICIDADE: TRIMESTRAL)</th></tr>
         <tr><th style="background:#2A6099;color:#FFFFFF;text-align:center;border:1px solid #BFBFBF;padding:5px;">AVALIAÇÃO</th>${triStats.map(s => `<th style="background:#00A933;color:#FFFFFF;text-align:center;border:1px solid #BFBFBF;padding:5px;">${escapeHtml(s.colHeader)}${s.isParcial ? ' <span style="font-size:9px;background:#fef08a;color:#713f12;padding:1px 4px;border-radius:3px;">PARC.</span>' : ''}${s.isManual ? ` <button type="button" class="sgq-reset-tri-btn sgq-no-export" title="Voltar ao valor automático do script" onclick="limparManualSgqTrimestre('avisos','${s.slotCiclo}','${s.tri}')">↺</button>` : ''}</th>`).join('')}</tr>
         <tr><td style="${TD_BASE}background:#FFFFFF;">CORRETO</td>${triStats.map(s => `<td style="${TD_BASE}background:#FFFFFF;">${cellInpAv(s, 'c', s.c)}</td>`).join('')}</tr>
         <tr><td style="${TD_BASE}background:#FFFFFF;">ACEITÁVEL</td>${triStats.map(s => `<td style="${TD_BASE}background:#FFFFFF;">${cellInpAv(s, 'a', s.a)}</td>`).join('')}</tr>
@@ -2616,7 +2627,7 @@
         <tr><td style="${TD_BASE}background:#FFFFFF;">CORRETO + ACEITÁVEL</td>${triStats.map(s => `<td style="${TD_BASE}background:#FFFFFF;"><input class="sgq-cell-input ${s.iaamt == null ? 'is-empty' : (s.isManual && s.aval === 0 ? 'is-manual' : '')}" type="text" inputmode="decimal" data-unit="%" data-empty-text="" value="${s.iaamt != null ? s.iaamt.toFixed(1) : ''}" placeholder="—" aria-label="${escapeHtml(s.colHeader)} IAAMT %" onchange="editarCelulaSgqAvisos('${s.slotCiclo}','${s.tri}','iaamtManual',this.value)" onkeydown="if(event.key==='Enter')this.blur()" /></td>`).join('')}</tr>
         <tr><td style="${TD_BASE}background:#FFFFFF;">INCORRETO</td>${triStats.map(s => `<td style="${TD_BASE}background:#FFFFFF;">${s.incPct != null ? s.incPct.toFixed(1) + '%' : ''}</td>`).join('')}</tr>
         <tr><td style="${TD_BASE}background:#800080;color:#FFFFFF;font-weight:bold;">IAAMT</td>${triStats.map(s => `<td style="${TD_BASE}background:#FFFFFF;font-weight:bold;">${s.iaamt != null ? s.iaamt.toFixed(1) + '%' : ''}</td>`).join('')}</tr>
-        <tr><td style="${TD_BASE}background:#E8EEF5;font-weight:bold;">META FEID 12-01/2024 (&gt;= ${META_IAAMT}%)</td>${triStats.map(() => `<td style="${TD_BASE}background:#E8EEF5;">${META_IAAMT.toFixed(1)}%</td>`).join('')}</tr>
+        <tr><td style="${TD_BASE}background:#E8EEF5;font-weight:bold;">META ${escapeHtml(FEID_REF)} (&gt;= ${META_IAAMT}%)</td>${triStats.map(() => `<td style="${TD_BASE}background:#E8EEF5;">${META_IAAMT.toFixed(1)}%</td>`).join('')}</tr>
         <tr><td style="${TD_BASE}background:#FFFFFF;font-weight:bold;">STATUS META</td>${triStats.map(s => {
           if (s.iaamt == null) return `<td style="${TD_BASE}background:#FFFFFF;font-weight:bold;">-</td>`;
           return s.iaamt >= META_IAAMT
@@ -2647,7 +2658,7 @@
       });
       const chTriPct = renderSvgGroupedBarChart({
         title: `CORRETO + ACEITÁVEL vs INCORRETO — IAAMT (%)`,
-        subtitle: `Meta oficial FEID 12-01/2024: ≥ ${META_IAAMT}%`,
+        subtitle: `Meta oficial ${FEID_REF}: ≥ ${META_IAAMT}%`,
         categories: triStats.map(s => s.barLabel),
         series: [
           { name: 'CORRETO + ACEITÁVEL', color: '#004586', values: triStats.map(s => s.iaamt) },
@@ -2878,7 +2889,7 @@
       return `
         <div class="sgq-section-card">
           <div class="sgq-section-head">
-            <h4>1. Quadro Oficial IAAMT — Periodicidade Trimestral (FEID 12-01/2024 • Meta ≥ 85%)</h4>
+            <h4>1. Quadro Oficial IAAMT — Periodicidade Trimestral (${escapeHtml(FEID_REF)} • Meta ≥ ${META_IAAMT}%)</h4>
             <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
               <span class="badge badge-info">${badgeCountTxt} • ${iaamtBadgeVal != null ? 'IAAMT Geral: ' + iaamtBadgeVal.toFixed(1) + '%' : '—'}</span>
               <button type="button" class="btn btn-xs btn-info" onclick="abrirQuadroTrimestralFlutuanteV50('AVISOS')">📌 Flutuante na Tela</button>
@@ -2901,8 +2912,8 @@
           <div class="sgq-charts-grid">${chAreaSgq}${chAreaFen}${chAreaFeid}</div>
           <div class="excel-doc-wrap">${tblAreaExcel}</div>
           <div style="font-size:0.74rem;line-height:1.45;color:var(--text);background:var(--bg-subtle);border:1px solid var(--border);border-radius:7px;padding:8px 12px;">
-            <strong>Definições FEID 12-01/2024 / SGQ:</strong><br/>
-            • <strong>IAAMT (C+A):</strong> (Correto + Aceitável) / Avaliados (exclui Não Observado e Cancelamento). Meta oficial FEID 12-01/2024: <strong>≥ ${META_IAAMT}%</strong>.<br/>
+            <strong>Definições ${escapeHtml(FEID_REF)} / SGQ:</strong><br/>
+            • <strong>IAAMT (C+A):</strong> (Correto + Aceitável) / Avaliados (exclui Não Observado e Cancelamento). Meta oficial ${escapeHtml(FEID_REF)}: <strong>≥ ${META_IAAMT}%</strong>.<br/>
             • <strong>TAE (Taxa de Acerto Estrito):</strong> Correto / Avaliados (mede acerto exato sem margem de tolerância).<br/>
             • <strong>Score Ponderado:</strong> (Correto × 1,0 + Aceitável × 0,7) / Avaliados.
           </div>
@@ -2924,7 +2935,7 @@
         </div>
         <div class="sgq-section-card">
           <details class="sgq-criterios-details">
-            <summary>5. Critérios Oficiais FEID 12-01/2024 &amp; Faixas OMM (clique para expandir)</summary>
+            <summary>5. Critérios Oficiais ${escapeHtml(FEID_REF)} &amp; Faixas OMM (clique para expandir)</summary>
             <div style="display:flex;flex-direction:column;gap:10px;margin-top:8px;">
               <div class="excel-doc-wrap">
                 <table id="tblExcelCriteriosFeid" class="excel-doc-table" border="1" cellspacing="0" cellpadding="4">
@@ -2945,7 +2956,7 @@
                 </table>
               </div>
               <div style="font-size:0.74rem;line-height:1.5;color:var(--text);background:var(--bg-subtle);border:1px solid var(--border);border-radius:7px;padding:9px 12px;">
-                <strong>Referência Oficial:</strong> FEID 12-01/2024 (01/06/2024) — CHM / Div. de Previsões Meteoceanográficas (CH-12.2) | Anexo H da NAVEMARINST 10-11A.<br/>
+                <strong>Referência Oficial:</strong> ${escapeHtml(FEID_REF)} — CHM / Div. de Previsões Meteoceanográficas (CH-12.2) | Anexo H da NAVEMARINST 10-11A.<br/>
                 <strong>Indicador IAAMT:</strong> Periodicidade Trimestral • Meta oficial ≥ ${META_IAAMT}% • <em>(Correto + Aceitável) / Total de avisos comparados × 100%</em> (Não Observado e Cancelamento não entram).<br/>
                 <strong>Fontes FEID:</strong> METAR/SPECI (aeródromos costeiros), SYNOP, SHIP (boias e navios), sensores satelitais (escaterômetros, radiômetros, altímetros) e canal visível.<br/>
                 <strong>Regra de Área:</strong> Inclusão estrita por coordenadas ou cidades costeiras com sobreposição marítima ≥ 5% na METAREA V.<br/>
@@ -2996,7 +3007,10 @@
     }
 
     function montarHtmlGraficosMeteoro(allRows, fYear, fTri, fMonth = 'ALL') {
-      const META_SGQ_METEORO = 95;
+      const feidCfgMm = typeof obterMetasFeidSMM === 'function' ? obterMetasFeidSMM() : { feidRef: 'FEID 12-01/2024', IAMET24: 95, IAMET48: 95 };
+      const FEID_REF_MM = feidCfgMm.feidRef || 'FEID 12-01/2024';
+      const META_SGQ_METEORO = feidCfgMm.IAMET24;
+      const META_SGQ_METEORO_48 = feidCfgMm.IAMET48;
       const manMm = normalizarManualSgqObj(sectionData.manualSgq).meteoro;
       const cicloAlvo = obterCicloAlvoEdicaoSgq(fYear, allRows);
       const rows = allRows.filter(r =>
@@ -3094,13 +3108,13 @@
       });
       const chTri48 = renderSvgGroupedBarChart({
         title: `Boletim 48H por Trimestre - Correto (C+A) vs Incorreto${fMonthTag}`,
-        subtitle: `Meta ≥ ${META_SGQ_METEORO}%`,
+        subtitle: `Meta ≥ ${META_SGQ_METEORO_48}%`,
         categories: triData.map(x => x.barLabel),
         series: [
           { name: 'SGQ 48H (C+A)', color: '#2874A6', values: triData.map(x => x.s48.sgq) },
           { name: 'Incorreto 48H', color: '#C00000', values: triData.map(x => x.s48.pi) }
         ],
-        maxVal: 100, isPercent: true, metaLine: META_SGQ_METEORO, height: 270
+        maxVal: 100, isPercent: true, metaLine: META_SGQ_METEORO_48, height: 270
       });
       const cellInpMm = (x, campo, val) => {
         const cls = val == null ? 'sgq-cell-input is-empty' : (x.isManual ? 'sgq-cell-input is-manual' : 'sgq-cell-input');
@@ -3603,7 +3617,8 @@
       const tables = cont ? Array.from(cont.querySelectorAll('table.excel-doc-table')) : [];
       if (!tables.length) { mostrarToast('⚠️ Não há tabelas geradas para exportar.'); return; }
       const tablesHtml = tables.map(t => clonarTabelaLimpaParaExport(t).outerHTML).join('<br><br>');
-      const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Relatorio SGQ ${secGrafModo}</title></head><body style="font-family:Calibri,Arial,sans-serif;background:#FFFFFF;color:#000000;"><div style="background:#0A3D2E;color:#FFFFFF;padding:10px 14px;border-bottom:4px solid #00A933;margin-bottom:14px;"><h2 style="margin:0;">SMM/CHM — Relatório Oficial SGQ (${secGrafModo})</h2><div style="font-size:11px;margin-top:3px;">Gerado em ${new Date().toLocaleString('pt-BR')} • Padrão FEID 12-01/2024 &amp; DHN/SMM</div></div>${tablesHtml}</body></html>`;
+      const feidExpLbl = typeof obterMetasFeidSMM === 'function' ? obterMetasFeidSMM().feidRef : 'FEID 12-01/2024';
+      const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Relatorio SGQ ${secGrafModo}</title></head><body style="font-family:Calibri,Arial,sans-serif;background:#FFFFFF;color:#000000;"><div style="background:#0A3D2E;color:#FFFFFF;padding:10px 14px;border-bottom:4px solid #00A933;margin-bottom:14px;"><h2 style="margin:0;">SMM/CHM — Relatório Oficial SGQ (${secGrafModo})</h2><div style="font-size:11px;margin-top:3px;">Gerado em ${new Date().toLocaleString('pt-BR')} • Padrão ${escapeHtml(feidExpLbl)} &amp; DHN/SMM</div></div>${tablesHtml}</body></html>`;
       baixarArquivo(`RELATORIO_SGQ_${secGrafModo}_${formatDateISO(new Date())}.xls`, html, 'application/vnd.ms-excel;charset=utf-8');
     }
 
@@ -4325,14 +4340,21 @@
       const rowsAv = fYear === 'ALL' ? allAv : allAv.filter(r => String(r.ciclo) === fYear);
       const rowsMm = fYear === 'ALL' ? allMm : allMm.filter(r => String(r.ciclo) === fYear);
 
-      // Avisos IAAMT (meta 85%)
+      const feidCmd = typeof obterMetasFeidSMM === 'function'
+        ? obterMetasFeidSMM()
+        : { feidRef: 'FEID 12-01/2024', IAAMT: 85, IAMET24: 95, IAMET48: 95, ITRMET: 95, IATEND: 95 };
+      const metaAv = feidCmd.IAAMT;
+      const metaMm24 = feidCmd.IAMET24;
+      const metaMm48 = feidCmd.IAMET48;
+
+      // Avisos IAAMT
       const avC = rowsAv.filter(r => r.veredito === 'CORRETO').length;
       const avA = rowsAv.filter(r => r.veredito === 'ACEITÁVEL').length;
       const avI = rowsAv.filter(r => r.veredito === 'INCORRETO').length;
       const avN = rowsAv.filter(r => r.veredito === 'NÃO OBSERVADO').length;
       const avAval = avC + avA + avI;
       const avOk = avC + avA;
-      const avProj = calcularProjecaoPreditivaMeta(avOk, avAval, 85);
+      const avProj = calcularProjecaoPreditivaMeta(avOk, avAval, metaAv);
       const fmtMesesTriCmd = t => {
         if (fYear === 'ALL') {
           if (t === '1º TRI') return 'DEZ–FEV';
@@ -4358,11 +4380,11 @@
       });
       const avTrend = calcularTendenciaTrimestral(avTris);
 
-      // Meteoromarinha 24H e 48H (meta 95%)
+      // Meteoromarinha 24H e 48H
       const s24 = somarContadoresSgq(rowsMm.filter(r => r.prazo === '24H'));
       const s48 = somarContadoresSgq(rowsMm.filter(r => r.prazo === '48H'));
-      const mm24Proj = calcularProjecaoPreditivaMeta(s24.c + s24.a, s24.aval, 95);
-      const mm48Proj = calcularProjecaoPreditivaMeta(s48.c + s48.a, s48.aval, 95);
+      const mm24Proj = calcularProjecaoPreditivaMeta(s24.c + s24.a, s24.aval, metaMm24);
+      const mm48Proj = calcularProjecaoPreditivaMeta(s48.c + s48.a, s48.aval, metaMm48);
       const mm24Tris = tris.map(t => {
         const st = somarContadoresSgq(rowsMm.filter(r => r.prazo === '24H' && r.tri === t));
         return { tri: t, label: fYear === 'ALL' ? `${t} (Todos)` : `${t} ${fYear}`, meses: fmtMesesTriCmd(t), c: st.c, a: st.a, i: st.i, ok: st.c + st.a, aval: st.aval, pct: st.sgq };
@@ -4374,20 +4396,20 @@
       const mm24Trend = calcularTendenciaTrimestral(mm24Tris);
       const mm48Trend = calcularTendenciaTrimestral(mm48Tris);
 
-      // Áreas críticas (Avisos < 85% e Meteoro < 95%)
+      // Áreas críticas (Avisos < metaAv e Meteoro < metaMm24)
       const areasAvCrit = METAREA_V_ORDEM.map(area => {
         const sub = rowsAv.filter(r => normTxtSemAcento(r.area) === normTxtSemAcento(area));
         const c = sub.filter(r => r.veredito === 'CORRETO').length;
         const a = sub.filter(r => r.veredito === 'ACEITÁVEL').length;
         const i = sub.filter(r => r.veredito === 'INCORRETO').length;
         const aval = c + a + i;
-        return { area, aval, ok: c + a, err: i, pct: aval > 0 ? pct1(c + a, aval) : null, meta: 85, prod: 'AVISOS' };
-      }).filter(x => x.aval > 0 && x.pct < 85).sort((a, b) => a.pct - b.pct);
+        return { area, aval, ok: c + a, err: i, pct: aval > 0 ? pct1(c + a, aval) : null, meta: metaAv, prod: 'AVISOS' };
+      }).filter(x => x.aval > 0 && x.pct < metaAv).sort((a, b) => a.pct - b.pct);
 
       const areasMmCrit = METAREA_V_ORDEM.map(area => {
         const st = somarContadoresSgq(rowsMm.filter(r => normTxtSemAcento(r.area) === normTxtSemAcento(area)));
-        return { area, aval: st.aval, ok: st.c + st.a, err: st.i, pct: st.sgq, meta: 95, prod: 'METEORO' };
-      }).filter(x => x.aval > 0 && x.pct < 95).sort((a, b) => a.pct - b.pct);
+        return { area, aval: st.aval, ok: st.c + st.a, err: st.i, pct: st.sgq, meta: metaMm24, prod: 'METEORO' };
+      }).filter(x => x.aval > 0 && x.pct < metaMm24).sort((a, b) => a.pct - b.pct);
 
       // Parâmetros ofensores (Meteoromarinha)
       const paramList = [['WW', 'Tempo (WW)'], ['Vdd', 'Vento Dir. (Vdd)'], ['Vff', 'Vento Int. (Vff)'], ['OndD', 'Ondas Dir.'], ['OndH', 'Ondas Alt.'], ['Vis', 'Visibilidade']];
@@ -4452,7 +4474,7 @@
         alertasBrutos.push({
           sigKey: `cmd_iaamt|${fYear}|bad|${avProj.pct.toFixed(1)}`,
           nivel: 'critico',
-          titulo: `Avisos IAAMT (${fYear}) abaixo da meta: ${avProj.pct.toFixed(1)}% (meta ≥ 85%)`,
+          titulo: `Avisos IAAMT (${fYear}) abaixo da meta: ${avProj.pct.toFixed(1)}% (meta ≥ ${metaAv}%)`,
           detalhe: avProj.texto,
           acaoLabel: '📊 Ver Gráficos',
           acaoJs: "trocarSubAbaSecao('graficos')"
@@ -4461,7 +4483,7 @@
         alertasBrutos.push({
           sigKey: `cmd_iaamt|${fYear}|atencao|${avProj.pct.toFixed(1)}`,
           nivel: 'atencao',
-          titulo: `Avisos IAAMT (${fYear}) com margem curta: ${avProj.pct.toFixed(1)}% (meta ≥ 85%)`,
+          titulo: `Avisos IAAMT (${fYear}) com margem curta: ${avProj.pct.toFixed(1)}% (meta ≥ ${metaAv}%)`,
           detalhe: avProj.texto,
           acaoLabel: '📊 Ver Gráficos',
           acaoJs: "trocarSubAbaSecao('graficos')"
@@ -4471,7 +4493,7 @@
         alertasBrutos.push({
           sigKey: `cmd_mm24|${fYear}|${mm24Proj.status}|${mm24Proj.pct.toFixed(1)}`,
           nivel: mm24Proj.status === 'bad' ? 'critico' : 'atencao',
-          titulo: `Meteoromarinha 24H (${fYear}): ${mm24Proj.pct.toFixed(1)}% (meta ≥ 95%)`,
+          titulo: `Meteoromarinha 24H (${fYear}): ${mm24Proj.pct.toFixed(1)}% (meta ≥ ${metaMm24}%)`,
           detalhe: mm24Proj.texto,
           acaoLabel: '🌊 Abrir Meteoro',
           acaoJs: "trocarSubAbaSecao('graficos');trocarModoGraficosSgq('METEOROMARINHA')"
@@ -4481,7 +4503,7 @@
         alertasBrutos.push({
           sigKey: `cmd_mm48|${fYear}|${mm48Proj.status}|${mm48Proj.pct.toFixed(1)}`,
           nivel: mm48Proj.status === 'bad' ? 'critico' : 'atencao',
-          titulo: `Meteoromarinha 48H (${fYear}): ${mm48Proj.pct.toFixed(1)}% (meta ≥ 95%)`,
+          titulo: `Meteoromarinha 48H (${fYear}): ${mm48Proj.pct.toFixed(1)}% (meta ≥ ${metaMm48}%)`,
           detalhe: mm48Proj.texto,
           acaoLabel: '🌊 Abrir Meteoro',
           acaoJs: "trocarSubAbaSecao('graficos');trocarModoGraficosSgq('METEOROMARINHA')"
@@ -4500,11 +4522,11 @@
           acaoJs: "trocarSubAbaSecao('arquivos')"
         });
       }
-      if (areasAvCrit.length || areasMmCrit.length || (paramRank.length && (paramRank[0].pct ?? 100) < 95)) {
+      if (areasAvCrit.length || areasMmCrit.length || (paramRank.length && (paramRank[0].pct ?? 100) < metaMm24)) {
         const desc = [];
-        if (areasAvCrit.length) desc.push(`Avisos < 85%: ${areasAvCrit.slice(0, 3).map(a => `${a.area} (${a.pct.toFixed(1)}%)`).join(', ')}`);
-        if (areasMmCrit.length) desc.push(`Meteoro < 95%: ${areasMmCrit.slice(0, 3).map(a => `${a.area} (${a.pct.toFixed(1)}%)`).join(', ')}`);
-        if (paramRank.length && (paramRank[0].pct ?? 100) < 95) desc.push(`Principal ofensor: ${paramRank[0].label} (${paramRank[0].pct.toFixed(1)}%)`);
+        if (areasAvCrit.length) desc.push(`Avisos < ${metaAv}%: ${areasAvCrit.slice(0, 3).map(a => `${a.area} (${a.pct.toFixed(1)}%)`).join(', ')}`);
+        if (areasMmCrit.length) desc.push(`Meteoro < ${metaMm24}%: ${areasMmCrit.slice(0, 3).map(a => `${a.area} (${a.pct.toFixed(1)}%)`).join(', ')}`);
+        if (paramRank.length && (paramRank[0].pct ?? 100) < metaMm24) desc.push(`Principal ofensor: ${paramRank[0].label} (${paramRank[0].pct.toFixed(1)}%)`);
         alertasBrutos.push({
           sigKey: `cmd_areas|${fYear}|${areasAvCrit.map(a => a.area).join(',')}|${areasMmCrit.map(a => a.area).join(',')}|${paramRank[0]?.key || ''}`,
           nivel: 'atencao',
@@ -4575,6 +4597,7 @@
 
       return {
         fYear, ciclos,
+        metas: { feidRef: feidCmd.feidRef, av: metaAv, mm24: metaMm24, mm48: metaMm48 },
         av: { c: avC, a: avA, i: avI, n: avN, ok: avOk, aval: avAval, tae: pct1(avC, avAval), score: pct1(avC + avA * 0.7, avAval), proj: avProj, trend: avTrend, tris: avTris },
         mm24: { st: s24, proj: mm24Proj, trend: mm24Trend, tris: mm24Tris },
         mm48: { st: s48, proj: mm48Proj, trend: mm48Trend, tris: mm48Tris },
@@ -4611,17 +4634,20 @@
     }
 
     function resolverTrimestreSimuladorComando(d) {
+      const feidSim = typeof obterMetasFeidSMM === 'function'
+        ? obterMetasFeidSMM()
+        : { IAAMT: d?.metas?.av ?? 85, IAMET24: d?.metas?.mm24 ?? 95, IAMET48: d?.metas?.mm48 ?? 95 };
       const prod = secCmdSim.produto;
-      let meta = 85, nomeProd = 'Avisos de Mau Tempo (IAAMT)';
+      let meta = feidSim.IAAMT, nomeProd = 'Avisos de Mau Tempo (IAAMT)';
       let trisArr = d.av.tris || [];
       let cicloOk = d.av.ok || 0, cicloAval = d.av.aval || 0;
       if (prod === 'METEORO_24H') {
-        meta = 95; nomeProd = 'Meteoromarinha 24H (SGQ)';
+        meta = feidSim.IAMET24; nomeProd = 'Meteoromarinha 24H (SGQ)';
         trisArr = d.mm24.tris || [];
         cicloOk = (d.mm24.st.c || 0) + (d.mm24.st.a || 0);
         cicloAval = d.mm24.st.aval || 0;
       } else if (prod === 'METEORO_48H') {
-        meta = 95; nomeProd = 'Meteoromarinha 48H (SGQ)';
+        meta = feidSim.IAMET48; nomeProd = 'Meteoromarinha 48H (SGQ)';
         trisArr = d.mm48.tris || [];
         cicloOk = (d.mm48.st.c || 0) + (d.mm48.st.a || 0);
         cicloAval = d.mm48.st.aval || 0;
@@ -4741,25 +4767,28 @@
       const clsCard = st => st === 'ok' ? 'is-ok' : (st === 'atencao' ? 'is-warn' : (st === 'bad' ? 'is-bad' : 'is-info'));
       const badgeSt = (st, meta) => st === 'ok' ? `<span class="badge badge-success">Meta ≥ ${meta}% OK</span>` : (st === 'atencao' ? `<span class="badge badge-warn">Margem curta</span>` : (st === 'bad' ? `<span class="badge badge-danger">Abaixo de ${meta}%</span>` : `<span class="badge badge-muted">Sem dados</span>`));
 
+      const mAv = d.metas?.av ?? 85;
+      const mMm24 = d.metas?.mm24 ?? 95;
+      const mMm48 = d.metas?.mm48 ?? 95;
       const kpiHtml = `<div class="cmd-kpi-grid">
         <div class="cmd-kpi-card ${clsCard(d.av.proj.status)}">
-          <div class="cmd-kpi-top"><span class="cmd-kpi-label">⚠️ Avisos (IAAMT)</span>${badgeSt(d.av.proj.status, 85)}</div>
+          <div class="cmd-kpi-top"><span class="cmd-kpi-label">⚠️ Avisos (IAAMT)</span>${badgeSt(d.av.proj.status, mAv)}</div>
           <div class="cmd-kpi-val">${d.av.proj.pct != null ? d.av.proj.pct.toFixed(1) + '%' : '—'}</div>
-          ${mkBar(d.av.proj.pct, 85, d.av.proj.status)}
+          ${mkBar(d.av.proj.pct, mAv, d.av.proj.status)}
           <div style="font-size:0.71rem;color:var(--text-muted);">${d.av.ok}/${d.av.aval} avaliados (C:${d.av.c} A:${d.av.a} I:${d.av.i}) • ${escapeHtml(d.av.trend.label)}</div>
           <div class="cmd-kpi-pred"><strong>Projeção:</strong> ${escapeHtml(d.av.proj.texto)}</div>
         </div>
         <div class="cmd-kpi-card ${clsCard(d.mm24.proj.status)}">
-          <div class="cmd-kpi-top"><span class="cmd-kpi-label">🌊 Meteoromarinha 24H</span>${badgeSt(d.mm24.proj.status, 95)}</div>
+          <div class="cmd-kpi-top"><span class="cmd-kpi-label">🌊 Meteoromarinha 24H</span>${badgeSt(d.mm24.proj.status, mMm24)}</div>
           <div class="cmd-kpi-val">${d.mm24.proj.pct != null ? d.mm24.proj.pct.toFixed(1) + '%' : '—'}</div>
-          ${mkBar(d.mm24.proj.pct, 95, d.mm24.proj.status)}
+          ${mkBar(d.mm24.proj.pct, mMm24, d.mm24.proj.status)}
           <div style="font-size:0.71rem;color:var(--text-muted);">${d.mm24.st.c + d.mm24.st.a}/${d.mm24.st.aval} obs. válidas • ${escapeHtml(d.mm24.trend.label)}</div>
           <div class="cmd-kpi-pred"><strong>Projeção:</strong> ${escapeHtml(d.mm24.proj.texto)}</div>
         </div>
         <div class="cmd-kpi-card ${clsCard(d.mm48.proj.status)}">
-          <div class="cmd-kpi-top"><span class="cmd-kpi-label">🌊 Meteoromarinha 48H</span>${badgeSt(d.mm48.proj.status, 95)}</div>
+          <div class="cmd-kpi-top"><span class="cmd-kpi-label">🌊 Meteoromarinha 48H</span>${badgeSt(d.mm48.proj.status, mMm48)}</div>
           <div class="cmd-kpi-val">${d.mm48.proj.pct != null ? d.mm48.proj.pct.toFixed(1) + '%' : '—'}</div>
-          ${mkBar(d.mm48.proj.pct, 95, d.mm48.proj.status)}
+          ${mkBar(d.mm48.proj.pct, mMm48, d.mm48.proj.status)}
           <div style="font-size:0.71rem;color:var(--text-muted);">${d.mm48.st.c + d.mm48.st.a}/${d.mm48.st.aval} obs. válidas • ${escapeHtml(d.mm48.trend.label)}</div>
           <div class="cmd-kpi-pred"><strong>Projeção:</strong> ${escapeHtml(d.mm48.proj.texto)}</div>
         </div>
@@ -4837,7 +4866,7 @@
               <td>${escapeHtml(p.label)}</td>
               <td>${p.aval}</td>
               <td>${p.err}</td>
-              <td style="font-weight:800;color:${(p.pct ?? 0) >= 95 ? '#15803d' : '#b91c1c'};">${p.pct != null ? p.pct.toFixed(1) + '%' : '—'}</td>
+              <td style="font-weight:800;color:${(p.pct ?? 0) >= mMm24 ? '#15803d' : '#b91c1c'};">${p.pct != null ? p.pct.toFixed(1) + '%' : '—'}</td>
             </tr>`).join('')}</tbody>
           </table>`
         : `<div class="empty-state" style="padding:10px;">Sem dados de parâmetros de Meteoromarinha neste ciclo.</div>`;
@@ -4861,9 +4890,9 @@
             <div class="cmd-sim-controls">
               <label>Produto
                 <select class="inline-input" onchange="atualizarSimuladorComando('produto', this.value)">
-                  <option value="AVISOS" ${secCmdSim.produto === 'AVISOS' ? 'selected' : ''}>⚠️ Avisos (IAAMT ≥ 85%)</option>
-                  <option value="METEORO_24H" ${secCmdSim.produto === 'METEORO_24H' ? 'selected' : ''}>🌊 Meteoro 24H (≥ 95%)</option>
-                  <option value="METEORO_48H" ${secCmdSim.produto === 'METEORO_48H' ? 'selected' : ''}>🌊 Meteoro 48H (≥ 95%)</option>
+                  <option value="AVISOS" ${secCmdSim.produto === 'AVISOS' ? 'selected' : ''}>⚠️ Avisos (IAAMT ≥ ${mAv}%)</option>
+                  <option value="METEORO_24H" ${secCmdSim.produto === 'METEORO_24H' ? 'selected' : ''}>🌊 Meteoro 24H (≥ ${mMm24}%)</option>
+                  <option value="METEORO_48H" ${secCmdSim.produto === 'METEORO_48H' ? 'selected' : ''}>🌊 Meteoro 48H (≥ ${mMm48}%)</option>
                 </select>
               </label>
               <label>Trimestre / Período
@@ -4912,10 +4941,13 @@
       const dataGer = new Date().toLocaleString('pt-BR');
       const corSt = st => st === 'ok' ? '#15803d' : (st === 'atencao' ? '#b45309' : (st === 'bad' ? '#b91c1c' : '#475569'));
       const bgSt = st => st === 'ok' ? '#dcfce7' : (st === 'atencao' ? '#fef3c7' : (st === 'bad' ? '#fee2e2' : '#f1f5f9'));
+      const mAvR = d.metas?.av ?? 85;
+      const mMm24R = d.metas?.mm24 ?? 95;
+      const mMm48R = d.metas?.mm48 ?? 95;
       const linhasKpi = [
-        ['Avisos de Mau Tempo (IAAMT)', '≥ 85%', d.av.proj, `${d.av.ok}/${d.av.aval} (C:${d.av.c} A:${d.av.a} I:${d.av.i})`],
-        ['Meteoromarinha 24H (SGQ)', '≥ 95%', d.mm24.proj, `${d.mm24.st.c + d.mm24.st.a}/${d.mm24.st.aval} obs. válidas`],
-        ['Meteoromarinha 48H (SGQ)', '≥ 95%', d.mm48.proj, `${d.mm48.st.c + d.mm48.st.a}/${d.mm48.st.aval} obs. válidas`]
+        ['Avisos de Mau Tempo (IAAMT)', `≥ ${mAvR}%`, d.av.proj, `${d.av.ok}/${d.av.aval} (C:${d.av.c} A:${d.av.a} I:${d.av.i})`],
+        ['Meteoromarinha 24H (SGQ)', `≥ ${mMm24R}%`, d.mm24.proj, `${d.mm24.st.c + d.mm24.st.a}/${d.mm24.st.aval} obs. válidas`],
+        ['Meteoromarinha 48H (SGQ)', `≥ ${mMm48R}%`, d.mm48.proj, `${d.mm48.st.c + d.mm48.st.a}/${d.mm48.st.aval} obs. válidas`]
       ].map(([nome, meta, proj, det]) => `<tr>
         <td style="border:1px solid #cbd5e1;padding:6px 8px;font-weight:bold;">${escapeHtml(nome)}</td>
         <td style="border:1px solid #cbd5e1;padding:6px 8px;text-align:center;">${meta}</td>
@@ -4963,14 +4995,17 @@
     async function copiarBriefingComandoWord() {
       const d = coletarDadosExecutivosComando(secCmdSelectedYear);
       const html = `<html><head><meta charset="utf-8"></head><body>${montarHtmlRelatorioComando(d, false)}</body></html>`;
+      const mAvP = d.metas?.av ?? 85;
+      const mMm24P = d.metas?.mm24 ?? 95;
+      const mMm48P = d.metas?.mm48 ?? 95;
       const plain = [
         `MARINHA DO BRASIL / CHM — BRIEFING EXECUTIVO SEÇÃO CH-12.2 (CICLO SGQ ${d.fYear})`,
         `Gerado em: ${new Date().toLocaleString('pt-BR')}`,
         ``,
-        `1. METAS & PROJEÇÃO:`,
-        `- Avisos (IAAMT, meta >= 85%): ${d.av.proj.pct != null ? d.av.proj.pct.toFixed(1) + '%' : '—'} | ${d.av.proj.texto}`,
-        `- Meteoromarinha 24H (meta >= 95%): ${d.mm24.proj.pct != null ? d.mm24.proj.pct.toFixed(1) + '%' : '—'} | ${d.mm24.proj.texto}`,
-        `- Meteoromarinha 48H (meta >= 95%): ${d.mm48.proj.pct != null ? d.mm48.proj.pct.toFixed(1) + '%' : '—'} | ${d.mm48.proj.texto}`,
+        `1. METAS & PROJEÇÃO (${d.metas?.feidRef || 'FEID 12-01/2024'}):`,
+        `- Avisos (IAAMT, meta >= ${mAvP}%): ${d.av.proj.pct != null ? d.av.proj.pct.toFixed(1) + '%' : '—'} | ${d.av.proj.texto}`,
+        `- Meteoromarinha 24H (meta >= ${mMm24P}%): ${d.mm24.proj.pct != null ? d.mm24.proj.pct.toFixed(1) + '%' : '—'} | ${d.mm24.proj.texto}`,
+        `- Meteoromarinha 48H (meta >= ${mMm48P}%): ${d.mm48.proj.pct != null ? d.mm48.proj.pct.toFixed(1) + '%' : '—'} | ${d.mm48.proj.texto}`,
         ``,
         `2. PENDÊNCIAS & ALERTAS:`,
         ...d.alertas.map(a => `- ${a.titulo}: ${a.detalhe}`),

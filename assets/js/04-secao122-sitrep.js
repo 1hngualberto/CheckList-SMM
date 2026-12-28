@@ -2526,7 +2526,9 @@ function baixarJson(){
       cfgPredCnpaDivOn: 'Ativa a vigilância automática de divergência entre METAR/SPECI (SBRJ/SBGL) e Alertas CNPA ativos na Baía de Guanabara.',
       cfgPredWindKt: 'Velocidade ou rajada de vento em nós (padrão: 25 kt) a partir da qual o sistema dispara alerta se não houver CNPA de Vento ativo.',
       cfgPredVisM: 'Visibilidade horizontal em metros (padrão: 1000 m) abaixo da qual o sistema dispara alerta se não houver CNPA de Baixa Visibilidade ativo.',
-      aiBriefingOutputText: 'Texto gerado pela IA Google Gemini (gemini-helium) — revise ou edite livremente antes de copiar ou aplicar no sistema.'
+      aiBriefingOutputText: 'Texto gerado pela IA Google Gemini (gemini-helium) — revise ou edite livremente antes de copiar ou aplicar no sistema.',
+      cfgSubMouraImpCanalV54: 'Canal da planilha atual do Sub Moura que será extraída (.ODS ou .XLSX): Auto-detectar, SafetyNET (INMARSAT) ou SafetyCast (IRIDIUM).',
+      cfgSubMouraImpModoV54: 'Define se a importação preenche apenas campos vazios existentes no livro ou sobrescreve datas já lançadas.'
     };
 
     const SMM_CTRL_FRIENDLY_TITLES = {
