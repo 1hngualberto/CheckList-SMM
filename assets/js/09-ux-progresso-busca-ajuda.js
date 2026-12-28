@@ -398,25 +398,59 @@ function instalarWrappersProgressoSMM() {
   specs.forEach(([name, cfg]) => envolverFuncaoAssincronaComProgressoSMM(name, cfg));
 }
 
-// Debounce suave (140ms) em filtros de listas grandes para zerar engasgos ao digitar
-function aplicarDebounceEmInputPorIdSMM(id, delayMs = 140) {
-  const el = document.getElementById(id);
-  if (!el || el.dataset.smmDebounced === '1') return;
-  const inlineCode = el.getAttribute('oninput');
-  if (!inlineCode) return;
-  el.dataset.smmDebounced = '1';
-  el.removeAttribute('oninput');
-  let timer = null;
-  let runner = null;
-  try {
-    runner = new Function('event', inlineCode);
-  } catch (e) {
-    return;
+// Debounce suave (140ms) em filtros de listas grandes para zerar engasgos ao digitar (100% CSP-safe, sem eval/new Function)
+const SMM_DEBOUNCED_INPUT_HANDLERS = {
+  secFilesSearch: () => {
+    if (typeof renderizarArquivosSecao === 'function') renderizarArquivosSecao();
+  },
+  secAuditSearch: () => {
+    try { if (typeof secAuditShowAll !== 'undefined') secAuditShowAll = false; } catch (_) {}
+    if (typeof window !== 'undefined' && 'secAuditShowAll' in window) window.secAuditShowAll = false;
+    if (typeof renderizarAuditoriaIncorretos === 'function') renderizarAuditoriaIncorretos();
+  },
+  secAvisosSearch: () => {
+    const run = (typeof currentAvisosRun !== 'undefined')
+      ? currentAvisosRun
+      : (typeof window !== 'undefined' ? window.currentAvisosRun : null);
+    if (typeof renderizarResultadoAvisos === 'function') renderizarResultadoAvisos(run);
+  },
+  secMeteoroSearch: () => {
+    try { if (typeof secMeteoroShowAll !== 'undefined') secMeteoroShowAll = false; } catch (_) {}
+    if (typeof window !== 'undefined' && 'secMeteoroShowAll' in window) window.secMeteoroShowAll = false;
+    const run = (typeof currentMeteoroRun !== 'undefined')
+      ? currentMeteoroRun
+      : (typeof window !== 'undefined' ? window.currentMeteoroRun : null);
+    if (typeof renderizarResultadoMeteoro === 'function') renderizarResultadoMeteoro(run);
+  },
+  adestSmmSearch: () => {
+    if (typeof renderizarPainelAdestSmm === 'function') renderizarPainelAdestSmm();
+  },
+  licSearchIn: () => {
+    if (typeof renderizarLicoesAprendidas === 'function') renderizarLicoesAprendidas();
+  },
+  ramaisSearchInput: () => {
+    if (typeof renderizarAbaRamais === 'function') renderizarAbaRamais();
   }
+};
+
+function aplicarDebounceEmInputPorIdSMM(id, delayMs = 140, customHandler = null) {
+  const el = document.getElementById(id);
+  if (!el || el.dataset?.smmDebounced === '1') return;
+  const runner = (typeof customHandler === 'function') ? customHandler : SMM_DEBOUNCED_INPUT_HANDLERS[id];
+  if (typeof runner !== 'function') return;
+  if (el.dataset) el.dataset.smmDebounced = '1';
+  if (typeof el.removeAttribute === 'function') el.removeAttribute('oninput');
+  let timer = null;
   el.addEventListener('input', ev => {
     if (timer) clearTimeout(timer);
     timer = setTimeout(() => {
-      try { runner.call(el, ev); } catch (err) {}
+      try {
+        runner.call(el, ev);
+      } catch (err) {
+        if (typeof console !== 'undefined' && typeof console.warn === 'function') {
+          console.warn('[SMM Debounce] Erro ao executar filtro:', id, err);
+        }
+      }
     }, delayMs);
   });
 }

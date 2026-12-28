@@ -2077,8 +2077,8 @@
 
         <div class="svc-drop-card" data-drop-cat="auto" data-drop-sec="0" style="margin-bottom:9px;border:2px solid var(--accent-border);background:linear-gradient(135deg, rgba(16,185,129,0.12), rgba(56,189,248,0.08));">
           <strong>⚡ Envio Rápido Inteligente — Clique ou arraste tudo aqui (Reconhece, Renomeia e Organiza Sozinho!)</strong>
-          <small>Pode selecionar juntos Avisos, Meteoromarinha, SHIP e Detalhe com qualquer nome: o sistema lê o conteúdo, renomeia no padrão oficial dos scripts Colab (<code>999_2026_VENTO_FORTE.odt</code>, <code>M26122112.odt</code>, <code>SHIP_2026-12-21.txt</code>), indica a pasta correta e já roda a comparação em segundo plano!</small>
-          <input id="svcUpAuto" type="file" accept=".odt,.docx,.txt,.html,.htm,.csv,.log,.pdf" multiple onchange="enviarAnexosServico('auto', this)" />
+          <small>Pode selecionar juntos Avisos, Meteoromarinha, SHIP, Detalhe e Boias PNBOIA (CH-11) (<code>.csv</code>/<code>.json</code>) com qualquer nome: o sistema lê o conteúdo, renomeia no padrão oficial (<code>999_2026_VENTO_FORTE.odt</code>, <code>M26122112.odt</code>, <code>SHIP_2026-12-21.txt</code>), indica a pasta correta e organiza automaticamente!</small>
+          <input id="svcUpAuto" type="file" accept=".odt,.docx,.txt,.html,.htm,.csv,.json,.log,.pdf" multiple onchange="enviarAnexosServico('auto', this)" />
         </div>
 
         <div class="svc-upload-grid">
@@ -2103,10 +2103,15 @@
             <input id="svcUpDetalhe" type="file" accept=".pdf,.txt,.odt,.docx,.csv" multiple onchange="enviarAnexosServico('detalhe', this)" />
             <button type="button" class="btn btn-xs btn-success" onclick="vincularEscalaAtualComoDetalhe()">⚡ Vincular Escala Atual do Painel</button>
           </div>
-          <div class="svc-drop-card" data-drop-cat="carta_sinotica" data-drop-sec="0" style="grid-column:1 / -1;">
+          <div class="svc-drop-card" data-drop-cat="carta_sinotica" data-drop-sec="0">
             <strong>🗺️ Cartas Sinóticas (Atendimento ao Cliente / Acervo Seção CH12.2)</strong>
             <small>PNG, JPG, PDF ou TIFF — ex.: <code>2026122200Z.png</code> ou qualquer nome (o sistema organiza em <code>cartas_sinoticas/AAAA/MM_MES/</code> e libera download em <code>.ZIP</code>).</small>
             <input id="svcUpCarta" type="file" accept=".png,.jpg,.jpeg,.pdf,.tif,.tiff,.gif,.webp" multiple onchange="enviarAnexosServico('carta_sinotica', this)" />
+          </div>
+          <div class="svc-drop-card" data-drop-cat="pnboia" data-drop-sec="0">
+            <strong>🌊 Boias PNBOIA (CH-11)</strong>
+            <small>Dados in situ de boias / ondógrafos (<code>.csv</code>, <code>.json</code> ou <code>.txt</code>) para validação SGQ.</small>
+            <input id="svcUpPnboia" type="file" accept=".csv,.json,.txt" multiple onchange="enviarAnexosServico('pnboia', this)" />
           </div>
         </div>
 
@@ -4090,7 +4095,7 @@
           <div class="smm-postchk-drop-card" data-drop-cat="auto" data-drop-sec="0">
             <strong>⚡ Reconhecimento Automático</strong>
             <small>Arraste qualquer lote misto aqui</small>
-            <input type="file" accept=".odt,.docx,.txt,.html,.htm,.csv,.log,.pdf,.png,.jpg" multiple onchange="enviarAnexosServico('auto', this)" />
+            <input type="file" accept=".odt,.docx,.txt,.html,.htm,.csv,.json,.log,.pdf,.png,.jpg" multiple onchange="enviarAnexosServico('auto', this)" />
           </div>
         </div>
       </div>
