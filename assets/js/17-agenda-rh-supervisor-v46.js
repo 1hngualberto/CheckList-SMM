@@ -568,7 +568,6 @@
           <div><strong>📅 Alerta de Compromisso (Seção):</strong> ${esc(top.title)} <span class="badge badge-warn">${esc(top.date)} ${esc(top.time || '')}</span></div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button type="button" class="btn btn-xs btn-info" onclick="abrirModalAgendaV46()">Ver Agenda</button>
-            <button type="button" class="btn btn-xs btn-warn" onclick="dispensarAlertaAgendaV46('${esc(top.id)}', 10)">+10 min</button>
             <button type="button" class="btn btn-xs btn-ghost" onclick="dispensarAlertaAgendaV46('${esc(top.id)}', 0)">Dispensar</button>
           </div>`;
       } else {

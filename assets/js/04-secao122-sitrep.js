@@ -3064,12 +3064,63 @@ function baixarJson(){
         </div>
         ${metarHtml}
         ${dcHtml}`;
-      document.getElementById('meteoDangerBackdrop')?.classList.add('open');
+      abrirAlertaMeteoComAutoFechamentoSMM(6000);
       tocarSomAlerta();
       enviarNotificacaoDesktop('🚨 PERIGO METEOROLÓGICO — SMM/CHM', (perigos[0]?.motivos?.[0] || defesaCivilCrit[0]?.descricao || 'Verifique METAR/SPECI e Defesa Civil'));
     }
 
+    let _smmMeteoAutoCloseTimer = null;
+    let _smmMeteoCountdownTimer = null;
+
+    function cancelarAutoFechamentoAlertaMeteoSMM() {
+      if (_smmMeteoAutoCloseTimer) { clearTimeout(_smmMeteoAutoCloseTimer); _smmMeteoAutoCloseTimer = null; }
+      if (_smmMeteoCountdownTimer) { clearInterval(_smmMeteoCountdownTimer); _smmMeteoCountdownTimer = null; }
+      const bar = document.getElementById('meteoDangerAutoBar');
+      if (bar) {
+        bar.classList.remove('is-running');
+        bar.style.animationDuration = '';
+      }
+    }
+
+    function abrirAlertaMeteoComAutoFechamentoSMM(duracaoMs = 6000) {
+      const ms = Math.max(1000, Number(duracaoMs || 6000));
+      cancelarAutoFechamentoAlertaMeteoSMM();
+      const bd = document.getElementById('meteoDangerBackdrop');
+      if (!bd) return;
+      bd.classList.add('open');
+
+      const totalSec = Math.max(1, Math.ceil(ms / 1000));
+      let rem = totalSec;
+      const cd = document.getElementById('meteoDangerCountdown');
+      if (cd) cd.textContent = `Fecha em ${rem}s`;
+
+      const bar = document.getElementById('meteoDangerAutoBar');
+      if (bar) {
+        bar.classList.remove('is-running');
+        void bar.offsetWidth;
+        bar.style.animationDuration = `${ms}ms`;
+        bar.classList.add('is-running');
+      }
+
+      _smmMeteoCountdownTimer = setInterval(() => {
+        rem = Math.max(0, rem - 1);
+        if (cd) cd.textContent = rem > 0 ? `Fecha em ${rem}s` : 'Fechando...';
+      }, 1000);
+
+      _smmMeteoAutoCloseTimer = setTimeout(() => {
+        cancelarAutoFechamentoAlertaMeteoSMM();
+        if (typeof fecharModal === 'function') fecharModal('meteoDangerBackdrop');
+        else bd.classList.remove('open');
+      }, ms);
+    }
+
+    if (typeof window !== 'undefined') {
+      window.abrirAlertaMeteoComAutoFechamentoSMM = abrirAlertaMeteoComAutoFechamentoSMM;
+      window.cancelarAutoFechamentoAlertaMeteoSMM = cancelarAutoFechamentoAlertaMeteoSMM;
+    }
+
     function confirmarCientePerigoMeteo() {
+      cancelarAutoFechamentoAlertaMeteoSMM();
       try { if (meteoDangerCurrentHash) sessionStorage.setItem(METEO_DANGER_ACK_KEY, meteoDangerCurrentHash); } catch (e) {}
       fecharModal('meteoDangerBackdrop');
       mostrarToast('✅ Alerta meteorológico registrado como ciente.');

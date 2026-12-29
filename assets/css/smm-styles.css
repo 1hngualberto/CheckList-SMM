@@ -9659,6 +9659,154 @@ tr.files-cat-subgroup-row-v49 td {
   gap: 4px;
 }
 
+/* ============================================================================
+   MODERNIZAÇÃO VISUAL EXECUTIVA NAVAL — v55.8 (FLIGHTY / VERCEL)
+   100% CSS, zero alteração em #secSubGraficos e zero alteração em @media print
+   ============================================================================ */
+
+/* 1) Cards em camadas suaves e menos ruído de bordas */
+.panel,
+.gov-card,
+.cmd-card {
+  border-radius: 11px;
+  box-shadow: var(--shadow);
+  border-color: var(--border);
+}
+.panel-header {
+  padding: 9px 13px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+/* 2) Hierarquia de botões: 1 CTA primário nítido; secundários mais calmos */
+.btn-primary {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.18);
+  font-weight: 700;
+}
+.panel-header .btn:not(.btn-primary):not(.btn-danger):not(.btn-warn) {
+  background: var(--surface-2);
+  border-color: var(--border);
+  color: var(--text-primary);
+}
+.panel-header .btn:not(.btn-primary):not(.btn-danger):not(.btn-warn):hover {
+  background: var(--bg-card-hover);
+  border-color: var(--border-strong);
+}
+
+/* 3) Suavização de itens concluídos (Checklist, Rodadas 12Z/00Z, Avisos/CNPA) */
+.smm-chk-btn {
+  min-width: 96px;
+  min-height: 32px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 0.74rem;
+}
+.smm-chk-btn.is-checked {
+  background: var(--success-soft);
+  border-color: var(--success-border);
+  color: var(--success);
+  font-weight: 700;
+}
+.smm-chk-btn.is-checked:hover {
+  background: rgba(16, 185, 129, 0.22);
+  color: var(--success);
+}
+.smm-chk-btn.smm-mm-push-btn.is-checked {
+  background: var(--success-soft);
+  border-color: var(--success-border);
+  color: var(--success);
+}
+.smm-chk-btn.smm-mm-push-btn.is-checked .mm-lbl,
+.smm-chk-btn.smm-mm-push-btn.is-checked .mm-time {
+  color: var(--success) !important;
+}
+.smm-chk-btn.smm-mm-push-btn.is-checked .mm-tag {
+  background: rgba(16, 185, 129, 0.18);
+  color: var(--success);
+}
+html[data-theme="light"] .smm-chk-btn.smm-mm-push-btn.is-checked .mm-lbl,
+html[data-theme="light"] .smm-chk-btn.smm-mm-push-btn.is-checked .mm-time,
+html[data-theme="light"] .smm-chk-btn.smm-mm-push-btn.is-checked .mm-tag {
+  color: #065F46 !important;
+}
+.task-row {
+  padding: 5px 9px;
+  border-radius: 8px;
+  gap: 8px;
+}
+.task-row.is-row-done,
+.task-row.state-done,
+tr.is-row-done {
+  background: rgba(16, 185, 129, 0.06) !important;
+  border-color: rgba(16, 185, 129, 0.22) !important;
+  border-left-color: var(--success) !important;
+  opacity: 0.88;
+}
+.task-row.state-done .task-name,
+.task-row.is-row-done .task-name {
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+.task-row.state-due {
+  border-left-width: 3.5px;
+  box-shadow: inset 0 0 0 1px var(--danger-border);
+}
+.task-row.state-soon {
+  border-left-width: 3.5px;
+}
+.task-row.state-na,
+.task-row.state-inactive {
+  opacity: 0.72;
+}
+
+/* 4) Contraste em badges zerados e contadores da árvore de pastas */
+.badge-muted,
+.sec-tree-cnt {
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+}
+
+/* 5) Tabela BPMEs mais limpa e harmônica */
+#viewChecklist .bpme-table td {
+  padding: 5px 6px;
+}
+#viewChecklist .bpme-table .btn-xs,
+#viewChecklist .bpme-portal-pill {
+  padding: 2px 7px;
+  font-size: 0.70rem;
+  border-radius: 6px;
+}
+
+/* 6) Tabela de Arquivos (#secFilesTableV49): coluna Ações sempre visível em 1440px */
+#secFilesTableV49 {
+  table-layout: fixed;
+  width: 100%;
+}
+#secFilesTableV49 th:nth-child(1),
+#secFilesTableV49 td:nth-child(1) { width: 32px; text-align: center; }
+#secFilesTableV49 th:nth-child(2),
+#secFilesTableV49 td:nth-child(2) { width: 88px; white-space: nowrap; }
+#secFilesTableV49 th:nth-child(3),
+#secFilesTableV49 td:nth-child(3) { width: 132px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#secFilesTableV49 th:nth-child(4),
+#secFilesTableV49 td:nth-child(4) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#secFilesTableV49 th:nth-child(5),
+#secFilesTableV49 td:nth-child(5) { width: 72px; white-space: nowrap; }
+#secFilesTableV49 th:nth-child(6),
+#secFilesTableV49 td:nth-child(6) { width: 118px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#secFilesTableV49 th:nth-child(7),
+#secFilesTableV49 td:nth-child(7) { width: 114px; white-space: nowrap; text-align: right; }
+
+/* 7) Comp. Avisos e Comp. Meteoromarinha: topo mais enxuto para subir a tabela */
+#secSubAvisos,
+#secSubMeteoro {
+  gap: 7px;
+}
+#secSubAvisos .smm-details-compact-v49,
+#secSubMeteoro .smm-details-compact-v49 {
+  margin: 0;
+}
+
 @media print {
   .pres-player-backdrop,
   #viewSenhas,

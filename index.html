@@ -28,9 +28,9 @@
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
   <script>(function(){try{var t=localStorage.getItem('smm_theme_v52');if(t!=='dark'&&t!=='light')t='light';document.documentElement.setAttribute('data-theme',t);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#18181B':'#F8FAFC');var qs=new URLSearchParams(window.location.search);var ehPub=qs.has('adestramento')||qs.has('ficha')||qs.has('cadastro')||qs.has('portal')||qs.has('sitrep')||qs.has('pesquisa')||qs.get('modo')==='checklist'||qs.get('skipIntro')==='1';if(!ehPub)document.documentElement.classList.add('smm-boot-intro');}catch(_){}})();</script>
   <style>html.smm-boot-intro #smmIntroOverlay{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;flex-direction:column;overflow:hidden;background:radial-gradient(circle at 50% 44%,#0d3b46 0%,#06202a 48%,#020c14 100%);color:#f8fafc;opacity:1;}</style>
-  <link rel="stylesheet" href="assets/css/smm-tokens.css?v=55.7" />
-  <link rel="stylesheet" href="assets/css/smm-styles.css?v=55.7" />
-  <link rel="stylesheet" href="assets/css/smm-shell-v51.css?v=55.7" />
+  <link rel="stylesheet" href="assets/css/smm-tokens.css?v=55.9" />
+  <link rel="stylesheet" href="assets/css/smm-styles.css?v=55.9" />
+  <link rel="stylesheet" href="assets/css/smm-shell-v51.css?v=55.9" />
 </head>
 <body>
 
@@ -133,17 +133,17 @@
     </div>
 
     <div class="tb-center">
-      <div class="clocks" title="Fuso Local (Papa) e UTC (Zulu)">
-        <div class="clk-item"><span id="clockLocal" class="clk-val">--:--:--</span><span class="clk-unit">P</span></div>
-        <div class="clk-sep"></div>
-        <div class="clk-item"><span id="clockZulu" class="clk-val zulu">--:--</span><span class="clk-unit zulu">Z</span></div>
+      <div id="smmClocksWrap" class="clocks smm-clocks-minimal" title="Horário Local (Papa) e UTC (Zulu)">
+        <span class="clk-chip"><span id="clockLocal" class="clk-val">--:--</span><span class="clk-unit">P</span></span>
+        <span class="clk-dot" aria-hidden="true">•</span>
+        <span class="clk-chip is-zulu"><span id="clockZulu" class="clk-val zulu">--:--</span><span class="clk-unit zulu">Z</span></span>
       </div>
     </div>
 
     <div class="tb-right">
       <button id="btnQuickSearchTop" type="button" class="btn btn-sm btn-ghost smm-top-search-btn" onclick="abrirBuscaRapidaSMM()" title="Busca Rápida Universal: localizar telas, funções, ramais, BPMEs, avisos, arquivos e militares (Ctrl+K)">🔍 <span class="smm-btn-lbl">Buscar</span> <kbd class="smm-kbd-hint">Ctrl+K</kbd></button>
       <button id="btnPinnedShortcutsTop" type="button" class="btn btn-sm btn-ghost" style="display:none;padding:3px 8px;font-size:0.73rem;font-weight:800;border-color:rgba(250,204,21,0.5);color:#fde047;" aria-haspopup="true" aria-expanded="false" aria-controls="smmPinnedShortcutsDropdown" aria-label="Meus atalhos fixados" onclick="alternarDropdownAtalhosFixadosSMM(this, event)">⭐ <span id="pinnedShortcutsCountBadge">0</span></button>
-      <button id="btnAiHelpTop" type="button" class="btn btn-sm btn-info smm-ai-help-trigger" onclick="abrirAssistenteAjudaIASMM()" title="Assistente de Ajuda com IA: tire dúvidas sobre como o sistema funciona e receba atalhos diretos">🤖 <span class="smm-btn-lbl">Ajuda</span></button>
+      <button id="btnAiHelpTop" type="button" class="btn btn-sm btn-info smm-ai-help-trigger" onclick="abrirAssistenteAjudaIASMM()" title="Assistente de Ajuda com IA: tire dúvidas sobre como o sistema funciona e receba atalhos diretos"><svg class="smm-ai-spark-ico" viewBox="0 0 64 64" width="18" height="18" aria-hidden="true"><defs><linearGradient id="smmAiStarGrad" x1="10%" y1="90%" x2="90%" y2="10%"><stop offset="0%" stop-color="#0038A8"/><stop offset="32%" stop-color="#0284C7"/><stop offset="68%" stop-color="#9333EA"/><stop offset="100%" stop-color="#EC4899"/></linearGradient></defs><path d="M27.5 6.8 A26 26 0 1 0 36.5 6.8" fill="none" stroke="url(#smmAiStarGrad)" stroke-width="3.6" stroke-linecap="round"/><path d="M32 4 C33.4 17.5 36.8 21.8 50 23.2 C36.8 24.6 33.4 28.9 32 42.4 C30.6 28.9 27.2 24.6 14 23.2 C27.2 21.8 30.6 17.5 32 4 Z" fill="url(#smmAiStarGrad)"/><path d="M20.5 34.5 C21.2 40.4 22.8 42.2 28.6 42.9 C22.8 43.6 21.2 45.4 20.5 51.3 C19.8 45.4 18.2 43.6 12.4 42.9 C18.2 42.2 19.8 40.4 20.5 34.5 Z" fill="url(#smmAiStarGrad)"/><path d="M44.5 31.5 C45.2 37.1 46.7 38.8 52.2 39.5 C46.7 40.2 45.2 41.9 44.5 47.5 C43.8 41.9 42.3 40.2 36.8 39.5 C42.3 38.8 43.8 37.1 44.5 31.5 Z" fill="url(#smmAiStarGrad)"/></svg> <span class="smm-btn-lbl">Ajuda</span></button>
       <button id="btnSupPendingApprovals" type="button" class="btn btn-sm btn-warn" style="display:none;font-weight:800;" onclick="abrirModalAprovacoesSupervisorV46()" title="Aprovações RH &amp; Cadastros pendentes do Supervisor">🔔 Aprovações (0)</button>
       <button id="smmOnlinePresencePill" type="button" class="btn btn-sm btn-ghost smm-presence-pill" style="display:none;padding:3px 9px;font-size:0.72rem;font-weight:700;border-color:rgba(16,185,129,0.45);color:#34d399;gap:5px;align-items:center;" aria-haspopup="true" aria-expanded="false" aria-controls="smmPresenceDropdown" aria-label="Ver usuários online agora" onclick="alternarDropdownPresencaOnline(this, event)">🟢 Online ▾</button>
       <button id="btnPwaInstall" type="button" class="btn btn-success btn-sm smm-desktop-tool" style="display:none;padding:4px 8px;font-size:0.73rem;font-weight:800;" onclick="acionarInstalacaoPwaSMM()" title="Instalar o Sistema SMM como aplicativo no celular ou computador">📲 Instalar App</button>
@@ -1010,12 +1010,7 @@
         <p id="alertTaskDesc" class="alert-task-desc"></p>
         <input id="alertNoteInput" class="alert-note-input" type="text" placeholder="Observação rápida opcional..." />
         <button id="btnAlertConfirm" class="btn btn-success btn-alert-done" onclick="confirmarAlertaAtual()">✅ Concluído</button>
-        <div class="alert-actions-sub">
-          <div style="display:flex;gap:6px;">
-            <button class="btn btn-sm btn-warn" onclick="adiarAlertaAtual(5)">⏰ +5m</button>
-            <button class="btn btn-sm btn-warn" onclick="adiarAlertaAtual(10)">⏰ +10m</button>
-            <button class="btn btn-sm btn-warn" onclick="adiarAlertaAtual(15)">⏰ +15m</button>
-          </div>
+        <div class="alert-actions-sub" style="justify-content:flex-end;">
           <div style="display:flex;gap:6px;">
             <button class="btn btn-sm" onclick="marcarNAAlertaAtual()">⏭️ N/A</button>
             <button class="btn btn-sm btn-ghost" onclick="fecharAlertaSemConcluir()">Minimizar</button>
@@ -3481,8 +3476,10 @@
     <div class="std-modal" style="max-width:780px;border:2px solid #ef4444;">
       <div class="std-modal-head is-danger">
         <h3 id="meteoDangerTitle">🚨 ALERTA DE PERIGO METEOROLÓGICO DETECTADO</h3>
+        <span id="meteoDangerCountdown" class="badge badge-danger" style="margin-left:auto;margin-right:8px;">Fecha em 6s</span>
         <button class="btn btn-xs" onclick="fecharModal('meteoDangerBackdrop')">✕</button>
       </div>
+      <div id="meteoDangerAutoBarWrap" class="smm-meteo-auto-bar-wrap"><div id="meteoDangerAutoBar" class="smm-meteo-auto-bar"></div></div>
       <div id="meteoDangerBody" class="std-modal-body" style="display:flex;flex-direction:column;gap:10px;"></div>
       <div class="std-modal-foot">
         <button class="btn btn-info" onclick="fecharModal('meteoDangerBackdrop');abrirModalApoioMeteo()">🛰️ Abrir Apoio Meteo</button>
@@ -4414,28 +4411,28 @@
     </div>
   </div>
 
-  <script src="assets/js/00-assets-b64.js?v=55.7"></script>
-  <script src="assets/js/01-core-operacao.js?v=55.7"></script>
-  <script src="assets/js/23-sgq-apex-encarregado-v53.js?v=55.7"></script>
-  <script src="assets/js/02-sync-chat-secao.js?v=55.7"></script>
-  <script src="assets/js/03-auditoria-sgq-comando.js?v=55.7"></script>
-  <script src="assets/js/04-secao122-sitrep.js?v=55.7"></script>
-  <script src="assets/js/05-usuarios-nav.js?v=55.7"></script>
-  <script src="assets/js/06-pwa-storage-audit.js?v=55.7"></script>
-  <script src="assets/js/07-collab-merge.js?v=55.7"></script>
-  <script src="assets/js/08-ai-gemini-preditivo.js?v=55.7"></script>
-  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=55.7"></script>
-  <script src="assets/js/11-submoura-sgq-docs.js?v=55.7"></script>
-  <script src="assets/js/12-perf-odt-v43.js?v=55.7"></script>
-  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=55.7"></script>
-  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=55.7"></script>
-  <script src="assets/js/15-comp-motor-colab-v44.js?v=55.7"></script>
-  <script src="assets/js/16-ux-operacional-admin-v45.js?v=55.7"></script>
-  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=55.7"></script>
-  <script src="assets/js/18-ux-clean-v47.js?v=55.7"></script>
-  <script src="assets/js/19-secao-explorer-ferias-v48.js?v=55.7"></script>
-  <script src="assets/js/20-comp-live-monitor-v50.js?v=55.7"></script>
-  <script src="assets/js/21-storage-perf-v50.js?v=55.7"></script>
-  <script src="assets/js/22-shell-mobile-v51.js?v=55.7"></script>
+  <script src="assets/js/00-assets-b64.js?v=55.9"></script>
+  <script src="assets/js/01-core-operacao.js?v=55.9"></script>
+  <script src="assets/js/23-sgq-apex-encarregado-v53.js?v=55.9"></script>
+  <script src="assets/js/02-sync-chat-secao.js?v=55.9"></script>
+  <script src="assets/js/03-auditoria-sgq-comando.js?v=55.9"></script>
+  <script src="assets/js/04-secao122-sitrep.js?v=55.9"></script>
+  <script src="assets/js/05-usuarios-nav.js?v=55.9"></script>
+  <script src="assets/js/06-pwa-storage-audit.js?v=55.9"></script>
+  <script src="assets/js/07-collab-merge.js?v=55.9"></script>
+  <script src="assets/js/08-ai-gemini-preditivo.js?v=55.9"></script>
+  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=55.9"></script>
+  <script src="assets/js/11-submoura-sgq-docs.js?v=55.9"></script>
+  <script src="assets/js/12-perf-odt-v43.js?v=55.9"></script>
+  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=55.9"></script>
+  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=55.9"></script>
+  <script src="assets/js/15-comp-motor-colab-v44.js?v=55.9"></script>
+  <script src="assets/js/16-ux-operacional-admin-v45.js?v=55.9"></script>
+  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=55.9"></script>
+  <script src="assets/js/18-ux-clean-v47.js?v=55.9"></script>
+  <script src="assets/js/19-secao-explorer-ferias-v48.js?v=55.9"></script>
+  <script src="assets/js/20-comp-live-monitor-v50.js?v=55.9"></script>
+  <script src="assets/js/21-storage-perf-v50.js?v=55.9"></script>
+  <script src="assets/js/22-shell-mobile-v51.js?v=55.9"></script>
 </body>
 </html>

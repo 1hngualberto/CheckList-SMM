@@ -863,7 +863,15 @@ async function executarVarreduraAlertasPreditivosSMM(manual = false) {
     ${expHtml}
     ${divHtml}`;
   try { sessionStorage.setItem(SMM_PRED_ACK_KEY, hash); } catch (e) {}
-  document.getElementById('meteoDangerBackdrop')?.classList.add('open');
+  if (typeof abrirAlertaMeteoComAutoFechamentoSMM === 'function') {
+    abrirAlertaMeteoComAutoFechamentoSMM(6000);
+  } else {
+    document.getElementById('meteoDangerBackdrop')?.classList.add('open');
+    setTimeout(() => {
+      if (typeof fecharModal === 'function') fecharModal('meteoDangerBackdrop');
+      else document.getElementById('meteoDangerBackdrop')?.classList.remove('open');
+    }, 6000);
+  }
   if (typeof tocarSomAlerta === 'function') tocarSomAlerta();
 }
 

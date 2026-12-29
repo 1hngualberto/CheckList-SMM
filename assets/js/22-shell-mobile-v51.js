@@ -149,8 +149,23 @@
     document.getElementById('smmDesktopMorePopover')?.classList.remove('open');
   }
 
+  function aplicarVisibilidadePorPerfilSupabaseV559() {
+    if (typeof document === 'undefined' || !document.body) return false;
+    const sess = typeof global.smmAuthSession !== 'undefined' ? global.smmAuthSession : null;
+    const isSup = Boolean(
+      (sess && sess.access_token && sess.isSupervisor === true)
+      || (typeof global.sectionUnlocked !== 'undefined' && global.sectionUnlocked === true && (!sess || sess.isSupervisor !== false))
+    );
+    document.body.classList.toggle('smm-sup-access', isSup);
+    if (!isSup && mobTab === 'secao') {
+      definirAbaMobileV51('hoje', 'agora');
+    }
+    return isSup;
+  }
+
   function sincronizarEstadoNavV51() {
     if (typeof document === 'undefined') return;
+    aplicarVisibilidadePorPerfilSupabaseV559();
     const wsOpen = Boolean(document.getElementById('sectionWorkspaceBackdrop')?.classList.contains('open'));
     const curSecSub = global.estadoSecao?.subTab || 'arquivos';
     let curMain = 'checklist';
@@ -308,28 +323,28 @@
         <button type="button" class="smm-dsb-item" data-dsb-main="limpeza" onclick="navegarSidebarPlantaoV51('limpeza')" title="Escala Semanal de Limpeza">${icoSvg('sparkles')}<span class="smm-dsb-lbl">Limpeza</span></button>
         <button type="button" class="smm-dsb-item" data-dsb-main="senhas" onclick="navegarSidebarPlantaoV51('senhas')" title="Senhas Operacionais do Plantão SMM (PCs, Celular e Softwares)">${icoSvg('key')}<span class="smm-dsb-lbl">Senhas</span><span id="dsbBadgeSenhas" class="badge badge-info smm-dsb-badge">0</span></button>
 
-        <div class="smm-dsb-group"><span>Seção CH-12.2</span><span id="dsbLockDot">🔒</span></div>
-        <button type="button" class="smm-dsb-item" data-dsb-sec="secao122" onclick="navegarSidebarSecaoV51('secao122')" title="Efetivo, SITREP 09:30, Fichas, Cursos & Links">${icoSvg('building')}<span class="smm-dsb-lbl">Seção CH-12.2</span><span id="dsbBadgeSecao122" class="badge badge-danger smm-dsb-badge" style="display:none;">0</span></button>
-        <button type="button" class="smm-dsb-item" data-dsb-sec="adestramento" onclick="navegarSidebarSecaoV51('adestramento')" title="Capacitação para Serviço & Ordens de Serviço">${icoSvg('graduation')}<span class="smm-dsb-lbl">Capacitação &amp; SMM</span><span id="dsbBadgeAdest" class="badge badge-warn smm-dsb-badge" style="display:none;">0</span></button>
-        <button type="button" class="smm-dsb-item" data-dsb-sec="cnpa" onclick="navegarSidebarSecaoV51('cnpa')" title="Alertas CNPA — Baía de Guanabara (últimos 3 anos)">${icoSvg('siren')}<span class="smm-dsb-lbl">Alertas CNPA</span><span id="dsbBadgeCnpa" class="badge badge-purple smm-dsb-badge">0</span></button>
-        <button type="button" class="smm-dsb-item" onclick="if(typeof sectionUnlocked!=='undefined'&&sectionUnlocked){abrirModalAgendaV46();}else{navegarSidebarSecaoV51('secao122');}" title="Agenda Exclusiva CH-12.2">${icoSvg('calendar')}<span class="smm-dsb-lbl">Agenda CH-12.2</span><span id="dsbBadgeAgenda" class="badge badge-warn smm-dsb-badge" style="display:none;">0</span></button>
+        <div class="smm-dsb-group" data-sup-only="1"><span>Seção CH-12.2</span><span id="dsbLockDot">🔒</span></div>
+        <button type="button" class="smm-dsb-item" data-sup-only="1" data-dsb-sec="secao122" onclick="navegarSidebarSecaoV51('secao122')" title="Efetivo, SITREP 09:30, Fichas, Cursos & Links">${icoSvg('building')}<span class="smm-dsb-lbl">Seção CH-12.2</span><span id="dsbBadgeSecao122" class="badge badge-danger smm-dsb-badge" style="display:none;">0</span></button>
+        <button type="button" class="smm-dsb-item" data-sup-only="1" data-dsb-sec="adestramento" onclick="navegarSidebarSecaoV51('adestramento')" title="Capacitação para Serviço & Ordens de Serviço">${icoSvg('graduation')}<span class="smm-dsb-lbl">Capacitação &amp; SMM</span><span id="dsbBadgeAdest" class="badge badge-warn smm-dsb-badge" style="display:none;">0</span></button>
+        <button type="button" class="smm-dsb-item" data-sup-only="1" data-dsb-sec="cnpa" onclick="navegarSidebarSecaoV51('cnpa')" title="Alertas CNPA — Baía de Guanabara (últimos 3 anos)">${icoSvg('siren')}<span class="smm-dsb-lbl">Alertas CNPA</span><span id="dsbBadgeCnpa" class="badge badge-purple smm-dsb-badge">0</span></button>
+        <button type="button" class="smm-dsb-item" data-sup-only="1" onclick="if(typeof sectionUnlocked!=='undefined'&&sectionUnlocked){abrirModalAgendaV46();}else{navegarSidebarSecaoV51('secao122');}" title="Agenda Exclusiva CH-12.2">${icoSvg('calendar')}<span class="smm-dsb-lbl">Agenda CH-12.2</span><span id="dsbBadgeAgenda" class="badge badge-warn smm-dsb-badge" style="display:none;">0</span></button>
 
-        <div class="smm-dsb-group">SGQ &amp; Análises</div>
-        <button type="button" class="smm-dsb-item" data-dsb-sec="arquivos" onclick="navegarSidebarSecaoV51('arquivos')" title="Arquivos, Pastas & Planilhas Geradas">${icoSvg('folder')}<span class="smm-dsb-lbl">Arquivos</span><span id="dsbBadgeArquivos" class="badge badge-info smm-dsb-badge">0</span></button>
-        <button type="button" class="smm-dsb-item" data-dsb-sec="avisos" onclick="navegarSidebarSecaoV51('avisos')" title="Comparação de Avisos de Mau Tempo (Colab v44)">${icoSvg('alert')}<span class="smm-dsb-lbl">Comp. Avisos</span></button>
-        <button type="button" class="smm-dsb-item" data-dsb-sec="meteoro" onclick="navegarSidebarSecaoV51('meteoro')" title="Comparação de Meteoromarinha 24h/48h (Colab v44)">${icoSvg('wave')}<span class="smm-dsb-lbl">Comp. Meteoromarinha</span></button>
-        <button type="button" class="smm-dsb-item" data-dsb-sec="graficos" onclick="navegarSidebarSecaoV51('graficos')" title="Gráficos e Relatórios SGQ">${icoSvg('chart')}<span class="smm-dsb-lbl">Gráficos SGQ</span></button>
-        <button type="button" class="smm-dsb-item" data-dsb-sec="comando" onclick="navegarSidebarSecaoV51('comando')" title="Painel Executivo do Comando">${icoSvg('shield')}<span class="smm-dsb-lbl">Painel Comando</span><span id="dsbBadgeComando" class="badge badge-warn smm-dsb-badge" style="display:none;">0</span></button>
-        <button type="button" class="smm-dsb-item" data-dsb-sec="atendimento" onclick="navegarSidebarSecaoV51('atendimento')" title="Atendimento ao Cliente (PACs .ZIP)">${icoSvg('package')}<span class="smm-dsb-lbl">Atendimento</span></button>
+        <div class="smm-dsb-group" data-sup-only="1">SGQ &amp; Análises</div>
+        <button type="button" class="smm-dsb-item" data-sup-only="1" data-dsb-sec="arquivos" onclick="navegarSidebarSecaoV51('arquivos')" title="Arquivos, Pastas & Planilhas Geradas">${icoSvg('folder')}<span class="smm-dsb-lbl">Arquivos</span><span id="dsbBadgeArquivos" class="badge badge-info smm-dsb-badge">0</span></button>
+        <button type="button" class="smm-dsb-item" data-sup-only="1" data-dsb-sec="avisos" onclick="navegarSidebarSecaoV51('avisos')" title="Comparação de Avisos de Mau Tempo (Colab v44)">${icoSvg('alert')}<span class="smm-dsb-lbl">Comp. Avisos</span></button>
+        <button type="button" class="smm-dsb-item" data-sup-only="1" data-dsb-sec="meteoro" onclick="navegarSidebarSecaoV51('meteoro')" title="Comparação de Meteoromarinha 24h/48h (Colab v44)">${icoSvg('wave')}<span class="smm-dsb-lbl">Comp. Meteoromarinha</span></button>
+        <button type="button" class="smm-dsb-item" data-sup-only="1" data-dsb-sec="graficos" onclick="navegarSidebarSecaoV51('graficos')" title="Gráficos e Relatórios SGQ">${icoSvg('chart')}<span class="smm-dsb-lbl">Gráficos SGQ</span></button>
+        <button type="button" class="smm-dsb-item" data-sup-only="1" data-dsb-sec="comando" onclick="navegarSidebarSecaoV51('comando')" title="Painel Executivo do Comando">${icoSvg('shield')}<span class="smm-dsb-lbl">Painel Comando</span><span id="dsbBadgeComando" class="badge badge-warn smm-dsb-badge" style="display:none;">0</span></button>
+        <button type="button" class="smm-dsb-item" data-sup-only="1" data-dsb-sec="atendimento" onclick="navegarSidebarSecaoV51('atendimento')" title="Atendimento ao Cliente (PACs .ZIP)">${icoSvg('package')}<span class="smm-dsb-lbl">Atendimento</span></button>
 
-        <div class="smm-dsb-group" data-admin-only="1">Administração</div>
-        <button type="button" class="smm-dsb-item" data-admin-only="1" data-dsb-sec="usuarios" onclick="navegarSidebarSecaoV51('usuarios')" title="Usuários e Perfis">${icoSvg('users')}<span class="smm-dsb-lbl">Usuários</span><span id="dsbBadgeUsers" class="badge badge-info smm-dsb-badge" style="display:none;">0</span></button>
-        <button type="button" class="smm-dsb-item" data-admin-only="1" data-dsb-sec="tarefas" onclick="navegarSidebarSecaoV51('tarefas')" title="Administração, Storage, Backup & Audit Log">${icoSvg('settings')}<span class="smm-dsb-lbl">Admin &amp; Sistema</span></button>
-        <button type="button" class="smm-dsb-item" data-dsb-sec="historico" onclick="navegarSidebarSecaoV51('historico')" title="Histórico Permanente de Rodadas">${icoSvg('database')}<span class="smm-dsb-lbl">Histórico</span></button>
+        <div class="smm-dsb-group" data-sup-only="1" data-admin-only="1">Administração</div>
+        <button type="button" class="smm-dsb-item" data-sup-only="1" data-admin-only="1" data-dsb-sec="usuarios" onclick="navegarSidebarSecaoV51('usuarios')" title="Usuários e Perfis">${icoSvg('users')}<span class="smm-dsb-lbl">Usuários</span><span id="dsbBadgeUsers" class="badge badge-info smm-dsb-badge" style="display:none;">0</span></button>
+        <button type="button" class="smm-dsb-item" data-sup-only="1" data-admin-only="1" data-dsb-sec="tarefas" onclick="navegarSidebarSecaoV51('tarefas')" title="Administração, Storage, Backup & Audit Log">${icoSvg('settings')}<span class="smm-dsb-lbl">Admin &amp; Sistema</span></button>
+        <button type="button" class="smm-dsb-item" data-sup-only="1" data-dsb-sec="historico" onclick="navegarSidebarSecaoV51('historico')" title="Histórico Permanente de Rodadas">${icoSvg('database')}<span class="smm-dsb-lbl">Histórico</span></button>
       </div>
       <div class="smm-dsb-foot">
         <button type="button" class="smm-dsb-item" onclick="if(typeof sectionUnlocked!=='undefined'&&sectionUnlocked){abrirModalConfigSecaoV47();}else{abrirModalConfig();}" title="Configurações & Google Drive 5 TB">${icoSvg('settings')}<span class="smm-dsb-lbl">Configurações</span></button>
-        <button id="dsbLockBtnV51" type="button" class="smm-dsb-item" onclick="if(typeof sectionUnlocked!=='undefined'&&sectionUnlocked){fecharAreaSecao();}else{abrirLoginSecao();}" title="Entrar ou Sair da Área Exclusiva">${icoSvg('lock')}<span class="smm-dsb-lbl">Entrar na Seção</span></button>
+        <button id="dsbLockBtnV51" type="button" class="smm-dsb-item" data-sup-only="1" onclick="if(typeof sectionUnlocked!=='undefined'&&sectionUnlocked){fecharAreaSecao();}else{abrirLoginSecao();}" title="Entrar ou Sair da Área Exclusiva">${icoSvg('lock')}<span class="smm-dsb-lbl">Entrar na Seção</span></button>
       </div>`;
     document.body.appendChild(sb);
 
@@ -595,7 +610,7 @@
         <button type="button" class="smm-mnav-btn active" data-mtab="hoje" onclick="definirAbaMobileV51('hoje','agora')"><span class="m-ico">🏠</span><span class="m-lbl">Hoje</span><span id="mobBadgeHoje" class="smm-mnav-badge">0%</span></button>
         <button type="button" class="smm-mnav-btn" data-mtab="transm" onclick="definirAbaMobileV51('transm','port')"><span class="m-ico">📡</span><span class="m-lbl">Transm.</span><span id="mobBadgeTransm" class="smm-mnav-badge is-warn">0/0</span></button>
         <button type="button" class="smm-mnav-btn" data-mtab="equipe" onclick="definirAbaMobileV51('equipe','chat')"><span class="m-ico">💬</span><span class="m-lbl">Equipe</span><span id="mobBadgeEquipe" class="smm-mnav-badge is-danger" style="display:none;">0</span></button>
-        <button type="button" class="smm-mnav-btn" data-mtab="secao" onclick="definirAbaMobileV51('secao','')"><span class="m-ico">🏛️</span><span class="m-lbl">Seção 12.2</span><span id="mobBadgeSecao" class="smm-mnav-badge is-danger" style="display:none;">0</span></button>
+        <button type="button" class="smm-mnav-btn" data-sup-only="1" data-mtab="secao" onclick="definirAbaMobileV51('secao','')"><span class="m-ico">🏛️</span><span class="m-lbl">Seção 12.2</span><span id="mobBadgeSecao" class="smm-mnav-badge is-danger" style="display:none;">0</span></button>
         <button type="button" class="smm-mnav-btn" data-mtab="mais" onclick="abrirMenuMaisMobileSheetV51()"><span class="m-ico">⋯</span><span class="m-lbl">Mais</span></button>`;
     }
 
@@ -730,10 +745,10 @@
         <button type="button" class="smm-mob-qchip" onclick="abrirModalIniciarTurno()"><span>⚓</span><span>Turno</span></button>
         <button type="button" class="smm-mob-qchip" onclick="definirAbaMobileV51('transm','bpmes')"><span>🚢</span><span>BPMEs</span></button>
         <button type="button" class="smm-mob-qchip" onclick="definirAbaMobileV51('transm','port')"><span>📡</span><span>Transm.</span></button>
-        <button type="button" class="smm-mob-qchip" onclick="abrirSecaoMobileSubAbaV51('cnpa')"><span>🚨</span><span>CNPA</span></button>
-        <button type="button" class="smm-mob-qchip" onclick="abrirSecaoMobileSubAbaV51('secao122','sitrep')"><span>📋</span><span>SITREP</span></button>
-        <button type="button" class="smm-mob-qchip" onclick="abrirSecaoMobileSubAbaV51('graficos')"><span>📊</span><span>SGQ</span></button>
-        <button type="button" class="smm-mob-qchip" onclick="abrirSecaoMobileSubAbaV51('comando')"><span>🎖️</span><span>Comando</span></button>
+        <button type="button" class="smm-mob-qchip" data-sup-only="1" onclick="abrirSecaoMobileSubAbaV51('cnpa')"><span>🚨</span><span>CNPA</span></button>
+        <button type="button" class="smm-mob-qchip" data-sup-only="1" onclick="abrirSecaoMobileSubAbaV51('secao122','sitrep')"><span>📋</span><span>SITREP</span></button>
+        <button type="button" class="smm-mob-qchip" data-sup-only="1" onclick="abrirSecaoMobileSubAbaV51('graficos')"><span>📊</span><span>SGQ</span></button>
+        <button type="button" class="smm-mob-qchip" data-sup-only="1" onclick="abrirSecaoMobileSubAbaV51('comando')"><span>🎖️</span><span>Comando</span></button>
         <button type="button" class="smm-mob-qchip" onclick="abrirModalApoioMeteo()"><span>🛰️</span><span>Meteo</span></button>
         <button type="button" class="smm-mob-qchip" onclick="trocarAbaPrincipal('ramais')"><span>📞</span><span>Ramais</span></button>
         <button type="button" class="smm-mob-qchip" onclick="trocarAbaPrincipal('senhas')"><span>🔑</span><span>Senhas</span></button>
@@ -748,11 +763,11 @@
           <small>🌊 Janela Ativa</small>
           <strong style="color:#38bdf8;">${escHtml(info.portWin)}</strong>
         </button>
-        <button type="button" class="smm-mob-stat-card" onclick="abrirSecaoMobileSubAbaV51('secao122')">
+        <button type="button" class="smm-mob-stat-card" data-sup-only="1" onclick="abrirSecaoMobileSubAbaV51('secao122')">
           <small>🏛️ Seção CH-12.2</small>
           <strong>Efetivo, SITREP &amp; RH</strong>
         </button>
-        <button type="button" class="smm-mob-stat-card" onclick="abrirSecaoMobileSubAbaV51('adestramento')">
+        <button type="button" class="smm-mob-stat-card" data-sup-only="1" onclick="abrirSecaoMobileSubAbaV51('adestramento')">
           <small>🎓 Capacitação &amp; SMM</small>
           <strong>Papeletas &amp; OS</strong>
         </button>
@@ -945,6 +960,10 @@
   }
 
   function abrirSheetContextoMobileV51() {
+    if (!aplicarVisibilidadePorPerfilSupabaseV559()) {
+      definirAbaMobileV51('hoje', 'agora');
+      return;
+    }
     if (mobTab === 'secao') {
       definirAbaMobileV51('hoje', 'agora');
     } else {
@@ -1207,6 +1226,7 @@
   global.abrirSheetContextoMobileV51 = abrirSheetContextoMobileV51;
   global.atualizarHeroPlantaoV51 = atualizarHeroPlantaoV51;
   global.sincronizarEstadoNavV51 = sincronizarEstadoNavV51;
+  global.aplicarVisibilidadePorPerfilSupabaseV559 = aplicarVisibilidadePorPerfilSupabaseV559;
 
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') {

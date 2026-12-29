@@ -1788,7 +1788,6 @@
           ? `<button class="btn btn-sm btn-ghost" onclick="ativarBriefingExtra('${task.id}')">${task.conditionalCnpa ? 'Houve CNPA' : 'Ativar'}</button>`
           : st.status === 'pending'
             ? `<button class="smm-chk-btn" onclick="marcarTarefaAgendada('${task.id}','done')">CONCLUIR ✓</button>
-               <button class="btn btn-xs btn-warn" onclick="adiarTarefa('${task.id}',10)" title="Adiar +10m">+10m</button>
                <button class="btn btn-xs" onclick="marcarTarefaAgendada('${task.id}','na')">N/A</button>
                <button class="btn btn-xs btn-ghost" onclick="editarNotaTarefa('${task.id}')" title="Nota">📝</button>`
             : `<button class="smm-chk-btn is-checked" onclick="marcarTarefaAgendada('${task.id}','pending')">✓ FEITA (Desfazer)</button>
@@ -8475,7 +8474,13 @@
       fecharModal('briefingCrawlBackdrop');
     }
 
-    function fecharModal(id) { const el = document.getElementById(id); if (el) el.classList.remove('open'); }
+    function fecharModal(id) {
+      if (id === 'meteoDangerBackdrop' && typeof cancelarAutoFechamentoAlertaMeteoSMM === 'function') {
+        cancelarAutoFechamentoAlertaMeteoSMM();
+      }
+      const el = document.getElementById(id);
+      if (el) el.classList.remove('open');
+    }
     function copiarTexto(txt, msg) {
       if (navigator.clipboard?.writeText) navigator.clipboard.writeText(txt).then(() => mostrarToast(msg)).catch(() => fallbackCopy(txt, msg));
       else fallbackCopy(txt, msg);
@@ -8562,8 +8567,16 @@
     }
     function atualizarRelogios() {
       const now = new Date();
-      document.getElementById('clockLocal').textContent = formatTimeHMS(now);
-      document.getElementById('clockZulu').textContent = `${pad2(now.getUTCHours())}:${pad2(now.getUTCMinutes())}`;
+      const locEl = document.getElementById('clockLocal');
+      const zulEl = document.getElementById('clockZulu');
+      if (locEl) locEl.textContent = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+      if (zulEl) zulEl.textContent = `${pad2(now.getUTCHours())}:${pad2(now.getUTCMinutes())}`;
+      const wrap = document.getElementById('smmClocksWrap') || locEl?.closest?.('.clocks');
+      if (wrap) {
+        const dtLoc = `${pad2(now.getDate())}/${pad2(now.getMonth() + 1)}/${now.getFullYear()} ${formatTimeHMS(now)} P`;
+        const dtUtc = `${pad2(now.getUTCDate())}/${pad2(now.getUTCMonth() + 1)}/${now.getUTCFullYear()} ${pad2(now.getUTCHours())}:${pad2(now.getUTCMinutes())}:${pad2(now.getUTCSeconds())} Z`;
+        wrap.title = `Local: ${dtLoc} | UTC: ${dtUtc}`;
+      }
     }
 
     if (typeof window !== 'undefined' && typeof document !== 'undefined') {

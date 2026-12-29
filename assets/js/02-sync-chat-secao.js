@@ -4576,6 +4576,9 @@
     }
 
     function atualizarBotaoSecaoUI() {
+      if (typeof aplicarVisibilidadePorPerfilSupabaseV559 === 'function') {
+        aplicarVisibilidadePorPerfilSupabaseV559();
+      }
       const btn = document.getElementById('btnSectionLogin');
       if (!btn) return;
       if (sectionUnlocked) {

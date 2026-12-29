@@ -73,19 +73,32 @@
     height: 30px;
   }
   header.topbar .brand-title {
-    font-size: 0.84rem;
+    font-size: 0.85rem;
     font-weight: 800;
     letter-spacing: -0.01em;
-    max-width: 215px;
+    max-width: 240px;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   @media (max-width: 1480px) {
     header.topbar .smm-kbd-hint { display: none !important; }
-    header.topbar .brand-title { max-width: 155px; font-size: 0.78rem; }
+    header.topbar .brand-title { max-width: 220px; font-size: 0.82rem; }
     header.topbar .hud-chip { max-width: 112px; padding: 2px 5px; font-size: 0.70rem; }
     header.topbar .clocks { padding: 3px 7px; gap: 5px; }
     header.topbar .clk-val { font-size: 1.05rem; }
+  }
+  header.topbar .tb-right .btn {
+    height: 30px;
+    border-radius: 7px;
+    font-weight: 600;
+  }
+  header.topbar .tb-right .btn-ghost {
+    background: transparent;
+    border-color: var(--border-subtle);
+  }
+  header.topbar .tb-right .btn-ghost:hover {
+    background: var(--surface-2);
+    border-color: var(--border-strong);
   }
 
   .smm-desk-crumb {
@@ -212,6 +225,14 @@
   .smm-dsb-badge {
     margin-left: auto;
     font-size: 0.65rem;
+    font-weight: 700;
+    min-width: 20px;
+    text-align: center;
+  }
+  .smm-desktop-sidebar .badge-muted {
+    background: rgba(255, 255, 255, 0.10);
+    color: var(--sidebar-muted);
+    border-color: rgba(255, 255, 255, 0.14);
   }
   .smm-dsb-foot {
     padding: 8px;
@@ -829,11 +850,55 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* Checklist & Meteoromarinha touch-first */
+  /* Checklist & Meteoromarinha touch-first — cards em 2 linhas legíveis em 390px (v55.8) */
   .task-row {
-    padding: 10px !important;
-    border-radius: 10px !important;
-    min-height: 54px;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 6px 8px !important;
+    padding: 10px 11px !important;
+    border-radius: 11px !important;
+    min-height: 58px;
+  }
+  .task-row .task-hhmm {
+    flex: 0 0 auto;
+    min-width: 56px;
+  }
+  .task-row .task-main {
+    flex: 1 1 calc(100% - 76px) !important;
+    min-width: 0 !important;
+  }
+  .task-row .task-title-line {
+    flex-wrap: wrap !important;
+    gap: 4px 6px !important;
+  }
+  .task-row .task-name {
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    line-height: 1.3 !important;
+    font-size: 0.88rem !important;
+  }
+  .task-row .task-acts {
+    flex: 1 0 100% !important;
+    display: flex !important;
+    justify-content: flex-end !important;
+    align-items: center !important;
+    gap: 6px !important;
+    padding-top: 6px !important;
+    margin-top: 2px !important;
+    border-top: 1px solid var(--border-subtle) !important;
+  }
+  .task-row .task-acts .smm-chk-btn {
+    flex: 1 1 auto !important;
+    min-height: 36px !important;
+    max-width: 220px;
+  }
+  .smm-intro-overlay.is-hidden,
+  .smm-intro-overlay[aria-hidden="true"] {
+    display: none !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
   }
   .mm-grid-3 {
     grid-template-columns: 1fr !important;
@@ -1032,15 +1097,16 @@
   }
   .smm-mnav-badge {
     position: absolute;
-    top: 3px;
-    right: 14%;
+    top: 2px;
+    right: 6px;
     background: var(--brand-primary);
     color: #fff;
-    font-size: 0.60rem;
+    font-size: 0.56rem;
     font-weight: 800;
-    padding: 1px 5px;
+    padding: 1px 4px;
     border-radius: 999px;
-    line-height: 1.2;
+    line-height: 1.15;
+    pointer-events: none;
   }
   .smm-mnav-badge.is-warn { background: var(--warn); color: #18181B; }
   .smm-mnav-badge.is-danger { background: var(--danger); color: #fff; }
@@ -1158,4 +1224,153 @@
   .smm-theme-opt-v52 .smm-theme-lbl {
     display: none;
   }
+}
+
+/* ============================================================================
+   ONDA 1 (v55.9) — AJUSTES UX/UI & VISIBILIDADE POR PERFIL SUPABASE
+   ============================================================================ */
+
+/* 1) Ocultar todos os botões exclusivos da Seção CH-12.2 para usuário comum */
+body:not(.smm-sup-access) [data-sup-only="1"] {
+  display: none !important;
+}
+@media screen and (max-width: 768px) {
+  body:not(.smm-sup-access) #smmMobileBottomNav.smm-mobile-bottom-nav {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+}
+
+/* 2) Em Buscar (#btnQuickSearchTop), Ctrl+K aparece somente no hover / foco */
+header.topbar #btnQuickSearchTop .smm-kbd-hint {
+  display: inline-block !important;
+  max-width: 0;
+  opacity: 0;
+  padding: 0;
+  margin-left: 0;
+  border: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  vertical-align: middle;
+  transition: max-width 0.16s ease, opacity 0.16s ease, padding 0.16s ease, margin-left 0.16s ease;
+}
+header.topbar #btnQuickSearchTop:hover .smm-kbd-hint,
+header.topbar #btnQuickSearchTop:focus-visible .smm-kbd-hint {
+  max-width: 58px;
+  opacity: 1;
+  padding: 1px 5px;
+  margin-left: 4px;
+  border: 1px solid var(--border-strong);
+}
+
+/* 3) Novo Relógio minimalista inline (2 chips discretos: HH:MM P • HH:MM Z) */
+header.topbar .clocks.smm-clocks-minimal {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 4px !important;
+  cursor: default;
+}
+.clocks.smm-clocks-minimal .clk-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  line-height: 1.1;
+}
+.clocks.smm-clocks-minimal .clk-chip.is-zulu {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+}
+.clocks.smm-clocks-minimal .clk-val {
+  font-family: var(--font-mono);
+  font-size: 0.88rem !important;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--text-primary);
+}
+.clocks.smm-clocks-minimal .clk-val.zulu {
+  color: var(--accent);
+}
+.clocks.smm-clocks-minimal .clk-unit {
+  font-size: 0.64rem;
+  font-weight: 800;
+  color: var(--text-dim);
+}
+.clocks.smm-clocks-minimal .clk-unit.zulu {
+  color: var(--accent);
+}
+.clocks.smm-clocks-minimal .clk-dot {
+  color: var(--text-dim);
+  font-size: 0.72rem;
+  user-select: none;
+}
+
+/* 4) Botão Ajuda com IA com novo ícone SVG gradiente limpo */
+#btnAiHelpTop.smm-ai-help-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+#btnAiHelpTop .smm-ai-spark-ico {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+/* 5) Barra regressiva de 6s nos Alertas Meteorológicos */
+.smm-meteo-auto-bar-wrap {
+  width: 100%;
+  height: 4px;
+  background: rgba(239, 68, 68, 0.16);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.smm-meteo-auto-bar {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #ef4444, #f59e0b);
+  transform-origin: left center;
+}
+.smm-meteo-auto-bar.is-running {
+  animation-name: smmMeteoCountdown6s;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+@keyframes smmMeteoCountdown6s {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+/* 6) Retoque fino de contraste dos badges na sidebar escura quando o tema Claro está ativo */
+html[data-theme="light"] .smm-desktop-sidebar .badge-info {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: rgba(56, 189, 248, 0.42);
+  color: #E0F2FE;
+}
+html[data-theme="light"] .smm-desktop-sidebar .badge-purple {
+  background: rgba(167, 139, 250, 0.24);
+  border-color: rgba(167, 139, 250, 0.44);
+  color: #EDE9FE;
+}
+html[data-theme="light"] .smm-desktop-sidebar .badge-warn {
+  background: rgba(245, 158, 11, 0.24);
+  border-color: rgba(245, 158, 11, 0.44);
+  color: #FEF3C7;
+}
+html[data-theme="light"] .smm-desktop-sidebar .badge-danger {
+  background: rgba(248, 113, 113, 0.26);
+  border-color: rgba(248, 113, 113, 0.46);
+  color: #FEE2E2;
+}
+html[data-theme="light"] .smm-desktop-sidebar .badge-muted {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.20);
+  color: #E2E8F0;
 }
