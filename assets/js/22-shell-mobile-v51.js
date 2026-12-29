@@ -154,7 +154,7 @@
     const wsOpen = Boolean(document.getElementById('sectionWorkspaceBackdrop')?.classList.contains('open'));
     const curSecSub = global.estadoSecao?.subTab || 'arquivos';
     let curMain = 'checklist';
-    const views = ['checklist', 'transmissoes', 'bandeiras', 'passagem', 'ramais', 'limpeza'];
+    const views = ['checklist', 'transmissoes', 'bandeiras', 'passagem', 'ramais', 'limpeza', 'senhas'];
     views.forEach(v => {
       const cap = v.charAt(0).toUpperCase() + v.slice(1);
       if (document.getElementById(`view${cap}`)?.classList.contains('active')) curMain = v;
@@ -188,7 +188,8 @@
       bandeiras: 'Plantão 24h / Sinais de Bandeira CIS',
       passagem: 'Plantão 24h / Passagem de Serviço',
       ramais: 'Plantão 24h / Ramais CHM',
-      limpeza: 'Plantão 24h / Escala de Limpeza'
+      limpeza: 'Plantão 24h / Escala de Limpeza',
+      senhas: 'Plantão 24h / Senhas do Plantão'
     };
 
     const crumb = document.getElementById('smmDeskBreadcrumb');
@@ -208,6 +209,7 @@
       }
     };
     copyBadge('badgeTabChecklist', 'dsbBadgeChecklist');
+    copyBadge('badgeTabSenhas', 'dsbBadgeSenhas');
     copyBadge('badgeTabTransmissoes', 'dsbBadgeTransm');
     copyBadge('secFilesCountBadge', 'dsbBadgeArquivos');
     copyBadge('secCnpaCountBadge', 'dsbBadgeCnpa');
@@ -304,6 +306,7 @@
         <button type="button" class="smm-dsb-item" data-dsb-main="bandeiras" onclick="navegarSidebarPlantaoV51('bandeiras')" title="Sinais de Bandeira CIS">${icoSvg('flag')}<span class="smm-dsb-lbl">Bandeiras CIS</span></button>
         <button type="button" class="smm-dsb-item" data-dsb-main="ramais" onclick="navegarSidebarPlantaoV51('ramais')" title="Lista de Ramais CHM">${icoSvg('phone')}<span class="smm-dsb-lbl">Ramais</span></button>
         <button type="button" class="smm-dsb-item" data-dsb-main="limpeza" onclick="navegarSidebarPlantaoV51('limpeza')" title="Escala Semanal de Limpeza">${icoSvg('sparkles')}<span class="smm-dsb-lbl">Limpeza</span></button>
+        <button type="button" class="smm-dsb-item" data-dsb-main="senhas" onclick="navegarSidebarPlantaoV51('senhas')" title="Senhas Operacionais do Plantão SMM (PCs, Celular e Softwares)">${icoSvg('key')}<span class="smm-dsb-lbl">Senhas</span><span id="dsbBadgeSenhas" class="badge badge-info smm-dsb-badge">0</span></button>
 
         <div class="smm-dsb-group"><span>Seção CH-12.2</span><span id="dsbLockDot">🔒</span></div>
         <button type="button" class="smm-dsb-item" data-dsb-sec="secao122" onclick="navegarSidebarSecaoV51('secao122')" title="Efetivo, SITREP 09:30, Fichas, Cursos & Links">${icoSvg('building')}<span class="smm-dsb-lbl">Seção CH-12.2</span><span id="dsbBadgeSecao122" class="badge badge-danger smm-dsb-badge" style="display:none;">0</span></button>
@@ -733,6 +736,7 @@
         <button type="button" class="smm-mob-qchip" onclick="abrirSecaoMobileSubAbaV51('comando')"><span>🎖️</span><span>Comando</span></button>
         <button type="button" class="smm-mob-qchip" onclick="abrirModalApoioMeteo()"><span>🛰️</span><span>Meteo</span></button>
         <button type="button" class="smm-mob-qchip" onclick="trocarAbaPrincipal('ramais')"><span>📞</span><span>Ramais</span></button>
+        <button type="button" class="smm-mob-qchip" onclick="trocarAbaPrincipal('senhas')"><span>🔑</span><span>Senhas</span></button>
       </div>
 
       <div class="smm-mob-summary-grid">
@@ -921,6 +925,7 @@
         <button type="button" class="smm-mob-list-row" onclick="trocarAbaPrincipal('bandeiras')"><div class="smm-mob-list-row-left"><span>🚩</span><div><strong>Sinais de Bandeira CIS</strong><small>Quadro do dia</small></div></div><span>›</span></button>
         <button type="button" class="smm-mob-list-row" onclick="trocarAbaPrincipal('ramais')"><div class="smm-mob-list-row-left"><span>📞</span><div><strong>Ramais CHM</strong><small>Telefones úteis da OM</small></div></div><span>›</span></button>
         <button type="button" class="smm-mob-list-row" onclick="trocarAbaPrincipal('limpeza')"><div class="smm-mob-list-row-left"><span>🧹</span><div><strong>Escala de Limpeza</strong><small>Divisão semanal</small></div></div><span>›</span></button>
+        <button type="button" class="smm-mob-list-row" onclick="trocarAbaPrincipal('senhas')"><div class="smm-mob-list-row-left"><span>🔑</span><div><strong>Senhas do Plantão</strong><small>PCs, celular de serviço e softwares</small></div></div><span>›</span></button>
         <button type="button" class="smm-mob-list-row" onclick="abrirModalBizu()"><div class="smm-mob-list-row-left"><span>📖</span><div><strong>Bizu &amp; Regras Rápidas</strong><small>Procedimentos do SMM</small></div></div><span>›</span></button>
       </div>
 
@@ -1046,7 +1051,7 @@
       if (typeof orig !== 'function') return;
       global[fn] = function (...args) {
         const res = orig.apply(this, args);
-        if (fn === 'trocarAbaPrincipal' && isMobileViewportV51() && ['passagem', 'bandeiras', 'ramais', 'limpeza'].includes(args[0]) && !args[1]) {
+        if (fn === 'trocarAbaPrincipal' && isMobileViewportV51() && ['passagem', 'bandeiras', 'ramais', 'limpeza', 'senhas'].includes(args[0]) && !args[1]) {
           ['smmMobHomeView', 'smmMobEquipeView', 'smmMobSecaoHubView', 'smmMobMaisView'].forEach(id => {
             document.getElementById(id)?.classList.remove('active');
           });
@@ -1084,7 +1089,7 @@
       if (typeof orig !== 'function') return;
       global[fn] = function (...args) {
         const res = orig.apply(this, args);
-        if (fn === 'trocarAbaPrincipal' && isMobileViewportV51() && ['passagem', 'bandeiras', 'ramais', 'limpeza'].includes(args[0]) && !args[1]) {
+        if (fn === 'trocarAbaPrincipal' && isMobileViewportV51() && ['passagem', 'bandeiras', 'ramais', 'limpeza', 'senhas'].includes(args[0]) && !args[1]) {
           ['smmMobHomeView', 'smmMobEquipeView', 'smmMobSecaoHubView', 'smmMobMaisView'].forEach(id => {
             document.getElementById(id)?.classList.remove('active');
           });

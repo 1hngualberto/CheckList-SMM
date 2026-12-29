@@ -9502,8 +9502,169 @@ tr.files-cat-subgroup-row-v49 td {
   box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.3);
 }
 
+/* ============================================================================
+   QUADRO DE SENHAS OPERACIONAIS DO PLANTÃO (v55.7)
+   ============================================================================ */
+.senhas-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  min-height: 0;
+}
+.senhas-form-bar {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr 1.15fr 1.05fr 0.78fr 1.1fr 1.25fr auto;
+  gap: 8px;
+  align-items: end;
+  background: var(--bg-subtle);
+  border: 1px solid var(--accent-border);
+  border-radius: 9px;
+  padding: 9px 11px;
+}
+@media (max-width: 1280px) {
+  .senhas-form-bar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 768px) {
+  .senhas-form-bar { grid-template-columns: 1fr; }
+}
+.senhas-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(305px, 1fr));
+  gap: 10px;
+  align-content: start;
+  overflow: auto;
+  padding-bottom: 12px;
+}
+.senha-card {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-left: 3.5px solid var(--accent);
+  border-radius: 9px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.senha-card:hover {
+  background: var(--bg-card-hover);
+  border-color: var(--border-strong);
+}
+.senha-card.is-warn { border-left-color: var(--warn); }
+.senha-card.is-danger { border-left-color: var(--danger); }
+.senha-card.is-archived {
+  opacity: 0.82;
+  border-left-color: var(--text-dim);
+  border-style: dashed;
+}
+.senha-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.senha-card-title {
+  font-size: 0.90rem;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.25;
+  word-break: break-word;
+}
+.senha-cred-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 7px 9px;
+}
+.senha-cred-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.senha-cred-lbl {
+  font-size: 0.70rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.35px;
+  color: var(--text-muted);
+  min-width: 48px;
+}
+.senha-cred-val {
+  flex: 1;
+  font-family: var(--font-mono);
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--text);
+  word-break: break-all;
+  user-select: all;
+}
+.senha-cred-val.is-pwd {
+  color: var(--accent);
+  font-size: 0.92rem;
+}
+.senha-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+.senha-age-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.69rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.senha-age-chip.is-ok {
+  background: rgba(16, 185, 129, 0.14);
+  color: #10b981;
+  border: 1px solid rgba(16, 185, 129, 0.32);
+}
+.senha-age-chip.is-warn {
+  background: rgba(245, 158, 11, 0.15);
+  color: #d97706;
+  border: 1px solid rgba(245, 158, 11, 0.38);
+}
+.senha-age-chip.is-danger {
+  background: rgba(239, 68, 68, 0.15);
+  color: #ef4444;
+  border: 1px solid rgba(239, 68, 68, 0.40);
+}
+.senha-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  justify-content: flex-end;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+.senha-hist-item {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 @media print {
-  .pres-player-backdrop {
+  .pres-player-backdrop,
+  #viewSenhas,
+  #senhaTrocaBackdrop,
+  #senhaHistoricoBackdrop,
+  #senhaImportBackdrop {
     display: none !important;
   }
 }

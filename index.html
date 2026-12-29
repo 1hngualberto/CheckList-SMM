@@ -28,9 +28,9 @@
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
   <script>(function(){try{var t=localStorage.getItem('smm_theme_v52');if(t!=='dark'&&t!=='light')t='light';document.documentElement.setAttribute('data-theme',t);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#18181B':'#F8FAFC');var qs=new URLSearchParams(window.location.search);var ehPub=qs.has('adestramento')||qs.has('ficha')||qs.has('cadastro')||qs.has('portal')||qs.has('sitrep')||qs.has('pesquisa')||qs.get('modo')==='checklist'||qs.get('skipIntro')==='1';if(!ehPub)document.documentElement.classList.add('smm-boot-intro');}catch(_){}})();</script>
   <style>html.smm-boot-intro #smmIntroOverlay{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;flex-direction:column;overflow:hidden;background:radial-gradient(circle at 50% 44%,#0d3b46 0%,#06202a 48%,#020c14 100%);color:#f8fafc;opacity:1;}</style>
-  <link rel="stylesheet" href="assets/css/smm-tokens.css?v=55.6" />
-  <link rel="stylesheet" href="assets/css/smm-styles.css?v=55.6" />
-  <link rel="stylesheet" href="assets/css/smm-shell-v51.css?v=55.6" />
+  <link rel="stylesheet" href="assets/css/smm-tokens.css?v=55.7" />
+  <link rel="stylesheet" href="assets/css/smm-styles.css?v=55.7" />
+  <link rel="stylesheet" href="assets/css/smm-shell-v51.css?v=55.7" />
 </head>
 <body>
 
@@ -125,6 +125,9 @@
         </button>
         <button id="navTabLimpeza" class="nav-tab" onclick="trocarAbaPrincipal('limpeza')" title="Escala Semanal de Limpeza do Andar — CH-12, CH-13 e CH-30 (Tabela da Geladeira)">
           🧹 Limpeza <span id="badgeTabLimpeza" class="badge badge-success">CH-12</span>
+        </button>
+        <button id="navTabSenhas" class="nav-tab" onclick="trocarAbaPrincipal('senhas')" title="Quadro sincronizado de Senhas Operacionais do Plantão SMM (PCs, Celular e Softwares)">
+          🔑 Senhas <span id="badgeTabSenhas" class="badge badge-info">0</span>
         </button>
       </div>
     </div>
@@ -905,6 +908,81 @@
               </div>
               <div id="limpezaA4Sheet" class="limpeza-a4-sheet"></div>
             </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         ABA 7: SENHAS OPERACIONAIS DO PLANTÃO (ÁREA COMUM — SYNC AO VIVO)
+         ======================================================================= -->
+    <section id="viewSenhas" class="view-section">
+      <div class="panel" style="height:100%;">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <h2>🔑 Senhas Operacionais do Plantão — SMM</h2>
+            <span id="senhasCountBadge" class="badge badge-info">0 ativas</span>
+            <span id="senhasArchivedBadge" class="badge badge-muted" style="display:none;">0 arquivadas</span>
+            <span class="badge badge-muted">Sincronizado ao vivo • histórico de trocas</span>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            <input id="senhasSearchInput" class="inline-input" style="width:210px;" type="text" placeholder="🔍 Buscar PC, app, login..." oninput="renderizarAbaSenhas()" />
+            <button id="btnToggleSenhasVisiveis" type="button" class="btn btn-xs" onclick="alternarOcultacaoSenhasOperacionais()" title="Ocultar ou mostrar senhas na tela (útil para projeção/TV)">🙈 Ocultar senhas</button>
+            <button type="button" class="btn btn-xs btn-info" style="font-weight:800;" onclick="abrirModalImportarSenhas()" title="Colar vários blocos de senhas de uma vez direto no banco autenticado">📥 Colar/Importar Lista</button>
+            <div class="pill-group">
+              <button type="button" class="pill-btn active" data-senha-cat="TODOS" onclick="filtrarCategoriaSenha('TODOS', this)">Todos</button>
+              <button type="button" class="pill-btn" data-senha-cat="PCs do Plantão" onclick="filtrarCategoriaSenha('PCs do Plantão', this)">🖥️ PCs</button>
+              <button type="button" class="pill-btn" data-senha-cat="Celular & Equip." onclick="filtrarCategoriaSenha('Celular & Equip.', this)">📱 Celular/Equip.</button>
+              <button type="button" class="pill-btn" data-senha-cat="Softwares & Portais" onclick="filtrarCategoriaSenha('Softwares & Portais', this)">🌐 Softwares</button>
+              <button type="button" class="pill-btn" data-senha-cat="Outros" onclick="filtrarCategoriaSenha('Outros', this)">🔑 Outros</button>
+              <button type="button" class="pill-btn" data-senha-cat="ARQUIVADOS" onclick="filtrarCategoriaSenha('ARQUIVADOS', this)">🗄️ Arquivados</button>
+            </div>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="senhas-layout">
+            <div class="senhas-form-bar">
+              <div class="field">
+                <label for="senhaTituloInput">Equipamento / Software *</label>
+                <input id="senhaTituloInput" type="text" placeholder="Ex.: PC Operador (SMM), RECIM, Celular..." onkeydown="if(event.key==='Enter')salvarNovaSenhaOperacional()" />
+              </div>
+              <div class="field">
+                <label for="senhaCatInput">Categoria</label>
+                <select id="senhaCatInput">
+                  <option value="PCs do Plantão">PCs do Plantão</option>
+                  <option value="Celular & Equip.">Celular &amp; Equip.</option>
+                  <option value="Softwares & Portais">Softwares &amp; Portais</option>
+                  <option value="Outros">Outros</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="senhaLoginInput">Login / Usuário (opcional)</label>
+                <input id="senhaLoginInput" class="mono" type="text" placeholder="Ex.: previsor, usuario@..." autocomplete="off" onkeydown="if(event.key==='Enter')salvarNovaSenhaOperacional()" />
+              </div>
+              <div class="field">
+                <label for="senhaValorInput">Senha / PIN *</label>
+                <input id="senhaValorInput" class="mono" type="text" placeholder="Digite a senha atual..." autocomplete="off" onkeydown="if(event.key==='Enter')salvarNovaSenhaOperacional()" />
+              </div>
+              <div class="field">
+                <label for="senhaTrocaDiasInput">Trocar a cada (dias)</label>
+                <input id="senhaTrocaDiasInput" type="number" inputmode="numeric" min="0" max="730" placeholder="Opcional (ex.: 90)" onkeydown="if(event.key==='Enter')salvarNovaSenhaOperacional()" />
+              </div>
+              <div class="field">
+                <label for="senhaUrlInput">URL / Local (opcional)</label>
+                <input id="senhaUrlInput" type="text" placeholder="https://... ou mesa/posto" onkeydown="if(event.key==='Enter')salvarNovaSenhaOperacional()" />
+              </div>
+              <div class="field">
+                <label for="senhaObsInput">Observação (opcional)</label>
+                <input id="senhaObsInput" type="text" placeholder="Ex.: App pede troca trimestral..." onkeydown="if(event.key==='Enter')salvarNovaSenhaOperacional()" />
+              </div>
+              <div style="display:flex;gap:5px;align-items:flex-end;">
+                <input id="senhaEditId" type="hidden" />
+                <button id="btnSaveSenha" type="button" class="btn btn-primary" style="padding:6px 12px;font-weight:800;" onclick="salvarNovaSenhaOperacional()">➕ Adicionar Senha</button>
+                <button id="btnCancelSenhaEdit" type="button" class="btn" style="display:none;padding:6px 9px;" onclick="limparFormSenhaOperacional()">Cancelar</button>
+              </div>
+            </div>
+
+            <div id="senhasGrid" class="senhas-grid"></div>
           </div>
         </div>
       </div>
@@ -4269,28 +4347,95 @@
     </div>
   </div>
 
-  <script src="assets/js/00-assets-b64.js?v=55.6"></script>
-  <script src="assets/js/01-core-operacao.js?v=55.6"></script>
-  <script src="assets/js/23-sgq-apex-encarregado-v53.js?v=55.6"></script>
-  <script src="assets/js/02-sync-chat-secao.js?v=55.6"></script>
-  <script src="assets/js/03-auditoria-sgq-comando.js?v=55.6"></script>
-  <script src="assets/js/04-secao122-sitrep.js?v=55.6"></script>
-  <script src="assets/js/05-usuarios-nav.js?v=55.6"></script>
-  <script src="assets/js/06-pwa-storage-audit.js?v=55.6"></script>
-  <script src="assets/js/07-collab-merge.js?v=55.6"></script>
-  <script src="assets/js/08-ai-gemini-preditivo.js?v=55.6"></script>
-  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=55.6"></script>
-  <script src="assets/js/11-submoura-sgq-docs.js?v=55.6"></script>
-  <script src="assets/js/12-perf-odt-v43.js?v=55.6"></script>
-  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=55.6"></script>
-  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=55.6"></script>
-  <script src="assets/js/15-comp-motor-colab-v44.js?v=55.6"></script>
-  <script src="assets/js/16-ux-operacional-admin-v45.js?v=55.6"></script>
-  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=55.6"></script>
-  <script src="assets/js/18-ux-clean-v47.js?v=55.6"></script>
-  <script src="assets/js/19-secao-explorer-ferias-v48.js?v=55.6"></script>
-  <script src="assets/js/20-comp-live-monitor-v50.js?v=55.6"></script>
-  <script src="assets/js/21-storage-perf-v50.js?v=55.6"></script>
-  <script src="assets/js/22-shell-mobile-v51.js?v=55.6"></script>
+  <!-- MODAL RÁPIDO: REGISTRAR TROCA DE SENHA (v55.7) -->
+  <div id="senhaTrocaBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" style="z-index:10060;">
+    <div class="std-modal" style="max-width:480px;width:94vw;">
+      <div class="std-modal-head">
+        <h3>🔄 Registrar Troca de Senha</h3>
+        <button type="button" class="btn btn-xs" onclick="fecharModal('senhaTrocaBackdrop')">✕</button>
+      </div>
+      <div class="std-modal-body" style="display:flex;flex-direction:column;gap:10px;">
+        <input id="senhaTrocaItemId" type="hidden" />
+        <div id="senhaTrocaItemTitulo" style="font-weight:800;font-size:0.92rem;color:var(--accent);">—</div>
+        <div class="field">
+          <label for="senhaTrocaNovaInput">Nova Senha / PIN *</label>
+          <input id="senhaTrocaNovaInput" class="mono" type="text" autocomplete="off" placeholder="Digite a nova senha..." onkeydown="if(event.key==='Enter')confirmarTrocaSenhaOperacional()" />
+        </div>
+        <div class="field">
+          <label for="senhaTrocaObsInput">Motivo / Observação (opcional)</label>
+          <input id="senhaTrocaObsInput" type="text" placeholder="Ex.: Aplicativo solicitou troca obrigatória" onkeydown="if(event.key==='Enter')confirmarTrocaSenhaOperacional()" />
+        </div>
+        <div style="font-size:0.75rem;color:var(--text-muted);">
+          📅 A data/hora atual e seu nome serão registrados automaticamente, e a senha anterior ficará guardada no histórico (últimas 10 trocas).
+        </div>
+      </div>
+      <div class="std-modal-foot">
+        <button type="button" class="btn" onclick="fecharModal('senhaTrocaBackdrop')">Cancelar</button>
+        <button type="button" class="btn btn-primary" style="font-weight:800;" onclick="confirmarTrocaSenhaOperacional()">💾 Salvar Nova Senha</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: HISTÓRICO DE TROCAS DE SENHA (v55.7) -->
+  <div id="senhaHistoricoBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" style="z-index:10061;">
+    <div class="std-modal" style="max-width:640px;width:94vw;max-height:86vh;display:flex;flex-direction:column;">
+      <div class="std-modal-head">
+        <h3 id="senhaHistTitulo">🕘 Histórico de Trocas</h3>
+        <button type="button" class="btn btn-xs" onclick="fecharModal('senhaHistoricoBackdrop')">✕</button>
+      </div>
+      <div class="std-modal-body" style="overflow:auto;display:flex;flex-direction:column;gap:8px;">
+        <div id="senhaHistSub" style="font-size:0.78rem;color:var(--text-muted);">—</div>
+        <div id="senhaHistLista" style="display:flex;flex-direction:column;gap:7px;"></div>
+      </div>
+      <div class="std-modal-foot">
+        <button type="button" class="btn btn-primary" onclick="fecharModal('senhaHistoricoBackdrop')">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: COLAR / IMPORTAR LISTA DE SENHAS (v55.7) -->
+  <div id="senhaImportBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" style="z-index:10062;">
+    <div class="std-modal" style="max-width:740px;width:95vw;max-height:88vh;display:flex;flex-direction:column;">
+      <div class="std-modal-head">
+        <h3>📥 Colar / Importar Lista de Senhas</h3>
+        <button type="button" class="btn btn-xs" onclick="fecharModal('senhaImportBackdrop')">✕</button>
+      </div>
+      <div class="std-modal-body" style="overflow:auto;display:flex;flex-direction:column;gap:10px;">
+        <div style="font-size:0.78rem;color:var(--text-muted);line-height:1.45;">
+          Cole os blocos separados por linha em branco (aceita <code>Login:</code>, <code>Usuário:</code>, <code>Senha:</code>, <code>PIN:</code>, <code>URL:</code> e <code>Obs:</code>). Os itens são salvos diretamente no Supabase autenticado da equipe — nada fica gravado no código público.
+        </div>
+        <textarea id="senhaImportTextarea" class="mono" rows="8" style="width:100%;padding:9px;border-radius:8px;border:1px solid var(--border-strong);background:var(--bg-subtle);color:var(--text);font-size:0.80rem;resize:vertical;" placeholder="Exemplo:&#10;PC OPERADOR (SMM)&#10;Login: usuario_exemplo&#10;Senha: senha_exemplo&#10;&#10;CELULAR DE SERVIÇO&#10;Senha: 0000" oninput="atualizarPreviewImportSenhas()"></textarea>
+        <div id="senhaImportPreview" style="display:flex;flex-direction:column;gap:6px;"></div>
+      </div>
+      <div class="std-modal-foot">
+        <button type="button" class="btn" onclick="fecharModal('senhaImportBackdrop')">Cancelar</button>
+        <button id="btnConfirmarImportSenhas" type="button" class="btn btn-primary" style="font-weight:800;" onclick="confirmarImportarListaSenhas()">📥 Importar Itens</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/js/00-assets-b64.js?v=55.7"></script>
+  <script src="assets/js/01-core-operacao.js?v=55.7"></script>
+  <script src="assets/js/23-sgq-apex-encarregado-v53.js?v=55.7"></script>
+  <script src="assets/js/02-sync-chat-secao.js?v=55.7"></script>
+  <script src="assets/js/03-auditoria-sgq-comando.js?v=55.7"></script>
+  <script src="assets/js/04-secao122-sitrep.js?v=55.7"></script>
+  <script src="assets/js/05-usuarios-nav.js?v=55.7"></script>
+  <script src="assets/js/06-pwa-storage-audit.js?v=55.7"></script>
+  <script src="assets/js/07-collab-merge.js?v=55.7"></script>
+  <script src="assets/js/08-ai-gemini-preditivo.js?v=55.7"></script>
+  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=55.7"></script>
+  <script src="assets/js/11-submoura-sgq-docs.js?v=55.7"></script>
+  <script src="assets/js/12-perf-odt-v43.js?v=55.7"></script>
+  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=55.7"></script>
+  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=55.7"></script>
+  <script src="assets/js/15-comp-motor-colab-v44.js?v=55.7"></script>
+  <script src="assets/js/16-ux-operacional-admin-v45.js?v=55.7"></script>
+  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=55.7"></script>
+  <script src="assets/js/18-ux-clean-v47.js?v=55.7"></script>
+  <script src="assets/js/19-secao-explorer-ferias-v48.js?v=55.7"></script>
+  <script src="assets/js/20-comp-live-monitor-v50.js?v=55.7"></script>
+  <script src="assets/js/21-storage-perf-v50.js?v=55.7"></script>
+  <script src="assets/js/22-shell-mobile-v51.js?v=55.7"></script>
 </body>
 </html>

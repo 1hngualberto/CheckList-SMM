@@ -430,6 +430,9 @@ const SMM_DEBOUNCED_INPUT_HANDLERS = {
   },
   ramaisSearchInput: () => {
     if (typeof renderizarAbaRamais === 'function') renderizarAbaRamais();
+  },
+  senhasSearchInput: () => {
+    if (typeof renderizarAbaSenhas === 'function') renderizarAbaSenhas();
   }
 };
 
@@ -459,7 +462,7 @@ let smmDebounceObserverStarted = false;
 function instalarDebounceFiltrosPesadosSMM() {
   if (smmDebounceObserverStarted) return;
   smmDebounceObserverStarted = true;
-  const ids = ['secFilesSearch', 'secAuditSearch', 'secAvisosSearch', 'secMeteoroSearch', 'adestSmmSearch', 'licSearchIn', 'ramaisSearchInput'];
+  const ids = ['secFilesSearch', 'secAuditSearch', 'secAvisosSearch', 'secMeteoroSearch', 'adestSmmSearch', 'licSearchIn', 'ramaisSearchInput', 'senhasSearchInput'];
   ids.forEach(id => aplicarDebounceEmInputPorIdSMM(id, 140));
   ['renderizarLicoesAprendidas', 'renderizarPainelAdestSmm'].forEach(fnName => {
     const orig = window[fnName];
@@ -490,7 +493,8 @@ function sincronizarNavInferiorMobileSMM() {
       viewBandeiras: 'bandeiras',
       viewPassagem: 'passagem',
       viewRamais: 'ramais',
-      viewLimpeza: 'limpeza'
+      viewLimpeza: 'limpeza',
+      viewSenhas: 'senhas'
     };
     const activeSec = document.querySelector('.views-host .view-section.active');
     if (activeSec && mapIds[activeSec.id]) activeTab = mapIds[activeSec.id];
@@ -1109,6 +1113,18 @@ var SMM_CAPABILITIES_CATALOG = [
     howItWorks: 'Mostra de quem é a vez na escala semanal de limpeza compartilhada do andar entre os setores CH-12, CH-13 e CH-30.',
     steps: ['Acesse a aba 🧹 Limpeza.', 'Consulte o setor responsável pela semana atual no topo da tabela.'],
     run: () => smmIrAbaComum('limpeza')
+  },
+  {
+    id: 'com_senhas',
+    scope: 'common',
+    cat: 'Contatos & Setor',
+    icon: '🔑',
+    title: 'Senhas Operacionais do Plantão (PCs, Celular & Softwares)',
+    breadcrumb: 'Área Comum ▸ 🔑 Senhas',
+    keywords: 'senhas senha login pc computador operador supervisor recim celular software app troca historico credenciais',
+    howItWorks: 'Quadro sincronizado de logins e senhas dos computadores, celular de serviço e softwares do plantão, com cópia em 1 clique e histórico das últimas 10 trocas com data.',
+    steps: ['Abra a aba 🔑 Senhas no menu Plantão 24h.', 'Use a busca ou filtros por categoria (PCs, Celular, Softwares).', 'Clique em 🔄 Trocar para registrar nova senha com carimbo automático de data e autor.'],
+    run: () => smmIrAbaComum('senhas')
   },
   {
     id: 'com_apoio_meteo',
@@ -1756,6 +1772,34 @@ function executarBuscaRapidaSMM(query = '', catFilter = 'ALL') {
             if (inp) {
               inp.value = r.nome || r.numero || '';
               if (typeof renderizarAbaRamais === 'function') renderizarAbaRamais();
+            }
+          }
+        });
+      }
+    });
+
+    // D2) Senhas Operacionais (Área Comum — exibe apenas título/categoria/login na busca rápida, sem expor a senha no snippet)
+    const senhasList = typeof garantirSenhasOperacionais === 'function'
+      ? (garantirSenhasOperacionais() || [])
+      : ((typeof state !== 'undefined' && Array.isArray(state?.senhasOperacionais)) ? state.senhasOperacionais : []);
+    senhasList.filter(s => !s.arquivada).forEach(s => {
+      const titleTxt = s.titulo || 'Senha operacional';
+      const sub = `Senha • ${s.categoria || 'Plantão'}${s.login ? ` — Login: ${s.login}` : ''}`;
+      const sc = pontuarMatchBuscaSMM(qNorm, tokens, titleTxt, `${sub} ${s.obs || ''}`);
+      if (sc > 0) {
+        results.push({
+          key: 'senha_' + (s.id || titleTxt),
+          group: 'RAMAIS',
+          icon: '🔑',
+          title: titleTxt,
+          subtitle: sub,
+          score: sc + 2,
+          action: () => {
+            smmIrAbaComum('senhas');
+            const inp = document.getElementById('senhasSearchInput');
+            if (inp) {
+              inp.value = titleTxt;
+              if (typeof renderizarAbaSenhas === 'function') renderizarAbaSenhas();
             }
           }
         });

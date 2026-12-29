@@ -181,6 +181,7 @@
     ];
 
     const DEFAULT_RAMAIS = [];
+    const DEFAULT_SENHAS_OPERACIONAIS = [];
 
     const LIMPEZA_SECTORS_META = {
       'CH-12': { label: 'CH-12', desc: 'Previsão / SMM', color: '#059669', bg: '#d1fae5', text: '#065f46', badgeCls: 'badge-success', cls: 'is-ch12', activeCls: 'active-ch12' },
@@ -340,6 +341,9 @@
         ramais: preserve?.ramais && Array.isArray(preserve.ramais) && preserve.ramais.length
           ? JSON.parse(JSON.stringify(preserve.ramais))
           : JSON.parse(JSON.stringify(DEFAULT_RAMAIS)),
+        senhasOperacionais: Array.isArray(preserve?.senhasOperacionais)
+          ? JSON.parse(JSON.stringify(preserve.senhasOperacionais))
+          : JSON.parse(JSON.stringify(DEFAULT_SENHAS_OPERACIONAIS)),
         limpeza: preserve?.limpeza && Array.isArray(preserve.limpeza.order)
           ? JSON.parse(JSON.stringify(preserve.limpeza))
           : JSON.parse(JSON.stringify(DEFAULT_LIMPEZA)),
@@ -461,6 +465,7 @@
           if (!state.schedule || !state.schedule.length) state.schedule = JSON.parse(JSON.stringify(DEFAULT_SCHEDULE_DEZ_2026));
           if (!Array.isArray(state.prevCnpaToCompare)) state.prevCnpaToCompare = [];
           if (!Array.isArray(state.ramais) || !state.ramais.length) state.ramais = JSON.parse(JSON.stringify(DEFAULT_RAMAIS));
+          if (!Array.isArray(state.senhasOperacionais)) state.senhasOperacionais = JSON.parse(JSON.stringify(DEFAULT_SENHAS_OPERACIONAIS));
           if (!state.limpeza || !Array.isArray(state.limpeza.order) || state.limpeza.order.length !== 3) {
             state.limpeza = JSON.parse(JSON.stringify(DEFAULT_LIMPEZA));
           }
@@ -1002,7 +1007,8 @@
         bandeiras: ['viewBandeiras', 'navTabBandeiras'],
         passagem: ['viewPassagem', 'navTabPassagem'],
         ramais: ['viewRamais', 'navTabRamais'],
-        limpeza: ['viewLimpeza', 'navTabLimpeza']
+        limpeza: ['viewLimpeza', 'navTabLimpeza'],
+        senhas: ['viewSenhas', 'navTabSenhas']
       };
       const [vId, tId] = map[aba] || map.checklist;
       document.getElementById(vId).classList.add('active');
@@ -1012,6 +1018,7 @@
       if (aba === 'passagem') renderizarPassagem();
       if (aba === 'ramais') renderizarAbaRamais();
       if (aba === 'limpeza') renderizarAbaLimpeza();
+      if (aba === 'senhas') renderizarAbaSenhas();
       if (typeof atualizarBotoesVoltarUI === 'function') atualizarBotoesVoltarUI();
     }
 
@@ -6610,6 +6617,11 @@
         bLimp.textContent = curL.sector;
         bLimp.className = `badge ${metaL.badgeCls}`;
       }
+      const bSen = document.getElementById('badgeTabSenhas');
+      if (bSen && typeof garantirSenhasOperacionais === 'function') {
+        const ativasS = garantirSenhasOperacionais().filter(s => !s.arquivada).length;
+        bSen.textContent = String(ativasS);
+      }
     }
 
     function getDataOperacionalTurnoISO(now = new Date()) {
@@ -6682,6 +6694,7 @@
       if (document.getElementById('viewPassagem').classList.contains('active')) renderizarPassagem();
       if (document.getElementById('viewRamais')?.classList.contains('active')) renderizarAbaRamais();
       if (document.getElementById('viewLimpeza')?.classList.contains('active')) renderizarAbaLimpeza();
+      if (document.getElementById('viewSenhas')?.classList.contains('active')) renderizarAbaSenhas();
     }
 
     /* -------------------------------------------------------------------------
@@ -6801,6 +6814,625 @@
         renderizarRamaisNoBizu();
         mostrarToast('🗑️ Ramal removido.');
       }, 'Excluir', true);
+    }
+
+    /* -------------------------------------------------------------------------
+       15D. SENHAS OPERACIONAIS DO PLANTÃO (ÁREA COMUM — SYNC AO VIVO v55.7)
+       Zero senhas no código-fonte: armazenamento exclusivamente autenticado.
+       ------------------------------------------------------------------------- */
+    const SMM_SENHAS_CATS = ['PCs do Plantão', 'Celular & Equip.', 'Softwares & Portais', 'Outros'];
+    const SMM_SENHAS_HIST_MAX = 10;
+    let currentSenhaCat = 'TODOS';
+    let senhasOcultasNaTela = false;
+    let _senhaHistAtivaId = '';
+
+    function garantirSenhasOperacionais() {
+      if (!state || typeof state !== 'object') return [];
+      if (!Array.isArray(state.senhasOperacionais)) {
+        state.senhasOperacionais = JSON.parse(JSON.stringify(DEFAULT_SENHAS_OPERACIONAIS));
+      }
+      return state.senhasOperacionais;
+    }
+
+    function obterAutorAtualSenhaSMM() {
+      try {
+        if (typeof obterPerfilChat === 'function') {
+          const p = obterPerfilChat();
+          if (p && p.name) return String(p.name).trim();
+        }
+      } catch (_) {}
+      try {
+        if (typeof smmAuthSession !== 'undefined' && smmAuthSession) {
+          if (smmAuthSession.name) return String(smmAuthSession.name).trim();
+          if (smmAuthSession.email) return String(smmAuthSession.email).trim();
+        }
+      } catch (_) {}
+      return String(cloudSyncCfg?.terminal || 'Equipe SMM').trim();
+    }
+
+    function usuarioPodeExcluirDefinitivoSenhaSMM() {
+      try {
+        if (typeof estaModoAdminAtivoV45 === 'function' && estaModoAdminAtivoV45()) return true;
+      } catch (_) {}
+      try {
+        if (typeof smmAuthSession !== 'undefined' && smmAuthSession?.isSupervisor) return true;
+      } catch (_) {}
+      try {
+        if (typeof sectionUnlocked !== 'undefined' && sectionUnlocked) return true;
+      } catch (_) {}
+      return false;
+    }
+
+    function formatarDataHoraSenhaSMM(iso) {
+      if (!iso) return '—';
+      const dt = new Date(iso);
+      if (Number.isNaN(dt.getTime())) return '—';
+      return `${pad2(dt.getDate())}/${pad2(dt.getMonth() + 1)}/${dt.getFullYear()} ${pad2(dt.getHours())}:${pad2(dt.getMinutes())}`;
+    }
+
+    function calcularStatusValidadeSenhaSMM(item, agoraMs = Date.now()) {
+      const refIso = item?.atualizadoEm || item?.criadoEm || '';
+      const refMs = refIso ? new Date(refIso).getTime() : NaN;
+      const dias = Number.isFinite(refMs) ? Math.max(0, Math.floor((agoraMs - refMs) / 86400000)) : 0;
+      const textoIdade = dias === 0 ? 'Atualizada hoje' : (dias === 1 ? 'Há 1 dia' : `Há ${dias} dias`);
+      const prazo = Math.max(0, parseInt(item?.trocaCadaDias || 0, 10) || 0);
+      if (!prazo) {
+        return { dias, textoIdade, nivel: 'ok', textoValidade: '' };
+      }
+      const faltam = prazo - dias;
+      if (faltam <= 0) {
+        return {
+          dias,
+          textoIdade,
+          nivel: 'danger',
+          textoValidade: faltam === 0 ? `Vence hoje (${prazo}d)` : `Vencida há ${Math.abs(faltam)}d`
+        };
+      }
+      if (faltam <= 7) {
+        return {
+          dias,
+          textoIdade,
+          nivel: 'warn',
+          textoValidade: `Trocar em ${faltam}d`
+        };
+      }
+      return {
+        dias,
+        textoIdade,
+        nivel: 'ok',
+        textoValidade: `Válida (${faltam}d rest.)`
+      };
+    }
+
+    function filtrarCategoriaSenha(cat, btn) {
+      currentSenhaCat = cat || 'TODOS';
+      if (btn?.parentElement) btn.parentElement.querySelectorAll('.pill-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      renderizarAbaSenhas();
+    }
+
+    function alternarOcultacaoSenhasOperacionais() {
+      senhasOcultasNaTela = !senhasOcultasNaTela;
+      const btn = document.getElementById('btnToggleSenhasVisiveis');
+      if (btn) {
+        btn.textContent = senhasOcultasNaTela ? '👁️ Mostrar senhas' : '🙈 Ocultar senhas';
+      }
+      renderizarAbaSenhas();
+    }
+
+    function renderizarAbaSenhas() {
+      const grid = document.getElementById('senhasGrid');
+      const badge = document.getElementById('senhasCountBadge');
+      const archBadge = document.getElementById('senhasArchivedBadge');
+      const toggleBtn = document.getElementById('btnToggleSenhasVisiveis');
+      if (toggleBtn) toggleBtn.textContent = senhasOcultasNaTela ? '👁️ Mostrar senhas' : '🙈 Ocultar senhas';
+      const lista = garantirSenhasOperacionais();
+      const ativas = lista.filter(s => !s.arquivada);
+      const arquivadas = lista.filter(s => Boolean(s.arquivada));
+      if (badge) badge.textContent = `${ativas.length} ativa(s)`;
+      if (archBadge) {
+        archBadge.textContent = `${arquivadas.length} arquivada(s)`;
+        archBadge.style.display = arquivadas.length ? 'inline-flex' : 'none';
+      }
+      const bTab = document.getElementById('badgeTabSenhas');
+      if (bTab) bTab.textContent = String(ativas.length);
+      if (!grid) return;
+
+      const q = (document.getElementById('senhasSearchInput')?.value || '').trim().toLowerCase();
+      const mostrandoArq = currentSenhaCat === 'ARQUIVADOS';
+      const baseLista = mostrandoArq ? arquivadas : ativas;
+      const filtrados = baseLista.filter(item => {
+        if (!mostrandoArq && currentSenhaCat !== 'TODOS' && (item.categoria || 'Outros') !== currentSenhaCat) return false;
+        if (q) {
+          const hay = `${item.titulo || ''} ${item.categoria || ''} ${item.login || ''} ${item.url || ''} ${item.obs || ''} ${item.atualizadoPor || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      }).sort((a, b) => {
+        const cA = SMM_SENHAS_CATS.indexOf(a.categoria || 'Outros');
+        const cB = SMM_SENHAS_CATS.indexOf(b.categoria || 'Outros');
+        if (cA !== cB) return (cA < 0 ? 99 : cA) - (cB < 0 ? 99 : cB);
+        return String(a.titulo || '').localeCompare(String(b.titulo || ''), 'pt-BR');
+      });
+
+      if (!filtrados.length) {
+        grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;padding:28px;">${
+          mostrandoArq
+            ? 'Nenhuma senha arquivada na lixeira.'
+            : (ativas.length
+              ? 'Nenhuma senha encontrada neste filtro.'
+              : 'Nenhuma senha cadastrada ainda. Use o formulário acima ou clique em <strong>📥 Colar/Importar Lista</strong> para cadastrar as credenciais do plantão direto no Supabase autenticado.')
+        }</div>`;
+        return;
+      }
+
+      const podeExcluirDef = usuarioPodeExcluirDefinitivoSenhaSMM();
+      const agoraMs = Date.now();
+
+      grid.innerHTML = filtrados.map(item => {
+        const stVal = calcularStatusValidadeSenhaSMM(item, agoraMs);
+        const histCount = Array.isArray(item.historico) ? item.historico.length : 0;
+        const idJs = escJsAttrSMM(item.id);
+        const tituloJs = escJsAttrSMM(item.titulo || 'item');
+        const loginJs = escJsAttrSMM(item.login || '');
+        const senhaJs = escJsAttrSMM(item.senha || '');
+        const senhaVis = senhasOcultasNaTela ? '••••••••' : escapeHtml(item.senha || '—');
+        const urlSegura = /^https?:\/\/[^\s"'<>]+$/i.test(String(item.url || '').trim()) ? String(item.url).trim() : '';
+        const cardCls = item.arquivada
+          ? 'senha-card is-archived'
+          : (stVal.nivel === 'danger' ? 'senha-card is-danger' : (stVal.nivel === 'warn' ? 'senha-card is-warn' : 'senha-card'));
+
+        return `
+          <div class="${cardCls}">
+            <div class="senha-card-top">
+              <div>
+                <div class="senha-card-title">${escapeHtml(item.titulo || 'Sem título')}</div>
+                ${urlSegura
+                  ? `<a href="${escapeHtml(urlSegura)}" target="_blank" rel="noopener noreferrer" style="font-size:0.72rem;color:var(--accent);text-decoration:underline;word-break:break-all;">🔗 ${escapeHtml(urlSegura)}</a>`
+                  : (item.url ? `<div style="font-size:0.72rem;color:var(--text-muted);">📍 ${escapeHtml(item.url)}</div>` : '')}
+              </div>
+              <span class="badge badge-muted">${escapeHtml(item.categoria || 'Outros')}</span>
+            </div>
+
+            <div class="senha-cred-box">
+              ${item.login ? `
+                <div class="senha-cred-row">
+                  <span class="senha-cred-lbl">Login</span>
+                  <span class="senha-cred-val">${escapeHtml(item.login)}</span>
+                  <button type="button" class="btn btn-xs btn-ghost" onclick="copiarTexto('${loginJs}','📋 Login de ${tituloJs} copiado!')" title="Copiar login">📋</button>
+                </div>` : ''}
+              <div class="senha-cred-row">
+                <span class="senha-cred-lbl">Senha</span>
+                <span class="senha-cred-val is-pwd">${senhaVis}</span>
+                <button type="button" class="btn btn-xs btn-ghost" onclick="copiarTexto('${senhaJs}','📋 Senha de ${tituloJs} copiada!')" title="Copiar senha">📋</button>
+              </div>
+            </div>
+
+            ${item.obs ? `<div class="ramal-card-obs">📝 ${escapeHtml(item.obs)}</div>` : ''}
+
+            <div class="senha-meta-row">
+              <span>📅 ${escapeHtml(formatarDataHoraSenhaSMM(item.atualizadoEm || item.criadoEm))}${item.atualizadoPor ? ` • ${escapeHtml(item.atualizadoPor)}` : ''}</span>
+              <span class="senha-age-chip is-${stVal.nivel}">${escapeHtml(stVal.textoValidade || stVal.textoIdade)}</span>
+            </div>
+
+            <div class="senha-actions-row">
+              ${item.arquivada ? `
+                <button type="button" class="btn btn-xs btn-success" onclick="restaurarSenhaOperacional('${idJs}')">♻️ Restaurar</button>
+                ${podeExcluirDef ? `<button type="button" class="btn btn-xs btn-danger" onclick="excluirDefinitivoSenhaOperacional('${idJs}')">🗑️ Excluir Definitivo</button>` : `<span style="font-size:0.70rem;color:var(--text-dim);">Exclusão definitiva: Supervisor/Admin</span>`}
+              ` : `
+                <button type="button" class="btn btn-xs btn-primary" style="font-weight:800;" onclick="abrirModalTrocaSenha('${idJs}')">🔄 Trocar</button>
+                <button type="button" class="btn btn-xs" onclick="abrirModalHistoricoSenha('${idJs}')" title="Ver histórico de trocas">🕘 Histórico${histCount ? ` (${histCount})` : ''}</button>
+                <button type="button" class="btn btn-xs" onclick="editarSenhaOperacional('${idJs}')">✏️ Editar</button>
+                <button type="button" class="btn btn-xs btn-ghost" onclick="arquivarSenhaOperacional('${idJs}')" title="Mover para Arquivados / Lixeira">🗄️</button>
+              `}
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function salvarNovaSenhaOperacional() {
+      const titulo = (document.getElementById('senhaTituloInput')?.value || '').trim();
+      const categoria = document.getElementById('senhaCatInput')?.value || 'PCs do Plantão';
+      const login = (document.getElementById('senhaLoginInput')?.value || '').trim();
+      const senha = (document.getElementById('senhaValorInput')?.value || '').trim();
+      const trocaCadaDiasRaw = parseInt(document.getElementById('senhaTrocaDiasInput')?.value || '0', 10);
+      const trocaCadaDias = Number.isFinite(trocaCadaDiasRaw) && trocaCadaDiasRaw > 0 ? Math.min(730, trocaCadaDiasRaw) : 0;
+      const url = (document.getElementById('senhaUrlInput')?.value || '').trim();
+      const obs = (document.getElementById('senhaObsInput')?.value || '').trim();
+      const editId = (document.getElementById('senhaEditId')?.value || '').trim();
+
+      if (!titulo || !senha) {
+        mostrarToast('⚠️ Informe pelo menos o nome do equipamento/software e a senha.');
+        return;
+      }
+
+      const lista = garantirSenhasOperacionais();
+      const nowIso = new Date().toISOString();
+      const autor = obterAutorAtualSenhaSMM();
+
+      if (editId) {
+        const idx = lista.findIndex(x => x.id === editId);
+        if (idx >= 0) {
+          const prev = lista[idx];
+          const hist = Array.isArray(prev.historico) ? [...prev.historico] : [];
+          let atualizadoEm = prev.atualizadoEm || nowIso;
+          let atualizadoPor = prev.atualizadoPor || autor;
+          if (prev.senha && prev.senha !== senha) {
+            hist.unshift({
+              senhaAnterior: prev.senha,
+              trocadaEm: nowIso,
+              trocadaPor: autor,
+              motivo: 'Alteração via edição do cadastro'
+            });
+            if (hist.length > SMM_SENHAS_HIST_MAX) hist.length = SMM_SENHAS_HIST_MAX;
+            atualizadoEm = nowIso;
+            atualizadoPor = autor;
+          }
+          lista[idx] = {
+            ...prev,
+            titulo,
+            categoria,
+            login,
+            senha,
+            trocaCadaDias,
+            url,
+            obs,
+            historico: hist,
+            atualizadoEm,
+            atualizadoPor
+          };
+          registrarLog(`Cadastro de senha atualizado: ${titulo} (${categoria}).`);
+          mostrarToast(`✅ "${titulo}" atualizado e sincronizado com a equipe!`);
+        }
+      } else {
+        lista.push({
+          id: 'pwd_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          titulo,
+          categoria,
+          login,
+          senha,
+          trocaCadaDias,
+          url,
+          obs,
+          criadoEm: nowIso,
+          atualizadoEm: nowIso,
+          atualizadoPor: autor,
+          arquivada: false,
+          historico: []
+        });
+        registrarLog(`Nova senha operacional cadastrada: ${titulo} (${categoria}).`);
+        mostrarToast(`🔑 "${titulo}" salvo e sincronizado com toda a equipe!`);
+      }
+
+      limparFormSenhaOperacional();
+      tocarSomConfirmacao();
+      salvarEstado();
+      renderizarAbaSenhas();
+    }
+
+    function editarSenhaOperacional(id) {
+      const item = garantirSenhasOperacionais().find(x => x.id === id);
+      if (!item) return;
+      const setVal = (elId, val) => { const el = document.getElementById(elId); if (el) el.value = val; };
+      setVal('senhaEditId', item.id);
+      setVal('senhaTituloInput', item.titulo || '');
+      setVal('senhaCatInput', item.categoria || 'Outros');
+      setVal('senhaLoginInput', item.login || '');
+      setVal('senhaValorInput', item.senha || '');
+      setVal('senhaTrocaDiasInput', item.trocaCadaDias ? String(item.trocaCadaDias) : '');
+      setVal('senhaUrlInput', item.url || '');
+      setVal('senhaObsInput', item.obs || '');
+      const btn = document.getElementById('btnSaveSenha');
+      if (btn) btn.textContent = '💾 Salvar Alteração';
+      const btnCan = document.getElementById('btnCancelSenhaEdit');
+      if (btnCan) btnCan.style.display = 'inline-flex';
+      document.getElementById('senhaTituloInput')?.focus();
+    }
+
+    function limparFormSenhaOperacional() {
+      ['senhaEditId', 'senhaTituloInput', 'senhaLoginInput', 'senhaValorInput', 'senhaTrocaDiasInput', 'senhaUrlInput', 'senhaObsInput']
+        .forEach(elId => { const el = document.getElementById(elId); if (el) el.value = ''; });
+      const btn = document.getElementById('btnSaveSenha');
+      if (btn) btn.textContent = '➕ Adicionar Senha';
+      const btnCan = document.getElementById('btnCancelSenhaEdit');
+      if (btnCan) btnCan.style.display = 'none';
+    }
+
+    function abrirModalTrocaSenha(id) {
+      const item = garantirSenhasOperacionais().find(x => x.id === id);
+      if (!item) return;
+      const idEl = document.getElementById('senhaTrocaItemId');
+      const titEl = document.getElementById('senhaTrocaItemTitulo');
+      const novaEl = document.getElementById('senhaTrocaNovaInput');
+      const obsEl = document.getElementById('senhaTrocaObsInput');
+      if (idEl) idEl.value = item.id;
+      if (titEl) titEl.textContent = `${item.titulo}${item.login ? ` (${item.login})` : ''}`;
+      if (novaEl) novaEl.value = '';
+      if (obsEl) obsEl.value = '';
+      document.getElementById('senhaTrocaBackdrop')?.classList.add('open');
+      setTimeout(() => novaEl?.focus(), 40);
+    }
+
+    function confirmarTrocaSenhaOperacional() {
+      const id = (document.getElementById('senhaTrocaItemId')?.value || '').trim();
+      const nova = (document.getElementById('senhaTrocaNovaInput')?.value || '').trim();
+      const motivo = (document.getElementById('senhaTrocaObsInput')?.value || '').trim();
+      if (!id || !nova) {
+        mostrarToast('⚠️ Informe a nova senha para registrar a troca.');
+        return false;
+      }
+      const item = garantirSenhasOperacionais().find(x => x.id === id);
+      if (!item) return false;
+      if (nova === item.senha) {
+        mostrarToast('⚠️ A nova senha informada é igual à senha atual.');
+        return false;
+      }
+      const nowIso = new Date().toISOString();
+      const autor = obterAutorAtualSenhaSMM();
+      if (!Array.isArray(item.historico)) item.historico = [];
+      item.historico.unshift({
+        senhaAnterior: item.senha || '',
+        trocadaEm: nowIso,
+        trocadaPor: autor,
+        motivo: motivo || 'Troca operacional registrada no plantão'
+      });
+      if (item.historico.length > SMM_SENHAS_HIST_MAX) {
+        item.historico.length = SMM_SENHAS_HIST_MAX;
+      }
+      item.senha = nova;
+      item.atualizadoEm = nowIso;
+      item.atualizadoPor = autor;
+      registrarLog(`Troca de senha registrada: ${item.titulo} por ${autor}.`);
+      fecharModal('senhaTrocaBackdrop');
+      tocarSomConfirmacao();
+      salvarEstado();
+      renderizarAbaSenhas();
+      mostrarToast(`🔄 Nova senha de "${item.titulo}" registrada com data de hoje!`);
+      return true;
+    }
+
+    function abrirModalHistoricoSenha(id) {
+      const item = garantirSenhasOperacionais().find(x => x.id === id);
+      if (!item) return;
+      _senhaHistAtivaId = item.id;
+      const titEl = document.getElementById('senhaHistTitulo');
+      const subEl = document.getElementById('senhaHistSub');
+      const listEl = document.getElementById('senhaHistLista');
+      if (titEl) titEl.textContent = `🕘 Histórico de Trocas — ${item.titulo}`;
+      if (subEl) {
+        subEl.textContent = `Última atualização: ${formatarDataHoraSenhaSMM(item.atualizadoEm || item.criadoEm)} por ${item.atualizadoPor || 'Equipe SMM'} • Senhas anteriores ocultas por segurança (clique em 👁️ se precisar recuperar).`;
+      }
+      const hist = Array.isArray(item.historico) ? item.historico : [];
+      if (listEl) {
+        if (!hist.length) {
+          listEl.innerHTML = `<div class="empty-state" style="padding:18px;">Nenhuma troca anterior registrada ainda para este item.</div>`;
+        } else {
+          listEl.innerHTML = hist.map((h, idx) => {
+            const oldJs = escJsAttrSMM(h.senhaAnterior || '');
+            return `
+              <div class="senha-hist-item">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <strong style="font-size:0.80rem;color:var(--text);">📅 ${escapeHtml(formatarDataHoraSenhaSMM(h.trocadaEm))} — ${escapeHtml(h.trocadaPor || 'Equipe SMM')}</strong>
+                  <span class="badge badge-muted">#${idx + 1}</span>
+                </div>
+                ${h.motivo ? `<div style="font-size:0.75rem;color:var(--text-muted);">📝 ${escapeHtml(h.motivo)}</div>` : ''}
+                <div style="display:flex;align-items:center;gap:6px;margin-top:2px;">
+                  <span style="font-size:0.72rem;color:var(--text-muted);">Anterior:</span>
+                  <code id="senhaHistVal_${idx}" data-revealed="0" style="font-weight:800;color:var(--accent);">••••••••</code>
+                  <button type="button" class="btn btn-xs btn-ghost" onclick="alternarVisibilidadeHistSenha(${idx})" title="Mostrar ou ocultar senha anterior">👁️</button>
+                  <button type="button" class="btn btn-xs btn-ghost" onclick="copiarTexto('${oldJs}','📋 Senha anterior copiada!')" title="Copiar senha anterior">📋</button>
+                </div>
+              </div>`;
+          }).join('');
+        }
+      }
+      document.getElementById('senhaHistoricoBackdrop')?.classList.add('open');
+    }
+
+    function alternarVisibilidadeHistSenha(idx) {
+      const item = garantirSenhasOperacionais().find(x => x.id === _senhaHistAtivaId);
+      const h = item?.historico?.[idx];
+      const el = document.getElementById(`senhaHistVal_${idx}`);
+      if (!h || !el) return;
+      const rev = el.getAttribute('data-revealed') === '1';
+      el.setAttribute('data-revealed', rev ? '0' : '1');
+      el.textContent = rev ? '••••••••' : (h.senhaAnterior || '—');
+    }
+
+    function arquivarSenhaOperacional(id) {
+      const item = garantirSenhasOperacionais().find(x => x.id === id);
+      if (!item) return;
+      abrirConfirmacao(
+        '🗄️ Arquivar Senha',
+        `Mover "${item.titulo}" para Arquivados / Lixeira? Ela poderá ser restaurada em 1 clique depois.`,
+        () => {
+          item.arquivada = true;
+          item.arquivadaEm = new Date().toISOString();
+          item.arquivadaPor = obterAutorAtualSenhaSMM();
+          salvarEstado();
+          renderizarAbaSenhas();
+          mostrarToast(`🗄️ "${item.titulo}" movida para Arquivados.`);
+        },
+        'Arquivar',
+        true
+      );
+    }
+
+    function restaurarSenhaOperacional(id) {
+      const item = garantirSenhasOperacionais().find(x => x.id === id);
+      if (!item) return;
+      item.arquivada = false;
+      delete item.arquivadaEm;
+      delete item.arquivadaPor;
+      salvarEstado();
+      renderizarAbaSenhas();
+      mostrarToast(`♻️ "${item.titulo}" restaurada para a lista ativa!`);
+    }
+
+    function excluirDefinitivoSenhaOperacional(id) {
+      if (!usuarioPodeExcluirDefinitivoSenhaSMM()) {
+        mostrarToast('🔒 Exclusão definitiva restrita a Supervisor ou Modo Admin.');
+        return false;
+      }
+      const item = garantirSenhasOperacionais().find(x => x.id === id);
+      if (!item) return false;
+      abrirConfirmacao(
+        '🗑️ Excluir Definitivamente',
+        `Remover "${item.titulo}" permanentemente do banco? Esta ação não pode ser desfeita.`,
+        () => {
+          state.senhasOperacionais = garantirSenhasOperacionais().filter(x => x.id !== id);
+          registrarLog(`Senha excluída definitivamente por ${obterAutorAtualSenhaSMM()}: ${item.titulo}.`);
+          salvarEstado();
+          renderizarAbaSenhas();
+          mostrarToast(`🗑️ "${item.titulo}" excluída definitivamente.`);
+        },
+        'Excluir Definitivamente',
+        true
+      );
+      return true;
+    }
+
+    function inferirCategoriaSenhaSMM(titulo) {
+      const t = String(titulo || '').toUpperCase();
+      if (/\b(PC|COMPUTADOR|NOTEBOOK|ESTAÇÃO|ESTACAO|TERMINAL|WORKSTATION|SERVIDOR)\b/.test(t)) return 'PCs do Plantão';
+      if (/\b(CELULAR|TELEFONE|TABLET|RÁDIO|RADIO|SATÉLITE|SATELITE|IRIDIUM|WIFI|WI-FI|ROTEADOR|IMPRESSORA)\b/.test(t)) return 'Celular & Equip.';
+      return 'Softwares & Portais';
+    }
+
+    function parsearTextoListaSenhasSMM(textoBruto) {
+      const raw = String(textoBruto || '').replace(/\r\n?/g, '\n');
+      const lines = raw.split('\n');
+      const itens = [];
+      let cur = null;
+
+      const fecharAtual = () => {
+        if (cur && cur.titulo && cur.senha) {
+          cur.categoria = cur.categoria || inferirCategoriaSenhaSMM(cur.titulo);
+          itens.push(cur);
+        }
+        cur = null;
+      };
+
+      for (const rawLine of lines) {
+        const ln = rawLine.trim();
+        if (!ln) {
+          fecharAtual();
+          continue;
+        }
+        if (/^SENHAS\s+SMM$/i.test(ln) || /^[-=]{3,}$/.test(ln)) continue;
+
+        const mLogin = ln.match(/^(?:login|usu[aá]rio|user|e-?mail)\s*[:=]\s*(.+)$/i);
+        const mSenha = ln.match(/^(?:senha|pass(?:word)?|pin|chave)\s*[:=]\s*(.+)$/i);
+        const mUrl = ln.match(/^(?:url|site|link|endere[cç]o)\s*[:=]\s*(.+)$/i);
+        const mObs = ln.match(/^(?:obs(?:erva[cç][aã]o)?|nota)\s*[:=]\s*(.+)$/i);
+        const mCat = ln.match(/^categoria\s*[:=]\s*(.+)$/i);
+
+        if (mLogin) {
+          if (!cur) cur = { titulo: 'Item sem título', login: '', senha: '', url: '', obs: '', categoria: '' };
+          cur.login = mLogin[1].trim();
+        } else if (mSenha) {
+          if (!cur) cur = { titulo: 'Item sem título', login: '', senha: '', url: '', obs: '', categoria: '' };
+          cur.senha = mSenha[1].trim();
+        } else if (mUrl) {
+          if (!cur) cur = { titulo: 'Item sem título', login: '', senha: '', url: '', obs: '', categoria: '' };
+          cur.url = mUrl[1].trim();
+        } else if (mObs) {
+          if (!cur) cur = { titulo: 'Item sem título', login: '', senha: '', url: '', obs: '', categoria: '' };
+          cur.obs = mObs[1].trim();
+        } else if (mCat) {
+          if (!cur) cur = { titulo: 'Item sem título', login: '', senha: '', url: '', obs: '', categoria: '' };
+          cur.categoria = mCat[1].trim();
+        } else {
+          if (cur && (cur.senha || cur.login)) fecharAtual();
+          if (!cur) {
+            cur = { titulo: ln, login: '', senha: '', url: '', obs: '', categoria: inferirCategoriaSenhaSMM(ln) };
+          } else {
+            cur.titulo = `${cur.titulo} — ${ln}`;
+            cur.categoria = inferirCategoriaSenhaSMM(cur.titulo);
+          }
+        }
+      }
+      fecharAtual();
+
+      const seenTitles = new Map();
+      itens.forEach(it => {
+        const key = it.titulo.trim().toUpperCase();
+        const cnt = (seenTitles.get(key) || 0) + 1;
+        seenTitles.set(key, cnt);
+        it.duplicadoNaLista = cnt > 1;
+      });
+      return itens;
+    }
+
+    function abrirModalImportarSenhas() {
+      const ta = document.getElementById('senhaImportTextarea');
+      const prev = document.getElementById('senhaImportPreview');
+      if (ta) ta.value = '';
+      if (prev) prev.innerHTML = '<div style="font-size:0.78rem;color:var(--text-muted);">Cole o texto acima para visualizar os cards antes de salvar.</div>';
+      document.getElementById('senhaImportBackdrop')?.classList.add('open');
+      setTimeout(() => ta?.focus(), 40);
+    }
+
+    function atualizarPreviewImportSenhas() {
+      const ta = document.getElementById('senhaImportTextarea');
+      const prev = document.getElementById('senhaImportPreview');
+      const btn = document.getElementById('btnConfirmarImportSenhas');
+      const itens = parsearTextoListaSenhasSMM(ta?.value || '');
+      if (btn) btn.textContent = itens.length ? `📥 Importar ${itens.length} Item(ns)` : '📥 Importar Itens';
+      if (!prev) return;
+      if (!itens.length) {
+        prev.innerHTML = '<div style="font-size:0.78rem;color:var(--text-muted);">Nenhum bloco válido detectado ainda (cada bloco precisa de Título e linha <code>Senha: ...</code>).</div>';
+        return;
+      }
+      const temDup = itens.some(i => i.duplicadoNaLista);
+      prev.innerHTML = `${temDup ? '<div class="badge badge-warn" style="align-self:flex-start;">⚠️ Há título repetido na lista colada — revise antes de importar, se desejar.</div>' : ''}
+        ${itens.map((it, i) => `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 9px;border:1px solid ${it.duplicadoNaLista ? 'var(--warn)' : 'var(--border)'};border-radius:7px;background:var(--bg-subtle);font-size:0.77rem;flex-wrap:wrap;">
+            <div>
+              <strong>${i + 1}. ${escapeHtml(it.titulo)}</strong>
+              <span class="badge badge-muted" style="margin-left:5px;">${escapeHtml(it.categoria)}</span>
+              ${it.duplicadoNaLista ? '<span class="badge badge-warn" style="margin-left:4px;">Título repetido</span>' : ''}
+            </div>
+            <div class="mono" style="color:var(--text-muted);">
+              ${it.login ? `Login: <b>${escapeHtml(it.login)}</b> • ` : ''}Senha: <b style="color:var(--accent);">${escapeHtml(it.senha)}</b>
+            </div>
+          </div>`).join('')}`;
+    }
+
+    function confirmarImportarListaSenhas() {
+      const ta = document.getElementById('senhaImportTextarea');
+      const itens = parsearTextoListaSenhasSMM(ta?.value || '');
+      if (!itens.length) {
+        mostrarToast('⚠️ Cole pelo menos um bloco válido com Título e Senha.');
+        return 0;
+      }
+      const lista = garantirSenhasOperacionais();
+      const nowIso = new Date().toISOString();
+      const autor = obterAutorAtualSenhaSMM();
+      itens.forEach((it, idx) => {
+        lista.push({
+          id: `pwd_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+          titulo: it.titulo,
+          categoria: it.categoria || 'Outros',
+          login: it.login || '',
+          senha: it.senha,
+          trocaCadaDias: 0,
+          url: it.url || '',
+          obs: it.obs || '',
+          criadoEm: nowIso,
+          atualizadoEm: nowIso,
+          atualizadoPor: autor,
+          arquivada: false,
+          historico: []
+        });
+      });
+      registrarLog(`Importados ${itens.length} registro(s) no Quadro de Senhas Operacionais por ${autor}.`);
+      fecharModal('senhaImportBackdrop');
+      tocarSomConfirmacao();
+      salvarEstado();
+      renderizarAbaSenhas();
+      mostrarToast(`📥 ${itens.length} senha(s) importada(s) e sincronizada(s) com a equipe!`);
+      return itens.length;
     }
 
     /* -------------------------------------------------------------------------
@@ -7955,6 +8587,26 @@
       parsearDataHoraFenomenoCnpaV53,
       obterJanelaFenomenoCnpaV53,
       fenomenoCnpaJaEncerrouV53,
-      executarComparacaoAutomaticaCnpaVencidosV53
+      executarComparacaoAutomaticaCnpaVencidosV53,
+      garantirSenhasOperacionais,
+      calcularStatusValidadeSenhaSMM,
+      filtrarCategoriaSenha,
+      alternarOcultacaoSenhasOperacionais,
+      renderizarAbaSenhas,
+      salvarNovaSenhaOperacional,
+      editarSenhaOperacional,
+      limparFormSenhaOperacional,
+      abrirModalTrocaSenha,
+      confirmarTrocaSenhaOperacional,
+      abrirModalHistoricoSenha,
+      alternarVisibilidadeHistSenha,
+      arquivarSenhaOperacional,
+      restaurarSenhaOperacional,
+      excluirDefinitivoSenhaOperacional,
+      parsearTextoListaSenhasSMM,
+      abrirModalImportarSenhas,
+      atualizarPreviewImportSenhas,
+      confirmarImportarListaSenhas,
+      usuarioPodeExcluirDefinitivoSenhaSMM
     });
 

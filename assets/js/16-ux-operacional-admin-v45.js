@@ -72,7 +72,8 @@
     sidebar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>',
     more: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>',
     drive: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 14H4L12 3z"/><path d="M2 17h20"/><path d="M7.5 11l9 0"/></svg>',
-    award: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>'
+    award: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>',
+    key: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>'
   };
 
   function smmIco(name, extraClass = '') {
@@ -91,6 +92,7 @@
     navTabPassagem: 'clipboard',
     navTabRamais: 'phone',
     navTabLimpeza: 'sparkles',
+    navTabSenhas: 'key',
     btnSectionLogin: 'lock',
     secTabArquivos: 'folder',
     secTabAvisos: 'alert',
@@ -112,7 +114,7 @@
     if (!el || !el.childNodes) return;
     for (const n of Array.from(el.childNodes)) {
       if (n.nodeType === 3) {
-        const cleaned = n.textContent.replace(/^[\s\uFE00-\uFE0F\u200D\p{Extended_Pictographic}⬅✅📡🚩📋📞🧹🔐📂⚠️🌊🚨🔎📊🎖🏛🎓📦👥⚙🗄]+/u, '');
+        const cleaned = n.textContent.replace(/^[\s\uFE00-\uFE0F\u200D\p{Extended_Pictographic}⬅✅📡🚩📋📞🧹🔑🔐📂⚠️🌊🚨🔎📊🎖🏛🎓📦👥⚙🗄]+/u, '');
         if (cleaned !== n.textContent) n.textContent = cleaned ? (' ' + cleaned.trimStart()) : '';
       }
     }
