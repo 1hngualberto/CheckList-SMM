@@ -70,6 +70,18 @@
     if (typeof sectionData !== 'undefined' && sectionData) return sectionData;
     return global.sectionData || null;
   }
+  function getAuthSessV55() {
+    if (typeof smmAuthSession !== 'undefined' && smmAuthSession) return smmAuthSession;
+    return global.smmAuthSession || null;
+  }
+  function getCloudCfgV55() {
+    if (typeof cloudSyncCfg !== 'undefined' && cloudSyncCfg) return cloudSyncCfg;
+    return global.cloudSyncCfg || null;
+  }
+  function isSubMouraSeedLoadedV55() {
+    if (typeof SMM_SUBMOURA_TX_SEED !== 'undefined' && SMM_SUBMOURA_TX_SEED) return true;
+    return Boolean(global.SMM_SUBMOURA_TX_SEED);
+  }
 
   // --------------------------------------------------------------------------
   // 1. TRIMESTRES E MESES SGQ SEM FUTUROS PREMATUROS
@@ -488,7 +500,7 @@
   }
 
   function obterPermissaoDespachoEncarregadoV53() {
-    const sess = global.smmAuthSession;
+    const sess = getAuthSessV55();
     const titular = obterEncarregadoTitularAutomaticoV53();
     const titularNome = titular ? `${titular.rank || ''} ${titular.nomeGuerra || ''}`.trim() : '1º da lista da Seção';
     const cfg = garantirDelegacaoEncarregadoV53();
@@ -532,11 +544,20 @@
     };
   }
 
+  function ehModoAdminAtivoV53() {
+    if (typeof global.estaModoAdminAtivoV45 === 'function') return Boolean(global.estaModoAdminAtivoV45());
+    if (typeof global.isAdminModeUnlocked === 'function') return Boolean(global.isAdminModeUnlocked());
+    if (global.adminModeUnlocked === true) return true;
+    try {
+      if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('smm_admin_unlocked_v45') === '1') return true;
+    } catch (_) {}
+    return false;
+  }
+
   function usuarioPodeGerenciarDelegacaoEncarregadoV53() {
     const perm = obterPermissaoDespachoEncarregadoV53();
     if (perm.ehTitular) return true;
-    const isAdmin = typeof global.isAdminModeUnlocked === 'function' ? global.isAdminModeUnlocked() : (global.adminModeUnlocked === true);
-    return Boolean(isAdmin);
+    return ehModoAdminAtivoV53();
   }
 
   async function salvarDelegacaoEncarregadoV53(action, idx = -1) {
@@ -672,6 +693,12 @@
   }
 
   function obterSlaDiasUteisAtendV53() {
+    if (typeof global.obterCriteriosFeidAtivosSMM === 'function') {
+      const c = global.obterCriteriosFeidAtivosSMM('IATEND');
+      if (Number.isFinite(Number(c?.slaDiasUteis)) && Number(c.slaDiasUteis) >= 1) {
+        return Math.round(Number(c.slaDiasUteis));
+      }
+    }
     const sec = getSecData();
     const raw = Number(sec?.atendSlaDiasUteis);
     return Number.isFinite(raw) && raw >= 1 ? Math.round(raw) : 2;
@@ -682,6 +709,9 @@
     if (!sec) return 2;
     const n = Math.max(1, Math.min(30, Math.round(Number(diasRaw) || 2)));
     sec.atendSlaDiasUteis = n;
+    if (sec.feidCatalogV55?.active?.IATEND?.params) {
+      sec.feidCatalogV55.active.IATEND.params.slaDiasUteis = n;
+    }
     if (typeof global.salvarDadosSecaoNuvem === 'function') await global.salvarDadosSecaoNuvem();
     if (typeof global.renderizarEstatisticasAtendimento === 'function') global.renderizarEstatisticasAtendimento();
     toast(`⏱️ Prazo padrão SGQ atualizado para ${n} dia(s) útil(eis).`);
@@ -1628,8 +1658,12 @@
   }
 
   function resumoTrimestralAtendimentoV53(list, slaDias) {
+    const atendCfg = typeof global.obterCriteriosFeidAtivosSMM === 'function' ? global.obterCriteriosFeidAtivosSMM('IATEND') : {};
+    const notaMin = Number.isFinite(Number(atendCfg?.notaMinSatisfacao))
+      ? Math.max(1, Math.min(5, Math.round(Number(atendCfg.notaMinSatisfacao))))
+      : 4;
     const map = {};
-    TRI_LABELS.forEach(t => { map[t] = { tri: t, total: 0, noPrazo: 0, atrasado: 0, somaNotas: 0, qtdNotas: 0, satisfeitos: 0 }; });
+    TRI_LABELS.forEach(t => { map[t] = { tri: t, total: 0, noPrazo: 0, atrasado: 0, somaNotas: 0, qtdNotas: 0, satisfeitos: 0, notaMinSatisfacao: notaMin }; });
     (list || []).forEach(x => {
       const refDt = x.requestDate || x.date || '';
       const mm = Number(String(refDt).slice(5, 7));
@@ -1645,7 +1679,7 @@
       if (Number.isFinite(nota) && nota >= 1 && nota <= 5) {
         b.somaNotas += nota;
         b.qtdNotas++;
-        if (nota >= 4) b.satisfeitos++;
+        if (nota >= notaMin) b.satisfeitos++;
       }
     });
     return map;
@@ -1661,6 +1695,8 @@
     }
     const sec = getSecData();
     const sla = obterSlaDiasUteisAtendV53();
+    const atendCfg = typeof global.obterCriteriosFeidAtivosSMM === 'function' ? global.obterCriteriosFeidAtivosSMM('IATEND') : {};
+    const notaMin = Number.isFinite(Number(atendCfg?.notaMinSatisfacao)) ? Math.max(1, Math.min(5, Math.round(Number(atendCfg.notaMinSatisfacao)))) : 4;
     const all = Array.isArray(sec?.clientStats) ? sec.clientStats : [];
     const list = all.filter(x => {
       const d = x.requestDate || x.date || '';
@@ -1674,7 +1710,9 @@
     const trisVis = obterTrimestresDisponiveisCicloSGQV53(cicloAno);
     const resumo = resumoTrimestralAtendimentoV53(list, sla);
     const cols = triFiltro !== 'ALL' ? [triFiltro] : trisVis;
-    const feidCfg = typeof global.obterMetasFeidSMM === 'function' ? global.obterMetasFeidSMM() : { feidRef: 'FEID 12-01/2024', IATEND: 95 };
+    const feidRefsAt = typeof global.obterRefsFeidSMM === 'function' ? global.obterRefsFeidSMM() : {};
+    const feidCfg = typeof global.obterMetasFeidSMM === 'function' ? global.obterMetasFeidSMM() : { feidRef: 'FEID 12-03/2024', IATEND: 95 };
+    const refAtStr = feidRefsAt.IATEND || feidCfg.feidRef;
     const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Ficha Oficial SGQ — Atendimento ao Cliente</title>
       <style>body{font-family:Calibri,Arial,sans-serif;padding:28px;color:#0f172a;background:#fff;max-width:940px;margin:0 auto;}
       h1{font-size:17px;text-align:center;margin:0 0 4px;} .sub{text-align:center;font-size:12px;color:#475569;margin-bottom:14px;}
@@ -1683,7 +1721,7 @@
       @media print{button{display:none!important;}}</style></head><body>
       <div style="text-align:right;margin-bottom:8px;"><button onclick="window.print()">🖨️ Imprimir / Salvar PDF</button></div>
       <h1>MARINHA DO BRASIL — CENTRO DE HIDROGRAFIA DA MARINHA (CH-12.2)</h1>
-      <div class="sub">QUADRO OFICIAL SGQ — ATENDIMENTO AO CLIENTE (PRAZO META: ≤ ${sla} DIAS ÚTEIS • META ${esc(feidCfg.feidRef)}: ≥ ${feidCfg.IATEND}% • CICLO ${esc(cicloAno === 'ALL' ? 'CONSOLIDADO' : cicloAno)})</div>
+      <div class="sub">QUADRO OFICIAL SGQ — ATENDIMENTO AO CLIENTE (PRAZO META: ≤ ${sla} DIAS ÚTEIS • META ${esc(refAtStr)}: ≥ ${feidCfg.IATEND}% • CICLO ${esc(cicloAno === 'ALL' ? 'CONSOLIDADO' : cicloAno)})</div>
       <table><thead><tr><th>INDICADOR / MÉTRICA</th>${cols.map(t => `<th>${esc(TRI_FULL_DESC[t] || t)}</th>`).join('')}</tr></thead><tbody>
         <tr><td>Solicitações Recebidas</td>${cols.map(t => `<td>${resumo[t]?.total ?? 0}</td>`).join('')}</tr>
         <tr><td>Atendidas no Prazo (≤ ${sla} d.u.)</td>${cols.map(t => `<td>${resumo[t]?.noPrazo ?? 0}</td>`).join('')}</tr>
@@ -1696,7 +1734,7 @@
           const b = resumo[t];
           return `<td>${b && b.qtdNotas ? (b.somaNotas / b.qtdNotas).toFixed(2) + ' ★ (' + b.qtdNotas + ')' : '—'}</td>`;
         }).join('')}</tr>
-        <tr><td>% Satisfeitos (≥ 4 ★)</td>${cols.map(t => {
+        <tr><td>% Satisfeitos (≥ ${notaMin} ★)</td>${cols.map(t => {
           const b = resumo[t];
           return `<td>${b && b.qtdNotas ? ((b.satisfeitos / b.qtdNotas) * 100).toFixed(1) + '%' : '—'}</td>`;
         }).join('')}</tr>
@@ -2146,6 +2184,1140 @@
     if (typeof global.copiarTexto === 'function') global.copiarTexto(res.fullText, '📧 Prévia do modelo de e-mail copiada!');
   }
 
+  // --------------------------------------------------------------------------
+  // 8. CENTRAL COMPLETA DAS 5 FEIDS OFICIAIS NO PAINEL DO COMANDO (v55.0)
+  // --------------------------------------------------------------------------
+  let _feidCmdSelectedKeyV55 = 'IAAMT';
+  let _feidPublishActionCtxV55 = { mode: 'publish', historyId: '' };
+  let _feidStudioOpenV55 = false;
+  let _feidStudioZoomModeV55 = 'auto';
+  let _feidStudioDirtyV55 = false;
+  let _feidStudioPreviewTimerV55 = null;
+  let _feidStudioScrollLockV55 = false;
+  let _feidStudioEscHandlerV55 = null;
+  let _feidStudioResizeHandlerV55 = null;
+  const _feidMetaCardsV55 = [
+    { key: 'IAAMT', badge: 'Avisos', title: 'IAAMT — Avisos de Mau Tempo', icon: '⚠️' },
+    { key: 'IAMET24', badge: '24H', title: 'IAMET 24H — Meteoromarinha', icon: '🌊' },
+    { key: 'IAMET48', badge: '48H', title: 'IAMET 48H — Meteoromarinha', icon: '🌊' },
+    { key: 'ITRMET', badge: 'Transm.', title: 'ITRMET — INMARSAT/IRIDIUM/RECIM', icon: '📡' },
+    { key: 'IATEND', badge: 'Atend.', title: 'IATEND — Atendimento ao Cliente', icon: '📦' }
+  ];
+
+  function usuarioPodeEditarFeidV55() {
+    const perm = obterPermissaoDespachoEncarregadoV53();
+    const isAdmin = ehModoAdminAtivoV53();
+    const podeEditar = Boolean(perm.ehTitular || perm.papel === 'OFICIAL_DELEGADO' || isAdmin);
+    let motivo = '';
+    if (!podeEditar) {
+      motivo = `Alteração e publicação de FEID restritas ao Encarregado(a) (${perm.titularNome || 'topo da lista'}), Oficial delegado ou Modo Admin.`;
+    }
+    return {
+      podeEditar,
+      papel: isAdmin && !perm.ehTitular && perm.papel !== 'OFICIAL_DELEGADO' ? 'ADMIN' : perm.papel,
+      titularNome: perm.titularNome,
+      motivo: podeEditar ? '' : motivo
+    };
+  }
+
+  async function validarCredencialPublicacaoFeidV55(rawPass) {
+    const pass = String(rawPass || '').trim();
+    if (!pass) return { ok: false, reason: 'Informe a Senha / PIN para confirmar a publicação.' };
+
+    // 1) Senha dos Oficiais (AES-GCM local + nuvem)
+    if (typeof global.garantirSecurityCfg === 'function'
+      && typeof global.derivarChaveAesPbkdf2 === 'function'
+      && typeof global.descriptografarAesGcm === 'function') {
+      try {
+        const cfgSec = global.garantirSecurityCfg();
+        if (cfgSec?.officerPassEnabled && cfgSec.officerSalt && cfgSec.officerCheckCipher) {
+          const aesOff = await global.derivarChaveAesPbkdf2(pass, cfgSec.officerSalt);
+          const chk = await global.descriptografarAesGcm(aesOff, cfgSec.officerCheckCipher);
+          if (chk?.ok === 'SMM_OFFICER_OK') return { ok: true, method: 'OFICIAIS' };
+        }
+      } catch (_) {}
+    }
+
+    // 2) Senha / PIN Admin (SHA-256)
+    if (typeof global.validarSenhaAdminDiretaV45 === 'function') {
+      try {
+        if (await global.validarSenhaAdminDiretaV45(pass)) return { ok: true, method: 'ADMIN' };
+      } catch (_) {}
+    }
+
+    // 3) Senha da própria conta Supabase autenticada (sem alterar a sessão ativa)
+    const authSess = getAuthSessV55();
+    const cfgCloud = getCloudCfgV55();
+    const emailSess = String(authSess?.email || '').trim();
+    const sbUrl = String(cfgCloud?.url || '').trim().replace(/\/+$/, '');
+    const sbAnon = String(cfgCloud?.anonKey || '').trim();
+    if (emailSess && sbUrl && sbAnon && typeof fetch === 'function') {
+      const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+      const tid = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, 8000) : null;
+      try {
+        const resp = await fetch(`${sbUrl}/auth/v1/token?grant_type=password`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', apikey: sbAnon },
+          body: JSON.stringify({ email: emailSess, password: pass }),
+          ...(ctrl ? { signal: ctrl.signal } : {})
+        });
+        if (tid) clearTimeout(tid);
+        if (resp && resp.ok) return { ok: true, method: 'CONTA_SUPABASE' };
+      } catch (_) {
+        if (tid) clearTimeout(tid);
+      }
+    }
+
+    return { ok: false, reason: 'Senha / PIN inválido. Use a Senha dos Oficiais, PIN Admin ou sua senha de login.' };
+  }
+
+  function _feidEditTargetAtualV55(feidKey) {
+    const cat = typeof global.obterCatalogoFeidV55 === 'function' ? global.obterCatalogoFeidV55() : null;
+    if (!cat) return null;
+    const fk = typeof global.resolverChaveFeidV55 === 'function' ? global.resolverChaveFeidV55(feidKey) : (feidKey || 'IAAMT');
+    return cat.drafts?.[fk] ? JSON.parse(JSON.stringify(cat.drafts[fk])) : JSON.parse(JSON.stringify(cat.active[fk]));
+  }
+
+  function selecionarFeidComandoV55(feidKey) {
+    _feidCmdSelectedKeyV55 = typeof global.resolverChaveFeidV55 === 'function' ? global.resolverChaveFeidV55(feidKey) : (feidKey || 'IAAMT');
+    renderizarPainelFeidComandoV55();
+  }
+
+  function coletarFormularioFeidUiV55() {
+    const base = _feidEditTargetAtualV55(_feidCmdSelectedKeyV55) || {};
+    const gVal = id => {
+      const el = document.getElementById(id);
+      return el ? el.value : undefined;
+    };
+    const gChk = id => {
+      const el = document.getElementById(id);
+      return el ? Boolean(el.checked) : undefined;
+    };
+    const fk = base.key || _feidCmdSelectedKeyV55;
+    const p = { ...(base.params || {}) };
+
+    const setNum = (id, key, min, max, dec = 2) => {
+      const v = gVal(id);
+      if (v === undefined || v === '') return;
+      const n = Number(String(v).replace(',', '.'));
+      if (!Number.isFinite(n)) return;
+      const f = Math.pow(10, dec);
+      p[key] = Math.round(Math.max(min, Math.min(max, n)) * f) / f;
+    };
+
+    setNum('feidInMetaPctV55', 'metaPct', 1, 100, 1);
+    if (fk === 'IAAMT' || fk === 'IAMET24' || fk === 'IAMET48') {
+      const ia = gChk('feidInIncluiAceitavelV55');
+      if (ia !== undefined) p.incluirAceitavelNoIndice = ia;
+      const ino = gChk('feidInIncluiNaoObsV55');
+      if (ino !== undefined) p.incluirNaoObservadoNoDenominador = ino;
+      setNum('feidInPesoCorretoV55', 'pesoCorreto', 0, 5, 2);
+      setNum('feidInPesoAceitavelV55', 'pesoAceitavel', 0, 5, 2);
+      setNum('feidInOndaCorretoV55', 'ondaCorretoMaxM', 0, 10, 2);
+      setNum('feidInOndaAceitavelV55', 'ondaAceitavelMaxM', 0, 15, 2);
+      setNum('feidInVentoBftCorV55', 'ventoBftCorretoMaxDesv', 0, 6, 0);
+      setNum('feidInVentoBftAceV55', 'ventoBftAceitavelMaxDesv', 0, 8, 0);
+    }
+    if (fk === 'IAAMT') {
+      setNum('feidInVisBftCorV55', 'visCorretoMaxDesv', 0, 6, 0);
+      setNum('feidInVisBftAceV55', 'visAceitavelMaxDesv', 0, 8, 0);
+      setNum('feidInTolVigenciaV55', 'toleranciaVigenciaHoras', 0, 48, 1);
+      setNum('feidInSobrepMinV55', 'sobreposicaoMinPct', 0.5, 50, 1);
+    }
+    if (fk === 'IAMET24' || fk === 'IAMET48') {
+      setNum('feidInDirCorV55', 'dirCorretoMaxDeg', 0, 180, 0);
+      setNum('feidInDirAceV55', 'dirAceitavelMaxDeg', 0, 180, 0);
+      const vm = gVal('feidInVentoModoV55');
+      if (vm !== undefined) p.ventoModo = vm === 'bft' ? 'bft' : 'kt';
+      setNum('feidInVentoKtCorV55', 'ventoKtCorretoMax', 0, 60, 0);
+      setNum('feidInVentoKtAceV55', 'ventoKtAceitavelMax', 0, 80, 0);
+      setNum('feidInVisBoaM55', 'visBoaMinM', 500, 50000, 0);
+      setNum('feidInVisModM55', 'visModeradaMinM', 100, 20000, 0);
+      p.variaveisAtivas = {
+        Vdd: Boolean(gChk('feidInVarVddV55')),
+        Vff: Boolean(gChk('feidInVarVffV55')),
+        OndD: Boolean(gChk('feidInVarOndDV55')),
+        OndH: Boolean(gChk('feidInVarOndHV55')),
+        Vis: Boolean(gChk('feidInVarVisV55')),
+        WW: Boolean(gChk('feidInVarWwV55'))
+      };
+    }
+    if (fk === 'ITRMET') {
+      setNum('feidInTolInsV55', 'toleranciaInsercaoMin', 0, 180, 0);
+      setNum('feidInTolTrmV55', 'toleranciaTransmissaoMin', 0, 180, 0);
+      const iaTx = gChk('feidInItrIncluiAtrasadoV55');
+      if (iaTx !== undefined) p.incluirAtrasadoNoIndice = iaTx;
+    }
+    if (fk === 'IATEND') {
+      setNum('feidInSlaDuV55', 'slaDiasUteis', 1, 30, 0);
+      setNum('feidInNotaMinV55', 'notaMinSatisfacao', 1, 5, 0);
+    }
+
+    const txtFields = [
+      'orgao', 'om', 'divisao', 'numeroControle', 'titulo', 'proposito', 'abreviatura',
+      'unidade', 'periodicidade', 'dataEmissao', 'quantificacaoTexto', 'fonteDados',
+      'processo', 'criterioDesdobramento', 'metodologiaIntro', 'metodologiaNotas',
+      'caminhoServidor', 'publicoAlvo', 'responsavel', 'observacoes',
+      'proponenteNome', 'proponentePosto', 'proponenteCargo', 'proponenteData',
+      'chefeNome', 'chefePosto', 'chefeCargo', 'chefeData', 'observacoesChefe'
+    ];
+    const fieldMap = {
+      orgao: 'feidInOrgaoV55', om: 'feidInOmV55', divisao: 'feidInDivisaoV55',
+      numeroControle: 'feidInCtrlV55', titulo: 'feidInTituloV55', proposito: 'feidInPropositoV55',
+      abreviatura: 'feidInAbrevV55', unidade: 'feidInUnidadeV55', periodicidade: 'feidInPerV55',
+      dataEmissao: 'feidInDataV55', quantificacaoTexto: 'feidInFormulaV55', fonteDados: 'feidInFonteV55',
+      processo: 'feidInProcV55', criterioDesdobramento: 'feidInDesdV55',
+      metodologiaIntro: 'feidInMetIntroV55', metodologiaNotas: 'feidInMetNotasV55',
+      caminhoServidor: 'feidInServidorV55', publicoAlvo: 'feidInPubV55',
+      responsavel: 'feidInRespV55', observacoes: 'feidInObsV55',
+      proponenteNome: 'feidInPropNomeV55', proponentePosto: 'feidInPropPostoV55',
+      proponenteCargo: 'feidInPropCargoV55', proponenteData: 'feidInPropDataV55',
+      chefeNome: 'feidInChefeNomeV55', chefePosto: 'feidInChefePostoV55',
+      chefeCargo: 'feidInChefeCargoV55', chefeData: 'feidInChefeDataV55',
+      observacoesChefe: 'feidInObsChefeV55'
+    };
+    const next = { ...base, key: fk, params: p };
+    txtFields.forEach(tf => {
+      const v = gVal(fieldMap[tf]);
+      if (v !== undefined) next[tf] = String(v);
+    });
+    const seal = gChk('feidInChefeAssinadoV55');
+    if (seal !== undefined) next.chefeAssinadoDigitalmente = seal;
+    return next;
+  }
+
+  function _renderizarFormulaFeidInlineV55(form) {
+    if (!form) return '';
+    if (form.isCustom) {
+      return `<div class="feid-formula-box">${esc(form.textoCompleto).replace(/\r?\n/g, '<br>')}</div>`;
+    }
+    return `<div class="feid-formula-box">
+      <span class="feid-formula-lhs">${esc(form.lhs)} =</span>
+      <span class="feid-frac">
+        <span class="feid-frac-num">${esc(form.numerador)}</span>
+        <span class="feid-frac-den">${esc(form.denominador)}</span>
+      </span>
+      <span class="feid-formula-mult">${esc(form.mult)}</span>
+    </div>`;
+  }
+
+  function atualizarPreviaTabelaFeidAoVivoV55(markDirty = true) {
+    const obj = coletarFormularioFeidUiV55();
+    const fk = obj.key || _feidCmdSelectedKeyV55;
+    const p = obj.params || {};
+    const fmtNum = n => String(Number(n ?? 0)).replace('.', ',');
+
+    if (markDirty && _feidStudioOpenV55 && document.getElementById('feidInCtrlV55')) {
+      _feidStudioDirtyV55 = true;
+      const dBadge = document.getElementById('feidStudioDirtyBadgeV55');
+      if (dBadge) {
+        dBadge.style.display = 'inline-flex';
+        dBadge.textContent = '● Alterado';
+      }
+    }
+
+    // Espelhos imediatos na folha editável da esquerda (zero perda de foco)
+    const setMir = (key, val) => {
+      document.querySelectorAll(`[data-feid-mirror="${key}"]`).forEach(el => { el.textContent = String(val ?? ''); });
+    };
+    setMir('ctrl', obj.numeroControle || '');
+    setMir('abrev', obj.abreviatura || fk);
+    setMir('metaPct', fmtNum(p.metaPct ?? 95));
+    setMir('pesoCor', fmtNum(p.pesoCorreto ?? 1));
+    setMir('pesoAce', fmtNum(p.pesoAceitavel ?? 0.7));
+    setMir('ondaCor', fmtNum(p.ondaCorretoMaxM ?? 0.5));
+    setMir('ondaAce', fmtNum(p.ondaAceitavelMaxM ?? 1));
+    setMir('bftIncMin', Math.max(Number(p.ventoBftCorretoMaxDesv ?? 0), Number(p.ventoBftAceitavelMaxDesv ?? 1)) + 1);
+    setMir('visIncMin', Math.max(Number(p.visCorretoMaxDesv ?? 0), Number(p.visAceitavelMaxDesv ?? 1)) + 1);
+    setMir('dirAceMin', Number(p.dirCorretoMaxDeg ?? 45) + 1);
+    setMir('dirAceMax', Number(p.dirAceitavelMaxDeg ?? 90));
+    setMir('ktAceMin', Number(p.ventoKtCorretoMax ?? 5) + 1);
+    setMir('ktIncMin', Number(p.ventoKtAceitavelMax ?? 10));
+    setMir('visModM', Number(p.visModeradaMinM ?? 4000));
+    setMir('tolTrm', Number(p.toleranciaTransmissaoMin ?? 0));
+    setMir('tolTrmTxt', p.incluirAtrasadoNoIndice ? 'Fora da janela (conta no índice)' : 'Fora da janela (penaliza índice)');
+    setMir('sla', Number(p.slaDiasUteis ?? 2));
+    setMir('notaMin', Number(p.notaMinSatisfacao ?? 4));
+
+    const fMir = document.getElementById('feidEdFormulaMirrorV55');
+    if (fMir && typeof global.montarFormulaQuantificacaoFeidV55 === 'function') {
+      fMir.innerHTML = _renderizarFormulaFeidInlineV55(global.montarFormulaQuantificacaoFeidV55(obj));
+    }
+    const vModo = p.ventoModo === 'bft' ? 'bft' : 'kt';
+    document.querySelectorAll('[data-feid-vmode]').forEach(el => {
+      el.style.display = el.getAttribute('data-feid-vmode') === vModo ? 'inline' : 'none';
+    });
+    const va = p.variaveisAtivas || {};
+    const vDirOn = va.Vdd !== false || va.OndD !== false;
+    document.querySelectorAll('[data-feid-var-row]').forEach(tr => {
+      const vr = tr.getAttribute('data-feid-var-row');
+      let on = true;
+      if (vr === 'DIR') on = vDirOn;
+      else if (vr === 'Vff') on = va.Vff !== false;
+      else if (vr === 'OndH') on = va.OndH !== false;
+      else if (vr === 'Vis') on = Boolean(va.Vis);
+      else if (vr === 'WW') on = Boolean(va.WW);
+      tr.classList.toggle('feid-ed-row-off', !on);
+    });
+
+    const box = document.getElementById('feidLiveCritPreviewV55');
+    if (box && typeof global.montarTabelaCriteriosFeidV55 === 'function' && typeof global.montarFormulaQuantificacaoFeidV55 === 'function') {
+      const crit = global.montarTabelaCriteriosFeidV55(obj);
+      const form = global.montarFormulaQuantificacaoFeidV55(obj);
+      const formulaLine = form.isCustom ? form.textoCompleto : `${form.lhs} = (${form.numerador}) / (${form.denominador}) ${form.mult}`;
+      box.innerHTML = `
+        <div style="font-size:0.74rem;color:var(--accent);font-weight:800;margin-bottom:4px;">👁️ Prévia sincronizada com o documento impresso &amp; motor:</div>
+        <div style="font-size:0.74rem;margin-bottom:6px;"><strong>Fórmula:</strong> ${esc(formulaLine)} • <strong>Meta:</strong> ${esc(obj.abreviatura || obj.key)} ≥ ${esc(String(obj.params?.metaPct ?? 95).replace('.', ','))}%</div>
+        <div class="excel-doc-wrap">
+          <table class="excel-doc-table" style="width:100%;font-size:0.72rem;">
+            <thead><tr><th>Critério / Variável</th>${crit.headers.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead>
+            <tbody>${crit.rows.map(r => `<tr><td style="font-weight:700;text-align:left;">${esc(String(r.variavel).replace(/\n/g, ' '))}</td><td>${esc(r.correto)}</td><td>${esc(r.aceitavel)}</td><td>${esc(r.incorreto)}</td></tr>`).join('')}</tbody>
+          </table>
+        </div>`;
+    }
+
+    const host = document.getElementById('feidStudioPreviewHostV55');
+    if (host && typeof global.montarHtmlFeidOficialA4V55 === 'function') {
+      if (_feidStudioPreviewTimerV55) clearTimeout(_feidStudioPreviewTimerV55);
+      _feidStudioPreviewTimerV55 = setTimeout(() => {
+        _feidStudioPreviewTimerV55 = null;
+        const rightPane = document.getElementById('feidStudioRightPaneV55');
+        const prevTop = rightPane ? rightPane.scrollTop : 0;
+        const cur = coletarFormularioFeidUiV55();
+        host.innerHTML = global.montarHtmlFeidOficialA4V55(cur.key || fk, { feidOverride: cur });
+        if (rightPane) rightPane.scrollTop = prevTop;
+      }, 35);
+    }
+  }
+
+  async function salvarRascunhoFeidUiV55() {
+    const perm = usuarioPodeEditarFeidV55();
+    if (!perm.podeEditar) { toast(`🔒 ${perm.motivo}`); return null; }
+    const obj = coletarFormularioFeidUiV55();
+    if (typeof global.salvarRascunhoFeidV55 === 'function') {
+      await global.salvarRascunhoFeidV55(_feidCmdSelectedKeyV55, obj);
+      _feidStudioDirtyV55 = false;
+      renderizarPainelFeidComandoV55();
+      if (_feidStudioOpenV55) renderizarStudioFolhaDuplaFeidV55();
+      toast(`💾 Rascunho de ${_feidCmdSelectedKeyV55} salvo (ainda não afeta cálculos/gráficos até publicar).`);
+    }
+    return obj;
+  }
+
+  async function descartarRascunhoFeidUiV55() {
+    const perm = usuarioPodeEditarFeidV55();
+    if (!perm.podeEditar) { toast(`🔒 ${perm.motivo}`); return; }
+    if (typeof global.descartarRascunhoFeidV55 === 'function') {
+      await global.descartarRascunhoFeidV55(_feidCmdSelectedKeyV55);
+      _feidStudioDirtyV55 = false;
+      renderizarPainelFeidComandoV55();
+      if (_feidStudioOpenV55) renderizarStudioFolhaDuplaFeidV55();
+      toast(`🗑️ Rascunho de ${_feidCmdSelectedKeyV55} descartado.`);
+    }
+  }
+
+  function puxarEncarregadoProponenteFeidV55() {
+    const tit = obterEncarregadoTitularAutomaticoV53();
+    if (!tit) { toast('⚠️ Nenhum militar cadastrado no topo da Seção CH-12.2.'); return; }
+    const nm = document.getElementById('feidInPropNomeV55');
+    const pk = document.getElementById('feidInPropPostoV55');
+    const cg = document.getElementById('feidInPropCargoV55');
+    const dt = document.getElementById('feidInPropDataV55');
+    if (nm) { nm.value = tit.fullName || tit.nomeGuerra || ''; autoAjustarAlturaTextareaFeidV55(nm); }
+    if (pk) pk.value = tit.rank || '';
+    if (cg && !cg.value.trim()) cg.value = 'Encarregado da Seção de Previsão (CH-12.2)';
+    if (dt && !dt.value.trim()) dt.value = new Date().toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
+    atualizarPreviaTabelaFeidAoVivoV55();
+  }
+
+  function abrirPreviaAtualFeidUiV55() {
+    if (typeof global.abrirPreviaFeidOficialA4V55 !== 'function') return;
+    const obj = document.getElementById('feidInCtrlV55') ? coletarFormularioFeidUiV55() : null;
+    global.abrirPreviaFeidOficialA4V55(_feidCmdSelectedKeyV55, obj, obj ? 'Formulário Atual' : '');
+  }
+
+  function baixarOdtAtualFeidUiV55() {
+    if (typeof global.baixarFeidOdtV55 !== 'function') return;
+    const obj = document.getElementById('feidInCtrlV55') ? coletarFormularioFeidUiV55() : null;
+    global.baixarFeidOdtV55(_feidCmdSelectedKeyV55, obj);
+  }
+
+  function abrirModalPublicarFeidV55(mode = 'publish', historyId = '') {
+    const perm = usuarioPodeEditarFeidV55();
+    if (!perm.podeEditar) { toast(`🔒 ${perm.motivo}`); return; }
+    _feidPublishActionCtxV55 = { mode: mode || 'publish', historyId: historyId || '' };
+
+    const bd = document.getElementById('feidPublishModalV55');
+    const tit = document.getElementById('feidPublishTitleV55');
+    const body = document.getElementById('feidPublishBodyV55');
+    if (!bd || !body) return;
+
+    const cat = global.obterCatalogoFeidV55();
+    let fk = _feidCmdSelectedKeyV55;
+    let anterior = cat.active[fk];
+    let alvo = anterior;
+    let headingTxt = `🚀 Publicar Nova Revisão — ${fk}`;
+
+    if (mode === 'publish') {
+      alvo = document.getElementById('feidInCtrlV55') ? coletarFormularioFeidUiV55() : (cat.drafts?.[fk] || cat.active[fk]);
+    } else if (mode === 'restore_default') {
+      headingTxt = `↺ Restaurar Padrão Original — ${fk}`;
+      alvo = typeof global.obterFeidAtivaV55 === 'function' ? JSON.parse(JSON.stringify(cat.active[fk])) : anterior;
+    } else if (mode === 'rollback') {
+      const hItem = (cat.history || []).find(h => h && h.id === historyId);
+      if (!hItem) { toast('⚠️ Revisão histórica não encontrada.'); return; }
+      fk = hItem.feidKey || fk;
+      anterior = cat.active[fk];
+      alvo = hItem.prevSnapshot || hItem.snapshot;
+      headingTxt = `↺ Reverter ${fk} para estado anterior à Rev.${hItem.revisionNumber}`;
+    }
+
+    if (tit) tit.textContent = headingTxt;
+    const diffs = (mode === 'restore_default')
+      ? [{ campo: 'Padrão Oficial CHM/MB', antes: `${anterior.numeroControle} (Rev.${anterior.revisionNumber})`, depois: 'Valores e critérios normativos originais dos PDFs oficiais' }]
+      : (typeof global.resumirDiferencasFeidV55 === 'function' ? global.resumirDiferencasFeidV55(anterior, alvo) : []);
+
+    const diffHtml = diffs.length
+      ? `<div class="feid-diff-list">${diffs.map(d => `<div class="feid-diff-row"><strong>${esc(d.campo)}:</strong> <span style="color:#f87171;">${esc(d.antes)}</span> → <span style="color:#34d399;font-weight:700;">${esc(d.depois)}</span></div>`).join('')}</div>`
+      : `<div class="feid-diff-row">Nenhuma alteração numérica ou textual detectada em relação à revisão ativa (publicar mesmo assim registra nova revisão auditável).</div>`;
+
+    body.innerHTML = `
+      <div style="font-size:0.78rem;line-height:1.45;background:rgba(2,132,199,0.10);border:1px solid rgba(2,132,199,0.35);border-radius:8px;padding:9px 11px;">
+        <strong>Impacto imediato:</strong> Ao confirmar, os novos parâmetros entram em vigor nas <strong>futuras comparações, Gráficos SGQ, Painel do Comando, Simulador, Transmissões/Atendimento e Fichas ID</strong> (rodadas antigas salvas ficam preservadas até eventual <em>Forçar Reprocessamento</em>). Uma cópia <code>.ODT</code> será arquivada automaticamente na nuvem.
+      </div>
+      <div>
+        <strong style="font-size:0.79rem;display:block;margin-bottom:5px;">Resumo das Alterações (${diffs.length}):</strong>
+        ${diffHtml}
+      </div>
+      <div class="field">
+        <label for="feidPubMotivoV55">Motivo da reformulação / despacho oficial *</label>
+        <input id="feidPubMotivoV55" type="text" placeholder="Ex.: Revisão normativa anual determinada pelo Comandante / Ordem Interna..." />
+      </div>
+      <div class="field">
+        <label for="feidPubPassV55">Senha / PIN de confirmação (Oficiais, Admin ou sua conta) *</label>
+        <input id="feidPubPassV55" type="password" autocomplete="off" placeholder="Digite a senha para autorizar a publicação..." onkeydown="if(event.key==='Enter')confirmarPublicacaoFeidUiV55()" />
+      </div>
+      <div id="feidPubErrV55" style="font-size:0.76rem;color:#f87171;min-height:16px;"></div>`;
+
+    bd.classList.add('open');
+    decorarModaisExpansiveisV53(bd);
+    setTimeout(() => document.getElementById('feidPubMotivoV55')?.focus(), 70);
+  }
+
+  async function confirmarPublicacaoFeidUiV55() {
+    const errEl = document.getElementById('feidPubErrV55');
+    const motivo = (document.getElementById('feidPubMotivoV55')?.value || '').trim();
+    const pass = (document.getElementById('feidPubPassV55')?.value || '').trim();
+    if (!motivo) {
+      if (errEl) errEl.textContent = 'Informe o motivo obrigatório da alteração.';
+      return false;
+    }
+    const auth = await validarCredencialPublicacaoFeidV55(pass);
+    if (!auth.ok) {
+      if (errEl) errEl.textContent = auth.reason;
+      return false;
+    }
+    const perm = usuarioPodeEditarFeidV55();
+    if (!perm.podeEditar) {
+      if (errEl) errEl.textContent = perm.motivo;
+      return false;
+    }
+    const sess = getAuthSessV55();
+    const pubNome = String(sess?.fullName || sess?.email || perm.titularNome || 'Encarregado(a) CH-12.2').trim();
+    try {
+      let res;
+      if (_feidPublishActionCtxV55.mode === 'restore_default') {
+        res = await global.restaurarFeidPadraoOriginalV55(_feidCmdSelectedKeyV55, motivo, pubNome);
+      } else if (_feidPublishActionCtxV55.mode === 'rollback') {
+        res = await global.reverterFeidParaHistoricoV55(_feidPublishActionCtxV55.historyId, motivo, pubNome);
+      } else {
+        const alvo = document.getElementById('feidInCtrlV55')
+          ? coletarFormularioFeidUiV55()
+          : _feidEditTargetAtualV55(_feidCmdSelectedKeyV55);
+        res = await global.publicarRevisaoFeidV55(_feidCmdSelectedKeyV55, alvo, motivo, pubNome);
+      }
+      if (typeof global.fecharModal === 'function') global.fecharModal('feidPublishModalV55');
+      if (typeof global.fecharModal === 'function') global.fecharModal('feidHistoryModalV55');
+      _feidStudioDirtyV55 = false;
+      renderizarPainelFeidComandoV55();
+      if (_feidStudioOpenV55) renderizarStudioFolhaDuplaFeidV55();
+      toast(`🚀 FEID ${_feidCmdSelectedKeyV55} publicada (Rev.${res?.revisionNumber || 2}) e propagada em todo o sistema!`, 'success');
+      return true;
+    } catch (e) {
+      if (errEl) errEl.textContent = `❌ ${e?.message || e}`;
+      return false;
+    }
+  }
+
+  function visualizarHistoricoFeidA4V55(historyId) {
+    const cat = global.obterCatalogoFeidV55();
+    const item = (cat.history || []).find(h => h && h.id === historyId);
+    if (!item || !item.snapshot) { toast('⚠️ Snapshot histórico indisponível.'); return; }
+    if (typeof global.abrirPreviaFeidOficialA4V55 === 'function') {
+      global.abrirPreviaFeidOficialA4V55(item.feidKey, item.snapshot, `Histórico Rev.${item.revisionNumber}`);
+    }
+  }
+
+  function abrirModalHistoricoFeidV55(filterKey = '') {
+    const bd = document.getElementById('feidHistoryModalV55');
+    const tit = document.getElementById('feidHistoryTitleV55');
+    const body = document.getElementById('feidHistoryBodyV55');
+    if (!bd || !body) return;
+    const cat = global.obterCatalogoFeidV55();
+    const perm = usuarioPodeEditarFeidV55();
+    const fk = filterKey || _feidCmdSelectedKeyV55;
+    const list = (cat.history || []).filter(h => !fk || h.feidKey === fk);
+    if (tit) tit.textContent = `🕘 Histórico de Revisões — ${fk} (${list.length})`;
+    body.innerHTML = list.length ? list.map(h => {
+      const dtBr = h.publishedAt ? new Date(h.publishedAt).toLocaleString('pt-BR') : '—';
+      const diffsTxt = (h.diffs || []).slice(0, 6).map(d => `${d.campo}: ${d.antes} → ${d.depois}`).join(' • ');
+      return `<div class="feid-diff-row" style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
+        <div style="flex:1 1 360px;min-width:0;">
+          <div><strong>${esc(h.feidKey)} • ${esc(h.numeroControle)} (Rev.${h.revisionNumber})</strong> — <span style="color:var(--text-muted);">${esc(dtBr)}</span></div>
+          <div style="margin-top:2px;"><b>Autor:</b> ${esc(h.publishedBy)} • <b>Motivo:</b> ${esc(h.motivo)}</div>
+          ${diffsTxt ? `<div style="font-size:0.72rem;color:var(--text-muted);margin-top:3px;">${esc(diffsTxt)}</div>` : ''}
+        </div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-xs btn-info" onclick="visualizarHistoricoFeidA4V55('${esc(h.id)}')">👁️ Ver A4</button>
+          ${perm.podeEditar ? `<button type="button" class="btn btn-xs btn-warn" onclick="abrirModalPublicarFeidV55('rollback','${esc(h.id)}')">↺ Reverter anterior</button>` : ''}
+        </div>
+      </div>`;
+    }).join('') : `<div class="empty-state" style="padding:20px;">Nenhuma revisão publicada ainda para ${esc(fk)}. A revisão inicial (Rev.1) segue o padrão oficial da Marinha do Brasil / CHM.</div>`;
+    bd.classList.add('open');
+    decorarModaisExpansiveisV53(bd);
+  }
+
+  function autoAjustarAlturaTextareaFeidV55(el) {
+    if (!el || !el.style) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.max(28, el.scrollHeight + 2)}px`;
+  }
+
+  function montarHtmlFolhaEditavelFeidV55(feidObj) {
+    const f = feidObj || _feidEditTargetAtualV55(_feidCmdSelectedKeyV55) || {};
+    const fk = typeof global.resolverChaveFeidV55 === 'function' ? global.resolverChaveFeidV55(f.key || _feidCmdSelectedKeyV55) : (f.key || 'IAAMT');
+    const p = f.params || {};
+    const form = typeof global.montarFormulaQuantificacaoFeidV55 === 'function' ? global.montarFormulaQuantificacaoFeidV55(f) : null;
+    const fmtNum = n => String(Number(n ?? 0)).replace('.', ',');
+    const evtTxt = 'oninput="atualizarPreviaTabelaFeidAoVivoV55()"';
+    const evtTa = 'oninput="autoAjustarAlturaTextareaFeidV55(this);atualizarPreviaTabelaFeidAoVivoV55()"';
+    const evtChk = 'onchange="atualizarPreviaTabelaFeidAoVivoV55()"';
+
+    let formulaBarHtml = '';
+    if (fk === 'IAAMT' || fk === 'IAMET24' || fk === 'IAMET48') {
+      formulaBarHtml = `<div class="feid-ed-inline-bar">
+        <label><input id="feidInIncluiAceitavelV55" type="checkbox" ${p.incluirAceitavelNoIndice !== false ? 'checked' : ''} ${evtChk} /> Aceitável (C+A) no índice</label>
+        <label><input id="feidInIncluiNaoObsV55" type="checkbox" ${p.incluirNaoObservadoNoDenominador ? 'checked' : ''} ${evtChk} /> Não Obs. no denominador</label>
+        <span>Pesos Score: C×<input id="feidInPesoCorretoV55" type="number" class="feid-ed-num-sm" min="0" max="5" step="0.1" value="${p.pesoCorreto ?? 1.0}" ${evtTxt} /> + A×<input id="feidInPesoAceitavelV55" type="number" class="feid-ed-num-sm" min="0" max="5" step="0.1" value="${p.pesoAceitavel ?? 0.7}" ${evtTxt} /></span>
+      </div>`;
+    } else if (fk === 'ITRMET') {
+      formulaBarHtml = `<div class="feid-ed-inline-bar">
+        <label><input id="feidInItrIncluiAtrasadoV55" type="checkbox" ${p.incluirAtrasadoNoIndice ? 'checked' : ''} ${evtChk} /> Incluir transmissões Atrasadas (A) no índice positivo</label>
+      </div>`;
+    }
+
+    let critEditHtml = '';
+    if (fk === 'IAAMT') {
+      const bIncMin = Math.max(Number(p.ventoBftCorretoMaxDesv ?? 0), Number(p.ventoBftAceitavelMaxDesv ?? 1)) + 1;
+      const vIncMin = Math.max(Number(p.visCorretoMaxDesv ?? 0), Number(p.visAceitavelMaxDesv ?? 1)) + 1;
+      critEditHtml = `
+        <table class="feid-crit-table">
+          <thead><tr><th style="width:28%;"></th><th>Correto</th><th>Aceitável</th><th>Incorreto</th></tr></thead>
+          <tbody>
+            <tr>
+              <td class="feid-crit-var">Força do vento<br>(Escala Beaufort)</td>
+              <td>≤ <input id="feidInVentoBftCorV55" type="number" class="feid-ed-num-sm" min="0" max="6" step="1" value="${p.ventoBftCorretoMaxDesv ?? 0}" ${evtTxt} /> faixa(s)</td>
+              <td>até <input id="feidInVentoBftAceV55" type="number" class="feid-ed-num-sm" min="0" max="8" step="1" value="${p.ventoBftAceitavelMaxDesv ?? 1}" ${evtTxt} /> faixa(s)</td>
+              <td>≥ <span data-feid-mirror="bftIncMin">${bIncMin}</span> faixa(s)</td>
+            </tr>
+            <tr>
+              <td class="feid-crit-var">Altura de onda<br>(metros)</td>
+              <td>± <input id="feidInOndaCorretoV55" type="number" class="feid-ed-num-sm" min="0" max="10" step="0.1" value="${p.ondaCorretoMaxM ?? 0.5}" ${evtTxt} /> m</td>
+              <td>± <span data-feid-mirror="ondaCor">${fmtNum(p.ondaCorretoMaxM ?? 0.5)}</span> a <input id="feidInOndaAceitavelV55" type="number" class="feid-ed-num-sm" min="0" max="15" step="0.1" value="${p.ondaAceitavelMaxM ?? 1.0}" ${evtTxt} /> m</td>
+              <td>&gt; ± <span data-feid-mirror="ondaAce">${fmtNum(p.ondaAceitavelMaxM ?? 1.0)}</span> m</td>
+            </tr>
+            <tr>
+              <td class="feid-crit-var">Visibilidade</td>
+              <td>≤ <input id="feidInVisBftCorV55" type="number" class="feid-ed-num-sm" min="0" max="6" step="1" value="${p.visCorretoMaxDesv ?? 0}" ${evtTxt} /> faixa(s)</td>
+              <td>até <input id="feidInVisBftAceV55" type="number" class="feid-ed-num-sm" min="0" max="8" step="1" value="${p.visAceitavelMaxDesv ?? 1}" ${evtTxt} /> faixa(s)</td>
+              <td>≥ <span data-feid-mirror="visIncMin">${vIncMin}</span> faixa(s)</td>
+            </tr>
+            <tr>
+              <td class="feid-crit-var">Janela / Abrangência<br>(Motor SMM)</td>
+              <td>Vigência ± <input id="feidInTolVigenciaV55" type="number" class="feid-ed-num-sm" min="0" max="48" step="1" value="${p.toleranciaVigenciaHoras ?? 6}" ${evtTxt} />h</td>
+              <td>METAREA V ≥ <input id="feidInSobrepMinV55" type="number" class="feid-ed-num-sm" min="0.5" max="50" step="0.5" value="${p.sobreposicaoMinPct ?? 5.0}" ${evtTxt} />%</td>
+              <td>Score: C×<span data-feid-mirror="pesoCor">${fmtNum(p.pesoCorreto ?? 1.0)}</span> + A×<span data-feid-mirror="pesoAce">${fmtNum(p.pesoAceitavel ?? 0.7)}</span></td>
+            </tr>
+          </tbody>
+        </table>`;
+    } else if (fk === 'IAMET24' || fk === 'IAMET48') {
+      const va = p.variaveisAtivas || {};
+      const isBft = p.ventoModo === 'bft';
+      critEditHtml = `
+        <div class="feid-ed-inline-bar" style="margin-bottom:6px;">
+          <strong>Variáveis (${fk === 'IAMET48' ? '48H' : '24H'}):</strong>
+          <label><input id="feidInVarVddV55" type="checkbox" ${va.Vdd !== false ? 'checked' : ''} ${evtChk} /> Vdd</label>
+          <label><input id="feidInVarVffV55" type="checkbox" ${va.Vff !== false ? 'checked' : ''} ${evtChk} /> Vff</label>
+          <label><input id="feidInVarOndDV55" type="checkbox" ${va.OndD !== false ? 'checked' : ''} ${evtChk} /> OndD</label>
+          <label><input id="feidInVarOndHV55" type="checkbox" ${va.OndH !== false ? 'checked' : ''} ${evtChk} /> OndH</label>
+          <label><input id="feidInVarVisV55" type="checkbox" ${va.Vis ? 'checked' : ''} ${evtChk} /> Vis</label>
+          <label><input id="feidInVarWwV55" type="checkbox" ${va.WW ? 'checked' : ''} ${evtChk} /> WW</label>
+        </div>
+        <table class="feid-crit-table">
+          <thead><tr><th style="width:30%;"></th><th>Correto</th><th>Aceitável</th><th>Incorreto</th></tr></thead>
+          <tbody>
+            <tr data-feid-var-row="DIR" class="${va.Vdd !== false || va.OndD !== false ? '' : 'feid-ed-row-off'}">
+              <td class="feid-crit-var">Direção (Vdd / OndD)</td>
+              <td>≤ <input id="feidInDirCorV55" type="number" class="feid-ed-num-sm" min="0" max="180" step="5" value="${p.dirCorretoMaxDeg ?? 45}" ${evtTxt} />°</td>
+              <td><span data-feid-mirror="dirAceMin">${Number(p.dirCorretoMaxDeg ?? 45) + 1}</span>° a <input id="feidInDirAceV55" type="number" class="feid-ed-num-sm" min="0" max="180" step="5" value="${p.dirAceitavelMaxDeg ?? 90}" ${evtTxt} />°</td>
+              <td>&gt; <span data-feid-mirror="dirAceMax">${p.dirAceitavelMaxDeg ?? 90}</span>°</td>
+            </tr>
+            <tr data-feid-var-row="Vff" class="${va.Vff !== false ? '' : 'feid-ed-row-off'}">
+              <td class="feid-crit-var">Intensidade do Vento (Vff)<br>
+                <select id="feidInVentoModoV55" style="margin-top:3px;font-size:8.2pt !important;" onchange="atualizarPreviaTabelaFeidAoVivoV55()">
+                  <option value="kt" ${!isBft ? 'selected' : ''}>Por Nós (kt)</option>
+                  <option value="bft" ${isBft ? 'selected' : ''}>Por Beaufort (Bft)</option>
+                </select>
+              </td>
+              <td>
+                <span data-feid-vmode="kt" style="display:${!isBft ? 'inline' : 'none'};">≤ <input id="feidInVentoKtCorV55" type="number" class="feid-ed-num-sm" min="0" max="60" step="1" value="${p.ventoKtCorretoMax ?? 5}" ${evtTxt} /> kt</span>
+                <span data-feid-vmode="bft" style="display:${isBft ? 'inline' : 'none'};">± <input id="feidInVentoBftCorV55" type="number" class="feid-ed-num-sm" min="0" max="6" step="1" value="${p.ventoBftCorretoMaxDesv ?? 0}" ${evtTxt} /> Bft</span>
+              </td>
+              <td>
+                <span data-feid-vmode="kt" style="display:${!isBft ? 'inline' : 'none'};"><span data-feid-mirror="ktAceMin">${Number(p.ventoKtCorretoMax ?? 5) + 1}</span> a <input id="feidInVentoKtAceV55" type="number" class="feid-ed-num-sm" min="0" max="80" step="1" value="${p.ventoKtAceitavelMax ?? 10}" ${evtTxt} /> kt</span>
+                <span data-feid-vmode="bft" style="display:${isBft ? 'inline' : 'none'};">± <input id="feidInVentoBftAceV55" type="number" class="feid-ed-num-sm" min="0" max="8" step="1" value="${p.ventoBftAceitavelMaxDesv ?? 1}" ${evtTxt} /> Bft</span>
+              </td>
+              <td>
+                <span data-feid-vmode="kt" style="display:${!isBft ? 'inline' : 'none'};">&gt; <span data-feid-mirror="ktIncMin">${p.ventoKtAceitavelMax ?? 10}</span> kt</span>
+                <span data-feid-vmode="bft" style="display:${isBft ? 'inline' : 'none'};">&gt; ± <span data-feid-mirror="bftIncMin">${Math.max(Number(p.ventoBftCorretoMaxDesv ?? 0), Number(p.ventoBftAceitavelMaxDesv ?? 1))}</span> Bft</span>
+              </td>
+            </tr>
+            <tr data-feid-var-row="OndH" class="${va.OndH !== false ? '' : 'feid-ed-row-off'}">
+              <td class="feid-crit-var">Altura de Onda (OndH • Hs)</td>
+              <td>≤ ± <input id="feidInOndaCorretoV55" type="number" class="feid-ed-num-sm" min="0" max="10" step="0.1" value="${p.ondaCorretoMaxM ?? 0.5}" ${evtTxt} /> m</td>
+              <td>± <span data-feid-mirror="ondaCor">${fmtNum(p.ondaCorretoMaxM ?? 0.5)}</span> a <input id="feidInOndaAceitavelV55" type="number" class="feid-ed-num-sm" min="0" max="15" step="0.1" value="${p.ondaAceitavelMaxM ?? 1.0}" ${evtTxt} /> m</td>
+              <td>&gt; ± <span data-feid-mirror="ondaAce">${fmtNum(p.ondaAceitavelMaxM ?? 1.0)}</span> m</td>
+            </tr>
+            <tr data-feid-var-row="Vis" class="${va.Vis ? '' : 'feid-ed-row-off'}">
+              <td class="feid-crit-var">Visibilidade (Vis)</td>
+              <td>Boa ≥ <input id="feidInVisBoaM55" type="number" style="width:66px !important;text-align:center;font-weight:700;" min="500" max="50000" step="100" value="${p.visBoaMinM ?? 9999}" ${evtTxt} /> m</td>
+              <td>Mod. ≥ <input id="feidInVisModM55" type="number" style="width:66px !important;text-align:center;font-weight:700;" min="100" max="20000" step="100" value="${p.visModeradaMinM ?? 4000}" ${evtTxt} /> m</td>
+              <td>&lt; <span data-feid-mirror="visModM">${p.visModeradaMinM ?? 4000}</span> m (≥2 fx)</td>
+            </tr>
+            <tr data-feid-var-row="WW" class="${va.WW ? '' : 'feid-ed-row-off'}">
+              <td class="feid-crit-var">Tempo Presente (WW)</td>
+              <td>Fenômeno confirmado ou Tempo Bom</td>
+              <td>Previsto isolado sem registro</td>
+              <td>Fenômeno omitido / divergente</td>
+            </tr>
+          </tbody>
+        </table>`;
+    } else if (fk === 'ITRMET') {
+      critEditHtml = `
+        <table class="feid-crit-table">
+          <thead><tr><th style="width:28%;"></th><th>Normal (N)</th><th>Atrasado (A)</th><th>Não Enviado (X)</th></tr></thead>
+          <tbody>
+            <tr>
+              <td class="feid-crit-var">INMARSAT / IRIDIUM<br>(07:30Z e 19:30Z)</td>
+              <td>Ins. +<input id="feidInTolInsV55" type="number" class="feid-ed-num-sm" min="0" max="180" step="1" value="${p.toleranciaInsercaoMin ?? 0}" ${evtTxt} /> min • Trm +<input id="feidInTolTrmV55" type="number" class="feid-ed-num-sm" min="0" max="180" step="1" value="${p.toleranciaTransmissaoMin ?? 0}" ${evtTxt} /> min</td>
+              <td data-feid-mirror="tolTrmTxt">${p.incluirAtrasadoNoIndice ? 'Fora da janela (conta no índice)' : 'Fora da janela (penaliza índice)'}</td>
+              <td>Sem registro no dia</td>
+            </tr>
+            <tr>
+              <td class="feid-crit-var">RECIM (12Z, 18Z, 00Z)</td>
+              <td>Prazo + tol. (<span data-feid-mirror="tolTrm">${p.toleranciaTransmissaoMin ?? 0}</span> min)</td>
+              <td>Fora da janela ou Rádio em atraso</td>
+              <td>Não enviado / sem DHG</td>
+            </tr>
+          </tbody>
+        </table>`;
+    } else {
+      critEditHtml = `
+        <table class="feid-crit-table">
+          <thead><tr><th style="width:28%;"></th><th>No Prazo / Satisfeito</th><th>Fora do Padrão</th><th>Peso / Referência</th></tr></thead>
+          <tbody>
+            <tr>
+              <td class="feid-crit-var">Prazo de Atendimento (SLA)</td>
+              <td>≤ <input id="feidInSlaDuV55" type="number" class="feid-ed-num-sm" min="1" max="30" step="1" value="${p.slaDiasUteis ?? 2}" ${evtTxt} /> dia(s) útil(eis)</td>
+              <td>&gt; <span data-feid-mirror="sla">${p.slaDiasUteis ?? 2}</span> dia(s) útil(eis)</td>
+              <td>Meta ≥ <span data-feid-mirror="metaPct">${fmtNum(p.metaPct ?? 95)}</span>%</td>
+            </tr>
+            <tr>
+              <td class="feid-crit-var">Pesquisa de Satisfação</td>
+              <td>Nota ≥ <input id="feidInNotaMinV55" type="number" class="feid-ed-num-sm" min="1" max="5" step="1" value="${p.notaMinSatisfacao ?? 4}" ${evtTxt} /> ★</td>
+              <td>Nota &lt; <span data-feid-mirror="notaMin">${p.notaMinSatisfacao ?? 4}</span> ★</td>
+              <td>Escala 1 a 5 ★</td>
+            </tr>
+          </tbody>
+        </table>`;
+    }
+
+    return `
+      <div class="sgq-id-print-page feid-print-page feid-studio-edit-page" data-feid-page="1">
+        <div class="feid-doc-header">
+          <input id="feidInOrgaoV55" type="text" class="feid-ed-hdr" value="${esc(f.orgao)}" ${evtTxt} />
+          <input id="feidInOmV55" type="text" class="feid-ed-hdr" value="${esc(f.om)}" ${evtTxt} />
+          <input id="feidInDivisaoV55" type="text" class="feid-ed-hdr" value="${esc(f.divisao)}" ${evtTxt} />
+        </div>
+
+        <div class="feid-ctrl-row">
+          <div class="feid-ctrl-box">
+            <div class="feid-ctrl-lbl">Nº de controle</div>
+            <input id="feidInCtrlV55" type="text" class="feid-ed-center" style="font-weight:700;" value="${esc(f.numeroControle)}" ${evtTxt} />
+          </div>
+        </div>
+
+        <table class="feid-main-table">
+          <tr>
+            <td colspan="4">
+              <div class="feid-lbl">Título: (nome do indicador)</div>
+              <textarea id="feidInTituloV55" class="feid-ed-ta" rows="2" ${evtTa}>${esc(f.titulo)}</textarea>
+            </td>
+          </tr>
+          <tr>
+            <td colspan="4">
+              <div class="feid-lbl">Propósito: (para que o indicador se destina)</div>
+              <textarea id="feidInPropositoV55" class="feid-ed-ta" rows="2" ${evtTa}>${esc(f.proposito)}</textarea>
+            </td>
+          </tr>
+          <tr class="feid-4col-row">
+            <td style="width:25%;text-align:center;">
+              <div class="feid-lbl">Abreviatura:</div>
+              <input id="feidInAbrevV55" type="text" class="feid-ed-center" value="${esc(f.abreviatura)}" ${evtTxt} />
+            </td>
+            <td style="width:25%;text-align:center;">
+              <div class="feid-lbl">Unidade de medida:</div>
+              <input id="feidInUnidadeV55" type="text" class="feid-ed-center" value="${esc(f.unidade)}" ${evtTxt} />
+            </td>
+            <td style="width:25%;text-align:center;">
+              <div class="feid-lbl">Periodicidade:</div>
+              <input id="feidInPerV55" type="text" class="feid-ed-center" value="${esc(f.periodicidade)}" ${evtTxt} />
+            </td>
+            <td style="width:25%;text-align:center;">
+              <div class="feid-lbl">Data:</div>
+              <input id="feidInDataV55" type="text" class="feid-ed-center" value="${esc(f.dataEmissao)}" ${evtTxt} />
+            </td>
+          </tr>
+          <tr>
+            <td colspan="4">
+              <div class="feid-lbl">Quantificação do indicador: (cálculo expresso por uma relação matemática)</div>
+              <div id="feidEdFormulaMirrorV55">${_renderizarFormulaFeidInlineV55(form)}</div>
+              ${formulaBarHtml}
+              <div style="margin-top:5px;">
+                <input id="feidInFormulaV55" type="text" class="feid-ed-line" style="font-size:8.5pt !important;" value="${esc(f.quantificacaoTexto)}" placeholder="Texto customizado da fórmula (opcional — deixe vazio para gerar fração automática acima)" ${evtTxt} />
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td colspan="4">
+              <div class="feid-lbl">Fonte dos dados: (onde foram obtidos os dados):</div>
+              <textarea id="feidInFonteV55" class="feid-ed-ta" rows="3" ${evtTa}>${esc(f.fonteDados)}</textarea>
+            </td>
+          </tr>
+          <tr>
+            <td colspan="4">
+              <div class="feid-lbl">Processo (onde se aplica):</div>
+              <input id="feidInProcV55" type="text" class="feid-ed-line" value="${esc(f.processo)}" ${evtTxt} />
+            </td>
+          </tr>
+          <tr>
+            <td colspan="4">
+              <div class="feid-lbl">Meta (valor desejável a ser atingido):</div>
+              <div class="feid-val" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <strong data-feid-mirror="abrev">${esc(f.abreviatura || fk)}</strong>
+                <span>≥</span>
+                <input id="feidInMetaPctV55" type="number" class="feid-ed-num" min="1" max="100" step="0.5" value="${p.metaPct ?? 95}" ${evtTxt} />
+                <span>%</span>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td colspan="4">
+              <div class="feid-lbl">Critério para desdobramento da meta: (tabela com subníveis para a meta, se aplicável):</div>
+              <input id="feidInDesdV55" type="text" class="feid-ed-line" value="${esc(f.criterioDesdobramento)}" ${evtTxt} />
+            </td>
+          </tr>
+          <tr>
+            <td colspan="4">
+              <div class="feid-lbl">Metodologia de análise (metodologia adotada para a análise dos dados ou resultados):</div>
+              <textarea id="feidInMetIntroV55" class="feid-ed-ta" rows="2" ${evtTa}>${esc(f.metodologiaIntro)}</textarea>
+              ${critEditHtml}
+              <div style="margin-top:6px;">
+                <textarea id="feidInMetNotasV55" class="feid-ed-ta" rows="2" placeholder="Notas metodológicas abaixo da tabela (opcional)..." ${evtTa}>${esc(f.metodologiaNotas)}</textarea>
+              </div>
+              <div style="margin-top:5px;">
+                <textarea id="feidInServidorV55" class="feid-ed-ta" rows="2" placeholder="Caminho no servidor de arquivos (opcional)..." ${evtTa}>${esc(f.caminhoServidor)}</textarea>
+              </div>
+            </td>
+          </tr>
+        </table>
+
+        <div class="feid-page-foot">1 de 2</div>
+      </div>
+
+      <div class="sgq-id-print-page feid-print-page feid-print-page-break feid-studio-edit-page" data-feid-page="2">
+        <div class="feid-anexo-top">Anexo a FEID <span data-feid-mirror="ctrl">${esc(f.numeroControle)}</span></div>
+
+        <table class="feid-main-table">
+          <tr>
+            <td colspan="2">
+              <div class="feid-lbl">Público-alvo: (pessoas ou setores que utilizam os resultados)</div>
+              <textarea id="feidInPubV55" class="feid-ed-ta" rows="2" ${evtTa}>${esc(f.publicoAlvo)}</textarea>
+            </td>
+          </tr>
+          <tr>
+            <td colspan="2">
+              <div class="feid-lbl">Responsável pelo indicador:</div>
+              <textarea id="feidInRespV55" class="feid-ed-ta" rows="2" ${evtTa}>${esc(f.responsavel)}</textarea>
+            </td>
+          </tr>
+          <tr>
+            <td colspan="2">
+              <div class="feid-lbl">Observações:</div>
+              <textarea id="feidInObsV55" class="feid-ed-ta" rows="3" ${evtTa}>${esc(f.observacoes)}</textarea>
+            </td>
+          </tr>
+          <tr>
+            <td style="width:52%;vertical-align:top;">
+              <div class="feid-lbl" style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                <span>Assinatura do proponente:</span>
+                <button type="button" class="btn btn-xs btn-info" style="font-size:0.68rem;padding:2px 7px;" onclick="puxarEncarregadoProponenteFeidV55()">🎖️ Puxar Encarregado(a)</button>
+              </div>
+              <div class="feid-sign-box" style="margin-top:8px;display:flex;flex-direction:column;gap:4px;">
+                <input id="feidInPropNomeV55" type="text" class="feid-ed-center" placeholder="Nome completo" value="${esc(f.proponenteNome)}" ${evtTxt} />
+                <input id="feidInPropPostoV55" type="text" class="feid-ed-center" placeholder="Posto / Graduação" value="${esc(f.proponentePosto)}" ${evtTxt} />
+                <input id="feidInPropCargoV55" type="text" class="feid-ed-center" placeholder="Cargo / Função" value="${esc(f.proponenteCargo)}" ${evtTxt} />
+              </div>
+            </td>
+            <td style="width:48%;vertical-align:top;">
+              <div class="feid-lbl">Data:</div>
+              <input id="feidInPropDataV55" type="text" class="feid-ed-line" placeholder="Ex.: 28 de dezembro de 2026" value="${esc(f.proponenteData)}" ${evtTxt} />
+            </td>
+          </tr>
+          <tr>
+            <td style="width:52%;vertical-align:top;">
+              <div class="feid-lbl">Assinatura do Chefe Imediato:</div>
+              <div class="feid-sign-box" style="margin-top:8px;display:flex;flex-direction:column;gap:4px;">
+                <input id="feidInChefeNomeV55" type="text" class="feid-ed-center" style="font-weight:700;" placeholder="Nome completo" value="${esc(f.chefeNome)}" ${evtTxt} />
+                <input id="feidInChefePostoV55" type="text" class="feid-ed-center" placeholder="Posto / Graduação" value="${esc(f.chefePosto)}" ${evtTxt} />
+                <input id="feidInChefeCargoV55" type="text" class="feid-ed-center" placeholder="Cargo / Função" value="${esc(f.chefeCargo)}" ${evtTxt} />
+                <label style="display:inline-flex;align-items:center;justify-content:center;gap:5px;font-size:8.4pt;margin-top:4px;cursor:pointer;">
+                  <input id="feidInChefeAssinadoV55" type="checkbox" ${f.chefeAssinadoDigitalmente ? 'checked' : ''} ${evtChk} />
+                  <span>Carimbo ASSINADO DIGITALMENTE</span>
+                </label>
+              </div>
+            </td>
+            <td style="width:48%;vertical-align:top;">
+              <div class="feid-lbl">Data:</div>
+              <input id="feidInChefeDataV55" type="text" class="feid-ed-line" value="${esc(f.chefeData)}" ${evtTxt} />
+            </td>
+          </tr>
+          <tr>
+            <td colspan="2" style="vertical-align:top;">
+              <div class="feid-lbl">Observações do Chefe Imediato:</div>
+              <textarea id="feidInObsChefeV55" class="feid-ed-ta" rows="2" ${evtTa}>${esc(f.observacoesChefe)}</textarea>
+            </td>
+          </tr>
+        </table>
+
+        <div class="feid-page-foot" style="margin-top:24px;">2 de 2</div>
+      </div>`;
+  }
+
+  function recalcularZoomStudioFeidV55() {
+    const wraps = document.querySelectorAll('.feid-studio-zoom-wrap');
+    if (!wraps.length) return;
+    wraps.forEach(wrap => {
+      const pane = wrap.closest('.feid-studio-pane');
+      let z = 1;
+      if (_feidStudioZoomModeV55 === 'auto') {
+        const availW = pane ? (pane.clientWidth || 640) : 640;
+        const maxZ = document.getElementById('feidStudioBodyV55')?.classList.contains('is-readonly') ? 1.06 : 0.98;
+        z = Math.max(0.56, Math.min(maxZ, (availW - 28) / 794));
+      } else {
+        z = Number(_feidStudioZoomModeV55) || 1;
+      }
+      wrap.style.zoom = String(Number(z.toFixed(3)));
+    });
+  }
+
+  function definirZoomStudioFeidV55(mode) {
+    _feidStudioZoomModeV55 = String(mode || 'auto');
+    recalcularZoomStudioFeidV55();
+    document.querySelectorAll('[data-feid-zoom]').forEach(b => {
+      b.classList.toggle('is-active', b.getAttribute('data-feid-zoom') === _feidStudioZoomModeV55);
+    });
+  }
+
+  function irParaPaginaStudioFeidV55(pageNum) {
+    const idx = pageNum === 2 ? 1 : 0;
+    const panes = [document.getElementById('feidStudioLeftPaneV55'), document.getElementById('feidStudioRightPaneV55')].filter(Boolean);
+    _feidStudioScrollLockV55 = true;
+    panes.forEach(pane => {
+      const pages = pane.querySelectorAll('.feid-print-page');
+      const target = pages[idx];
+      if (target) pane.scrollTo({ top: Math.max(0, target.offsetTop - 8), behavior: 'smooth' });
+    });
+    setTimeout(() => { _feidStudioScrollLockV55 = false; }, 380);
+  }
+
+  function _vincularScrollSincronizadoStudioV55() {
+    const left = document.getElementById('feidStudioLeftPaneV55');
+    const right = document.getElementById('feidStudioRightPaneV55');
+    if (!left || !right) return;
+    const syncScroll = (src, dst) => {
+      if (_feidStudioScrollLockV55) return;
+      const srcMax = Math.max(1, src.scrollHeight - src.clientHeight);
+      const dstMax = Math.max(1, dst.scrollHeight - dst.clientHeight);
+      _feidStudioScrollLockV55 = true;
+      dst.scrollTop = (src.scrollTop / srcMax) * dstMax;
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { _feidStudioScrollLockV55 = false; });
+      else _feidStudioScrollLockV55 = false;
+    };
+    left.onscroll = () => syncScroll(left, right);
+    right.onscroll = () => syncScroll(right, left);
+  }
+
+  async function selecionarFeidNoStudioV55(nextKey) {
+    const fkNext = typeof global.resolverChaveFeidV55 === 'function' ? global.resolverChaveFeidV55(nextKey) : (nextKey || 'IAAMT');
+    if (fkNext === _feidCmdSelectedKeyV55) return;
+    const perm = usuarioPodeEditarFeidV55();
+    if (perm.podeEditar && _feidStudioDirtyV55 && document.getElementById('feidInCtrlV55') && typeof global.salvarRascunhoFeidV55 === 'function') {
+      const prevKey = _feidCmdSelectedKeyV55;
+      await global.salvarRascunhoFeidV55(prevKey, coletarFormularioFeidUiV55());
+      toast(`📝 Alterações em ${prevKey} guardadas em rascunho.`);
+    }
+    _feidStudioDirtyV55 = false;
+    _feidCmdSelectedKeyV55 = fkNext;
+    renderizarStudioFolhaDuplaFeidV55();
+  }
+
+  function renderizarStudioFolhaDuplaFeidV55() {
+    const bd = document.getElementById('feidStudioBackdropV55');
+    const topEl = document.getElementById('feidStudioTopbarV55');
+    const bodyEl = document.getElementById('feidStudioBodyV55');
+    if (!bd || !topEl || !bodyEl || typeof global.obterCatalogoFeidV55 !== 'function') return;
+
+    const cat = global.obterCatalogoFeidV55();
+    const fk = typeof global.resolverChaveFeidV55 === 'function' ? global.resolverChaveFeidV55(_feidCmdSelectedKeyV55) : 'IAAMT';
+    _feidCmdSelectedKeyV55 = fk;
+    const activeObj = cat.active[fk];
+    const hasDraft = Boolean(cat.drafts && cat.drafts[fk]);
+    const editObj = hasDraft ? cat.drafts[fk] : activeObj;
+    const perm = usuarioPodeEditarFeidV55();
+    const histCount = (cat.history || []).filter(h => h.feidKey === fk).length;
+
+    const pillsHtml = _feidMetaCardsV55.map(mc => {
+      const isAct = mc.key === fk;
+      const isDr = Boolean(cat.drafts?.[mc.key]);
+      return `<button type="button" class="feid-studio-pill ${isAct ? 'is-active' : ''}" onclick="selecionarFeidNoStudioV55('${mc.key}')">${mc.icon} ${mc.key}${isDr ? ' •' : ''}</button>`;
+    }).join('');
+
+    const zoomBtnsHtml = [
+      { m: 'auto', lbl: 'Auto' },
+      { m: '0.85', lbl: '85%' },
+      { m: '1', lbl: '100%' },
+      { m: '1.15', lbl: '115%' }
+    ].map(z => `<button type="button" class="feid-studio-pill ${_feidStudioZoomModeV55 === z.m ? 'is-active' : ''}" data-feid-zoom="${z.m}" onclick="definirZoomStudioFeidV55('${z.m}')">${z.lbl}</button>`).join('');
+
+    topEl.innerHTML = `
+      <div class="feid-studio-topbar-group">
+        <button type="button" class="btn btn-xs" onclick="fecharEditorFolhaDuplaFeidV55()">← Voltar</button>
+        ${pillsHtml}
+        <span class="badge ${hasDraft ? 'badge-warn' : 'badge-info'}">${hasDraft ? `📝 Rascunho (Rev.${activeObj.revisionNumber})` : `Rev.${activeObj.revisionNumber} Ativa`}</span>
+        <span id="feidStudioDirtyBadgeV55" class="badge badge-warn" style="display:${_feidStudioDirtyV55 ? 'inline-flex' : 'none'};">● Alterado</span>
+      </div>
+      <div class="feid-studio-topbar-group">
+        <button type="button" class="feid-studio-pill" onclick="irParaPaginaStudioFeidV55(1)">Pág. 1</button>
+        <button type="button" class="feid-studio-pill" onclick="irParaPaginaStudioFeidV55(2)">Pág. 2</button>
+        ${zoomBtnsHtml}
+      </div>
+      <div class="feid-studio-topbar-group">
+        ${perm.podeEditar ? `
+          <button type="button" class="btn btn-xs" onclick="salvarRascunhoFeidUiV55()">💾 Salvar Rascunho</button>
+          ${hasDraft ? `<button type="button" class="btn btn-xs btn-danger" onclick="descartarRascunhoFeidUiV55()">🗑️ Descartar</button>` : ''}
+          <button type="button" class="btn btn-xs btn-primary" style="font-weight:800;" onclick="abrirModalPublicarFeidV55('publish')">🚀 Publicar Revisão</button>
+          <button type="button" class="btn btn-xs btn-ghost" onclick="abrirModalPublicarFeidV55('restore_default')">↺ Padrão</button>
+        ` : `<button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="if(typeof abrirModalAdminV45==='function')abrirModalAdminV45()">🔓 Liberar Edição (Admin)</button>`}
+        <button type="button" class="btn btn-xs btn-info" onclick="imprimirCardFeidV55('${fk}', true)">🖨️ Imprimir</button>
+        <button type="button" class="btn btn-xs btn-success" onclick="baixarOdtAtualFeidUiV55()">📄 .ODT</button>
+        <button type="button" class="btn btn-xs btn-ghost" onclick="abrirModalHistoricoFeidV55('${fk}')">🕘 (${histCount})</button>
+      </div>`;
+
+    const a4Html = typeof global.montarHtmlFeidOficialA4V55 === 'function'
+      ? global.montarHtmlFeidOficialA4V55(fk, { feidOverride: editObj })
+      : '';
+
+    if (perm.podeEditar) {
+      bodyEl.classList.remove('is-readonly');
+      bodyEl.innerHTML = `
+        <div class="feid-studio-col">
+          <div class="feid-studio-col-head">
+            <span>✏️ FOLHA EDITÁVEL — ${esc(fk)} (preencha direto nos campos na posição oficial)</span>
+            <span style="color:#38bdf8;">Editável</span>
+          </div>
+          <div id="feidStudioLeftPaneV55" class="feid-studio-pane">
+            <div class="feid-studio-zoom-wrap">${montarHtmlFolhaEditavelFeidV55(editObj)}</div>
+          </div>
+        </div>
+        <div class="feid-studio-col">
+          <div class="feid-studio-col-head">
+            <span>👁️ PRÉVIA REAL DE IMPRESSÃO (A4 • 2 Páginas)</span>
+            <span style="color:#34d399;">Tempo Real</span>
+          </div>
+          <div id="feidStudioRightPaneV55" class="feid-studio-pane">
+            <div id="feidStudioPreviewHostV55" class="feid-studio-zoom-wrap">${a4Html}</div>
+          </div>
+        </div>`;
+      bodyEl.querySelectorAll('.feid-ed-ta').forEach(ta => autoAjustarAlturaTextareaFeidV55(ta));
+      _vincularScrollSincronizadoStudioV55();
+    } else {
+      bodyEl.classList.add('is-readonly');
+      bodyEl.innerHTML = `
+        <div class="feid-studio-col">
+          <div class="feid-studio-col-head">
+            <span>🔒 MODO LEITURA &amp; IMPRESSÃO — ${esc(fk)} (${esc(perm.motivo)})</span>
+            <span>Folha A4 Oficial</span>
+          </div>
+          <div id="feidStudioRightPaneV55" class="feid-studio-pane">
+            <div id="feidStudioPreviewHostV55" class="feid-studio-zoom-wrap">${a4Html}</div>
+          </div>
+        </div>`;
+    }
+    recalcularZoomStudioFeidV55();
+  }
+
+  function abrirEditorFolhaDuplaFeidV55(feidKey) {
+    if (typeof window !== 'undefined' && window.innerWidth <= 768) {
+      toast('💻 O Editor das FEIDs é exclusivo para Desktop.');
+      return;
+    }
+    const bd = document.getElementById('feidStudioBackdropV55');
+    if (!bd) return;
+    _feidCmdSelectedKeyV55 = typeof global.resolverChaveFeidV55 === 'function' ? global.resolverChaveFeidV55(feidKey) : (feidKey || 'IAAMT');
+    _feidStudioOpenV55 = true;
+    _feidStudioDirtyV55 = false;
+    bd.classList.add('open');
+    renderizarStudioFolhaDuplaFeidV55();
+    if (typeof window !== 'undefined') {
+      if (_feidStudioResizeHandlerV55) window.removeEventListener('resize', _feidStudioResizeHandlerV55);
+      _feidStudioResizeHandlerV55 = () => { if (_feidStudioOpenV55) recalcularZoomStudioFeidV55(); };
+      window.addEventListener('resize', _feidStudioResizeHandlerV55);
+
+      if (_feidStudioEscHandlerV55) window.removeEventListener('keydown', _feidStudioEscHandlerV55);
+      _feidStudioEscHandlerV55 = ev => {
+        if (ev.key !== 'Escape' || !_feidStudioOpenV55) return;
+        const pubOpen = document.getElementById('feidPublishModalV55')?.classList.contains('open');
+        const histOpen = document.getElementById('feidHistoryModalV55')?.classList.contains('open');
+        const prevOpen = document.getElementById('sgqIdPreviewBackdrop')?.classList.contains('open');
+        const admOpen = document.getElementById('smmAdminModal')?.classList.contains('open');
+        if (!pubOpen && !histOpen && !prevOpen && !admOpen) fecharEditorFolhaDuplaFeidV55();
+      };
+      window.addEventListener('keydown', _feidStudioEscHandlerV55);
+    }
+  }
+
+  function fecharEditorFolhaDuplaFeidV55() {
+    const bd = document.getElementById('feidStudioBackdropV55');
+    if (bd) bd.classList.remove('open');
+    _feidStudioOpenV55 = false;
+    _feidStudioDirtyV55 = false;
+    if (typeof window !== 'undefined') {
+      if (_feidStudioResizeHandlerV55) { window.removeEventListener('resize', _feidStudioResizeHandlerV55); _feidStudioResizeHandlerV55 = null; }
+      if (_feidStudioEscHandlerV55) { window.removeEventListener('keydown', _feidStudioEscHandlerV55); _feidStudioEscHandlerV55 = null; }
+    }
+    renderizarPainelFeidComandoV55();
+  }
+
+  function _obterSnapshotCardFeidV55(feidKey, useFormIfOpen = false) {
+    const fk = typeof global.resolverChaveFeidV55 === 'function' ? global.resolverChaveFeidV55(feidKey) : (feidKey || 'IAAMT');
+    if (useFormIfOpen && document.getElementById('feidInCtrlV55') && _feidCmdSelectedKeyV55 === fk) {
+      return coletarFormularioFeidUiV55();
+    }
+    const cat = global.obterCatalogoFeidV55();
+    return cat.drafts?.[fk] || cat.active?.[fk] || null;
+  }
+
+  function visualizarCardFeidV55(feidKey) {
+    if (typeof global.abrirPreviaFeidOficialA4V55 !== 'function') return;
+    const fk = typeof global.resolverChaveFeidV55 === 'function' ? global.resolverChaveFeidV55(feidKey) : (feidKey || 'IAAMT');
+    const obj = _obterSnapshotCardFeidV55(fk, true);
+    const isDraft = Boolean(global.obterCatalogoFeidV55()?.drafts?.[fk]);
+    global.abrirPreviaFeidOficialA4V55(fk, obj, isDraft ? 'Rascunho' : '');
+  }
+
+  function imprimirCardFeidV55(feidKey, useFormIfOpen = false) {
+    const fk = typeof global.resolverChaveFeidV55 === 'function' ? global.resolverChaveFeidV55(feidKey) : (feidKey || 'IAAMT');
+    const obj = _obterSnapshotCardFeidV55(fk, useFormIfOpen);
+    if (typeof global.imprimirFeidOficialA4V55 === 'function') {
+      global.imprimirFeidOficialA4V55(fk, obj);
+    } else if (typeof global.abrirPreviaFeidOficialA4V55 === 'function') {
+      global.abrirPreviaFeidOficialA4V55(fk, obj, '');
+    }
+  }
+
+  function baixarOdtCardFeidV55(feidKey) {
+    if (typeof global.baixarFeidOdtV55 !== 'function') return;
+    const fk = typeof global.resolverChaveFeidV55 === 'function' ? global.resolverChaveFeidV55(feidKey) : (feidKey || 'IAAMT');
+    const obj = _obterSnapshotCardFeidV55(fk, true);
+    global.baixarFeidOdtV55(fk, obj);
+  }
+
+  function renderizarPainelFeidComandoV55() {
+    const box = document.getElementById('secCmdPanelFeid');
+    if (!box || typeof global.obterCatalogoFeidV55 !== 'function') return;
+    const cat = global.obterCatalogoFeidV55();
+    const fk = typeof global.resolverChaveFeidV55 === 'function' ? global.resolverChaveFeidV55(_feidCmdSelectedKeyV55) : 'IAAMT';
+    _feidCmdSelectedKeyV55 = fk;
+    const perm = usuarioPodeEditarFeidV55();
+
+    const statusBar = perm.podeEditar
+      ? `<div class="gov-card" style="border-color:rgba(16,185,129,0.42);background:rgba(16,185,129,0.09);padding:9px 13px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:0.79rem;">
+          <span>🔓 <strong>Edição Liberada (${esc(perm.papel)}):</strong> clique em qualquer FEID abaixo para abrir o <strong>Editor Folha Dupla em Tela Cheia</strong> (folha editável à esquerda + prévia de impressão em tempo real à direita).</span>
+        </div>`
+      : `<div class="gov-card" style="border-color:rgba(245,158,11,0.45);background:rgba(245,158,11,0.10);padding:9px 13px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:0.79rem;">
+          <span>🔒 <strong>Modo Leitura e Impressão:</strong> ${esc(perm.motivo)} Você pode visualizar, imprimir A4 e baixar .ODT livremente.</span>
+          <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="if(typeof abrirModalAdminV45==='function')abrirModalAdminV45()">🔓 Liberar Edição (Admin)</button>
+        </div>`;
+
+    const cardsHtml = _feidMetaCardsV55.map(mc => {
+      const fItem = cat.active[mc.key];
+      const dItem = cat.drafts?.[mc.key];
+      const cur = dItem || fItem;
+      const curMeta = String(cur?.params?.metaPct ?? 95).replace('.', ',');
+      const histCount = (cat.history || []).filter(h => h.feidKey === mc.key).length;
+      const dtBr = fItem.publishedAt ? new Date(fItem.publishedAt).toLocaleDateString('pt-BR') : (fItem.dataEmissao || 'Padrão');
+      return `<div class="feid-showcase-card ${dItem ? 'is-draft' : ''}" role="button" tabindex="0" onclick="abrirEditorFolhaDuplaFeidV55('${mc.key}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();abrirEditorFolhaDuplaFeidV55('${mc.key}');}">
+        <div>
+          <div class="feid-showcase-card-top">
+            <div>
+              <div style="font-size:0.96rem;font-weight:800;color:var(--accent);">${mc.icon} ${esc(mc.key)}</div>
+              <div style="font-size:0.76rem;color:var(--text-muted);margin-top:2px;">${esc(mc.badge)} • Controle <strong>${esc(cur.numeroControle)}</strong></div>
+            </div>
+            <span class="badge ${dItem ? 'badge-warn' : 'badge-info'}">${dItem ? '📝 Rascunho' : `Rev.${fItem.revisionNumber}`}</span>
+          </div>
+          <div style="font-size:0.81rem;font-weight:600;margin-top:8px;line-height:1.35;">${esc(cur.titulo)}</div>
+          <div class="feid-showcase-meta-row" style="margin-top:8px;">
+            <span class="badge badge-success">Meta ≥ ${esc(curMeta)}%</span>
+            <span>Atualização: ${esc(dtBr)}</span>
+          </div>
+        </div>
+        <div class="feid-showcase-actions">
+          <button type="button" class="btn btn-xs btn-primary" style="font-weight:700;" onclick="event.stopPropagation();abrirEditorFolhaDuplaFeidV55('${mc.key}')">${perm.podeEditar ? '✏️ Editar Folha Dupla' : '👁️ Abrir Folha A4'}</button>
+          <button type="button" class="btn btn-xs btn-info" onclick="event.stopPropagation();visualizarCardFeidV55('${mc.key}')">👁️ Visualizar</button>
+          <button type="button" class="btn btn-xs" onclick="event.stopPropagation();imprimirCardFeidV55('${mc.key}')">🖨️ Imprimir A4</button>
+          <button type="button" class="btn btn-xs btn-success" onclick="event.stopPropagation();baixarOdtCardFeidV55('${mc.key}')">📄 .ODT</button>
+          <button type="button" class="btn btn-xs btn-ghost" onclick="event.stopPropagation();abrirModalHistoricoFeidV55('${mc.key}')">🕘 (${histCount})</button>
+        </div>
+      </div>`;
+    }).join('');
+
+    box.innerHTML = `<div class="feid-cmd-wrap">
+      ${statusBar}
+      <div class="feid-showcase-grid">${cardsHtml}</div>
+    </div>`;
+  }
+
   const exportsMap = {
     obterBasePublicaLinksSMMV53,
     copiarLinkMascaradoHtmlV53,
@@ -2205,8 +3377,1837 @@
     moverPerguntaPesquisaBuilderV53,
     atualizarPreviaUrlBuilderV53,
     _sincronizarDraftPerguntasDoModalV53,
-    renderizarListaPerguntasBuilderV53
+    renderizarListaPerguntasBuilderV53,
+    usuarioPodeEditarFeidV55,
+    validarCredencialPublicacaoFeidV55,
+    renderizarPainelFeidComandoV55,
+    selecionarFeidComandoV55,
+    coletarFormularioFeidUiV55,
+    atualizarPreviaTabelaFeidAoVivoV55,
+    salvarRascunhoFeidUiV55,
+    descartarRascunhoFeidUiV55,
+    puxarEncarregadoProponenteFeidV55,
+    abrirPreviaAtualFeidUiV55,
+    baixarOdtAtualFeidUiV55,
+    abrirModalPublicarFeidV55,
+    confirmarPublicacaoFeidUiV55,
+    abrirModalHistoricoFeidV55,
+    visualizarHistoricoFeidA4V55,
+    abrirEditorFolhaDuplaFeidV55,
+    fecharEditorFolhaDuplaFeidV55,
+    renderizarStudioFolhaDuplaFeidV55,
+    montarHtmlFolhaEditavelFeidV55,
+    irParaPaginaStudioFeidV55,
+    definirZoomStudioFeidV55,
+    recalcularZoomStudioFeidV55,
+    autoAjustarAlturaTextareaFeidV55,
+    selecionarFeidNoStudioV55,
+    visualizarCardFeidV55,
+    imprimirCardFeidV55,
+    baixarOdtCardFeidV55
   };
+
+  // ==========================================================================
+  // 9. STUDIO DE APRESENTAÇÃO TRIMESTRAL AO COMANDANTE (v55.1)
+  //    - Isolamento estrito ao trimestre fechado selecionado
+  //    - 9 gráficos SVG autossuficientes + Roteiro 10 slides 100% editável
+  //    - 3 temas 16:9, imagens próprias, IA Gemini opcional, Player + .HTML offline
+  // ==========================================================================
+  let _presCicloSelV55 = null;
+  let _presTriSelV55 = null;
+  let _presSelectedIdxV55 = 0;
+  let _presFullscreenV55 = false;
+  let _presDragIdxV55 = -1;
+  let _presLastSnapshotV55 = null;
+  let _presAiPendingV55 = false;
+  let _presAiSuggestionV55 = null;
+  let _presPlayerIdxV55 = 0;
+  let _presPlayerOpenV55 = false;
+  let _presPlayerNotesOpenV55 = false;
+  let _presPlayerGridOpenV55 = false;
+  let _presPlayerStartMsV55 = 0;
+  let _presPlayerTimerV55 = null;
+  let _presPlayerKeyHandlerV55 = null;
+  let _presUnsavedV55 = false;
+  let _presSeedTriedV55 = false;
+  let _presSeedLoadingV55 = false;
+
+  const PRES_THEMES_V55 = [
+    { id: 'naval_dark', label: '⚓ Naval Escuro' },
+    { id: 'mb_light', label: '🏛️ Claro Institucional MB' },
+    { id: 'exec_modern', label: '✨ Executivo Moderno' }
+  ];
+
+  const PRES_LAYOUTS_V55 = [
+    { id: 'cover', label: 'Capa Institucional' },
+    { id: 'kpi_chart', label: 'Semáforo / KPIs + Gráfico' },
+    { id: 'chart_bullets', label: 'Gráfico + Tópicos Executivos' },
+    { id: 'dual_charts', label: 'Dois Gráficos SGQ Lado a Lado' },
+    { id: 'two_cols', label: 'Duas Colunas (Análise & Ação)' },
+    { id: 'image_text', label: 'Imagem / Foto + Tópicos' },
+    { id: 'free_text', label: 'Texto / Briefing Livre' },
+    { id: 'closing', label: 'Encerramento & Considerações' }
+  ];
+
+  const PRES_CHARTS_V55 = [
+    { id: 'none', label: '— Nenhum gráfico —' },
+    { id: 'semaforo_metas', label: '🚦 Semáforo Geral (7 Indicadores vs Meta)' },
+    { id: 'iaamt_evolucao', label: '⚠️ IAAMT — Evolução Trimestral (4 Trim.)' },
+    { id: 'iaamt_areas', label: '🗺️ IAAMT — Desempenho por Área METAREA V' },
+    { id: 'iaamt_fenomenos', label: '🌪️ IAAMT — Distribuição por Fenômeno' },
+    { id: 'iamet_evolucao', label: '🌊 IAMET 24H vs 48H — Evolução (4 Trim.)' },
+    { id: 'iamet_params', label: '🧭 IAMET — Parâmetros (Vdd/Vff/Ond/Vis/WW)' },
+    { id: 'itrmet_canais', label: '📡 ITRMET — Canais INMARSAT / IRIDIUM / RECIM' },
+    { id: 'atend_trimestre', label: '📦 IATEND — Atendimento ao Cliente & Satisfação' },
+    { id: 'cnpa_trimestre', label: '🚨 Alertas CNPA — Baía de Guanabara' }
+  ];
+
+  function obterMesesDoTrimestreFechadoV55(cicloAno, triNum) {
+    const cy = Number(cicloAno) || new Date().getFullYear();
+    const tr = Math.max(1, Math.min(4, Number(triNum) || 1));
+    if (tr === 1) return [`${cy - 1}-12`, `${cy}-01`, `${cy}-02`];
+    if (tr === 2) return [`${cy}-03`, `${cy}-04`, `${cy}-05`];
+    if (tr === 3) return [`${cy}-06`, `${cy}-07`, `${cy}-08`];
+    return [`${cy}-09`, `${cy}-10`, `${cy}-11`];
+  }
+
+  function _mesParaCicloETriV55(ymStr) {
+    const m = String(ymStr || '').match(/^(\d{4})-(\d{2})/);
+    if (!m) return null;
+    const yr = parseInt(m[1], 10);
+    const mo = parseInt(m[2], 10);
+    if (!yr || mo < 1 || mo > 12) return null;
+    if (mo === 12) return { ciclo: yr + 1, tri: 1, idx: (yr + 1) * 4 + 1 };
+    const tri = mo <= 2 ? 1 : (mo <= 5 ? 2 : (mo <= 8 ? 3 : 4));
+    return { ciclo: yr, tri, idx: yr * 4 + tri };
+  }
+
+  function _classificarFenAvisoV55(tipoRaw) {
+    if (typeof global.classificarFenomenoAviso === 'function') return global.classificarFenomenoAviso(tipoRaw);
+    const up = String(tipoRaw || '').toUpperCase();
+    if (/RESSACA|ONDAS/.test(up) && /RESSACA/.test(up)) return 'RESSACA';
+    if (/MAR GROSSO|MAR MUITO GROSSO|AGITA|ONDA/.test(up)) return 'MAR / ONDA';
+    if (/VISIB|NEVOEIRO/.test(up)) return 'BAIXA VISIB.';
+    if (/SUBTROP|CICLONE|TEMPESTADE/.test(up)) return 'SUBTROPICAL';
+    return 'VENTO';
+  }
+
+  function _resolverPeriodoRowAvisoV55(rw, fbPer) {
+    if (typeof global.extrairPeriodoRealLinhaAvisoSMM === 'function') {
+      const p = String(global.extrairPeriodoRealLinhaAvisoSMM(rw, fbPer) || '').slice(0, 7);
+      if (/^\d{4}-\d{2}$/.test(p)) return p;
+    }
+    const cand = String(rw?.dtIniISO || rw?.refDate || fbPer || '').slice(0, 7);
+    if (/^\d{4}-\d{2}$/.test(cand)) return cand;
+    const dtBr = String(rw?.emissao || rw?.data || '').match(/(\d{2})\/(\d{2})\/(\d{4})/);
+    if (dtBr) return `${dtBr[3]}-${dtBr[2]}`;
+    return '';
+  }
+
+  function _resolverPeriodoRowMeteoroV55(rw, fbPer) {
+    const dt = String(rw?.data || rw?.dtPrevISO || rw?.refDate || '').slice(0, 7);
+    if (/^\d{4}-\d{2}$/.test(dt)) return dt;
+    if (/^\d{4}-\d{2}$/.test(String(fbPer || '').slice(0, 7))) return String(fbPer).slice(0, 7);
+    return '';
+  }
+
+  function _parseParamsMeteoroV55(prevStr) {
+    if (typeof global.parsearMapaParametrosMeteoro === 'function') return global.parsearMapaParametrosMeteoro(prevStr);
+    const out = {};
+    String(prevStr || '').split(/[;|]/).forEach(part => {
+      const m = part.match(/([A-Za-z]+)\s*[:=]\s*([CAIN-])/i);
+      if (m) out[m[1]] = m[2].toUpperCase();
+    });
+    return out;
+  }
+
+  function _obterPontoHistoricoEstritoV55(indKey, cicloAno, triNum) {
+    if (typeof global.obterPontoTrimestreIndicadorSMM === 'function') {
+      const pt = global.obterPontoTrimestreIndicadorSMM(indKey, cicloAno, triNum);
+      if (pt && pt.main != null) return { val: Number(pt.main), source: pt.source || 'SGQ', isParcial: Boolean(pt.isParcial) };
+    }
+    return { val: null, source: 'Sem fechamento', isParcial: false };
+  }
+
+  function _obterListaUltimos4TrimestresV55(cicloAno, triNum) {
+    const out = [];
+    let cy = Number(cicloAno) || new Date().getFullYear();
+    let ct = Math.max(1, Math.min(4, Number(triNum) || 1));
+    for (let k = 0; k < 4; k++) {
+      out.unshift({ ciclo: cy, tri: ct, label: `${ct}T/${String(cy).slice(-2)}`, fullLabel: `${ct}TRIM${cy}` });
+      ct -= 1;
+      if (ct < 1) { ct = 4; cy -= 1; }
+    }
+    return out;
+  }
+
+  function coletarSnapshotTrimestreApresentacaoV55(cicloAno, triNum) {
+    const cy = Number(cicloAno) || new Date().getFullYear();
+    const tr = Math.max(1, Math.min(4, Number(triNum) || 1));
+    const months = obterMesesDoTrimestreFechadoV55(cy, tr);
+    const monthSet = new Set(months);
+    const metas = typeof global.obterMetasFeidSMM === 'function'
+      ? global.obterMetasFeidSMM()
+      : { IAAMT: 85, IAMET24: 95, IAMET48: 95, ITRMET: 95, IATEND: 95 };
+    const refs = typeof global.obterRefsFeidSMM === 'function'
+      ? global.obterRefsFeidSMM()
+      : { IAAMT: 'FEID 12-01/2024', IAMET24: 'FEID 12-01/2009', IAMET48: 'FEID 12-10/2010', ITRMET: 'FEID 12-02/2024', IATEND: 'FEID 12-03/2024' };
+
+    const sec = getSecData() || {};
+    const runs = Array.isArray(sec.runs) ? sec.runs : [];
+    const manAv = sec.manualSgq?.avisos || {};
+    const manMm = sec.manualSgq?.meteoro || {};
+
+    // 1) Coleta estrita de Avisos do trimestre selecionado (ignora meses/trimestres fora de monthSet)
+    const seenAv = new Map();
+    runs.filter(r => r && r.tipo === 'AVISOS').forEach(r => {
+      const fbPer = String(r.periodo || '');
+      (r.rows || []).forEach(rw => {
+        const per = _resolverPeriodoRowAvisoV55(rw, fbPer);
+        if (!monthSet.has(per)) return;
+        const k = typeof global.gerarChaveUnicaLinhaAvisoSMM === 'function'
+          ? global.gerarChaveUnicaLinhaAvisoSMM(rw, per)
+          : `${per}|${rw.numAviso || ''}|${rw.area || ''}|${rw.tipo || ''}`;
+        const prev = seenAv.get(k);
+        if (prev && typeof global.linhaFoiRevisadaManualmenteSMM === 'function' && global.linhaFoiRevisadaManualmenteSMM(prev) && !global.linhaFoiRevisadaManualmenteSMM(rw)) return;
+        seenAv.set(k, { ...rw, periodo: per, fen: _classificarFenAvisoV55(rw.tipo) });
+      });
+    });
+    const avRows = Array.from(seenAv.values());
+    const avC = avRows.filter(r => r.veredito === 'CORRETO').length;
+    const avA = avRows.filter(r => r.veredito === 'ACEITÁVEL').length;
+    const avI = avRows.filter(r => r.veredito === 'INCORRETO').length;
+    const avN = avRows.filter(r => r.veredito === 'NÃO OBSERVADO').length;
+    const avCalc = typeof global.calcularIndiceFeidV55 === 'function'
+      ? global.calcularIndiceFeidV55('IAAMT', avC, avA, avI, avN)
+      : { indicePct: (avC + avA + avI) > 0 ? Number((((avC + avA) / (avC + avA + avI)) * 100).toFixed(1)) : null, taePct: null, scorePct: null };
+
+    // Áreas METAREA V (estrito ao trimestre)
+    const areaNames = ['ALFA', 'BRAVO', 'CHARLIE', 'DELTA', 'ECHO', 'FOXTROT', 'GOLF', 'HOTEL', 'SUL OCEÂNICA', 'NORTE OCEÂNICA'];
+    const avAreas = areaNames.map(ar => {
+      const sub = avRows.filter(r => String(r.area || '').toUpperCase().trim() === ar);
+      const c = sub.filter(r => r.veredito === 'CORRETO').length;
+      const a = sub.filter(r => r.veredito === 'ACEITÁVEL').length;
+      const i = sub.filter(r => r.veredito === 'INCORRETO').length;
+      const n = sub.filter(r => r.veredito === 'NÃO OBSERVADO').length;
+      const calc = typeof global.calcularIndiceFeidV55 === 'function'
+        ? global.calcularIndiceFeidV55('IAAMT', c, a, i, n)
+        : { indicePct: (c + a + i) > 0 ? Number((((c + a) / (c + a + i)) * 100).toFixed(1)) : null };
+      return { area: ar, shortArea: ar === 'SUL OCEÂNICA' ? 'SUL OC.' : (ar === 'NORTE OCEÂNICA' ? 'NORTE OC.' : ar), total: sub.length, c, a, i, n, pct: calc.indicePct };
+    }).filter(x => x.total > 0);
+
+    // Fenômenos (estrito ao trimestre)
+    const fenOrder = ['VENTO', 'MAR / ONDA', 'RESSACA', 'BAIXA VISIB.', 'SUBTROPICAL'];
+    const avFenomenos = fenOrder.map(fn => {
+      const sub = avRows.filter(r => r.fen === fn);
+      const c = sub.filter(r => r.veredito === 'CORRETO').length;
+      const a = sub.filter(r => r.veredito === 'ACEITÁVEL').length;
+      const i = sub.filter(r => r.veredito === 'INCORRETO').length;
+      const n = sub.filter(r => r.veredito === 'NÃO OBSERVADO').length;
+      const aval = c + a + i;
+      return { fen: fn, total: sub.length, c, a, i, n, pct: aval > 0 ? Number((((c + a) / aval) * 100).toFixed(1)) : null };
+    }).filter(x => x.total > 0);
+
+    // 2) Coleta estrita de Meteoromarinha 24H e 48H do trimestre selecionado
+    const seenMm = new Map();
+    runs.filter(r => r && r.tipo === 'METEOROMARINHA').forEach(r => {
+      const fbPer = String(r.periodo || '');
+      (r.rows || []).forEach(rw => {
+        const per = _resolverPeriodoRowMeteoroV55(rw, fbPer);
+        if (!monthSet.has(per)) return;
+        const k = typeof global.gerarChaveUnicaLinhaMeteoroSMM === 'function'
+          ? global.gerarChaveUnicaLinhaMeteoroSMM(rw, fbPer)
+          : `${rw.data || per}|${rw.prazo || ''}|${rw.area || ''}`;
+        const prev = seenMm.get(k);
+        if (prev && typeof global.linhaFoiRevisadaManualmenteSMM === 'function' && global.linhaFoiRevisadaManualmenteSMM(prev) && !global.linhaFoiRevisadaManualmenteSMM(rw)) return;
+        seenMm.set(k, { ...rw, periodo: per });
+      });
+    });
+    const mmRows = Array.from(seenMm.values());
+    const countMmBucket = (sub, feidK) => {
+      let c = 0, a = 0, i = 0, n = 0;
+      sub.forEach(r => {
+        if (r.sgqC != null || r.sgqA != null || r.sgqI != null) {
+          c += r.sgqC || 0; a += r.sgqA || 0; i += r.sgqI || 0; n += r.sgqN || 0;
+        } else if (r.veredito === 'CORRETO') c++;
+        else if (r.veredito === 'ACEITÁVEL') a++;
+        else if (r.veredito === 'INCORRETO') i++;
+        else n++;
+      });
+      const calc = typeof global.calcularIndiceFeidV55 === 'function'
+        ? global.calcularIndiceFeidV55(feidK, c, a, i, n)
+        : { indicePct: (c + a + i) > 0 ? Number((((c + a) / (c + a + i)) * 100).toFixed(1)) : null };
+      return { c, a, i, n, total: sub.length, pct: calc.indicePct };
+    };
+    const mm24Stats = countMmBucket(mmRows.filter(r => r.prazo === '24H'), 'IAMET24');
+    const mm48Stats = countMmBucket(mmRows.filter(r => r.prazo === '48H'), 'IAMET48');
+
+    const paramDefs = [
+      { key: 'Vdd', label: 'Dir. Vento (Vdd)' },
+      { key: 'Vff', label: 'Força Vento (Vff)' },
+      { key: 'OndD', label: 'Dir. Onda (OndD)' },
+      { key: 'OndH', label: 'Alt. Onda (OndH)' },
+      { key: 'Vis', label: 'Visibilidade (Vis)' },
+      { key: 'WW', label: 'Tempo (WW)' }
+    ];
+    const mmParams = paramDefs.map(pd => {
+      const calcParam = (prazo, feidK) => {
+        let c = 0, a = 0, i = 0, n = 0;
+        mmRows.filter(r => r.prazo === prazo).forEach(r => {
+          const v = _parseParamsMeteoroV55(r.previsao)[pd.key];
+          if (v === 'C') c++; else if (v === 'A') a++; else if (v === 'I') i++; else if (v === 'N' || v === '-') n++;
+        });
+        if ((c + a + i) === 0) return null;
+        const res = typeof global.calcularIndiceFeidV55 === 'function'
+          ? global.calcularIndiceFeidV55(feidK, c, a, i, n)
+          : { indicePct: Number((((c + a) / (c + a + i)) * 100).toFixed(1)) };
+        return res.indicePct;
+      };
+      return { key: pd.key, label: pd.label, p24: calcParam('24H', 'IAMET24'), p48: calcParam('48H', 'IAMET48') };
+    });
+
+    // 3) Evolução dos últimos 4 trimestres terminando estritamente em (cy, tr)
+    const slots = _obterListaUltimos4TrimestresV55(cy, tr);
+    const series4T = slots.map(sl => {
+      const slMonths = new Set(obterMesesDoTrimestreFechadoV55(sl.ciclo, sl.tri));
+      const pAvOff = _obterPontoHistoricoEstritoV55('IAAMT', sl.ciclo, sl.tri);
+      let avVal = pAvOff.val;
+      if (avVal == null) {
+        const manSl = manAv[`${sl.ciclo}|${sl.tri}º TRI`];
+        if (manSl && (manSl.c != null || manSl.iaamtManual != null)) {
+          if (manSl.c != null) {
+            const rF = typeof global.calcularIndiceFeidV55 === 'function' ? global.calcularIndiceFeidV55('IAAMT', manSl.c || 0, manSl.a || 0, manSl.i || 0, manSl.n || 0) : null;
+            avVal = rF ? rF.indicePct : null;
+          } else avVal = Number(manSl.iaamtManual);
+        } else {
+          const slAvRows = [];
+          runs.filter(r => r && r.tipo === 'AVISOS').forEach(r => (r.rows || []).forEach(rw => {
+            const per = _resolverPeriodoRowAvisoV55(rw, r.periodo);
+            if (slMonths.has(per)) slAvRows.push(rw);
+          }));
+          if (slAvRows.length) {
+            const sc = slAvRows.filter(x => x.veredito === 'CORRETO').length;
+            const sa = slAvRows.filter(x => x.veredito === 'ACEITÁVEL').length;
+            const si = slAvRows.filter(x => x.veredito === 'INCORRETO').length;
+            const sn = slAvRows.filter(x => x.veredito === 'NÃO OBSERVADO').length;
+            const rF = typeof global.calcularIndiceFeidV55 === 'function' ? global.calcularIndiceFeidV55('IAAMT', sc, sa, si, sn) : null;
+            avVal = rF ? rF.indicePct : ((sc + sa + si) > 0 ? Number((((sc + sa) / (sc + sa + si)) * 100).toFixed(1)) : null);
+          }
+        }
+      }
+
+      const p24Off = _obterPontoHistoricoEstritoV55('IAMET24', sl.ciclo, sl.tri);
+      const p48Off = _obterPontoHistoricoEstritoV55('IAMET48', sl.ciclo, sl.tri);
+      let m24Val = p24Off.val;
+      let m48Val = p48Off.val;
+      if (m24Val == null || m48Val == null) {
+        const manMSl = manMm[`${sl.ciclo}|${sl.tri}º TRI`];
+        if (m24Val == null && manMSl?.sgq24 != null) m24Val = Number(manMSl.sgq24);
+        if (m48Val == null && manMSl?.sgq48 != null) m48Val = Number(manMSl.sgq48);
+        const slMmRows = [];
+        runs.filter(r => r && r.tipo === 'METEOROMARINHA').forEach(r => (r.rows || []).forEach(rw => {
+          const per = _resolverPeriodoRowMeteoroV55(rw, r.periodo);
+          if (slMonths.has(per)) slMmRows.push(rw);
+        }));
+        if (m24Val == null && slMmRows.some(x => x.prazo === '24H')) m24Val = countMmBucket(slMmRows.filter(x => x.prazo === '24H'), 'IAMET24').pct;
+        if (m48Val == null && slMmRows.some(x => x.prazo === '48H')) m48Val = countMmBucket(slMmRows.filter(x => x.prazo === '48H'), 'IAMET48').pct;
+      }
+      return { ...sl, iaamt: avVal, iamet24: m24Val, iamet48: m48Val };
+    });
+
+    // 4) Indicadores oficiais do trimestre fechado atual (preferindo ponto oficial/sistema do trimestre)
+    const pIaamt = _obterPontoHistoricoEstritoV55('IAAMT', cy, tr);
+    const pIamet24 = _obterPontoHistoricoEstritoV55('IAMET24', cy, tr);
+    const pIamet48 = _obterPontoHistoricoEstritoV55('IAMET48', cy, tr);
+    const pInm = _obterPontoHistoricoEstritoV55('ITRMET_INMARSAT', cy, tr);
+    const pIri = _obterPontoHistoricoEstritoV55('ITRMET_IRIDIUM', cy, tr);
+    const pRec = _obterPontoHistoricoEstritoV55('ITRMET_RECIM', cy, tr);
+    const pAtd = _obterPontoHistoricoEstritoV55('IATEND', cy, tr);
+
+    const iaamtVal = pIaamt.val ?? avCalc.indicePct;
+    const iamet24Val = pIamet24.val ?? mm24Stats.pct;
+    const iamet48Val = pIamet48.val ?? mm48Stats.pct;
+    const itrInmVal = pInm.val ?? (typeof global.calcularItrmetTrimestreSMM === 'function' ? global.calcularItrmetTrimestreSMM('INMARSAT', cy, tr)?.pctNormal : null);
+    const itrIriVal = pIri.val ?? (typeof global.calcularItrmetTrimestreSMM === 'function' ? global.calcularItrmetTrimestreSMM('IRIDIUM', cy, tr)?.pctNormal : null);
+    const itrRecVal = pRec.val ?? (typeof global.calcularItrmetTrimestreSMM === 'function' ? global.calcularItrmetTrimestreSMM('RECIM', cy, tr)?.pctNormal : null);
+
+    // Atendimento estrito ao trimestre
+    const atendSum = typeof global.calcularAtendimentoTrimestreSMM === 'function'
+      ? global.calcularAtendimentoTrimestreSMM(cy, tr)
+      : { total: 0, noPrazo: 0, pctPrazo: null, avaliados: 0, satisfeitos: 0, satPct: null, mediaNota: null };
+    const iatendVal = pAtd.val ?? atendSum?.pctPrazo ?? null;
+
+    // 5) Alertas CNPA estritos ao trimestre
+    let cnpaItemsAll = [];
+    if (typeof global.carregarAcervoCnpa === 'function') {
+      try { cnpaItemsAll = global.carregarAcervoCnpa()?.items || []; } catch (_) {}
+    } else if (Array.isArray(sec.cnpaArchive)) {
+      cnpaItemsAll = sec.cnpaArchive;
+    }
+    const cnpaTriItems = (Array.isArray(cnpaItemsAll) ? cnpaItemsAll : []).filter(rec => {
+      if (!rec) return false;
+      let ym = String(rec.emitidoISO || '').slice(0, 7);
+      if (!/^\d{4}-\d{2}$/.test(ym)) {
+        const mb = String(rec.emitidoEm || '').match(/(\d{2})\/(\d{2})\/(\d{4})/);
+        if (mb) ym = `${mb[3]}-${mb[2]}`;
+      }
+      return monthSet.has(ym);
+    });
+    const cnpaFens = cnpaTriItems.flatMap(r => r.fenomenos || []);
+    const cnpaCounts = {
+      alertas: cnpaTriItems.length,
+      fenomenos: cnpaFens.length,
+      SIM: cnpaFens.filter(f => f.ocorreu === 'SIM').length,
+      PARCIAL: cnpaFens.filter(f => f.ocorreu === 'PARCIAL').length,
+      NAO: cnpaFens.filter(f => f.ocorreu === 'NÃO').length,
+      PENDENTE: cnpaFens.filter(f => f.ocorreu === 'PENDENTE').length
+    };
+    const cnpaAval = cnpaCounts.SIM + cnpaCounts.PARCIAL + cnpaCounts.NAO;
+    const cnpaTaxaAcerto = cnpaAval > 0 ? Number((((cnpaCounts.SIM + cnpaCounts.PARCIAL) / cnpaAval) * 100).toFixed(1)) : null;
+
+    // 6) Lições aprendidas relevantes ao ciclo/trimestre
+    const licoes = (Array.isArray(sec.licoesAprendidas) ? sec.licoesAprendidas : [])
+      .filter(l => l && l.titulo)
+      .slice(-6)
+      .map(l => `${l.titulo}${l.acao ? ` — ${l.acao}` : ''}`);
+
+    const indicadores = [
+      { key: 'IAAMT', label: 'IAAMT (Avisos)', valor: iaamtVal, meta: metas.IAAMT, ref: refs.IAAMT },
+      { key: 'IAMET24', label: 'IAMET 24H', valor: iamet24Val, meta: metas.IAMET24, ref: refs.IAMET24 },
+      { key: 'IAMET48', label: 'IAMET 48H', valor: iamet48Val, meta: metas.IAMET48, ref: refs.IAMET48 },
+      { key: 'ITRMET_INMARSAT', label: 'ITRMET (INMARSAT)', valor: itrInmVal, meta: metas.ITRMET, ref: refs.ITRMET },
+      { key: 'ITRMET_IRIDIUM', label: 'ITRMET (IRIDIUM)', valor: itrIriVal, meta: metas.ITRMET, ref: refs.ITRMET },
+      { key: 'ITRMET_RECIM', label: 'ITRMET (RECIM)', valor: itrRecVal, meta: metas.ITRMET, ref: refs.ITRMET },
+      { key: 'IATEND', label: 'IATEND (Atend.)', valor: iatendVal, meta: metas.IATEND, ref: refs.IATEND }
+    ];
+
+    return {
+      ciclo: cy,
+      tri: tr,
+      triLabel: `${tr}º TRIMESTRE (${tr}TRIM${cy})`,
+      months,
+      generatedAt: new Date().toISOString(),
+      metas,
+      refs,
+      indicadores,
+      avisos: {
+        total: avRows.length,
+        c: avC, a: avA, i: avI, n: avN,
+        iaamt: iaamtVal,
+        tae: avCalc?.taePct ?? null,
+        score: avCalc?.scorePct ?? null,
+        areas: avAreas,
+        fenomenos: avFenomenos
+      },
+      meteoro: {
+        totalRows: mmRows.length,
+        r24: mm24Stats,
+        r48: mm48Stats,
+        iamet24: iamet24Val,
+        iamet48: iamet48Val,
+        params: mmParams
+      },
+      transmissoes: {
+        inmarsat: itrInmVal,
+        iridium: itrIriVal,
+        recim: itrRecVal,
+        meta: metas.ITRMET
+      },
+      atendimento: {
+        pctPrazo: iatendVal,
+        total: atendSum?.total || 0,
+        noPrazo: atendSum?.noPrazo || 0,
+        satPct: atendSum?.satPct ?? null,
+        mediaNota: atendSum?.mediaNota ?? null,
+        avaliados: atendSum?.avaliados || 0,
+        slaDiasUteis: typeof global.obterSlaDiasUteisAtendV53 === 'function' ? global.obterSlaDiasUteisAtendV53() : 2
+      },
+      cnpa: {
+        ...cnpaCounts,
+        taxaAcerto: cnpaTaxaAcerto
+      },
+      series4T,
+      licoes
+    };
+  }
+
+  function _paletaSvgTemaPresV55(themeId) {
+    const isLight = themeId === 'mb_light';
+    return {
+      isLight,
+      title: isLight ? '#0b2545' : '#f8fafc',
+      sub: isLight ? '#475569' : '#cbd5e1',
+      axis: isLight ? '#64748b' : '#94a3b8',
+      grid: isLight ? 'rgba(15,23,42,0.12)' : 'rgba(148,163,184,0.18)',
+      barOk: '#10b981',
+      barWarn: '#f59e0b',
+      barBad: '#ef4444',
+      barPrimary: isLight ? '#0b2545' : '#38bdf8',
+      barSecondary: isLight ? '#2563eb' : '#818cf8',
+      barAccent: '#a855f7',
+      metaLine: '#f59e0b',
+      cardBg: isLight ? '#f8fafc' : 'rgba(15,23,42,0.55)'
+    };
+  }
+
+  function _svgBarraHorizontalV55({ title, subtitle, rows, metaLine, pal }) {
+    const escX = s => esc(String(s ?? ''));
+    const W = 540, H = Math.max(210, 62 + rows.length * 34);
+    const padL = 132, padR = 56, padT = 44, plotW = W - padL - padR;
+    const rowH = Math.min(32, Math.max(22, Math.floor((H - padT - 16) / Math.max(1, rows.length))));
+    const itemsHtml = rows.map((r, idx) => {
+      const y = padT + idx * (rowH + 6);
+      const val = r.valor == null ? 0 : Math.max(0, Math.min(100, Number(r.valor)));
+      const bw = Math.round((val / 100) * plotW);
+      const meta = r.meta != null ? r.meta : metaLine;
+      const color = r.color || (r.valor == null ? pal.axis : (meta != null && r.valor < meta ? pal.barBad : pal.barOk));
+      const valTxt = r.valor == null ? '—' : `${String(Number(r.valor).toFixed(1)).replace('.', ',')}%`;
+      const lbl = r.label.length > 20 ? r.label.slice(0, 19) + '…' : r.label;
+      return `<text x="${padL - 8}" y="${y + rowH * 0.66}" text-anchor="end" font-size="11" font-weight="700" fill="${pal.title}">${escX(lbl)}</text>
+        <rect x="${padL}" y="${y + 3}" width="${plotW}" height="${rowH - 6}" rx="4" fill="${pal.grid}"/>
+        ${bw > 0 ? `<rect x="${padL}" y="${y + 3}" width="${bw}" height="${rowH - 6}" rx="4" fill="${color}"/>` : ''}
+        <text x="${padL + plotW + 6}" y="${y + rowH * 0.66}" font-size="11" font-weight="800" fill="${r.valor == null ? pal.sub : color}">${escX(valTxt)}</text>`;
+    }).join('');
+    const metaX = metaLine != null ? Math.round(padL + (Math.max(0, Math.min(100, metaLine)) / 100) * plotW) : null;
+    const metaSvg = metaX != null
+      ? `<line x1="${metaX}" y1="${padT - 4}" x2="${metaX}" y2="${padT + rows.length * (rowH + 6)}" stroke="${pal.metaLine}" stroke-width="2" stroke-dasharray="4 3"/>
+         <text x="${metaX}" y="${padT - 8}" text-anchor="middle" font-size="10" font-weight="800" fill="${pal.metaLine}">Meta ${metaLine}%</text>`
+      : '';
+    return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="font-family:Calibri,Arial,sans-serif;">
+      <text x="10" y="18" font-size="13" font-weight="800" fill="${pal.title}">${escX(title)}</text>
+      ${subtitle ? `<text x="10" y="33" font-size="10.5" fill="${pal.sub}">${escX(subtitle)}</text>` : ''}
+      ${itemsHtml}
+      ${metaSvg}
+    </svg>`;
+  }
+
+  function _svgBarraAgrupadaV55({ title, subtitle, categories, series, metaLine, maxVal = 100, isPercent = true, pal }) {
+    const escX = s => esc(String(s ?? ''));
+    const W = 540, H = 265, padL = 42, padR = 16, padT = 48, padB = 46;
+    const plotW = W - padL - padR, plotH = H - padT - padB;
+    const nCat = Math.max(1, categories.length);
+    const nSer = Math.max(1, series.length);
+    const slotW = plotW / nCat;
+    const grpW = Math.min(54, slotW * 0.72);
+    const barW = Math.max(10, Math.floor((grpW - (nSer - 1) * 4) / nSer));
+
+    const gridSvg = [0, 25, 50, 75, 100].map(pct => {
+      const val = (pct / 100) * maxVal;
+      const y = Math.round(padT + plotH - (pct / 100) * plotH);
+      return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="${pal.grid}" stroke-width="1"/>
+        <text x="${padL - 5}" y="${y + 3}" text-anchor="end" font-size="9.5" fill="${pal.axis}">${Math.round(val)}${isPercent ? '%' : ''}</text>`;
+    }).join('');
+
+    const barsSvg = categories.map((cat, ci) => {
+      const cx = padL + ci * slotW + slotW / 2;
+      const startX = cx - (nSer * barW + (nSer - 1) * 4) / 2;
+      const bItems = series.map((s, si) => {
+        const rawV = s.values[ci];
+        if (rawV == null) return '';
+        const v = Math.max(0, Math.min(maxVal, Number(rawV)));
+        const bh = Math.max(2, Math.round((v / maxVal) * plotH));
+        const x = Math.round(startX + si * (barW + 4));
+        const y = Math.round(padT + plotH - bh);
+        const lblV = isPercent ? `${String(Number(rawV).toFixed(1)).replace('.', ',')}%` : String(rawV);
+        return `<rect x="${x}" y="${y}" width="${barW}" height="${bh}" rx="3" fill="${s.color}"/>
+          <text x="${x + barW / 2}" y="${Math.max(padT + 8, y - 4)}" text-anchor="middle" font-size="9.5" font-weight="800" fill="${pal.title}">${escX(lblV)}</text>`;
+      }).join('');
+      return `${bItems}<text x="${Math.round(cx)}" y="${padT + plotH + 16}" text-anchor="middle" font-size="10" font-weight="700" fill="${pal.title}">${escX(cat)}</text>`;
+    }).join('');
+
+    const metaY = metaLine != null ? Math.round(padT + plotH - (Math.max(0, Math.min(maxVal, metaLine)) / maxVal) * plotH) : null;
+    const metaSvg = metaY != null
+      ? `<line x1="${padL}" y1="${metaY}" x2="${W - padR}" y2="${metaY}" stroke="${pal.metaLine}" stroke-width="2" stroke-dasharray="5 3"/>
+         <text x="${W - padR - 4}" y="${metaY - 4}" text-anchor="end" font-size="9.5" font-weight="800" fill="${pal.metaLine}">Meta ≥ ${metaLine}%</text>`
+      : '';
+
+    const legendSvg = series.map((s, idx) => {
+      const lx = 14 + idx * 145;
+      return `<rect x="${lx}" y="${H - 16}" width="10" height="10" rx="2" fill="${s.color}"/>
+        <text x="${lx + 14}" y="${H - 7}" font-size="10" fill="${pal.sub}">${escX(s.name)}</text>`;
+    }).join('');
+
+    return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="font-family:Calibri,Arial,sans-serif;">
+      <text x="10" y="18" font-size="13" font-weight="800" fill="${pal.title}">${escX(title)}</text>
+      ${subtitle ? `<text x="10" y="33" font-size="10.5" fill="${pal.sub}">${escX(subtitle)}</text>` : ''}
+      ${gridSvg}${barsSvg}${metaSvg}${legendSvg}
+    </svg>`;
+  }
+
+  function montarSvgGraficoApresentacaoV55(chartKey, snap, themeId = 'naval_dark') {
+    const pal = _paletaSvgTemaPresV55(themeId);
+    const s = snap || {};
+    if (!chartKey || chartKey === 'none') return '';
+
+    if (chartKey === 'semaforo_metas') {
+      return _svgBarraHorizontalV55({
+        title: `Semáforo Geral — ${s.triLabel || ''}`,
+        subtitle: 'Desempenho do trimestre vs. Metas FEID vigentes',
+        rows: (s.indicadores || []).map(x => ({ label: x.label, valor: x.valor, meta: x.meta })),
+        metaLine: null,
+        pal
+      });
+    }
+    if (chartKey === 'iaamt_evolucao') {
+      const sl = s.series4T || [];
+      return _svgBarraAgrupadaV55({
+        title: `Evolução IAAMT — Até ${s.triLabel || ''}`,
+        subtitle: `Avisos de Mau Tempo • Meta FEID ≥ ${s.metas?.IAAMT || 85}%`,
+        categories: sl.map(x => x.label),
+        series: [{ name: 'IAAMT (C+A)', color: pal.barPrimary, values: sl.map(x => x.iaamt) }],
+        metaLine: s.metas?.IAAMT || 85,
+        pal
+      });
+    }
+    if (chartKey === 'iaamt_areas') {
+      const ars = (s.avisos?.areas || []).slice(0, 10);
+      if (!ars.length) return _svgBarraHorizontalV55({ title: 'IAAMT por Área METAREA V', subtitle: `Sem avisos comparados em ${s.triLabel || ''}`, rows: [{ label: 'Sem registros', valor: null }], pal });
+      return _svgBarraHorizontalV55({
+        title: `IAAMT por Área METAREA V — ${s.triLabel || ''}`,
+        subtitle: `Meta ≥ ${s.metas?.IAAMT || 85}%`,
+        rows: ars.map(a => ({ label: `${a.shortArea} (${a.total})`, valor: a.pct, meta: s.metas?.IAAMT || 85 })),
+        metaLine: s.metas?.IAAMT || 85,
+        pal
+      });
+    }
+    if (chartKey === 'iaamt_fenomenos') {
+      const fens = s.avisos?.fenomenos || [];
+      if (!fens.length) return _svgBarraHorizontalV55({ title: 'Avisos por Fenômeno', subtitle: `Sem avisos comparados em ${s.triLabel || ''}`, rows: [{ label: 'Sem registros', valor: null }], pal });
+      return _svgBarraAgrupadaV55({
+        title: `Avisos por Fenômeno — ${s.triLabel || ''}`,
+        subtitle: 'Quantitativo Correto + Aceitável vs. Incorreto',
+        categories: fens.map(f => f.fen.replace(' / ', '/').slice(0, 12)),
+        series: [
+          { name: 'Correto + Aceitável', color: pal.barOk, values: fens.map(f => f.c + f.a) },
+          { name: 'Incorreto', color: pal.barBad, values: fens.map(f => f.i) }
+        ],
+        maxVal: Math.max(4, ...fens.map(f => Math.max(f.c + f.a, f.i))),
+        isPercent: false,
+        pal
+      });
+    }
+    if (chartKey === 'iamet_evolucao') {
+      const sl = s.series4T || [];
+      return _svgBarraAgrupadaV55({
+        title: `Evolução Meteoromarinha 24H vs 48H`,
+        subtitle: `Até ${s.triLabel || ''} • Meta ≥ ${s.metas?.IAMET24 || 95}%`,
+        categories: sl.map(x => x.label),
+        series: [
+          { name: 'IAMET 24H', color: pal.barOk, values: sl.map(x => x.iamet24) },
+          { name: 'IAMET 48H', color: pal.barPrimary, values: sl.map(x => x.iamet48) }
+        ],
+        metaLine: s.metas?.IAMET24 || 95,
+        pal
+      });
+    }
+    if (chartKey === 'iamet_params') {
+      const prs = s.meteoro?.params || [];
+      return _svgBarraAgrupadaV55({
+        title: `Conformidade por Parâmetro (24H vs 48H)`,
+        subtitle: `${s.triLabel || ''} • Meta ≥ ${s.metas?.IAMET24 || 95}%`,
+        categories: prs.map(p => p.key),
+        series: [
+          { name: '24H (C+A)', color: pal.barOk, values: prs.map(p => p.p24) },
+          { name: '48H (C+A)', color: pal.barSecondary, values: prs.map(p => p.p48) }
+        ],
+        metaLine: s.metas?.IAMET24 || 95,
+        pal
+      });
+    }
+    if (chartKey === 'itrmet_canais') {
+      const tx = s.transmissoes || {};
+      return _svgBarraAgrupadaV55({
+        title: `Transmissões Meteoromarinha — ITRMET`,
+        subtitle: `${s.triLabel || ''} • Meta ≥ ${tx.meta || 95}%`,
+        categories: ['INMARSAT', 'IRIDIUM', 'RECIM'],
+        series: [{ name: 'No Prazo (%)', color: pal.barPrimary, values: [tx.inmarsat, tx.iridium, tx.recim] }],
+        metaLine: tx.meta || 95,
+        pal
+      });
+    }
+    if (chartKey === 'atend_trimestre') {
+      const at = s.atendimento || {};
+      return _svgBarraHorizontalV55({
+        title: `Atendimento ao Cliente — ${s.triLabel || ''}`,
+        subtitle: `${at.total || 0} solicitações • SLA ≤ ${at.slaDiasUteis || 2} d.u. • Nota média: ${at.mediaNota != null ? at.mediaNota + ' ★' : '—'}`,
+        rows: [
+          { label: `No Prazo (≤ ${at.slaDiasUteis || 2} d.u.)`, valor: at.pctPrazo, meta: s.metas?.IATEND || 95 },
+          { label: 'Satisfeitos (Pesquisa)', valor: at.satPct, meta: 85 }
+        ],
+        metaLine: s.metas?.IATEND || 95,
+        pal
+      });
+    }
+    if (chartKey === 'cnpa_trimestre') {
+      const cn = s.cnpa || {};
+      const maxC = Math.max(4, cn.SIM || 0, cn.PARCIAL || 0, cn.NAO || 0, cn.PENDENTE || 0);
+      return _svgBarraAgrupadaV55({
+        title: `Alertas CNPA (Baía de Guanabara) — ${s.triLabel || ''}`,
+        subtitle: `${cn.alertas || 0} alerta(s), ${cn.fenomenos || 0} fenômeno(s) • Taxa acerto: ${cn.taxaAcerto != null ? cn.taxaAcerto + '%' : '—'}`,
+        categories: ['SIM', 'PARCIAL', 'NÃO', 'PENDENTE'],
+        series: [{ name: 'Ocorrências', color: pal.barAccent, values: [cn.SIM || 0, cn.PARCIAL || 0, cn.NAO || 0, cn.PENDENTE || 0] }],
+        maxVal: maxC,
+        isPercent: false,
+        pal
+      });
+    }
+    return '';
+  }
+
+  function gerarDeckAutomaticoTrimestreV55(cicloAno, triNum, themeId = 'naval_dark') {
+    const snap = coletarSnapshotTrimestreApresentacaoV55(cicloAno, triNum);
+    const fmt = v => (v == null ? '—' : `${String(Number(v).toFixed(1)).replace('.', ',')}%`);
+    const encTit = typeof obterEncarregadoTitularAutomaticoV53 === 'function' ? obterEncarregadoTitularAutomaticoV53() : null;
+    const apresentador = encTit ? `${encTit.rank || ''} ${encTit.nomeGuerra || encTit.fullName || ''}`.trim() : 'Encarregado(a) Seção CH-12.2';
+
+    const abaixoMeta = (snap.indicadores || []).filter(x => x.valor != null && x.valor < x.meta);
+    const dentroMeta = (snap.indicadores || []).filter(x => x.valor != null && x.valor >= x.meta);
+    const licoesBullets = snap.licoes.length
+      ? snap.licoes
+      : [
+          'Intensificar validação cruzada com boias PNBOIA/CH-11 e SiMCosta antes de emissão de avisos costeiros.',
+          'Revisar desvios recorrentes na Auditoria SGQ logo após fechamento de cada mês do trimestre.'
+        ];
+
+    const atencaoBullets = abaixoMeta.length
+      ? abaixoMeta.map(x => `${x.label}: ${fmt(x.valor)} (meta ≥ ${x.meta}%) — foco prioritário de revisão no próximo ciclo.`)
+      : ['Todos os indicadores avaliados no trimestre atingiram ou superaram a meta FEID vigente.'];
+
+    const slides = [
+      {
+        id: 'sl_capa',
+        layout: 'cover',
+        title: `APRESENTAÇÃO TRIMESTRAL DE DESEMPENHO (SGQ)`,
+        subtitle: `Centro de Hidrografia da Marinha • Seção de Previsão CH-12.2 • ${snap.triLabel}`,
+        bullets: [
+          `Período avaliado: ${snap.months.join(' • ')}`,
+          `Apresentação: ${apresentador}`,
+          `Indicadores monitorados: IAAMT, IAMET 24H/48H, ITRMET, IATEND e Alertas CNPA`,
+          `Referências FEID vigentes aplicadas automaticamente`
+        ].join('\n'),
+        bullets2: '',
+        callout: `Material elaborado para apresentação ao Comandante • ${snap.triLabel}`,
+        chartKey: 'none',
+        chartKey2: 'none',
+        imageDataUrl: '',
+        imageCaption: '',
+        speakerNotes: `Boas-vindas ao briefing do ${snap.triLabel}. O foco hoje é apresentar o fechamento dos indicadores SGQ, pontos de destaque e ações previstas.`,
+        hidden: false
+      },
+      {
+        id: 'sl_semaforo',
+        layout: 'kpi_chart',
+        title: 'Semáforo Geral das Metas SGQ',
+        subtitle: `Panorama consolidado de ${snap.triLabel}`,
+        bullets: [
+          `${dentroMeta.length} indicador(es) dentro da meta FEID vigente`,
+          `${abaixoMeta.length} indicador(es) abaixo da meta exigindo atenção`,
+          `IAAMT: ${fmt(snap.avisos.iaamt)} (Meta ≥ ${snap.metas.IAAMT}%)`,
+          `IAMET 24H: ${fmt(snap.meteoro.iamet24)} | 48H: ${fmt(snap.meteoro.iamet48)} (Meta ≥ ${snap.metas.IAMET24}%)`,
+          `ITRMET: INM ${fmt(snap.transmissoes.inmarsat)} | IRI ${fmt(snap.transmissoes.iridium)} | REC ${fmt(snap.transmissoes.recim)}`
+        ].join('\n'),
+        bullets2: '',
+        callout: abaixoMeta.length ? `Atenção: ${abaixoMeta.map(x => x.label).join(', ')} abaixo da meta.` : 'Excelente conformidade geral frente às metas FEID!',
+        chartKey: 'semaforo_metas',
+        chartKey2: 'none',
+        imageDataUrl: '',
+        imageCaption: '',
+        speakerNotes: 'Destacar primeiro os indicadores que cumpriram a meta e em seguida contextualizar os desvios específicos.',
+        hidden: false
+      },
+      {
+        id: 'sl_iaamt',
+        layout: 'chart_bullets',
+        title: 'Avisos de Mau Tempo — Evolução IAAMT',
+        subtitle: `${snap.refs.IAAMT || 'FEID 12-01/2024'} • Meta ≥ ${snap.metas.IAAMT}%`,
+        bullets: [
+          `Total comparado no trimestre: ${snap.avisos.total} aviso(s) (${snap.avisos.c} Corretos, ${snap.avisos.a} Aceitáveis, ${snap.avisos.i} Incorretos)`,
+          `IAAMT apurado (C+A): ${fmt(snap.avisos.iaamt)}`,
+          `TAE Estrita (somente Correto): ${fmt(snap.avisos.tae)}`,
+          `Score Ponderado: ${fmt(snap.avisos.score)}`,
+          `Não Observados (fora do denominador): ${snap.avisos.n}`
+        ].join('\n'),
+        bullets2: '',
+        callout: `Critérios aplicados: NAVEMARINST 10-11A, sobreposição ≥ 5% METAREA V e validação CH-11/METAR.`,
+        chartKey: 'iaamt_evolucao',
+        chartKey2: 'none',
+        imageDataUrl: '',
+        imageCaption: '',
+        speakerNotes: 'Comentar a tendência dos últimos 4 trimestres até o fechamento atual e a relação entre acertos estritos (TAE) e aceitáveis.',
+        hidden: false
+      },
+      {
+        id: 'sl_areas_fen',
+        layout: 'dual_charts',
+        title: 'Avisos por Área METAREA V & Fenômenos',
+        subtitle: `Distribuição espacial e por tipo de evento em ${snap.triLabel}`,
+        bullets: snap.avisos.areas.length
+          ? snap.avisos.areas.slice(0, 4).map(a => `${a.area}: ${a.total} aviso(s) — ${fmt(a.pct)}`).join('\n')
+          : 'Nenhum aviso detalhado por área foi comparado neste trimestre.',
+        bullets2: '',
+        callout: 'Áreas com maior volume ou índice crítico orientam calibração de limiares sinóticos.',
+        chartKey: 'iaamt_areas',
+        chartKey2: 'iaamt_fenomenos',
+        imageDataUrl: '',
+        imageCaption: '',
+        speakerNotes: 'Apontar quais áreas marítimas concentraram os alertas e qual fenômeno (vento, mar/onda, ressaca) apresentou maior taxa de desvio.',
+        hidden: false
+      },
+      {
+        id: 'sl_meteoro',
+        layout: 'dual_charts',
+        title: 'Boletim Meteoromarinha — IAMET 24H & 48H',
+        subtitle: `${snap.refs.IAMET24 || 'FEID'} • Meta ≥ ${snap.metas.IAMET24}%`,
+        bullets: [
+          `IAMET 24H: ${fmt(snap.meteoro.iamet24)} (${snap.meteoro.r24.total} avaliações no trimestre)`,
+          `IAMET 48H: ${fmt(snap.meteoro.iamet48)} (${snap.meteoro.r48.total} avaliações no trimestre)`
+        ].join('\n'),
+        bullets2: '',
+        callout: 'Comparativo direto entre horizonte 24h e 48h por variável meteorológica (Vdd, Vff, OndD, OndH, Vis, WW).',
+        chartKey: 'iamet_evolucao',
+        chartKey2: 'iamet_params',
+        imageDataUrl: '',
+        imageCaption: '',
+        speakerNotes: 'Explicar o comportamento de cada variável em 24h e 48h e onde as observações SHIP/boias foram decisivas.',
+        hidden: false
+      },
+      {
+        id: 'sl_itrmet',
+        layout: 'chart_bullets',
+        title: 'Transmissões do Meteoromarinha — ITRMET',
+        subtitle: `INMARSAT (SafetyNET), IRIDIUM (SafetyCast) e RECIM • Meta ≥ ${snap.metas.ITRMET}%`,
+        bullets: [
+          `INMARSAT / SafetyNET (07:30Z e 19:30Z): ${fmt(snap.transmissoes.inmarsat)}`,
+          `IRIDIUM / SafetyCast (07:30Z e 19:30Z): ${fmt(snap.transmissoes.iridium)}`,
+          `RECIM (PORT 12Z, 18Z e 00Z): ${fmt(snap.transmissoes.recim)}`,
+          `Pontualidade controlada nas planilhas automáticas do serviço e registros DHG Rádio`
+        ].join('\n'),
+        bullets2: '',
+        callout: 'Conformidade de janelas de inserção e transmissão para navegação segura na METAREA V.',
+        chartKey: 'itrmet_canais',
+        chartKey2: 'none',
+        imageDataUrl: '',
+        imageCaption: '',
+        speakerNotes: 'Detalhar eventuais atrasos ocorridos na inserção ou na retransmissão pela Estação Rádio.',
+        hidden: false
+      },
+      {
+        id: 'sl_atend',
+        layout: 'chart_bullets',
+        title: 'Atendimento ao Cliente & Pesquisa de Satisfação — IATEND',
+        subtitle: `SLA oficial ≤ ${snap.atendimento.slaDiasUteis} dia(s) útil(eis) • Meta ≥ ${snap.metas.IATEND}%`,
+        bullets: [
+          `Solicitações atendidas no trimestre: ${snap.atendimento.total} (${snap.atendimento.noPrazo} dentro do prazo)`,
+          `Percentual no prazo (IATEND): ${fmt(snap.atendimento.pctPrazo)}`,
+          `Índice de satisfação (Pesquisa Pública): ${fmt(snap.atendimento.satPct)} (${snap.atendimento.avaliados} resposta(s))`,
+          `Nota média geral: ${snap.atendimento.mediaNota != null ? snap.atendimento.mediaNota + ' / 5,0 ★' : 'Sem avaliações no trimestre'}`
+        ].join('\n'),
+        bullets2: '',
+        callout: 'Fornecimento de Avisos, Meteoromarinha e Cartas Sinóticas a OMs, Capitanias e solicitantes.',
+        chartKey: 'atend_trimestre',
+        chartKey2: 'none',
+        imageDataUrl: '',
+        imageCaption: '',
+        speakerNotes: 'Destacar a agilidade no envio de pacotes .ZIP e o retorno obtido nas pesquisas de satisfação.',
+        hidden: false
+      },
+      {
+        id: 'sl_cnpa',
+        layout: 'chart_bullets',
+        title: 'Alertas CNPA — Baía de Guanabara',
+        subtitle: `Monitoramento de chuva intensa, vento, visibilidade e ressaca em ${snap.triLabel}`,
+        bullets: [
+          `Alertas emitidos no trimestre: ${snap.cnpa.alertas} (${snap.cnpa.fenomenos} fenômeno(s))`,
+          `Confirmados (SIM / PARCIAL): ${snap.cnpa.SIM} SIM + ${snap.cnpa.PARCIAL} PARCIAL`,
+          `Não confirmados (NÃO): ${snap.cnpa.NAO} | Pendentes: ${snap.cnpa.PENDENTE}`,
+          `Taxa de acerto verificada (SBRJ + Boias SiMCosta): ${fmt(snap.cnpa.taxaAcerto)}`
+        ].join('\n'),
+        bullets2: '',
+        callout: 'Acompanhamento contínuo em apoio à segurança da navegação na Baía de Guanabara.',
+        chartKey: 'cnpa_trimestre',
+        chartKey2: 'none',
+        imageDataUrl: '',
+        imageCaption: '',
+        speakerNotes: 'Mencionar o alinhamento entre METAR SBRJ, boias SiMCosta RJ e satélite GOES durante os eventos.',
+        hidden: false
+      },
+      {
+        id: 'sl_acao',
+        layout: 'two_cols',
+        title: 'Pontos de Atenção, Lições Aprendidas & Plano de Ação',
+        subtitle: `Síntese gerencial e medidas para o próximo trimestre`,
+        bullets: atencaoBullets.join('\n'),
+        bullets2: licoesBullets.join('\n'),
+        callout: 'Acompanhamento contínuo na Auditoria SGQ e reuniões operacionais da CH-12.2.',
+        chartKey: 'none',
+        chartKey2: 'none',
+        imageDataUrl: '',
+        imageCaption: '',
+        speakerNotes: 'Momento principal para alinhar decisões com o Comandante sobre recursos, treinamento e ajustes operacionais.',
+        hidden: false
+      },
+      {
+        id: 'sl_fim',
+        layout: 'closing',
+        title: 'CONSIDERAÇÕES FINAIS & DÚVIDAS',
+        subtitle: `${snap.triLabel} • Centro de Hidrografia da Marinha • Seção CH-12.2`,
+        bullets: [
+          `Apresentado por: ${apresentador}`,
+          `Base de dados congelada estritamente até o fechamento de ${snap.triLabel}`,
+          `Espaço aberto para orientações do Comandante e deliberações finais`
+        ].join('\n'),
+        bullets2: '',
+        callout: 'Serviço Meteorológico Marinho — "Navegar é preciso; prever é servir."',
+        chartKey: 'none',
+        chartKey2: 'none',
+        imageDataUrl: '',
+        imageCaption: '',
+        speakerNotes: 'Agradecer a atenção e registrar eventuais diretrizes do Comandante em Notas / Lições Aprendidas.',
+        hidden: false
+      }
+    ];
+
+    return {
+      id: `deck_${snap.ciclo}_${snap.tri}`,
+      ciclo: snap.ciclo,
+      tri: snap.tri,
+      title: `Apresentação Trimestral — ${snap.triLabel}`,
+      theme: themeId || 'naval_dark',
+      snapshotUpdatedAt: snap.generatedAt,
+      updatedAt: new Date().toISOString(),
+      updatedBy: String(getAuthSessV55()?.fullName || getAuthSessV55()?.email || apresentador),
+      slides
+    };
+  }
+
+  function _obterDeckApresentacaoAtualV55(autoCreate = true) {
+    const sec = getSecData();
+    if (!sec || typeof sec !== 'object') return null;
+    if (!sec.cmdPresentationsV55 || typeof sec.cmdPresentationsV55 !== 'object') {
+      sec.cmdPresentationsV55 = {};
+    }
+    if (!_presCicloSelV55 || !_presTriSelV55) {
+      const def = typeof global.detectarCicloTriSgqPadraoSMM === 'function'
+        ? global.detectarCicloTriSgqPadraoSMM()
+        : { ciclo: new Date().getFullYear(), tri: 1 };
+      _presCicloSelV55 = def.ciclo;
+      _presTriSelV55 = def.tri;
+    }
+    const key = `${_presCicloSelV55}|${_presTriSelV55}`;
+    let deck = sec.cmdPresentationsV55[key];
+    if (!deck && autoCreate) {
+      deck = gerarDeckAutomaticoTrimestreV55(_presCicloSelV55, _presTriSelV55, 'naval_dark');
+      sec.cmdPresentationsV55[key] = deck;
+      _presUnsavedV55 = true;
+    }
+    return deck || null;
+  }
+
+  function _renderizarSlideVisualHtmlV55(sl, deck, snap, opts = {}) {
+    const editable = Boolean(opts?.editable);
+    const theme = deck?.theme || 'naval_dark';
+    const layout = sl?.layout || 'chart_bullets';
+    const crestUrl = (typeof BRASAO_CH122_DATA_URL === 'string' && BRASAO_CH122_DATA_URL)
+      ? BRASAO_CH122_DATA_URL
+      : (typeof global.BRASAO_CH122_DATA_URL === 'string' ? global.BRASAO_CH122_DATA_URL : '');
+    const crestHtml = crestUrl
+      ? `<img src="${crestUrl}" alt="Brasão CH-12.2" style="width:46px;height:46px;border-radius:50%;object-fit:cover;border:2px solid rgba(245,158,11,0.75);flex-shrink:0;" />`
+      : '';
+    const bulletsArr = String(sl?.bullets || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+    const bullets2Arr = String(sl?.bullets2 || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+
+    const chart1Html = (sl?.chartKey && sl.chartKey !== 'none')
+      ? `<div class="pres-panel-box"><div class="pres-chart-slot">${montarSvgGraficoApresentacaoV55(sl.chartKey, snap, theme)}</div></div>`
+      : '';
+    const chart2Html = (sl?.chartKey2 && sl.chartKey2 !== 'none')
+      ? `<div class="pres-panel-box"><div class="pres-chart-slot">${montarSvgGraficoApresentacaoV55(sl.chartKey2, snap, theme)}</div></div>`
+      : '';
+
+    const kpiStripHtml = layout === 'kpi_chart'
+      ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:6px;margin-bottom:4px;">
+          ${(snap?.indicadores || []).map(ind => {
+            const vTxt = ind.valor == null ? '—' : `${String(Number(ind.valor).toFixed(1)).replace('.', ',')}%`;
+            const ok = ind.valor == null ? null : ind.valor >= ind.meta;
+            const c = ok === null ? '#94a3b8' : (ok ? '#10b981' : '#ef4444');
+            return `<div style="padding:5px 7px;border-radius:7px;border:1px solid ${c};background:rgba(15,23,42,0.18);">
+              <div style="font-size:0.62rem;opacity:0.8;">${esc(ind.key.replace('ITRMET_', ''))}</div>
+              <div style="font-size:0.88rem;font-weight:800;color:${c};">${esc(vTxt)}</div>
+            </div>`;
+          }).join('')}
+        </div>`
+      : '';
+
+    const listBox = (arr, fieldKey, placeholder) => {
+      if (editable) {
+        return `<div class="pres-panel-box">
+          <textarea class="pres-edit-bullets" placeholder="${esc(placeholder)}" oninput="atualizarCampoSlideApresentacaoV55('${fieldKey}', this.value)">${esc(sl?.[fieldKey] || '')}</textarea>
+        </div>`;
+      }
+      return `<div class="pres-panel-box">
+        <ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:7px;font-size:0.88rem;line-height:1.45;">
+          ${arr.map(li => `<li>${esc(li)}</li>`).join('')}
+        </ul>
+      </div>`;
+    };
+
+    const imgBoxHtml = sl?.imageDataUrl
+      ? `<div class="pres-panel-box" style="align-items:center;justify-content:center;">
+          <img src="${sl.imageDataUrl}" alt="${esc(sl.imageCaption || 'Imagem do slide')}" style="max-width:100%;max-height:240px;object-fit:contain;border-radius:6px;" />
+          ${sl.imageCaption ? `<div style="font-size:0.72rem;opacity:0.82;margin-top:4px;text-align:center;">${esc(sl.imageCaption)}</div>` : ''}
+        </div>`
+      : `<div class="pres-panel-box" style="align-items:center;justify-content:center;opacity:0.65;font-size:0.8rem;">🖼️ Anexe uma imagem no Inspetor à direita</div>`;
+
+    let bodyHtml = '';
+    if (layout === 'cover' || layout === 'closing') {
+      bodyHtml = `<div style="display:flex;flex-direction:column;justify-content:center;gap:12px;height:100%;">
+        ${kpiStripHtml}
+        ${listBox(bulletsArr, 'bullets', 'Digite os tópicos principais (1 por linha)...')}
+      </div>`;
+    } else if (layout === 'dual_charts') {
+      bodyHtml = `${chart1Html || `<div class="pres-panel-box" style="align-items:center;justify-content:center;opacity:0.6;">Selecione Gráfico 1 no Inspetor</div>`}
+        ${chart2Html || listBox(bulletsArr, 'bullets', 'Digite a análise executiva...')}`;
+    } else if (layout === 'two_cols') {
+      bodyHtml = `${listBox(bulletsArr, 'bullets', 'Coluna 1 — Pontos de Atenção / Causas...')}
+        ${listBox(bullets2Arr, 'bullets2', 'Coluna 2 — Ações & Encaminhamentos...')}`;
+    } else if (layout === 'image_text') {
+      bodyHtml = `${imgBoxHtml}${listBox(bulletsArr, 'bullets', 'Comentários sobre a imagem (1 por linha)...')}`;
+    } else if (layout === 'free_text') {
+      bodyHtml = `${listBox(bulletsArr, 'bullets', 'Texto / tópicos livres do briefing...')}`;
+    } else {
+      bodyHtml = `<div style="display:flex;flex-direction:column;gap:6px;min-height:0;">
+          ${kpiStripHtml}
+          ${listBox(bulletsArr, 'bullets', 'Tópicos executivos deste slide (1 por linha)...')}
+        </div>
+        ${chart1Html || imgBoxHtml}`;
+    }
+
+    const headHtml = editable
+      ? `<div style="flex:1 1 auto;min-width:0;">
+          <input type="text" class="pres-edit-title" value="${esc(sl?.title || '')}" placeholder="Título do slide..." oninput="atualizarCampoSlideApresentacaoV55('title', this.value)" />
+          <input type="text" class="pres-edit-sub" value="${esc(sl?.subtitle || '')}" placeholder="Subtítulo / referência..." oninput="atualizarCampoSlideApresentacaoV55('subtitle', this.value)" />
+        </div>`
+      : `<div style="flex:1 1 auto;min-width:0;">
+          <div style="font-size:1.34rem;font-weight:800;line-height:1.18;">${esc(sl?.title || '')}</div>
+          ${sl?.subtitle ? `<div style="font-size:0.86rem;opacity:0.84;margin-top:4px;">${esc(sl.subtitle)}</div>` : ''}
+        </div>`;
+
+    const calloutHtml = editable
+      ? `<div class="pres-callout-box"><input type="text" class="pres-edit-callout" value="${esc(sl?.callout || '')}" placeholder="Frase de destaque / conclusão..." oninput="atualizarCampoSlideApresentacaoV55('callout', this.value)" /></div>`
+      : (sl?.callout ? `<div class="pres-callout-box">${esc(sl.callout)}</div>` : '');
+
+    return `<div class="pres-slide-canvas pres-theme-${esc(theme)}">
+      <div class="pres-slide-head">
+        ${headHtml}
+        ${crestHtml}
+      </div>
+      <div class="pres-slide-body layout-${esc(layout)}">
+        ${bodyHtml}
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0;">
+        ${calloutHtml}
+        <div class="pres-slide-foot">
+          <span>CHM • Seção de Previsão CH-12.2 • ${esc(snap?.triLabel || '')}</span>
+          <span>Slide ${Number(opts?.slideNum || 1)} / ${Number(opts?.totalSlides || 1)}</span>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  function atualizarCampoSlideApresentacaoV55(field, value) {
+    const deck = _obterDeckApresentacaoAtualV55(true);
+    if (!deck || !deck.slides[_presSelectedIdxV55]) return;
+    deck.slides[_presSelectedIdxV55][field] = String(value ?? '');
+    deck.updatedAt = new Date().toISOString();
+    _presUnsavedV55 = true;
+    const unsEl = document.getElementById('presUnsavedBadgeV55');
+    if (unsEl) unsEl.style.display = 'inline-flex';
+    if (field === 'title') {
+      const thTitle = document.getElementById(`presThumbTitle_${_presSelectedIdxV55}`);
+      if (thTitle) thTitle.textContent = String(value || '').trim() || `Slide ${_presSelectedIdxV55 + 1}`;
+    }
+  }
+
+  function selecionarSlideApresentacaoV55(idx) {
+    const deck = _obterDeckApresentacaoAtualV55(true);
+    if (!deck) return;
+    _presSelectedIdxV55 = Math.max(0, Math.min(deck.slides.length - 1, Number(idx) || 0));
+    _presAiSuggestionV55 = null;
+    renderizarStudioApresentacaoTrimestralV55();
+  }
+
+  function alterarCicloTriApresentacaoV55(ciclo, tri) {
+    _presCicloSelV55 = Number(ciclo) || _presCicloSelV55;
+    _presTriSelV55 = Number(tri) || _presTriSelV55;
+    _presSelectedIdxV55 = 0;
+    _presAiSuggestionV55 = null;
+    _presLastSnapshotV55 = null;
+    renderizarStudioApresentacaoTrimestralV55();
+  }
+
+  function alterarTemaApresentacaoV55(themeId) {
+    const deck = _obterDeckApresentacaoAtualV55(true);
+    if (!deck) return;
+    deck.theme = themeId || 'naval_dark';
+    deck.updatedAt = new Date().toISOString();
+    _presUnsavedV55 = true;
+    renderizarStudioApresentacaoTrimestralV55();
+  }
+
+  function alterarMetaSlideApresentacaoV55(field, value) {
+    const deck = _obterDeckApresentacaoAtualV55(true);
+    if (!deck || !deck.slides[_presSelectedIdxV55]) return;
+    deck.slides[_presSelectedIdxV55][field] = String(value ?? '');
+    deck.updatedAt = new Date().toISOString();
+    _presUnsavedV55 = true;
+    renderizarStudioApresentacaoTrimestralV55();
+  }
+
+  function adicionarSlideApresentacaoV55() {
+    const deck = _obterDeckApresentacaoAtualV55(true);
+    if (!deck) return;
+    const novo = {
+      id: `sl_custom_${Date.now()}`,
+      layout: 'chart_bullets',
+      title: 'Novo Slide Personalizado',
+      subtitle: `${_presTriSelV55}TRIM${_presCicloSelV55} • Seção CH-12.2`,
+      bullets: 'Insira aqui os pontos principais para apresentar ao Comandante\nDestaque causas, conquistas ou encaminhamentos',
+      bullets2: '',
+      callout: '',
+      chartKey: 'semaforo_metas',
+      chartKey2: 'none',
+      imageDataUrl: '',
+      imageCaption: '',
+      speakerNotes: '',
+      hidden: false
+    };
+    const pos = Math.min(deck.slides.length, _presSelectedIdxV55 + 1);
+    deck.slides.splice(pos, 0, novo);
+    _presSelectedIdxV55 = pos;
+    _presUnsavedV55 = true;
+    renderizarStudioApresentacaoTrimestralV55();
+  }
+
+  function duplicarSlideApresentacaoV55(idx) {
+    const deck = _obterDeckApresentacaoAtualV55(true);
+    if (!deck || !deck.slides[idx]) return;
+    const copy = JSON.parse(JSON.stringify(deck.slides[idx]));
+    copy.id = `sl_dup_${Date.now()}`;
+    copy.title = `${copy.title || 'Slide'} (Cópia)`;
+    deck.slides.splice(idx + 1, 0, copy);
+    _presSelectedIdxV55 = idx + 1;
+    _presUnsavedV55 = true;
+    renderizarStudioApresentacaoTrimestralV55();
+  }
+
+  function moverSlideApresentacaoV55(fromIdx, toIdx) {
+    const deck = _obterDeckApresentacaoAtualV55(true);
+    if (!deck || fromIdx < 0 || toIdx < 0 || fromIdx >= deck.slides.length || toIdx >= deck.slides.length || fromIdx === toIdx) return;
+    const [item] = deck.slides.splice(fromIdx, 1);
+    deck.slides.splice(toIdx, 0, item);
+    _presSelectedIdxV55 = toIdx;
+    _presUnsavedV55 = true;
+    renderizarStudioApresentacaoTrimestralV55();
+  }
+
+  function alternarOcultarSlideApresentacaoV55(idx) {
+    const deck = _obterDeckApresentacaoAtualV55(true);
+    if (!deck || !deck.slides[idx]) return;
+    deck.slides[idx].hidden = !deck.slides[idx].hidden;
+    _presUnsavedV55 = true;
+    renderizarStudioApresentacaoTrimestralV55();
+  }
+
+  function excluirSlideApresentacaoV55(idx) {
+    const deck = _obterDeckApresentacaoAtualV55(true);
+    if (!deck || deck.slides.length <= 1) {
+      toast('⚠️ A apresentação precisa manter pelo menos 1 slide.');
+      return;
+    }
+    deck.slides.splice(idx, 1);
+    _presSelectedIdxV55 = Math.max(0, Math.min(deck.slides.length - 1, _presSelectedIdxV55));
+    _presUnsavedV55 = true;
+    renderizarStudioApresentacaoTrimestralV55();
+  }
+
+  function regerarDeckPadraoTrimestreV55() {
+    const sec = getSecData();
+    if (!sec) return;
+    if (!sec.cmdPresentationsV55 || typeof sec.cmdPresentationsV55 !== 'object') sec.cmdPresentationsV55 = {};
+    const deckAtual = _obterDeckApresentacaoAtualV55(false);
+    const tema = deckAtual?.theme || 'naval_dark';
+    const novoDeck = gerarDeckAutomaticoTrimestreV55(_presCicloSelV55, _presTriSelV55, tema);
+    sec.cmdPresentationsV55[`${_presCicloSelV55}|${_presTriSelV55}`] = novoDeck;
+    _presSelectedIdxV55 = 0;
+    _presAiSuggestionV55 = null;
+    _presUnsavedV55 = true;
+    _presLastSnapshotV55 = coletarSnapshotTrimestreApresentacaoV55(_presCicloSelV55, _presTriSelV55);
+    renderizarStudioApresentacaoTrimestralV55();
+    toast('✨ Roteiro de 10 slides regerado com os gráficos e indicadores do trimestre!');
+  }
+
+  function atualizarDadosGraficosDeckV55() {
+    const deck = _obterDeckApresentacaoAtualV55(true);
+    if (!deck) return;
+    _presLastSnapshotV55 = coletarSnapshotTrimestreApresentacaoV55(deck.ciclo, deck.tri);
+    deck.snapshotUpdatedAt = _presLastSnapshotV55.generatedAt;
+    deck.updatedAt = new Date().toISOString();
+    _presUnsavedV55 = true;
+    renderizarStudioApresentacaoTrimestralV55();
+    toast(`🔄 Gráficos e números de ${deck.tri}TRIM${deck.ciclo} atualizados preservando todos os seus textos!`);
+  }
+
+  async function salvarDeckApresentacaoNuvemV55() {
+    const deck = _obterDeckApresentacaoAtualV55(true);
+    if (!deck) return false;
+    deck.updatedAt = new Date().toISOString();
+    deck.updatedBy = String(getAuthSessV55()?.fullName || getAuthSessV55()?.email || 'CH-12.2');
+    _presUnsavedV55 = false;
+    if (typeof global.salvarDadosSecaoNuvem === 'function') await global.salvarDadosSecaoNuvem();
+    else if (typeof global.salvarDadosSecaoLocal === 'function') global.salvarDadosSecaoLocal();
+    renderizarStudioApresentacaoTrimestralV55();
+    toast(`☁️ Apresentação de ${deck.tri}TRIM${deck.ciclo} salva na nuvem!`);
+    return true;
+  }
+
+  function alternarFullscreenStudioApresentacaoV55() {
+    _presFullscreenV55 = !_presFullscreenV55;
+    renderizarStudioApresentacaoTrimestralV55();
+  }
+
+  function enviarImagemSlideApresentacaoV55(inputEl) {
+    const file = inputEl?.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const src = String(ev?.target?.result || '');
+      if (!src) return;
+      const aplicarDataUrl = finalUrl => {
+        const deck = _obterDeckApresentacaoAtualV55(true);
+        if (!deck || !deck.slides[_presSelectedIdxV55]) return;
+        deck.slides[_presSelectedIdxV55].imageDataUrl = finalUrl;
+        if (!deck.slides[_presSelectedIdxV55].layout || deck.slides[_presSelectedIdxV55].layout === 'cover') {
+          deck.slides[_presSelectedIdxV55].layout = 'image_text';
+        }
+        _presUnsavedV55 = true;
+        renderizarStudioApresentacaoTrimestralV55();
+        toast('🖼️ Imagem anexada e embutida no slide (pronta para offline).');
+      };
+      if (typeof Image === 'undefined' || typeof document === 'undefined') {
+        aplicarDataUrl(src);
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxW = 1280;
+          const ratio = img.width > maxW ? (maxW / img.width) : 1;
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.width * ratio));
+          canvas.height = Math.max(1, Math.round(img.height * ratio));
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          aplicarDataUrl(canvas.toDataURL('image/jpeg', 0.82));
+        } catch (_) {
+          aplicarDataUrl(src);
+        }
+      };
+      img.onerror = () => aplicarDataUrl(src);
+      img.src = src;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function removerImagemSlideApresentacaoV55() {
+    const deck = _obterDeckApresentacaoAtualV55(true);
+    if (!deck || !deck.slides[_presSelectedIdxV55]) return;
+    deck.slides[_presSelectedIdxV55].imageDataUrl = '';
+    deck.slides[_presSelectedIdxV55].imageCaption = '';
+    _presUnsavedV55 = true;
+    renderizarStudioApresentacaoTrimestralV55();
+  }
+
+  function _sugestaoHeuristicaSlideV55(sl, snap) {
+    const abaixos = (snap?.indicadores || []).filter(x => x.valor != null && x.valor < x.meta);
+    const fmt = v => (v == null ? '—' : `${String(Number(v).toFixed(1)).replace('.', ',')}%`);
+    const bulletsBase = String(sl?.bullets || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+    const bulletsRef = bulletsBase.length
+      ? bulletsBase.slice(0, 5)
+      : [`Consolidar resultados de ${snap?.triLabel || 'trimestre'} com foco em clareza executiva para o Comandante.`];
+    if (abaixos.length && !bulletsRef.some(b => /meta|prioridade|ação/i.test(b))) {
+      bulletsRef.push(`Ação prioritária: plano de acompanhamento para ${abaixos.map(x => `${x.key} (${fmt(x.valor)})`).join(', ')}.`);
+    }
+    return {
+      titulo: String(sl?.title || '').trim(),
+      subtitulo: sl?.subtitle ? `${sl.subtitle}` : `${snap?.triLabel || ''} • Análise Executiva CH-12.2`,
+      bullets: bulletsRef.join('\n'),
+      destaque: sl?.callout || `Síntese gerencial do ${snap?.triLabel || 'trimestre'} alinhada às FEIDs vigentes.`,
+      notas: sl?.speakerNotes || `Explicar ao Comandante o contexto operacional dos números apresentados e os encaminhamentos da Seção CH-12.2.`,
+      justificativa: 'Refinamento executivo local aplicado com base nos indicadores reais deste trimestre.'
+    };
+  }
+
+  async function sugerirMelhoriasSlideApresentacaoIAV55() {
+    const deck = _obterDeckApresentacaoAtualV55(true);
+    if (!deck || !deck.slides[_presSelectedIdxV55]) return;
+    const sl = deck.slides[_presSelectedIdxV55];
+    const snap = _presLastSnapshotV55 || coletarSnapshotTrimestreApresentacaoV55(deck.ciclo, deck.tri);
+    _presAiPendingV55 = true;
+    renderizarStudioApresentacaoTrimestralV55();
+    try {
+      const temGemini = typeof global.iaGeminiDisponivelSMM === 'function' && global.iaGeminiDisponivelSMM()
+        && typeof global.executarInteracaoGeminiSMM === 'function';
+      if (temGemini) {
+        const resumoInd = (snap.indicadores || []).map(x => `${x.label}: ${x.valor ?? 'sem dado'}% (meta >= ${x.meta}%)`).join(' | ');
+        const resp = await global.executarInteracaoGeminiSMM({
+          action: 'apresentacao_slide',
+          supervisorOnly: true,
+          systemInstruction: 'Você é assessor militar sênior da Marinha do Brasil (CHM / Seção CH-12.2). Melhore a redação de um slide da Apresentação Trimestral ao Comandante de forma objetiva, clara e fiel aos números fornecidos, sem inventar estatísticas.',
+          input: `Trimestre: ${snap.triLabel}\nIndicadores do trimestre: ${resumoInd}\nSlide atual:\n- Título: ${sl.title}\n- Subtítulo: ${sl.subtitle}\n- Tópicos:\n${sl.bullets}\n- Destaque: ${sl.callout}\n- Notas do apresentador: ${sl.speakerNotes}\nDevolva JSON com titulo, subtitulo, bullets (linhas separadas por \\n), destaque, notas e justificativa.`,
+          jsonSchema: {
+            type: 'object',
+            properties: {
+              titulo: { type: 'string' },
+              subtitulo: { type: 'string' },
+              bullets: { type: 'string' },
+              destaque: { type: 'string' },
+              notas: { type: 'string' },
+              justificativa: { type: 'string' }
+            },
+            required: ['titulo', 'bullets', 'notas']
+          }
+        });
+        const parsed = typeof global.extrairJsonSeguroGemini === 'function' ? global.extrairJsonSeguroGemini(resp?.text || '') : null;
+        if (parsed && parsed.bullets) {
+          _presAiSuggestionV55 = {
+            slideId: sl.id,
+            titulo: String(parsed.titulo || sl.title || ''),
+            subtitulo: String(parsed.subtitulo || sl.subtitle || ''),
+            bullets: Array.isArray(parsed.bullets) ? parsed.bullets.join('\n') : String(parsed.bullets || ''),
+            destaque: String(parsed.destaque || sl.callout || ''),
+            notas: String(parsed.notas || sl.speakerNotes || ''),
+            justificativa: String(parsed.justificativa || 'Sugestão gerada pela IA Gemini com foco executivo.')
+          };
+          return;
+        }
+      }
+      _presAiSuggestionV55 = { slideId: sl.id, ..._sugestaoHeuristicaSlideV55(sl, snap) };
+    } catch (_) {
+      _presAiSuggestionV55 = { slideId: sl.id, ..._sugestaoHeuristicaSlideV55(sl, snap) };
+    } finally {
+      _presAiPendingV55 = false;
+      renderizarStudioApresentacaoTrimestralV55();
+    }
+  }
+
+  function aplicarSugestaoIaSlideV55() {
+    const deck = _obterDeckApresentacaoAtualV55(true);
+    const sug = _presAiSuggestionV55;
+    if (!deck || !sug || !deck.slides[_presSelectedIdxV55]) return;
+    const sl = deck.slides[_presSelectedIdxV55];
+    if (sug.titulo) sl.title = sug.titulo;
+    if (sug.subtitulo) sl.subtitle = sug.subtitulo;
+    if (sug.bullets) sl.bullets = sug.bullets;
+    if (sug.destaque) sl.callout = sug.destaque;
+    if (sug.notas) sl.speakerNotes = sug.notas;
+    _presAiSuggestionV55 = null;
+    _presUnsavedV55 = true;
+    renderizarStudioApresentacaoTrimestralV55();
+    toast('✅ Sugestão aplicada ao slide atual!');
+  }
+
+  function descartarSugestaoIaSlideV55() {
+    _presAiSuggestionV55 = null;
+    renderizarStudioApresentacaoTrimestralV55();
+  }
+
+  function gerarHtmlAutossuficienteApresentacaoV55(deck, snapOverride = null) {
+    const dk = deck || _obterDeckApresentacaoAtualV55(true);
+    if (!dk) return '';
+    const snap = snapOverride || coletarSnapshotTrimestreApresentacaoV55(dk.ciclo, dk.tri);
+    const visSlides = (dk.slides || []).filter(s => s && !s.hidden);
+    const slidesParaExport = visSlides.length ? visSlides : (dk.slides || []).slice(0, 1);
+    const total = slidesParaExport.length;
+    const slideBlocks = slidesParaExport.map((sl, i) => `
+      <section class="deck-slide${i === 0 ? ' is-current' : ''}" data-idx="${i}">
+        ${_renderizarSlideVisualHtmlV55(sl, dk, snap, { editable: false, slideNum: i + 1, totalSlides: total })}
+      </section>`).join('');
+    const notesJson = JSON.stringify(slidesParaExport.map(s => String(s.speakerNotes || ''))).replace(/<\/script/gi, '<\\/script');
+    const titlesJson = JSON.stringify(slidesParaExport.map((s, i) => `${i + 1}. ${String(s.title || '')}`)).replace(/<\/script/gi, '<\\/script');
+
+    return `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>${esc(dk.title || `Apresentação Trimestral — ${snap.triLabel}`)}</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #020617; color: #f8fafc; font-family: Calibri, Arial, sans-serif; overflow: hidden; }
+  .stage-shell { width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center; padding: 14px 20px 54px; }
+  .deck-slide { display: none; width: min(95vw, calc(87vh * 16 / 9)); aspect-ratio: 16 / 9; }
+  .deck-slide.is-current { display: flex; }
+  .pres-slide-canvas { width: 100%; height: 100%; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; padding: 26px 34px 16px; box-shadow: 0 18px 46px rgba(0,0,0,0.55); }
+  .pres-slide-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-shrink: 0; }
+  .pres-slide-body { flex: 1 1 auto; min-height: 0; display: grid; gap: 16px; margin-top: 12px; align-items: stretch; }
+  .pres-slide-body.layout-chart_bullets, .pres-slide-body.layout-kpi_chart, .pres-slide-body.layout-image_text { grid-template-columns: 1.15fr 1fr; }
+  .pres-slide-body.layout-dual_charts, .pres-slide-body.layout-two_cols { grid-template-columns: 1fr 1fr; }
+  .pres-slide-body.layout-cover, .pres-slide-body.layout-closing, .pres-slide-body.layout-free_text { grid-template-columns: 1fr; }
+  .pres-panel-box { border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 7px; min-width: 0; min-height: 0; overflow: hidden; }
+  .pres-callout-box { border-radius: 8px; padding: 8px 12px; font-size: 0.90rem; font-weight: 700; }
+  .pres-slide-foot { display: flex; justify-content: space-between; font-size: 0.78rem; opacity: 0.78; padding-top: 7px; border-top: 1px solid rgba(148,163,184,0.28); }
+  .pres-chart-slot { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+  .pres-chart-slot svg { width: 100%; height: 100%; max-height: 100%; display: block; }
+  .pres-theme-naval_dark { background: radial-gradient(circle at top right, rgba(56,189,248,0.16), transparent 52%), linear-gradient(145deg, #071626 0%, #0f2744 65%, #091b30 100%); color: #f8fafc; border: 2px solid rgba(245,158,11,0.5); }
+  .pres-theme-naval_dark .pres-panel-box { background: rgba(15,23,42,0.64); border: 1px solid rgba(56,189,248,0.24); }
+  .pres-theme-naval_dark .pres-callout-box { background: rgba(245,158,11,0.14); border-left: 4px solid #f59e0b; color: #fde68a; }
+  .pres-theme-mb_light { background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%); color: #0f172a; border: 2px solid #0b2545; }
+  .pres-theme-mb_light .pres-panel-box { background: #ffffff; border: 1px solid #cbd5e1; }
+  .pres-theme-mb_light .pres-callout-box { background: #eff6ff; border-left: 4px solid #0b2545; color: #0b2545; }
+  .pres-theme-exec_modern { background: radial-gradient(circle at 12% 18%, rgba(16,185,129,0.14), transparent 46%), linear-gradient(135deg, #111827 0%, #1e293b 100%); color: #f1f5f9; border: 2px solid rgba(16,185,129,0.45); }
+  .pres-theme-exec_modern .pres-panel-box { background: rgba(17,24,39,0.7); border: 1px solid rgba(148,163,184,0.24); }
+  .pres-theme-exec_modern .pres-callout-box { background: rgba(16,185,129,0.14); border-left: 4px solid #10b981; color: #a7f3d0; }
+  .hud-bar { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: rgba(15,23,42,0.9); border: 1px solid rgba(148,163,184,0.34); font-size: 0.82rem; z-index: 30; transition: opacity 0.25s ease; }
+  .hud-bar.is-idle { opacity: 0.18; }
+  .hud-bar:hover { opacity: 1; }
+  .hud-btn { background: #1e293b; color: #f8fafc; border: 1px solid rgba(148,163,184,0.35); border-radius: 999px; padding: 4px 10px; font-weight: 700; cursor: pointer; font-size: 0.78rem; }
+  .hud-btn:hover { background: #0284c7; border-color: #38bdf8; }
+  .notes-box { display: none; position: fixed; right: 16px; bottom: 64px; width: min(380px, 90vw); max-height: 45vh; overflow: auto; background: rgba(15,23,42,0.96); border: 1px solid #38bdf8; border-radius: 10px; padding: 12px 14px; font-size: 0.85rem; line-height: 1.5; z-index: 40; }
+  .notes-box.open { display: block; }
+  .grid-overlay { display: none; position: fixed; inset: 0; background: rgba(2,6,23,0.95); z-index: 50; padding: 24px; overflow: auto; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; align-content: start; }
+  .grid-overlay.open { display: grid; }
+  .grid-card { background: #0f172a; border: 1.5px solid rgba(148,163,184,0.32); border-radius: 10px; padding: 12px; color: #f8fafc; text-align: left; cursor: pointer; font-weight: 700; }
+  .grid-card.is-cur { border-color: #38bdf8; }
+  @media print {
+    html, body { overflow: visible; background: #fff; color: #000; height: auto; }
+    .stage-shell { display: block; padding: 0; height: auto; }
+    .deck-slide { display: flex !important; width: 100%; height: auto; page-break-after: always; break-after: page; margin-bottom: 12px; }
+    .hud-bar, .notes-box, .grid-overlay { display: none !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="stage-shell">${slideBlocks}</div>
+  <div id="hudBar" class="hud-bar">
+    <button type="button" class="hud-btn" id="btnPrev">◀ Anterior</button>
+    <span id="hudCounter">1 / ${total}</span>
+    <span id="hudTimer" style="opacity:0.78;">00:00</span>
+    <button type="button" class="hud-btn" id="btnNext">Próximo ▶</button>
+    <button type="button" class="hud-btn" id="btnNotes">📝 Notas (N)</button>
+    <button type="button" class="hud-btn" id="btnGrid">🗂️ Grade (G)</button>
+    <button type="button" class="hud-btn" id="btnFs">⛶ Tela Cheia (F)</button>
+    <button type="button" class="hud-btn" id="btnPrint">🖨️ Imprimir</button>
+  </div>
+  <div id="notesBox" class="notes-box"></div>
+  <div id="gridBox" class="grid-overlay"></div>
+<script>
+(function(){
+  var notes = ${notesJson};
+  var titles = ${titlesJson};
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.deck-slide'));
+  var cur = 0;
+  var t0 = Date.now();
+  var idleTimer = null;
+  function pad(n){ return n < 10 ? '0' + n : String(n); }
+  function render(){
+    slides.forEach(function(el, i){ el.classList.toggle('is-current', i === cur); });
+    document.getElementById('hudCounter').textContent = (cur + 1) + ' / ' + slides.length;
+    var nb = document.getElementById('notesBox');
+    nb.innerHTML = '<strong>Notas do Apresentador (Slide ' + (cur + 1) + '):</strong><br><br>' + (notes[cur] ? notes[cur].replace(/</g,'&lt;').replace(/\\n/g,'<br>') : '<em>Sem notas neste slide.</em>');
+    var gb = document.getElementById('gridBox');
+    gb.innerHTML = titles.map(function(t, i){
+      return '<button type="button" class="grid-card' + (i === cur ? ' is-cur' : '') + '" data-gidx="' + i + '">' + t.replace(/</g,'&lt;') + '</button>';
+    }).join('');
+    Array.prototype.forEach.call(gb.querySelectorAll('[data-gidx]'), function(btn){
+      btn.addEventListener('click', function(){ cur = Number(btn.getAttribute('data-gidx')) || 0; gb.classList.remove('open'); render(); });
+    });
+  }
+  function go(delta){
+    cur = Math.max(0, Math.min(slides.length - 1, cur + delta));
+    render();
+  }
+  function wakeHud(){
+    var bar = document.getElementById('hudBar');
+    bar.classList.remove('is-idle');
+    if (idleTimer) clearTimeout(idleTimer);
+    idleTimer = setTimeout(function(){ bar.classList.add('is-idle'); }, 2600);
+  }
+  document.getElementById('btnPrev').addEventListener('click', function(){ go(-1); });
+  document.getElementById('btnNext').addEventListener('click', function(){ go(1); });
+  document.getElementById('btnNotes').addEventListener('click', function(){ document.getElementById('notesBox').classList.toggle('open'); });
+  document.getElementById('btnGrid').addEventListener('click', function(){ document.getElementById('gridBox').classList.toggle('open'); });
+  document.getElementById('btnFs').addEventListener('click', function(){
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function(){});
+    else if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function(){});
+  });
+  document.getElementById('btnPrint').addEventListener('click', function(){ window.print(); });
+  document.addEventListener('mousemove', wakeHud);
+  document.addEventListener('keydown', function(e){
+    wakeHud();
+    if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); go(1); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(-1); }
+    else if (e.key === 'Home') { cur = 0; render(); }
+    else if (e.key === 'End') { cur = slides.length - 1; render(); }
+    else if (e.key === 'n' || e.key === 'N') { document.getElementById('notesBox').classList.toggle('open'); }
+    else if (e.key === 'g' || e.key === 'G') { document.getElementById('gridBox').classList.toggle('open'); }
+    else if (e.key === 'f' || e.key === 'F') { document.getElementById('btnFs').click(); }
+    else if (e.key === 'Escape') { document.getElementById('gridBox').classList.remove('open'); }
+  });
+  setInterval(function(){
+    var s = Math.floor((Date.now() - t0) / 1000);
+    document.getElementById('hudTimer').textContent = pad(Math.floor(s / 60)) + ':' + pad(s % 60);
+  }, 1000);
+  render();
+  wakeHud();
+})();
+<\/script>
+</body>
+</html>`;
+  }
+
+  function baixarHtmlApresentacaoAuditV55() {
+    const deck = _obterDeckApresentacaoAtualV55(true);
+    if (!deck) return;
+    const snap = _presLastSnapshotV55 || coletarSnapshotTrimestreApresentacaoV55(deck.ciclo, deck.tri);
+    const htmlStr = gerarHtmlAutossuficienteApresentacaoV55(deck, snap);
+    const fname = `APRESENTACAO_TRIMESTRAL_${deck.tri}TRIM${deck.ciclo}_CH122.html`;
+    if (typeof global.baixarArquivo === 'function') {
+      global.baixarArquivo(fname, htmlStr, 'text/html;charset=utf-8');
+    } else if (typeof Blob !== 'undefined' && typeof document !== 'undefined') {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([htmlStr], { type: 'text/html;charset=utf-8' }));
+      a.download = fname;
+      a.click();
+    }
+    toast(`⬇️ Arquivo ${fname} gerado (100% autossuficiente para o auditório)!`);
+  }
+
+  async function arquivarHtmlApresentacaoV55() {
+    const deck = _obterDeckApresentacaoAtualV55(true);
+    if (!deck) return null;
+    const snap = _presLastSnapshotV55 || coletarSnapshotTrimestreApresentacaoV55(deck.ciclo, deck.tri);
+    const htmlStr = gerarHtmlAutossuficienteApresentacaoV55(deck, snap);
+    const fname = `APRESENTACAO_TRIMESTRAL_${deck.tri}TRIM${deck.ciclo}_CH122.html`;
+    if (typeof global.arquivarPlanilhaGeradaAutomaticamenteSMM === 'function') {
+      const res = await global.arquivarPlanilhaGeradaAutomaticamenteSMM(fname, htmlStr, 'text/html;charset=utf-8', {
+        allowHtml: true,
+        targetFolder: `relatorios/${deck.ciclo}/APRESENTACAO_${deck.tri}TRIM/`
+      });
+      if (res?.ok) {
+        toast(`📁 ${fname} arquivado na aba Arquivos / Nuvem!`);
+        return res;
+      }
+    }
+    toast('⚠️ Arquivamento automático indisponível; use ⬇️ Baixar .HTML.');
+    return null;
+  }
+
+  function _renderizarPlayerFrameV55() {
+    const bd = document.getElementById('cmdPresPlayerBackdropV55');
+    const st = document.getElementById('cmdPresPlayerStageV55');
+    const deck = _obterDeckApresentacaoAtualV55(true);
+    if (!bd || !st || !deck) return;
+    const vis = (deck.slides || []).filter(s => s && !s.hidden);
+    const arr = vis.length ? vis : (deck.slides || []).slice(0, 1);
+    _presPlayerIdxV55 = Math.max(0, Math.min(arr.length - 1, _presPlayerIdxV55));
+    const sl = arr[_presPlayerIdxV55];
+    const snap = _presLastSnapshotV55 || coletarSnapshotTrimestreApresentacaoV55(deck.ciclo, deck.tri);
+    const elapsed = Math.max(0, Math.floor((Date.now() - _presPlayerStartMsV55) / 1000));
+    const pad = n => (n < 10 ? '0' + n : String(n));
+
+    st.innerHTML = `
+      <div class="pres-player-slide-wrap">
+        ${_renderizarSlideVisualHtmlV55(sl, deck, snap, { editable: false, slideNum: _presPlayerIdxV55 + 1, totalSlides: arr.length })}
+      </div>
+      <div class="pres-player-bar">
+        <button type="button" class="btn btn-xs" onclick="moverPlayerApresentacaoV55(-1)">◀ Anterior</button>
+        <strong>${_presPlayerIdxV55 + 1} / ${arr.length}</strong>
+        <span id="presPlayerTimerV55" style="opacity:0.78;">${pad(Math.floor(elapsed / 60))}:${pad(elapsed % 60)}</span>
+        <button type="button" class="btn btn-xs" onclick="moverPlayerApresentacaoV55(1)">Próximo ▶</button>
+        <button type="button" class="btn btn-xs btn-info" onclick="alternarNotasPlayerV55()">📝 Notas (N)</button>
+        <button type="button" class="btn btn-xs btn-info" onclick="alternarGradePlayerV55()">🗂️ Grade (G)</button>
+        <button type="button" class="btn btn-xs" onclick="alternarTelaCheiaBrowserPlayerV55()">⛶ Tela Cheia (F)</button>
+        <button type="button" class="btn btn-xs btn-danger" onclick="fecharPlayerApresentacaoSistemaV55()">✕ Sair (Esc)</button>
+      </div>
+      ${_presPlayerNotesOpenV55 ? `<div class="pres-player-notes"><strong>Notas do Apresentador (Slide ${_presPlayerIdxV55 + 1}):</strong><br><br>${sl?.speakerNotes ? esc(sl.speakerNotes).replace(/\r?\n/g, '<br>') : '<em>Sem notas registradas para este slide.</em>'}</div>` : ''}
+      ${_presPlayerGridOpenV55 ? `<div class="pres-player-grid">${arr.map((gSl, gi) => `<button type="button" class="pres-player-grid-card ${gi === _presPlayerIdxV55 ? 'is-active' : ''}" onclick="irSlidePlayerApresentacaoV55(${gi})"><div style="font-size:0.70rem;color:#38bdf8;">Slide ${gi + 1}</div><div style="font-weight:800;margin-top:3px;">${esc(gSl.title)}</div></button>`).join('')}</div>` : ''}`;
+  }
+
+  function moverPlayerApresentacaoV55(delta) {
+    _presPlayerIdxV55 += Number(delta) || 0;
+    _renderizarPlayerFrameV55();
+  }
+  function irSlidePlayerApresentacaoV55(idx) {
+    _presPlayerIdxV55 = Number(idx) || 0;
+    _presPlayerGridOpenV55 = false;
+    _renderizarPlayerFrameV55();
+  }
+  function alternarNotasPlayerV55() { _presPlayerNotesOpenV55 = !_presPlayerNotesOpenV55; _renderizarPlayerFrameV55(); }
+  function alternarGradePlayerV55() { _presPlayerGridOpenV55 = !_presPlayerGridOpenV55; _renderizarPlayerFrameV55(); }
+  function alternarTelaCheiaBrowserPlayerV55() {
+    if (typeof document === 'undefined') return;
+    if (!document.fullscreenElement && document.documentElement?.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+    else if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+  }
+
+  function iniciarPlayerApresentacaoSistemaV55(startIdx = 0) {
+    const bd = document.getElementById('cmdPresPlayerBackdropV55');
+    if (!bd) return;
+    _presPlayerOpenV55 = true;
+    _presPlayerIdxV55 = Number(startIdx) || 0;
+    _presPlayerNotesOpenV55 = false;
+    _presPlayerGridOpenV55 = false;
+    _presPlayerStartMsV55 = Date.now();
+    bd.classList.add('open');
+    _renderizarPlayerFrameV55();
+    if (_presPlayerTimerV55) clearInterval(_presPlayerTimerV55);
+    _presPlayerTimerV55 = setInterval(() => {
+      const tEl = document.getElementById('presPlayerTimerV55');
+      if (!tEl || !_presPlayerOpenV55) return;
+      const s = Math.floor((Date.now() - _presPlayerStartMsV55) / 1000);
+      const pad = n => (n < 10 ? '0' + n : String(n));
+      tEl.textContent = `${pad(Math.floor(s / 60))}:${pad(s % 60)}`;
+    }, 1000);
+    if (typeof window !== 'undefined') {
+      if (_presPlayerKeyHandlerV55) window.removeEventListener('keydown', _presPlayerKeyHandlerV55);
+      _presPlayerKeyHandlerV55 = ev => {
+        if (!_presPlayerOpenV55) return;
+        if (ev.key === 'ArrowRight' || ev.key === 'PageDown' || ev.key === ' ') { ev.preventDefault(); moverPlayerApresentacaoV55(1); }
+        else if (ev.key === 'ArrowLeft' || ev.key === 'PageUp') { ev.preventDefault(); moverPlayerApresentacaoV55(-1); }
+        else if (ev.key === 'Home') { _presPlayerIdxV55 = 0; _renderizarPlayerFrameV55(); }
+        else if (ev.key === 'End') { _presPlayerIdxV55 = 999; _renderizarPlayerFrameV55(); }
+        else if (ev.key === 'n' || ev.key === 'N') { alternarNotasPlayerV55(); }
+        else if (ev.key === 'g' || ev.key === 'G') { alternarGradePlayerV55(); }
+        else if (ev.key === 'f' || ev.key === 'F') { alternarTelaCheiaBrowserPlayerV55(); }
+        else if (ev.key === 'Escape') {
+          if (_presPlayerGridOpenV55) { _presPlayerGridOpenV55 = false; _renderizarPlayerFrameV55(); }
+          else fecharPlayerApresentacaoSistemaV55();
+        }
+      };
+      window.addEventListener('keydown', _presPlayerKeyHandlerV55);
+    }
+  }
+
+  function fecharPlayerApresentacaoSistemaV55() {
+    _presPlayerOpenV55 = false;
+    const bd = document.getElementById('cmdPresPlayerBackdropV55');
+    if (bd) bd.classList.remove('open');
+    if (_presPlayerTimerV55) { clearInterval(_presPlayerTimerV55); _presPlayerTimerV55 = null; }
+    if (typeof window !== 'undefined' && _presPlayerKeyHandlerV55) {
+      window.removeEventListener('keydown', _presPlayerKeyHandlerV55);
+      _presPlayerKeyHandlerV55 = null;
+    }
+    if (typeof document !== 'undefined' && document.fullscreenElement && document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+    }
+  }
+
+  function _bindThumbDragDropV55(box) {
+    box.querySelectorAll('.pres-thumb-item').forEach(el => {
+      el.addEventListener('dragstart', ev => {
+        _presDragIdxV55 = Number(el.getAttribute('data-sidx'));
+        if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'move';
+      });
+      el.addEventListener('dragover', ev => { ev.preventDefault(); el.classList.add('is-drag-over'); });
+      el.addEventListener('dragleave', () => { el.classList.remove('is-drag-over'); });
+      el.addEventListener('drop', ev => {
+        ev.preventDefault();
+        el.classList.remove('is-drag-over');
+        const toIdx = Number(el.getAttribute('data-sidx'));
+        if (_presDragIdxV55 >= 0 && toIdx >= 0 && _presDragIdxV55 !== toIdx) moverSlideApresentacaoV55(_presDragIdxV55, toIdx);
+        _presDragIdxV55 = -1;
+      });
+    });
+  }
+
+  function renderizarStudioApresentacaoTrimestralV55() {
+    const box = document.getElementById('secCmdPanelApresentacao');
+    if (!box) return;
+    if (!isSubMouraSeedLoadedV55() && !_presSeedTriedV55 && typeof global.garantirSubMouraSeedCarregadoSMM === 'function') {
+      if (!_presSeedLoadingV55) {
+        _presSeedLoadingV55 = true;
+        box.innerHTML = `<div class="gov-card"><div class="empty-state" style="padding:24px;">⏳ Carregando dados SGQ para montar os slides do trimestre...</div></div>`;
+        global.garantirSubMouraSeedCarregadoSMM()
+          .catch(() => {})
+          .finally(() => {
+            _presSeedTriedV55 = true;
+            _presSeedLoadingV55 = false;
+            if (document.getElementById('secCmdPanelApresentacao')?.classList.contains('active')) {
+              renderizarStudioApresentacaoTrimestralV55();
+            }
+          });
+      }
+      return;
+    }
+
+    const deck = _obterDeckApresentacaoAtualV55(true);
+    if (!deck) return;
+    const snap = coletarSnapshotTrimestreApresentacaoV55(deck.ciclo, deck.tri);
+    _presLastSnapshotV55 = snap;
+    if (!Array.isArray(deck.slides) || !deck.slides.length) {
+      deck.slides = gerarDeckAutomaticoTrimestreV55(deck.ciclo, deck.tri, deck.theme).slides;
+    }
+    _presSelectedIdxV55 = Math.max(0, Math.min(deck.slides.length - 1, _presSelectedIdxV55));
+    const sl = deck.slides[_presSelectedIdxV55];
+    const years = Array.from(new Set([2025, 2026, 2027, new Date().getFullYear(), new Date().getFullYear() + 1, deck.ciclo])).sort();
+
+    const thumbsHtml = deck.slides.map((sItem, idx) => {
+      const chLbl = PRES_CHARTS_V55.find(c => c.id === sItem.chartKey)?.label || '';
+      return `<div class="pres-thumb-item ${idx === _presSelectedIdxV55 ? 'is-active' : ''} ${sItem.hidden ? 'is-hidden' : ''}" draggable="true" data-sidx="${idx}" onclick="selecionarSlideApresentacaoV55(${idx})">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+          <span style="font-size:0.68rem;font-weight:800;color:var(--accent);">Slide ${idx + 1}${sItem.hidden ? ' (Oculto)' : ''}</span>
+          <span style="font-size:0.64rem;color:var(--text-muted);">${esc(sItem.layout)}</span>
+        </div>
+        <div id="presThumbTitle_${idx}" style="font-size:0.75rem;font-weight:700;line-height:1.25;">${esc(sItem.title || `Slide ${idx + 1}`)}</div>
+        ${sItem.chartKey && sItem.chartKey !== 'none' ? `<div style="font-size:0.64rem;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(chLbl)}</div>` : ''}
+        <div class="pres-thumb-actions" onclick="event.stopPropagation();">
+          <div>
+            <button type="button" class="btn btn-xs btn-ghost" style="padding:1px 5px;" onclick="moverSlideApresentacaoV55(${idx}, ${idx - 1})" ${idx === 0 ? 'disabled' : ''} title="Subir">↑</button>
+            <button type="button" class="btn btn-xs btn-ghost" style="padding:1px 5px;" onclick="moverSlideApresentacaoV55(${idx}, ${idx + 1})" ${idx === deck.slides.length - 1 ? 'disabled' : ''} title="Descer">↓</button>
+          </div>
+          <div>
+            <button type="button" class="btn btn-xs btn-ghost" style="padding:1px 5px;" onclick="duplicarSlideApresentacaoV55(${idx})" title="Duplicar">📋</button>
+            <button type="button" class="btn btn-xs btn-ghost" style="padding:1px 5px;" onclick="alternarOcultarSlideApresentacaoV55(${idx})" title="Ocultar/Mostrar">${sItem.hidden ? '🙈' : '👁️'}</button>
+            <button type="button" class="btn btn-xs btn-ghost" style="padding:1px 5px;color:#f87171;" onclick="excluirSlideApresentacaoV55(${idx})" title="Excluir">🗑️</button>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+
+    const sugBoxHtml = _presAiSuggestionV55 && _presAiSuggestionV55.slideId === sl.id
+      ? `<div class="pres-ai-suggestion-box">
+          <strong>✨ Sugestão pronta:</strong>
+          <div style="color:var(--text-muted);">${esc(_presAiSuggestionV55.justificativa)}</div>
+          <div style="background:var(--bg-subtle);padding:6px;border-radius:6px;white-space:pre-line;"><b>Tópicos:</b>\n${esc(_presAiSuggestionV55.bullets)}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-xs btn-success" onclick="aplicarSugestaoIaSlideV55()">✅ Aplicar neste slide</button>
+            <button type="button" class="btn btn-xs btn-ghost" onclick="descartarSugestaoIaSlideV55()">Descartar</button>
+          </div>
+        </div>`
+      : '';
+
+    box.innerHTML = `<div class="pres-studio-root ${_presFullscreenV55 ? 'is-fullscreen' : ''}">
+      <div class="pres-toolbar">
+        <div class="pres-toolbar-group">
+          <strong style="color:var(--accent);font-size:0.88rem;">📽️ Apresentação Trimestral ao Comandante</strong>
+          <select class="inline-input" style="width:82px;" aria-label="Ciclo da Apresentação" onchange="alterarCicloTriApresentacaoV55(this.value, ${_presTriSelV55})">
+            ${years.map(y => `<option value="${y}" ${y === deck.ciclo ? 'selected' : ''}>${y}</option>`).join('')}
+          </select>
+          <select class="inline-input" style="width:155px;" aria-label="Trimestre da Apresentação" onchange="alterarCicloTriApresentacaoV55(${_presCicloSelV55}, this.value)">
+            ${[1, 2, 3, 4].map(t => `<option value="${t}" ${t === deck.tri ? 'selected' : ''}>${t}º TRIM (${t}TRIM${deck.ciclo})</option>`).join('')}
+          </select>
+          <select class="inline-input" style="width:175px;" aria-label="Tema visual da Apresentação" onchange="alterarTemaApresentacaoV55(this.value)">
+            ${PRES_THEMES_V55.map(tm => `<option value="${tm.id}" ${tm.id === deck.theme ? 'selected' : ''}>${esc(tm.label)}</option>`).join('')}
+          </select>
+          <span id="presUnsavedBadgeV55" class="badge badge-warn" style="display:${_presUnsavedV55 ? 'inline-flex' : 'none'};">● Não salvo</span>
+        </div>
+        <div class="pres-toolbar-group">
+          <button type="button" class="btn btn-xs" onclick="atualizarDadosGraficosDeckV55()" title="Atualiza gráficos e números do trimestre mantendo todos os seus textos">🔄 Atualizar Dados &amp; Gráficos</button>
+          <button type="button" class="btn btn-xs btn-ghost" onclick="regerarDeckPadraoTrimestreV55()" title="Reconstruir os 10 slides iniciais com o roteiro automático">✨ Regerar Roteiro</button>
+          <button type="button" class="btn btn-xs btn-success" onclick="salvarDeckApresentacaoNuvemV55()">💾 Salvar na Nuvem</button>
+          <button type="button" class="btn btn-xs btn-primary" style="font-weight:800;" onclick="iniciarPlayerApresentacaoSistemaV55(${_presSelectedIdxV55})">▶ Apresentar Agora</button>
+          <button type="button" class="btn btn-xs btn-info" onclick="baixarHtmlApresentacaoAuditV55()">⬇️ Baixar .HTML (Auditório)</button>
+          <button type="button" class="btn btn-xs" onclick="arquivarHtmlApresentacaoV55()">📁 Arquivar .HTML</button>
+          <button type="button" class="btn btn-xs btn-ghost" onclick="alternarFullscreenStudioApresentacaoV55()">${_presFullscreenV55 ? '🗗 Sair Tela Cheia' : '🖥️ Expandir Studio'}</button>
+        </div>
+      </div>
+
+      <div class="pres-workspace">
+        <div class="pres-thumb-col">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <strong style="font-size:0.80rem;">Slides (${deck.slides.length})</strong>
+            <button type="button" class="btn btn-xs btn-info" onclick="adicionarSlideApresentacaoV55()">➕ Novo Slide</button>
+          </div>
+          <div class="pres-thumb-list">${thumbsHtml}</div>
+        </div>
+
+        <div class="pres-stage-col">
+          <div style="width:100%;max-width:960px;display:flex;justify-content:space-between;align-items:center;font-size:0.73rem;color:var(--text-muted);">
+            <span>✏️ Edite diretamente no slide 16:9 abaixo • Base restrita a <b>${esc(snap.triLabel)}</b> (${esc(snap.months.join(', '))})</span>
+            <span>Visíveis na apresentação: <b>${deck.slides.filter(x => !x.hidden).length}</b>/${deck.slides.length}</span>
+          </div>
+          ${_renderizarSlideVisualHtmlV55(sl, deck, snap, { editable: true, slideNum: _presSelectedIdxV55 + 1, totalSlides: deck.slides.length })}
+        </div>
+
+        <div class="pres-inspector-col">
+          <strong style="font-size:0.82rem;color:var(--accent);">🎛️ Inspetor do Slide ${_presSelectedIdxV55 + 1}</strong>
+          <div class="field">
+            <label for="presInspLayoutV55">Layout do Slide</label>
+            <select id="presInspLayoutV55" class="inline-input" onchange="alterarMetaSlideApresentacaoV55('layout', this.value)">
+              ${PRES_LAYOUTS_V55.map(lo => `<option value="${lo.id}" ${lo.id === sl.layout ? 'selected' : ''}>${esc(lo.label)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field">
+            <label for="presInspChart1V55">Gráfico SGQ Principal</label>
+            <select id="presInspChart1V55" class="inline-input" onchange="alterarMetaSlideApresentacaoV55('chartKey', this.value)">
+              ${PRES_CHARTS_V55.map(ch => `<option value="${ch.id}" ${ch.id === (sl.chartKey || 'none') ? 'selected' : ''}>${esc(ch.label)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field">
+            <label for="presInspChart2V55">Gráfico SGQ Secundário (2 gráficos)</label>
+            <select id="presInspChart2V55" class="inline-input" onchange="alterarMetaSlideApresentacaoV55('chartKey2', this.value)">
+              ${PRES_CHARTS_V55.map(ch => `<option value="${ch.id}" ${ch.id === (sl.chartKey2 || 'none') ? 'selected' : ''}>${esc(ch.label)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field">
+            <label for="presInspImgFileV55">Imagem / Foto Própria no Slide</label>
+            <input id="presInspImgFileV55" type="file" accept="image/*" style="font-size:0.74rem;" onchange="enviarImagemSlideApresentacaoV55(this)" />
+            ${sl.imageDataUrl ? `<div style="display:flex;gap:5px;align-items:center;margin-top:4px;">
+              <input type="text" class="inline-input" value="${esc(sl.imageCaption || '')}" placeholder="Legenda da imagem..." oninput="atualizarCampoSlideApresentacaoV55('imageCaption', this.value)" />
+              <button type="button" class="btn btn-xs btn-danger" onclick="removerImagemSlideApresentacaoV55()">🗑️</button>
+            </div>` : ''}
+          </div>
+          <div class="field">
+            <label for="presInspNotesV55">Notas do Apresentador (tecla N no auditório)</label>
+            <textarea id="presInspNotesV55" class="inline-input" rows="4" placeholder="Pontos de fala exclusivos para o Encarregado..." oninput="atualizarCampoSlideApresentacaoV55('speakerNotes', this.value)">${esc(sl.speakerNotes || '')}</textarea>
+          </div>
+          <button type="button" class="btn btn-xs btn-purple" style="font-weight:700;" onclick="sugerirMelhoriasSlideApresentacaoIAV55()" ${_presAiPendingV55 ? 'disabled' : ''}>
+            ${_presAiPendingV55 ? '⏳ Gerando sugestão com IA...' : '✨ Sugerir melhorias com IA'}
+          </button>
+          ${sugBoxHtml}
+        </div>
+      </div>
+    </div>`;
+    _bindThumbDragDropV55(box);
+  }
+
+  const presExportsV55 = {
+    obterMesesDoTrimestreFechadoV55,
+    coletarSnapshotTrimestreApresentacaoV55,
+    montarSvgGraficoApresentacaoV55,
+    gerarDeckAutomaticoTrimestreV55,
+    renderizarStudioApresentacaoTrimestralV55,
+    selecionarSlideApresentacaoV55,
+    atualizarCampoSlideApresentacaoV55,
+    alterarCicloTriApresentacaoV55,
+    alterarTemaApresentacaoV55,
+    alterarMetaSlideApresentacaoV55,
+    adicionarSlideApresentacaoV55,
+    duplicarSlideApresentacaoV55,
+    moverSlideApresentacaoV55,
+    alternarOcultarSlideApresentacaoV55,
+    excluirSlideApresentacaoV55,
+    regerarDeckPadraoTrimestreV55,
+    atualizarDadosGraficosDeckV55,
+    salvarDeckApresentacaoNuvemV55,
+    alternarFullscreenStudioApresentacaoV55,
+    enviarImagemSlideApresentacaoV55,
+    removerImagemSlideApresentacaoV55,
+    sugerirMelhoriasSlideApresentacaoIAV55,
+    aplicarSugestaoIaSlideV55,
+    descartarSugestaoIaSlideV55,
+    gerarHtmlAutossuficienteApresentacaoV55,
+    baixarHtmlApresentacaoAuditV55,
+    arquivarHtmlApresentacaoV55,
+    iniciarPlayerApresentacaoSistemaV55,
+    fecharPlayerApresentacaoSistemaV55,
+    moverPlayerApresentacaoV55,
+    irSlidePlayerApresentacaoV55,
+    alternarNotasPlayerV55,
+    alternarGradePlayerV55,
+    alternarTelaCheiaBrowserPlayerV55
+  };
+  Object.assign(global, presExportsV55);
+  if (typeof globalThis !== 'undefined') Object.assign(globalThis, presExportsV55);
   Object.assign(global, exportsMap);
   if (typeof globalThis !== 'undefined') Object.assign(globalThis, exportsMap);
   if (typeof BroadcastChannel === 'function' && typeof window !== 'undefined' && !/[?&]pesquisa=1/i.test(window.location.search || '') && !/\/pesquisa(\/|$)/i.test(window.location.pathname || '')) {

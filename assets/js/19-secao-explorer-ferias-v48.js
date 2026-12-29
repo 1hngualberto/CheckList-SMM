@@ -1577,6 +1577,32 @@
     });
   }
 
+  function _checarFeidDesatualizadaRunV55(tipo, savedRun) {
+    if (!savedRun || !savedRun.feidStampV55 || typeof global.obterFeidAtivaV55 !== 'function') {
+      return { feidOutdated: false, feidRunLabel: '' };
+    }
+    const stp = savedRun.feidStampV55;
+    if (tipo === 'AVISOS' && stp.paramsSignature) {
+      const cur = global.obterFeidAtivaV55('IAAMT');
+      const diff = stp.paramsSignature !== cur.paramsSignature;
+      return {
+        feidOutdated: diff,
+        feidRunLabel: `FEID ${stp.controlNo || '—'} Rev.${stp.revisionNumber || 1}`
+      };
+    }
+    if (tipo === 'METEOROMARINHA' && (stp.m24 || stp.m48)) {
+      const c24 = global.obterFeidAtivaV55('IAMET24');
+      const c48 = global.obterFeidAtivaV55('IAMET48');
+      const d24 = stp.m24 && stp.m24.paramsSignature && stp.m24.paramsSignature !== c24.paramsSignature;
+      const d48 = stp.m48 && stp.m48.paramsSignature && stp.m48.paramsSignature !== c48.paramsSignature;
+      return {
+        feidOutdated: Boolean(d24 || d48),
+        feidRunLabel: `24H Rev.${stp.m24?.revisionNumber || 1} • 48H Rev.${stp.m48?.revisionNumber || 1}`
+      };
+    }
+    return { feidOutdated: false, feidRunLabel: '' };
+  }
+
   function obterInfoCachePastaCompV49(tipo, ym, filesOverride = null) {
     const sec = getSecDataV48();
     const rel = filtrarArquivosPastaCompV49(tipo, ym, filesOverride);
@@ -1584,20 +1610,21 @@
     const savedRun = (sec.runs || []).find(r => r && r.tipo === tipo && String(r.periodo || '').startsWith(ym) && (parseFloat(String(r.engineVersion || '0')) >= 44 || r.origem === 'DRIVE_COLAB'));
     const hashMap = lerHashesPastasCompV49();
     const storedHash = savedRun?.folderHashV49 || hashMap[`${tipo}|${ym}`] || '';
+    const feidCheck = _checarFeidDesatualizadaRunV55(tipo, savedRun);
     if (!savedRun) {
-      return { curHash, storedHash, savedRun: null, cached: false, reason: 'nunca_comparado' };
+      return { curHash, storedHash, savedRun: null, cached: false, reason: 'nunca_comparado', ...feidCheck };
     }
     if (storedHash.startsWith('v44c_')) {
       const ok = storedHash === curHash;
-      return { curHash, storedHash, savedRun, cached: ok, reason: ok ? 'sem_divergencia' : 'divergente' };
+      return { curHash, storedHash, savedRun, cached: ok, reason: ok ? 'sem_divergencia' : 'divergente', ...feidCheck };
     }
     const runMs = Date.parse(savedRun.executadoEm || savedRun.createdAt || '') || 0;
     const temMaisNovo = rel.some(f => (Date.parse(f.uploadedAt || '') || 0) > (runMs + 5000));
     if (runMs > 0 && rel.length > 0 && !temMaisNovo) {
       salvarHashPastaCompV49(tipo, ym, curHash);
-      return { curHash, storedHash: curHash, savedRun, cached: true, reason: 'sem_divergencia' };
+      return { curHash, storedHash: curHash, savedRun, cached: true, reason: 'sem_divergencia', ...feidCheck };
     }
-    return { curHash, storedHash, savedRun, cached: false, reason: 'divergente' };
+    return { curHash, storedHash, savedRun, cached: false, reason: 'divergente', ...feidCheck };
   }
 
   function abrirModalSelecaoLivreCompV49(tipo) {
@@ -1680,6 +1707,7 @@
           const mDet = _filtrarDetalhesMesV52(files, ym);
           const cacheInfo = obterInfoCachePastaCompV49(compModalTipoV49, ym, files);
           const dot = cacheInfo.cached ? '🟢 Em cache v44' : (mMain.length ? '🟡 Novo/Alterado' : '⚪ Sem base');
+          const feidBadge = cacheInfo.feidOutdated ? `<span class="badge badge-warn" title="Comparada sob ${esc(cacheInfo.feidRunLabel)}. Marque Forçar p/ recalcular pela nova FEID.">📜 FEID ant.</span>` : '';
           const isExp = exp.has(ym);
           const pLbl = PASTAS_MESES_V48[ym.slice(5, 7)] || ym;
           return `<div class="smm-comp-month-card-v49">
@@ -1690,6 +1718,7 @@
               </label>
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:0.71rem;">
                 <span class="badge ${cacheInfo.cached ? 'badge-success' : 'badge-muted'}">${dot}</span>
+                ${feidBadge}
                 <span class="badge badge-info">${mainCat === 'avisos' ? 'Av' : 'MM'}: ${mMain.length}</span>
                 <span class="badge badge-muted">SHIP: ${mShip.length}</span>
                 <span class="badge badge-muted">Det: ${mDet.length}</span>
@@ -1816,13 +1845,18 @@
           continue;
         }
         if (mst.fastMode && !mst.forceReprocess && cacheInfo.cached) {
-          skipped.push(`${ymBr} (sem divergência)`);
+          skipped.push(cacheInfo.feidOutdated ? `${ymBr} (cache • FEID anterior)` : `${ymBr} (sem divergência)`);
           mst.lastDiag = { skipped: [...skipped], processed: [...processed], pending: [...pending], ranAt: 'em andamento...', currentFolder: ymBr };
           if (typeof global.registrarMesConcluidoLoteStatsV50 === 'function' && cacheInfo.savedRun?.rows) {
             global.registrarMesConcluidoLoteStatsV50(key, cacheInfo.savedRun.rows);
           }
           if (typeof global.registrarLogComparacaoV50 === 'function') {
-            global.registrarLogComparacaoV50(`⚡ [${ymBr}] Já comparada e sem divergência nos arquivos — mantida em cache.`, 'ok');
+            global.registrarLogComparacaoV50(
+              cacheInfo.feidOutdated
+                ? `⚠️ [${ymBr}] Mantida em cache (gerada sob ${cacheInfo.feidRunLabel} — marque "Forçar" para recalcular pela nova FEID).`
+                : `⚡ [${ymBr}] Já comparada e sem divergência nos arquivos — mantida em cache.`,
+              cacheInfo.feidOutdated ? 'warn' : 'ok'
+            );
           }
           if (typeof global.atualizarProgressoComparacaoV50 === 'function') {
             global.atualizarProgressoComparacaoV50({

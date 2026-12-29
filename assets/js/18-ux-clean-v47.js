@@ -290,18 +290,41 @@
     if (trashBadge && mainTrash) trashBadge.textContent = mainTrash.textContent || '0';
     if (typeof global.obterConfigDriveBridgeSMM === 'function') {
       const dcfg = global.obterConfigDriveBridgeSMM();
+      const caps = (typeof window !== 'undefined' && window.smmR2GatewayCapabilitiesV55) || (typeof globalThis !== 'undefined' && globalThis.smmR2GatewayCapabilitiesV55) || null;
+      const proxyReady = Boolean(caps?.driveProxyConfigured || dcfg.useWorkerProxy);
       const uEl = document.getElementById('cfgDriveWebAppUrlV51');
       const tEl = document.getElementById('cfgDriveTokenV51');
       const sEl = document.getElementById('cfgDriveAutoSheetsV51');
       const oEl = document.getElementById('cfgDriveOffloadMbV51');
       const bEl = document.getElementById('cfgDriveStatusBadgeV51');
       if (uEl && !uEl.matches(':focus')) uEl.value = dcfg.webAppUrl || '';
-      if (tEl && !tEl.matches(':focus')) tEl.value = dcfg.token || '';
+      if (tEl && !tEl.matches(':focus')) {
+        if (proxyReady) {
+          tEl.value = '';
+          tEl.disabled = true;
+          tEl.placeholder = 'Secret SMM_BRIDGE_TOKEN ativo no Cloudflare Worker (nunca salvo no navegador)';
+        } else {
+          tEl.disabled = false;
+          tEl.value = dcfg.token || '';
+          tEl.placeholder = 'Modo legado: configure SMM_BRIDGE_TOKEN no Worker para blindar';
+        }
+      }
       if (sEl) sEl.checked = dcfg.autoArchiveSheets !== false;
       if (oEl && !oEl.matches(':focus')) oEl.value = String(dcfg.offloadLargeMb || 0);
       if (bEl) {
-        bEl.textContent = dcfg.enabled ? '🟢 Ativo (5 TB)' : 'Desconectado';
-        bEl.className = `badge ${dcfg.enabled ? 'badge-success' : 'badge-muted'}`;
+        if (proxyReady && dcfg.enabled) {
+          bEl.textContent = '🟢 Proxy Seguro Ativo (5 TB)';
+          bEl.className = 'badge badge-success';
+        } else if (proxyReady) {
+          bEl.textContent = '🛡️ Proxy Pronto (Salve URL)';
+          bEl.className = 'badge badge-info';
+        } else if (dcfg.enabled) {
+          bEl.textContent = '⚠️ Modo Legado (migre SMM_BRIDGE_TOKEN p/ Worker)';
+          bEl.className = 'badge badge-warn';
+        } else {
+          bEl.textContent = 'Desconectado';
+          bEl.className = 'badge badge-muted';
+        }
       }
     }
     if (typeof global.obterConfigApiCh11V52 === 'function') {
@@ -336,16 +359,35 @@
     const modal = document.getElementById('secSettingsModalV47');
     if (modal) modal.classList.add('open');
     atualizarCamposModalConfigSecaoV47();
+    if (typeof global.obterCapabilitiesR2GatewayV55 === 'function') {
+      global.obterCapabilitiesR2GatewayV55().then(() => {
+        if (modal?.classList?.contains('open')) atualizarCamposModalConfigSecaoV47();
+      }).catch(() => {});
+    }
+  }
+
+  function copiarComandoSecretDriveV55() {
+    const cmd = 'npx wrangler secret put SMM_BRIDGE_TOKEN --name smm-r2-gateway';
+    if (typeof global.copiarTexto === 'function') {
+      global.copiarTexto(cmd, '🔑 Comando copiado! Execute na pasta cloudflare-r2-worker e depois clique em "Testar Conexão".');
+    } else if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(cmd).catch(() => {});
+    }
   }
 
   async function salvarConfigDriveBridgeUiV51() {
     if (typeof global.salvarConfigDriveBridgeSMM !== 'function') return;
+    const caps = (typeof global.obterCapabilitiesR2GatewayV55 === 'function')
+      ? await global.obterCapabilitiesR2GatewayV55().catch(() => null)
+      : ((typeof window !== 'undefined' && window.smmR2GatewayCapabilitiesV55) || null);
+    const proxyReady = Boolean(caps?.driveProxyConfigured);
     const webAppUrl = (document.getElementById('cfgDriveWebAppUrlV51')?.value || '').trim();
-    const token = (document.getElementById('cfgDriveTokenV51')?.value || '').trim();
+    const token = proxyReady ? '' : (document.getElementById('cfgDriveTokenV51')?.value || '').trim();
     const autoArchiveSheets = Boolean(document.getElementById('cfgDriveAutoSheetsV51')?.checked);
     const offloadLargeMb = Math.max(0, Number(document.getElementById('cfgDriveOffloadMbV51')?.value || 0));
+    const urlReady = Boolean(webAppUrl || caps?.driveUrlConfigured);
     const saved = await global.salvarConfigDriveBridgeSMM({
-      enabled: Boolean(webAppUrl && token),
+      enabled: Boolean(urlReady && (proxyReady || token)),
       webAppUrl,
       token,
       autoArchiveSheets,
@@ -358,7 +400,9 @@
       diagEl.style.display = 'none';
     }
     if (typeof global.mostrarToast === 'function') {
-      global.mostrarToast(saved.enabled ? '☁️ Ponte Google Drive 5 TB salva e ativada!' : '💾 Configurações da Ponte Drive salvas (preencha URL + Token para ativar).');
+      global.mostrarToast(saved.enabled
+        ? (proxyReady ? '☁️ Ponte Google Drive 5 TB salva com Proxy Seguro no Worker!' : '☁️ Ponte Google Drive 5 TB salva e ativada!')
+        : '💾 Configurações da Ponte Drive salvas (preencha URL e configure SMM_BRIDGE_TOKEN no Worker).');
     }
   }
 
@@ -499,6 +543,7 @@
   global.adiarPopupDocsPosChecklistV47 = adiarPopupDocsPosChecklistV47;
   global.marcarDocsAnexadosHojeV47 = marcarDocsAnexadosHojeV47;
   global.abrirModalConfigSecaoV47 = abrirModalConfigSecaoV47;
+  global.copiarComandoSecretDriveV55 = copiarComandoSecretDriveV55;
   global.salvarConfigDriveBridgeUiV51 = salvarConfigDriveBridgeUiV51;
   global.testarDriveBridgeUiV51 = testarDriveBridgeUiV51;
   global.salvarConfigApiCh11UiV52 = salvarConfigApiCh11UiV52;

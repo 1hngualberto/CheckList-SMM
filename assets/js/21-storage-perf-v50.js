@@ -15,6 +15,14 @@
   let _idbPromise = null;
   let _r2HealthChecked = false;
   let _r2Healthy = null;
+  let _r2Capabilities = {
+    ok: false,
+    r2Bound: false,
+    ch11Configured: false,
+    driveProxyConfigured: false,
+    driveUrlConfigured: false
+  };
+  if (typeof global !== 'undefined') global.smmR2GatewayCapabilitiesV55 = { ..._r2Capabilities };
 
   const _sqlRunSigs = new Map();
   const _sqlAuditSigs = new Map();
@@ -514,12 +522,25 @@
       const r = await fetch(`${SMM_R2_GATEWAY_URL_V50}/health`, { method: 'GET' });
       if (!r.ok) { _r2Healthy = false; return false; }
       const j = await r.json().catch(() => ({}));
+      _r2Capabilities = {
+        ok: Boolean(j?.ok),
+        r2Bound: Boolean(j?.r2Bound),
+        ch11Configured: Boolean(j?.ch11Configured),
+        driveProxyConfigured: Boolean(j?.driveProxyConfigured),
+        driveUrlConfigured: Boolean(j?.driveUrlConfigured)
+      };
+      if (typeof global !== 'undefined') global.smmR2GatewayCapabilitiesV55 = { ..._r2Capabilities };
       _r2Healthy = Boolean(j?.ok && j?.r2Bound);
       return _r2Healthy;
     } catch (_) {
       _r2Healthy = false;
       return false;
     }
+  }
+
+  async function obterCapabilitiesR2GatewayV55(force = false) {
+    await verificarR2GatewayV50(force);
+    return { ..._r2Capabilities };
   }
 
   global.SMM_R2_GATEWAY_URL_V50 = SMM_R2_GATEWAY_URL_V50;
@@ -532,4 +553,5 @@
   global.resetarHashesDeltaSqlV50 = resetarHashesDeltaSqlV50;
   global.agendarSalvarDadosSecaoNuvemV50 = agendarSalvarDadosSecaoNuvemV50;
   global.verificarR2GatewayV50 = verificarR2GatewayV50;
+  global.obterCapabilitiesR2GatewayV55 = obterCapabilitiesR2GatewayV55;
 })(typeof window !== 'undefined' ? window : globalThis);

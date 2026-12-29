@@ -12,7 +12,7 @@
   'use strict';
 
   const SMM_DIVISOES_OFICIAIS = ['CH12.1', 'CH12.2', 'CH12.3', 'CH11', 'SECRETARIA', 'OUTROS'];
-  const SMM_DEFAULT_ADMIN_HASH_V45 = '98c3c74913f0fcf016b738db5457f82bb9588e5f2e6b5eabdc62736ed0b58a68'; // sha256('admin122')
+  const SMM_DEFAULT_ADMIN_HASH_V45 = '98c3c74913f0fcf016b738db5457f82bb9588e5f2e6b5eabdc62736ed0b58a68'; // Hash SHA-256 de fallback local
   const SMM_ADMIN_HASH_KEY = 'smm_admin_pin_hash_v45';
   const SMM_ADMIN_SESSION_KEY = 'smm_admin_unlocked_v45';
   const SMM_UPLOAD_DIRETO_KEY = 'smm_upload_direto_v45';
@@ -266,7 +266,21 @@
     fecharModalAdminV45();
     if (typeof global.mostrarToast === 'function') global.mostrarToast('🔓 Modo Administrador ativado nesta sessão.', 'success');
     if (typeof global.renderizarWorkspaceSecao === 'function') global.renderizarWorkspaceSecao();
+    if (typeof global.sincronizarBadgesConfigSecaoV47 === 'function') global.sincronizarBadgesConfigSecaoV47();
+    if (typeof global.renderizarPainelFeidComandoV55 === 'function' && document.getElementById('secCmdPanelFeid')?.classList.contains('active')) {
+      global.renderizarPainelFeidComandoV55();
+    }
+    if (typeof global.renderizarStudioFolhaDuplaFeidV55 === 'function' && document.getElementById('feidStudioBackdropV55')?.classList.contains('open')) {
+      global.renderizarStudioFolhaDuplaFeidV55();
+    }
     return true;
+  }
+
+  async function validarSenhaAdminDiretaV45(rawPass) {
+    const pass = String(rawPass || '').trim();
+    if (!pass) return false;
+    const hex = await sha256HexV45(pass);
+    return String(hex || '').toLowerCase() === obterAdminHashAtivoV45();
   }
 
   async function alterarSenhaAdminV45() {
@@ -303,6 +317,13 @@
       global.trocarSubAbaSecao('arquivos');
     }
     if (typeof global.mostrarToast === 'function') global.mostrarToast('🔒 Modo Administrador bloqueado.', 'info');
+    if (typeof global.sincronizarBadgesConfigSecaoV47 === 'function') global.sincronizarBadgesConfigSecaoV47();
+    if (typeof global.renderizarPainelFeidComandoV55 === 'function' && document.getElementById('secCmdPanelFeid')?.classList.contains('active')) {
+      global.renderizarPainelFeidComandoV55();
+    }
+    if (typeof global.renderizarStudioFolhaDuplaFeidV55 === 'function' && document.getElementById('feidStudioBackdropV55')?.classList.contains('open')) {
+      global.renderizarStudioFolhaDuplaFeidV55();
+    }
   }
 
   /* --------------------------------------------------------------------------
@@ -2513,6 +2534,7 @@
   global.smmIco = smmIco;
   global.aplicarIconesProfissionaisV45 = aplicarIconesProfissionaisV45;
   global.estaModoAdminAtivoV45 = estaModoAdminAtivoV45;
+  global.isAdminModeUnlocked = estaModoAdminAtivoV45;
   global.aplicarVisibilidadeAdminV45 = aplicarVisibilidadeAdminV45;
   global.abrirModalAdminV45 = abrirModalAdminV45;
   global.fecharModalAdminV45 = fecharModalAdminV45;
@@ -2583,6 +2605,7 @@
   global.adicionarFainaCustomizadaV46 = adicionarFainaCustomizadaV46;
   global.removerFainaCustomizadaV46 = removerFainaCustomizadaV46;
   global.aplicarFacilidadesTecladoMobileV50 = aplicarFacilidadesTecladoMobileV50;
+  global.validarSenhaAdminDiretaV45 = validarSenhaAdminDiretaV45;
 
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') {

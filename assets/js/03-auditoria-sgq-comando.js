@@ -1081,26 +1081,34 @@
       const feidMeta = typeof obterMetasFeidSMM === 'function'
         ? obterMetasFeidSMM()
         : { feidRef: 'FEID 12-01/2024', IAAMT: 85, IAMET24: 95, IAMET48: 95, ITRMET: 95, IATEND: 95 };
+      const feidRefs = typeof obterRefsFeidSMM === 'function'
+        ? obterRefsFeidSMM()
+        : { IAAMT: feidMeta.feidRef, IAMET24: 'FEID 12-01/2009', IAMET48: 'FEID 12-10/2010', ITRMET: 'FEID 12-02/2024', IATEND: 'FEID 12-03/2024' };
+      const cAvSig = typeof obterCriteriosFeidAtivosSMM === 'function' ? obterCriteriosFeidAtivosSMM('IAAMT') : {};
+      const wCSig = Number.isFinite(Number(cAvSig.pesoCorreto)) ? Number(cAvSig.pesoCorreto) : 1.0;
+      const wASig = Number.isFinite(Number(cAvSig.pesoAceitavel)) ? Number(cAvSig.pesoAceitavel) : 0.7;
+      const avNumTxt = cAvSig.incluirAceitavelNoIndice === false ? 'Correto' : 'Correto + Aceitável';
+      const avDenTxt = cAvSig.incluirNaoObservadoNoDenominador ? 'Total (incl. N/O)' : 'Avaliados';
 
       if (/\bIAAMT\b/.test(norm)) {
         return {
           sigla: 'IAAMT',
           titulo: 'IAAMT — Índice de Assertividade dos Avisos de Mau Tempo',
-          texto: `Fórmula: (Correto + Aceitável) / Avaliados × 100%.\nExclui Não Observado e Cancelamento.\nMeta oficial ${feidMeta.feidRef}: ≥ ${feidMeta.IAAMT}%.`
+          texto: `Fórmula: (${avNumTxt}) / ${avDenTxt} × 100%.\nMeta oficial ${feidRefs.IAAMT}: ≥ ${feidMeta.IAAMT}%.`
         };
       }
       if (/SCORE\s*PONDERADO|MEDIA\s*PONDERADA/.test(norm)) {
         return {
           sigla: 'SCORE PONDERADO',
           titulo: 'Score Ponderado (Média Ponderada)',
-          texto: 'Fórmula: (Correto × 1,0 + Aceitável × 0,7) / Avaliados × 100%.\nAtribui peso 1,0 para acerto exato (Correto) e peso 0,7 para acerto na faixa de tolerância (Aceitável).'
+          texto: `Fórmula: (Correto × ${wCSig.toFixed(1).replace('.', ',')} + Aceitável × ${wASig.toFixed(1).replace('.', ',')}) / ${avDenTxt} × 100%.\nAtribui peso ${wCSig.toFixed(1).replace('.', ',')} para acerto exato (Correto) e peso ${wASig.toFixed(1).replace('.', ',')} para acerto na faixa de tolerância (Aceitável).`
         };
       }
       if (/\bTAE\b/.test(norm)) {
         return {
           sigla: 'TAE',
           titulo: 'TAE — Taxa de Acerto Estrito',
-          texto: 'Fórmula: Correto / Avaliados × 100%.\nMede somente acertos exatos (sem contar a faixa Aceitável de tolerância).'
+          texto: `Fórmula: Correto / ${avDenTxt} × 100%.\nMede somente acertos exatos (sem contar a faixa Aceitável de tolerância).`
         };
       }
       if (/\bIDT\b/.test(norm)) {
@@ -1114,14 +1122,14 @@
         return {
           sigla: 'SGQ',
           titulo: 'Índice SGQ — Sistema de Gestão da Qualidade',
-          texto: `Fórmula: (Correto + Aceitável) / Parâmetros Avaliados × 100% nos boletins Meteoromarinha (24H e 48H).\nMeta oficial SGQ: ≥ ${feidMeta.IAMET24}% (24H) / ≥ ${feidMeta.IAMET48}% (48H).`
+          texto: `Fórmula definida nas FEIDs ${feidRefs.IAMET24} (24H) e ${feidRefs.IAMET48} (48H).\nMeta oficial SGQ: ≥ ${feidMeta.IAMET24}% (24H) / ≥ ${feidMeta.IAMET48}% (48H).`
         };
       }
       if (/\bFEID\b/.test(norm)) {
         return {
           sigla: 'FEID',
           titulo: 'FEID — Ficha de Especificação de Indicador de Desempenho',
-          texto: `Documento normativo oficial (${feidMeta.feidRef}) que estabelece metas, fórmulas e regras de validação meteorológica da Marinha do Brasil.`
+          texto: `Documentos normativos oficiais (${feidRefs.IAAMT}, ${feidRefs.IAMET24}, ${feidRefs.IAMET48}, ${feidRefs.ITRMET}, ${feidRefs.IATEND}) editáveis no Painel do Comando.`
         };
       }
       return null;
@@ -1150,11 +1158,17 @@
       const feidExp = typeof obterMetasFeidSMM === 'function'
         ? obterMetasFeidSMM()
         : { feidRef: 'FEID 12-01/2024', IAAMT: 85, IAMET24: 95, IAMET48: 95 };
+      const feidExpRefs = typeof obterRefsFeidSMM === 'function'
+        ? obterRefsFeidSMM()
+        : { IAAMT: feidExp.feidRef, IAMET24: 'FEID 12-01/2009', IAMET48: 'FEID 12-10/2010' };
+      const cAvExp = typeof obterCriteriosFeidAtivosSMM === 'function' ? obterCriteriosFeidAtivosSMM('IAAMT') : {};
+      const wCExp = (Number.isFinite(Number(cAvExp.pesoCorreto)) ? Number(cAvExp.pesoCorreto) : 1.0).toFixed(1).replace('.', ',');
+      const wAExp = (Number.isFinite(Number(cAvExp.pesoAceitavel)) ? Number(cAvExp.pesoAceitavel) : 0.7).toFixed(1).replace('.', ',');
 
       if (norm.includes('EVOLUCAO PLURIANUAL') && norm.includes('IAAMT ANUAL')) {
         return {
           titulo: 'Evolução Plurianual — IAAMT vs TAE vs Score',
-          texto: `• Ciclos SGQ: Dezembro pertence ao 1º Trimestre do ciclo seguinte (ex.: Dez/2026 entra no Ciclo 2027).\n• IAAMT Anual (azul): (Correto + Aceitável) / Avaliados × 100% — meta ${feidExp.feidRef} ≥ ${feidExp.IAAMT}% (Não Observado e Cancelamento excluídos).\n• TAE Estrito (verde): Correto / Avaliados × 100% (acerto cravado, sem tolerância).\n• Score Ponderado (roxo): (Correto × 1,0 + Aceitável × 0,7) / Avaliados × 100%.`
+          texto: `• Ciclos SGQ: Dezembro pertence ao 1º Trimestre do ciclo seguinte (ex.: Dez/2026 entra no Ciclo 2027).\n• IAAMT Anual (azul): meta ${feidExpRefs.IAAMT} ≥ ${feidExp.IAAMT}% (conforme fórmula ativa da FEID).\n• TAE Estrito (verde): acerto cravado (Correto), sem tolerância.\n• Score Ponderado (roxo): (Correto × ${wCExp} + Aceitável × ${wAExp}) / base × 100%.`
         };
       }
       if (norm.includes('COMPARATIVO TRIMESTRAL DO IAAMT POR ANO')) {
@@ -2266,8 +2280,8 @@
 
     function obterBaseMeteoroTri(ciclo, tri) {
       const sub = coletarLinhasMeteoroConsolidadas().filter(r => String(r.ciclo) === String(ciclo) && r.tri === tri);
-      const s24 = somarContadoresSgq(sub.filter(r => r.prazo === '24H'));
-      const s48 = somarContadoresSgq(sub.filter(r => r.prazo === '48H'));
+      const s24 = somarContadoresSgq(sub.filter(r => r.prazo === '24H'), 'IAMET24');
+      const s48 = somarContadoresSgq(sub.filter(r => r.prazo === '48H'), 'IAMET48');
       return {
         sgq24: s24.sgq, sgq48: s48.sgq,
         pc24: s24.pc, pc48: s48.pc,
@@ -2543,9 +2557,19 @@
       }
       const fMonthTag = fMonth === 'ALL' ? '' : ` • Mês ${fMonth}`;
       const feidCfgAv = typeof obterMetasFeidSMM === 'function' ? obterMetasFeidSMM() : { feidRef: 'FEID 12-01/2024', IAAMT: 85 };
-      const FEID_REF = feidCfgAv.feidRef || 'FEID 12-01/2024';
+      const feidRefsAv = typeof obterRefsFeidSMM === 'function' ? obterRefsFeidSMM() : { IAAMT: feidCfgAv.feidRef };
+      const FEID_REF = feidRefsAv.IAAMT || feidCfgAv.feidRef || 'FEID 12-01/2024';
       const META_IAAMT = feidCfgAv.IAAMT;
-      const PESO_SCORE_ACEITAVEL = 0.7;
+      const feidObjAv = typeof obterFeidAtivaV55 === 'function' ? obterFeidAtivaV55('IAAMT') : null;
+      const cAvObj = feidObjAv?.params || {};
+      const PESO_SCORE_CORRETO = Number.isFinite(Number(cAvObj.pesoCorreto)) ? Number(cAvObj.pesoCorreto) : 1.0;
+      const PESO_SCORE_ACEITAVEL = Number.isFinite(Number(cAvObj.pesoAceitavel)) ? Number(cAvObj.pesoAceitavel) : 0.7;
+      const calcAvFeid = (cc, aa, ii, nn = 0) => (typeof calcularIndiceFeidV55 === 'function')
+        ? calcularIndiceFeidV55('IAAMT', cc, aa, ii, nn)
+        : (() => {
+            const dv = cc + aa + ii;
+            return { indicePct: pct1(cc + aa, dv), taePct: pct1(cc, dv), incPct: pct1(ii, dv), scorePct: pct1(cc * PESO_SCORE_CORRETO + aa * PESO_SCORE_ACEITAVEL, dv), denom: dv };
+          })();
       const tris = ['1º TRI', '2º TRI', '3º TRI', '4º TRI'];
       const triShort = ['1TRIM', '2TRIM', '3TRIM', '4TRIM'];
       const triLabels = ['1º TRI (DEZ–FEV)', '2º TRI (MAR–MAI)', '3º TRI (JUN–AGO)', '4º TRI (SET–NOV)'];
@@ -2565,18 +2589,18 @@
         if (hasManual) {
           isManual = true;
           c = mObj.c ?? 0; a = mObj.a ?? 0; i = mObj.i ?? 0; n = mObj.n ?? 0;
-          const aval = c + a + i;
-          if (aval > 0) {
-            iaamt = pct1(c + a, aval);
-            tae = pct1(c, aval);
-            incPct = pct1(i, aval);
-            score = pct1(c + a * PESO_SCORE_ACEITAVEL, aval);
+          const rF = calcAvFeid(c, a, i, n);
+          if (rF.denom > 0) {
+            iaamt = rF.indicePct;
+            tae = rF.taePct;
+            incPct = rF.incPct;
+            score = rF.scorePct;
           } else if (mObj.iaamtManual != null) {
             iaamt = Number(mObj.iaamtManual);
             incPct = Number((100 - iaamt).toFixed(1));
             tae = null; score = null;
           }
-          return { cicloRef: String(cicloRef), tri: t, c, a, i, n, aval, iaamt, tae, incPct, score, isManual, fromSeed };
+          return { cicloRef: String(cicloRef), tri: t, c, a, i, n, aval: c + a + i, iaamt, tae, incPct, score, isManual, fromSeed };
         }
         const aval = c + a + i;
         if (aval === 0 && n === 0 && typeof SMM_SGQ_ID_OFFICIAL_SEED === 'object' && SMM_SGQ_ID_OFFICIAL_SEED?.IAAMT) {
@@ -2591,10 +2615,11 @@
             return { cicloRef: String(cicloRef), tri: t, c: 0, a: 0, i: 0, n: 0, aval: 0, iaamt, tae: null, incPct, score: null, isManual: false, fromSeed: true };
           }
         }
-        iaamt = pct1(c + a, aval);
-        tae = pct1(c, aval);
-        incPct = pct1(i, aval);
-        score = pct1(c + a * PESO_SCORE_ACEITAVEL, aval);
+        const rF = calcAvFeid(c, a, i, n);
+        iaamt = rF.indicePct;
+        tae = rF.taePct;
+        incPct = rF.incPct;
+        score = rF.scorePct;
         return { cicloRef: String(cicloRef), tri: t, c, a, i, n, aval, iaamt, tae, incPct, score, isManual, fromSeed };
       };
 
@@ -2680,7 +2705,8 @@
         const i = sub.filter(r => r.veredito === 'INCORRETO').length;
         const n = sub.filter(r => r.veredito === 'NÃO OBSERVADO').length;
         const aval = c + a + i;
-        return { area, tot: sub.length, vnt, mar, res, vis, stp, c, a, i, n, aval, iaamt: pct1(c + a, aval), tae: pct1(c, aval), score: pct1(c + a * PESO_SCORE_ACEITAVEL, aval) };
+        const rArea = calcAvFeid(c, a, i, n);
+        return { area, tot: sub.length, vnt, mar, res, vis, stp, c, a, i, n, aval, iaamt: rArea.indicePct, tae: rArea.taePct, score: rArea.scorePct };
       });
       const totAv = {
         tot: areaStats.reduce((s, x) => s + x.tot, 0),
@@ -2695,9 +2721,10 @@
         n: areaStats.reduce((s, x) => s + x.n, 0),
         aval: areaStats.reduce((s, x) => s + x.aval, 0)
       };
-      totAv.iaamt = pct1(totAv.c + totAv.a, totAv.aval);
-      totAv.tae = pct1(totAv.c, totAv.aval);
-      totAv.score = pct1(totAv.c + totAv.a * PESO_SCORE_ACEITAVEL, totAv.aval);
+      const rTotAv = calcAvFeid(totAv.c, totAv.a, totAv.i, totAv.n);
+      totAv.iaamt = rTotAv.indicePct;
+      totAv.tae = rTotAv.taePct;
+      totAv.score = rTotAv.scorePct;
 
       const chAreaSgq = renderSvgGroupedBarChart({
         title: `ÍNDICES SGQ POR ÁREA (${fYear === 'ALL' ? 'CONSOLIDADO' : fYear}) — IAAMT (C+A), TAE E SCORE PONDERADO`,
@@ -2818,8 +2845,9 @@
         const i = ts.reduce((s, x) => s + x.i, 0);
         const n = ts.reduce((s, x) => s + x.n, 0);
         const aval = c + a + i;
+        const rCic = calcAvFeid(c, a, i, n);
         const tComIaamt = ts.filter(x => x.iaamt != null);
-        const iaamtAnual = aval > 0 ? pct1(c + a, aval) : (tComIaamt.length ? Number((tComIaamt.reduce((s, x) => s + x.iaamt, 0) / tComIaamt.length).toFixed(1)) : null);
+        const iaamtAnual = rCic.denom > 0 ? rCic.indicePct : (tComIaamt.length ? Number((tComIaamt.reduce((s, x) => s + x.iaamt, 0) / tComIaamt.length).toFixed(1)) : null);
         return {
           ciclo: String(cic),
           t1: ts[0].iaamt,
@@ -2827,7 +2855,7 @@
           t3: ts[2].iaamt,
           t4: ts[3].iaamt,
           tot: aval + n, c, a, i, n,
-          iaamt: iaamtAnual, tae: pct1(c, aval), score: pct1(c + a * PESO_SCORE_ACEITAVEL, aval)
+          iaamt: iaamtAnual, tae: rCic.taePct, score: rCic.scorePct
         };
       });
       const chPluriAnual = renderSvgGroupedBarChart({
@@ -2880,9 +2908,11 @@
       const sumTriC = triStats.reduce((s, x) => s + x.c, 0);
       const sumTriA = triStats.reduce((s, x) => s + x.a, 0);
       const sumTriI = triStats.reduce((s, x) => s + x.i, 0);
+      const sumTriN = triStats.reduce((s, x) => s + x.n, 0);
       const sumTriAval = sumTriC + sumTriA + sumTriI;
+      const rSumTri = calcAvFeid(sumTriC, sumTriA, sumTriI, sumTriN);
       const iaamtBadgeVal = qtdManuaisAv
-        ? (sumTriAval > 0 ? pct1(sumTriC + sumTriA, sumTriAval) : (triComAval.length ? Number((triComAval.reduce((s, x) => s + x.iaamt, 0) / triComAval.length).toFixed(1)) : null))
+        ? (rSumTri.denom > 0 ? rSumTri.indicePct : (triComAval.length ? Number((triComAval.reduce((s, x) => s + x.iaamt, 0) / triComAval.length).toFixed(1)) : null))
         : totAv.iaamt;
       const badgeCountTxt = qtdManuaisAv ? `${sumTriAval + triStats.reduce((s, x) => s + x.n, 0)} avaliação(ões) (+manual)` : `${rows.length} avaliação(ões)`;
 
@@ -2913,9 +2943,9 @@
           <div class="excel-doc-wrap">${tblAreaExcel}</div>
           <div style="font-size:0.74rem;line-height:1.45;color:var(--text);background:var(--bg-subtle);border:1px solid var(--border);border-radius:7px;padding:8px 12px;">
             <strong>Definições ${escapeHtml(FEID_REF)} / SGQ:</strong><br/>
-            • <strong>IAAMT (C+A):</strong> (Correto + Aceitável) / Avaliados (exclui Não Observado e Cancelamento). Meta oficial ${escapeHtml(FEID_REF)}: <strong>≥ ${META_IAAMT}%</strong>.<br/>
-            • <strong>TAE (Taxa de Acerto Estrito):</strong> Correto / Avaliados (mede acerto exato sem margem de tolerância).<br/>
-            • <strong>Score Ponderado:</strong> (Correto × 1,0 + Aceitável × 0,7) / Avaliados.
+            • <strong>IAAMT${cAvObj.incluirAceitavelNoIndice === false ? ' (C)' : ' (C+A)'}:</strong> ${cAvObj.incluirAceitavelNoIndice === false ? 'Correto' : '(Correto + Aceitável)'} / ${cAvObj.incluirNaoObservadoNoDenominador ? 'Total (incl. Não Observado)' : 'Avaliados (exclui Não Observado e Cancelamento)'}. Meta oficial ${escapeHtml(FEID_REF)}: <strong>≥ ${META_IAAMT}%</strong>.<br/>
+            • <strong>TAE (Taxa de Acerto Estrito):</strong> Correto / ${cAvObj.incluirNaoObservadoNoDenominador ? 'Total' : 'Avaliados'} (mede acerto exato sem margem de tolerância).<br/>
+            • <strong>Score Ponderado:</strong> (Correto × ${PESO_SCORE_CORRETO.toFixed(1).replace('.', ',')} + Aceitável × ${PESO_SCORE_ACEITAVEL.toFixed(1).replace('.', ',')}) / ${cAvObj.incluirNaoObservadoNoDenominador ? 'Total' : 'Avaliados'}.
           </div>
         </div>
         <div class="sgq-section-card">
@@ -2940,9 +2970,14 @@
               <div class="excel-doc-wrap">
                 <table id="tblExcelCriteriosFeid" class="excel-doc-table" border="1" cellspacing="0" cellpadding="4">
                   <tr><th style="background:#2A6099;color:#FFFFFF;border:1px solid #BFBFBF;padding:5px;">Parâmetro</th><th style="background:#2A6099;color:#FFFFFF;border:1px solid #BFBFBF;padding:5px;">Correto</th><th style="background:#2A6099;color:#FFFFFF;border:1px solid #BFBFBF;padding:5px;">Aceitável</th><th style="background:#2A6099;color:#FFFFFF;border:1px solid #BFBFBF;padding:5px;">Incorreto</th></tr>
-                  <tr><td style="${TD_BASE}background:#FFFFFF;font-weight:bold;text-align:left;">Força do vento (Escala Beaufort)</td><td style="${TD_BASE}background:#E2EFDA;">Mesma faixa</td><td style="${TD_BASE}background:#FFF2CC;">1 acima ou abaixo</td><td style="${TD_BASE}background:#FCE4D6;">2 ou mais faixas acima ou abaixo</td></tr>
-                  <tr><td style="${TD_BASE}background:#F5F8FC;font-weight:bold;text-align:left;">Altura de onda (metros)</td><td style="${TD_BASE}background:#E2EFDA;">± 0,5 metro</td><td style="${TD_BASE}background:#FFF2CC;">± 0,5 a 1 metro</td><td style="${TD_BASE}background:#FCE4D6;">&gt; ± 1 metro</td></tr>
-                  <tr><td style="${TD_BASE}background:#FFFFFF;font-weight:bold;text-align:left;">Visibilidade</td><td style="${TD_BASE}background:#E2EFDA;">Mesma faixa</td><td style="${TD_BASE}background:#FFF2CC;">1 acima ou abaixo</td><td style="${TD_BASE}background:#FCE4D6;">2 ou mais faixas acima ou abaixo</td></tr>
+                  ${(typeof montarTabelaCriteriosFeidV55 === 'function' && feidObjAv
+                    ? montarTabelaCriteriosFeidV55(feidObjAv).rows.slice(0, 3)
+                    : [
+                        { variavel: 'Força do vento (Escala Beaufort)', correto: 'Mesma faixa', aceitavel: '1 acima ou abaixo', incorreto: '2 ou mais faixas acima ou abaixo' },
+                        { variavel: 'Altura de onda (metros)', correto: '± 0,5 metro', aceitavel: '± 0,5 a 1 metro', incorreto: '> ± 1 metro' },
+                        { variavel: 'Visibilidade', correto: 'Mesma faixa', aceitavel: '1 acima ou abaixo', incorreto: '2 ou mais faixas acima ou abaixo' }
+                      ]
+                  ).map((rowC, rIdx) => `<tr><td style="${TD_BASE}background:${rIdx % 2 === 1 ? '#F5F8FC' : '#FFFFFF'};font-weight:bold;text-align:left;">${escapeHtml(String(rowC.variavel || '').replace(/\n/g, ' '))}</td><td style="${TD_BASE}background:#E2EFDA;">${escapeHtml(rowC.correto)}</td><td style="${TD_BASE}background:#FFF2CC;">${escapeHtml(rowC.aceitavel)}</td><td style="${TD_BASE}background:#FCE4D6;">${escapeHtml(rowC.incorreto)}</td></tr>`).join('')}
                 </table>
               </div>
               <div class="excel-doc-wrap">
@@ -2969,7 +3004,7 @@
         </div>`;
     }
 
-    function somarContadoresSgq(list) {
+    function somarContadoresSgq(list, feidKey = 'IAMET24') {
       let c = 0, a = 0, i = 0, n = 0;
       list.forEach(r => {
         if (r.sgqC != null || r.sgqA != null || r.sgqI != null) {
@@ -2981,9 +3016,16 @@
           else n++;
         }
       });
+      if (typeof calcularIndiceFeidV55 === 'function') {
+        const res = calcularIndiceFeidV55(feidKey, c, a, i, n);
+        const aval = c + a + i;
+        const tot = aval + n;
+        const pa = res.denom > 0 ? Number(((a / res.denom) * 100).toFixed(1)) : null;
+        return { c, a, i, n, aval, tot, sgq: res.indicePct, pc: res.taePct, pa, pi: res.incPct, pn: pct1(n, tot), score: res.scorePct };
+      }
       const aval = c + a + i;
       const tot = aval + n;
-      return { c, a, i, n, aval, tot, sgq: pct1(c + a, aval), pc: pct1(c, aval), pa: pct1(a, aval), pi: pct1(i, aval), pn: pct1(n, tot) };
+      return { c, a, i, n, aval, tot, sgq: pct1(c + a, aval), pc: pct1(c, aval), pa: pct1(a, aval), pi: pct1(i, aval), pn: pct1(n, tot), score: pct1(c * 1.0 + a * 0.7, aval) };
     }
 
     let secDashMm = { hz: 'ALL', area: 'ALL', param: 'ALL', prev: 'ALL' };
@@ -2991,8 +3033,8 @@
       secDashMm[k] = v || 'ALL';
       rerenderSgqPreservandoScroll();
     }
-    function somarContadoresSgqParam(list, paramKey) {
-      if (!paramKey || paramKey === 'ALL') return somarContadoresSgq(list);
+    function somarContadoresSgqParam(list, paramKey, feidKey = 'IAMET24') {
+      if (!paramKey || paramKey === 'ALL') return somarContadoresSgq(list, feidKey);
       let c = 0, a = 0, i = 0, n = 0;
       list.forEach(r => {
         const v = parsearMapaParametrosMeteoro(r.previsao)[paramKey];
@@ -3001,14 +3043,22 @@
         else if (v === 'I') i++;
         else if (v === 'N' || v === '-') n++;
       });
+      if (typeof calcularIndiceFeidV55 === 'function') {
+        const res = calcularIndiceFeidV55(feidKey, c, a, i, n);
+        const aval = c + a + i;
+        const tot = aval + n;
+        const pa = res.denom > 0 ? Number(((a / res.denom) * 100).toFixed(1)) : null;
+        return { c, a, i, n, aval, tot, sgq: res.indicePct, pc: res.taePct, pa, pi: res.incPct, pn: pct1(n, tot), score: res.scorePct };
+      }
       const aval = c + a + i;
       const tot = aval + n;
-      return { c, a, i, n, aval, tot, sgq: pct1(c + a, aval), pc: pct1(c, aval), pa: pct1(a, aval), pi: pct1(i, aval), pn: pct1(n, tot) };
+      return { c, a, i, n, aval, tot, sgq: pct1(c + a, aval), pc: pct1(c, aval), pa: pct1(a, aval), pi: pct1(i, aval), pn: pct1(n, tot), score: pct1(c * 1.0 + a * 0.7, aval) };
     }
 
     function montarHtmlGraficosMeteoro(allRows, fYear, fTri, fMonth = 'ALL') {
       const feidCfgMm = typeof obterMetasFeidSMM === 'function' ? obterMetasFeidSMM() : { feidRef: 'FEID 12-01/2024', IAMET24: 95, IAMET48: 95 };
-      const FEID_REF_MM = feidCfgMm.feidRef || 'FEID 12-01/2024';
+      const feidRefsMm = typeof obterRefsFeidSMM === 'function' ? obterRefsFeidSMM() : { IAMET24: 'FEID 12-01/2009', IAMET48: 'FEID 12-10/2010' };
+      const FEID_REF_MM = `${feidRefsMm.IAMET24} / ${feidRefsMm.IAMET48}`;
       const META_SGQ_METEORO = feidCfgMm.IAMET24;
       const META_SGQ_METEORO_48 = feidCfgMm.IAMET48;
       const manMm = normalizarManualSgqObj(sectionData.manualSgq).meteoro;
@@ -3036,8 +3086,8 @@
       const mmKeys = ['sgq24', 'sgq48', 'pc24', 'pc48', 'pa24', 'pa48', 'pi24', 'pi48'];
       const calcTriMm = (listRows, cicloRef, tCod, triNumOpt = null) => {
         const sub = listRows.filter(r => r.tri === tCod && String(r.ciclo) === String(cicloRef));
-        const s24 = somarContadoresSgq(sub.filter(r => r.prazo === '24H'));
-        const s48 = somarContadoresSgq(sub.filter(r => r.prazo === '48H'));
+        const s24 = somarContadoresSgq(sub.filter(r => r.prazo === '24H'), 'IAMET24');
+        const s48 = somarContadoresSgq(sub.filter(r => r.prazo === '48H'), 'IAMET48');
         const mObj = manMm[`${cicloRef}|${tCod}`];
         if (mObj && mmKeys.some(f => mObj[f] != null)) {
           return {
@@ -3151,8 +3201,8 @@
       </div>`;
 
       // Bloco 2: TABELAS OFICIAIS TRIMESTRAIS 24H (#1B365D) E 48H (#2874A6) — IDÊNTICAS AO criar_aba_estatistica_por_area DO EXCEL DO SUB!
-      const calcBlocoExcelArea = sub => {
-        const s = somarContadoresSgq(sub);
+      const calcBlocoExcelArea = (sub, fk = 'IAMET24') => {
+        const s = somarContadoresSgq(sub, fk);
         const tot = s.tot; // C + A + I + N
         const pC = tot > 0 ? (s.c / tot) * 100 : 0;
         const pA = tot > 0 ? (s.a / tot) * 100 : 0;
@@ -3160,7 +3210,7 @@
         const pN = tot > 0 ? (s.n / tot) * 100 : 0;
         const pTot = pC + pA + pI + pN;
         const pCA = pC + pA;
-        const sgqLiq = (pC + pA + pI) > 0 ? ((pC + pA) / (pC + pA + pI)) * 100 : 0;
+        const sgqLiq = s.sgq != null ? s.sgq : 0;
         return { pC, pA, pI, pN, pTot, pCA, sgqLiq, hasData: tot > 0 };
       };
       const SUB_COLS_EXCEL = ['ÁREA', 'CORRETA (C)', 'ACEITÁVEL (A)', 'INCORRETA (I)', 'NÃO OBS (N)', 'TOTAL', 'C + A', 'SGQ LÍQUIDO'];
@@ -3175,8 +3225,8 @@
         const rowsT = rows.filter(r => r.tri === tc.cod);
         const list24 = [], list48 = [];
         const bodyRows = METAREA_V_ORDEM.map(ar => {
-          const b24 = calcBlocoExcelArea(rowsT.filter(r => r.prazo === '24H' && normTxtSemAcento(r.area) === normTxtSemAcento(ar)));
-          const b48 = calcBlocoExcelArea(rowsT.filter(r => r.prazo === '48H' && normTxtSemAcento(r.area) === normTxtSemAcento(ar)));
+          const b24 = calcBlocoExcelArea(rowsT.filter(r => r.prazo === '24H' && normTxtSemAcento(r.area) === normTxtSemAcento(ar)), 'IAMET24');
+          const b48 = calcBlocoExcelArea(rowsT.filter(r => r.prazo === '48H' && normTxtSemAcento(r.area) === normTxtSemAcento(ar)), 'IAMET48');
           list24.push(b24); list48.push(b48);
           const cellsSide = b => `
             <td style="${TD_BASE}background:#FFFFFF;font-weight:bold;">${escapeHtml(ar)}</td>
@@ -3234,8 +3284,8 @@
 
       const areaStatsMm = METAREA_V_ORDEM.map(area => ({
         area,
-        s24: somarContadoresSgq(rows.filter(r => r.prazo === '24H' && normTxtSemAcento(r.area) === normTxtSemAcento(area))),
-        s48: somarContadoresSgq(rows.filter(r => r.prazo === '48H' && normTxtSemAcento(r.area) === normTxtSemAcento(area)))
+        s24: somarContadoresSgq(rows.filter(r => r.prazo === '24H' && normTxtSemAcento(r.area) === normTxtSemAcento(area)), 'IAMET24'),
+        s48: somarContadoresSgq(rows.filter(r => r.prazo === '48H' && normTxtSemAcento(r.area) === normTxtSemAcento(area)), 'IAMET48')
       }));
       // Largura cheia (full: true) para não encostar os rótulos das 10 áreas!
       const chAreaMm = renderSvgGroupedBarChart({
@@ -3251,14 +3301,7 @@
 
       const paramKeys = [['WW','WW (Tempo)'], ['Vdd','V DD'], ['Vff','V FF'], ['OndD','Ondas DD'], ['OndH','Ondas HH'], ['Vis','Visib.']];
       const paramStats = paramKeys.map(([k, lbl]) => {
-        const calcP = prazo => {
-          let c = 0, a = 0, i = 0;
-          rows.filter(r => r.prazo === prazo).forEach(r => {
-            const v = parsearMapaParametrosMeteoro(r.previsao)[k];
-            if (v === 'C') c++; else if (v === 'A') a++; else if (v === 'I') i++;
-          });
-          return pct1(c + a, c + a + i);
-        };
+        const calcP = prazo => somarContadoresSgqParam(rows.filter(r => r.prazo === prazo), k, prazo === '48H' ? 'IAMET48' : 'IAMET24').sgq;
         return { lbl, p24: calcP('24H'), p48: calcP('48H') };
       });
       const chParams = renderSvgGroupedBarChart({
@@ -3276,8 +3319,8 @@
         const ok = vals.filter(v => v != null && !isNaN(v));
         return ok.length ? Number((ok.reduce((a, b) => a + Number(b), 0) / ok.length).toFixed(1)) : null;
       };
-      const med24 = somarContadoresSgq(rows.filter(r => r.prazo === '24H'));
-      const med48 = somarContadoresSgq(rows.filter(r => r.prazo === '48H'));
+      const med24 = somarContadoresSgq(rows.filter(r => r.prazo === '24H'), 'IAMET24');
+      const med48 = somarContadoresSgq(rows.filter(r => r.prazo === '48H'), 'IAMET48');
       const badgeSgq24 = qtdManuaisMm ? avgValid(triData.map(x => x.s24.sgq)) : med24.sgq;
       const badgeSgq48 = qtdManuaisMm ? avgValid(triData.map(x => x.s48.sgq)) : med48.sgq;
 
@@ -3285,10 +3328,10 @@
       const prevNames = Array.from(new Set(rows.map(r => r.previsor).filter(p => p && p !== '—'))).sort();
       const prevStats = prevNames.map(nome => {
         const sub = rows.filter(r => r.previsor === nome);
-        const st = somarContadoresSgq(sub);
-        const st24 = somarContadoresSgq(sub.filter(r => r.prazo === '24H'));
+        const st = somarContadoresSgq(sub, 'IAMET24');
+        const st24 = somarContadoresSgq(sub.filter(r => r.prazo === '24H'), 'IAMET24');
         const idt = (st.c + st.a) ? (st.a / (st.c + st.a)) * 100 : 0;
-        const score = st.aval ? ((st.c * 1.0 + st.a * 0.7) / st.aval) * 100 : 0;
+        const score = st.score ?? 0;
         const diag = st.aval === 0 ? 'SEM DADOS' : (idt <= 3.5 ? 'ALTA PRECISÃO ESTRITA (C)' : (idt <= 6.5 ? 'CONSISTENTE (USO MODERADO DE A)' : 'DEPENDENTE DE TOLERÂNCIA (A)'));
         return { nome, st, st24, idt, score, diag };
       }).sort((a, b) => (b.st.sgq || 0) - (a.st.sgq || 0));
@@ -3356,8 +3399,8 @@
             origem: 'Ao Vivo + Manual'
           });
         } else {
-          const s24 = somarContadoresSgq(yrRows.filter(r => r.prazo === '24H'));
-          const s48 = somarContadoresSgq(yrRows.filter(r => r.prazo === '48H'));
+          const s24 = somarContadoresSgq(yrRows.filter(r => r.prazo === '24H'), 'IAMET24');
+          const s48 = somarContadoresSgq(yrRows.filter(r => r.prazo === '48H'), 'IAMET48');
           pluri.push({ ano: yr, sgq24: s24.sgq, sgq48: s48.sgq, c24: s24.pc, c48: s48.pc, a24: s24.pa, a48: s48.pa, i24: s24.pi, i48: s48.pi, origem: 'Dados ao Vivo' });
         }
       });
@@ -3412,19 +3455,20 @@
         if (idt <= 6.5) return 'CONSISTENTE (USO MOD. DE A)';
         return 'DEPENDENTE DE TOLERÂNCIA (A)';
       };
+      const dashFk = secDashMm.hz === '48H' ? 'IAMET48' : 'IAMET24';
       const dashPrevRows = dashPrevsAll.map(nome => {
         const sub = dashBase.filter(r => r.previsor === nome);
-        const st = somarContadoresSgqParam(sub, secDashMm.param);
+        const st = somarContadoresSgqParam(sub, secDashMm.param, dashFk);
         const idt = (st.c + st.a) ? (st.a / (st.c + st.a)) * 100 : 0;
-        const score = st.aval ? ((st.c * 1.0 + st.a * 0.7) / st.aval) * 100 : 0;
+        const score = st.score ?? 0;
         return { nome, st, idt, score, diag: calcDashDiag(st) };
       }).sort((a, b) => (b.st.sgq || 0) - (a.st.sgq || 0));
-      const dashTeamTot = somarContadoresSgqParam(dashBase, secDashMm.param);
+      const dashTeamTot = somarContadoresSgqParam(dashBase, secDashMm.param, dashFk);
       const dashTeamIdt = (dashTeamTot.c + dashTeamTot.a) ? (dashTeamTot.a / (dashTeamTot.c + dashTeamTot.a)) * 100 : 0;
-      const dashTeamScore = dashTeamTot.aval ? ((dashTeamTot.c * 1.0 + dashTeamTot.a * 0.7) / dashTeamTot.aval) * 100 : 0;
-      const dashKpiSt = somarContadoresSgqParam(dashBasePrev, secDashMm.param);
+      const dashTeamScore = dashTeamTot.score ?? 0;
+      const dashKpiSt = somarContadoresSgqParam(dashBasePrev, secDashMm.param, dashFk);
       const dashKpiIdt = (dashKpiSt.c + dashKpiSt.a) ? (dashKpiSt.a / (dashKpiSt.c + dashKpiSt.a)) * 100 : 0;
-      const dashKpiScore = dashKpiSt.aval ? ((dashKpiSt.c * 1.0 + dashKpiSt.a * 0.7) / dashKpiSt.aval) * 100 : 0;
+      const dashKpiScore = dashKpiSt.score ?? 0;
 
       const dashAreasBase = rows.filter(r =>
         (secDashMm.hz === 'ALL' || r.prazo === secDashMm.hz)
@@ -3432,11 +3476,11 @@
       );
       const dashAreaRows = METAREA_V_ORDEM.map(ar => ({
         area: ar,
-        st: somarContadoresSgqParam(dashAreasBase.filter(r => normTxtSemAcento(r.area) === normTxtSemAcento(ar)), secDashMm.param)
+        st: somarContadoresSgqParam(dashAreasBase.filter(r => normTxtSemAcento(r.area) === normTxtSemAcento(ar)), secDashMm.param, dashFk)
       }));
       const dashParamRows = paramKeys.map(([k, lbl]) => ({
         k, lbl,
-        st: somarContadoresSgqParam(dashBasePrev, k)
+        st: somarContadoresSgqParam(dashBasePrev, k, dashFk)
       }));
 
       const tblDashPrevs = `<table id="tblDashExecPrevs" class="excel-doc-table" border="1" cellspacing="0" cellpadding="3">
@@ -3617,7 +3661,9 @@
       const tables = cont ? Array.from(cont.querySelectorAll('table.excel-doc-table')) : [];
       if (!tables.length) { mostrarToast('⚠️ Não há tabelas geradas para exportar.'); return; }
       const tablesHtml = tables.map(t => clonarTabelaLimpaParaExport(t).outerHTML).join('<br><br>');
-      const feidExpLbl = typeof obterMetasFeidSMM === 'function' ? obterMetasFeidSMM().feidRef : 'FEID 12-01/2024';
+      const feidExpLbl = secGrafModo === 'METEOROMARINHA'
+        ? `${feidRefsMm.IAMET24} / ${feidRefsMm.IAMET48}`
+        : (typeof obterRefsFeidSMM === 'function' ? obterRefsFeidSMM().IAAMT : (typeof obterMetasFeidSMM === 'function' ? obterMetasFeidSMM().feidRef : 'FEID 12-01/2024'));
       const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Relatorio SGQ ${secGrafModo}</title></head><body style="font-family:Calibri,Arial,sans-serif;background:#FFFFFF;color:#000000;"><div style="background:#0A3D2E;color:#FFFFFF;padding:10px 14px;border-bottom:4px solid #00A933;margin-bottom:14px;"><h2 style="margin:0;">SMM/CHM — Relatório Oficial SGQ (${secGrafModo})</h2><div style="font-size:11px;margin-top:3px;">Gerado em ${new Date().toLocaleString('pt-BR')} • Padrão ${escapeHtml(feidExpLbl)} &amp; DHN/SMM</div></div>${tablesHtml}</body></html>`;
       baixarArquivo(`RELATORIO_SGQ_${secGrafModo}_${formatDateISO(new Date())}.xls`, html, 'application/vnd.ms-excel;charset=utf-8');
     }
@@ -4352,8 +4398,11 @@
       const avA = rowsAv.filter(r => r.veredito === 'ACEITÁVEL').length;
       const avI = rowsAv.filter(r => r.veredito === 'INCORRETO').length;
       const avN = rowsAv.filter(r => r.veredito === 'NÃO OBSERVADO').length;
-      const avAval = avC + avA + avI;
-      const avOk = avC + avA;
+      const rAvCmd = (typeof calcularIndiceFeidV55 === 'function')
+        ? calcularIndiceFeidV55('IAAMT', avC, avA, avI, avN)
+        : { num: avC + avA, denom: avC + avA + avI, taePct: pct1(avC, avC + avA + avI), scorePct: pct1(avC + avA * 0.7, avC + avA + avI) };
+      const avAval = rAvCmd.denom;
+      const avOk = rAvCmd.num;
       const avProj = calcularProjecaoPreditivaMeta(avOk, avAval, metaAv);
       const fmtMesesTriCmd = t => {
         if (fYear === 'ALL') {
@@ -4374,24 +4423,30 @@
         const c = sub.filter(r => r.veredito === 'CORRETO').length;
         const a = sub.filter(r => r.veredito === 'ACEITÁVEL').length;
         const i = sub.filter(r => r.veredito === 'INCORRETO').length;
-        const ok = c + a;
-        const aval = c + a + i;
-        return { tri: t, label: fYear === 'ALL' ? `${t} (Todos)` : `${t} ${fYear}`, meses: fmtMesesTriCmd(t), c, a, i, ok, aval, pct: aval > 0 ? pct1(ok, aval) : null };
+        const n = sub.filter(r => r.veredito === 'NÃO OBSERVADO').length;
+        const rTriAv = (typeof calcularIndiceFeidV55 === 'function')
+          ? calcularIndiceFeidV55('IAAMT', c, a, i, n)
+          : { num: c + a, denom: c + a + i, indicePct: pct1(c + a, c + a + i) };
+        return { tri: t, label: fYear === 'ALL' ? `${t} (Todos)` : `${t} ${fYear}`, meses: fmtMesesTriCmd(t), c, a, i, ok: rTriAv.num, aval: rTriAv.denom, pct: rTriAv.indicePct };
       });
       const avTrend = calcularTendenciaTrimestral(avTris);
 
       // Meteoromarinha 24H e 48H
-      const s24 = somarContadoresSgq(rowsMm.filter(r => r.prazo === '24H'));
-      const s48 = somarContadoresSgq(rowsMm.filter(r => r.prazo === '48H'));
-      const mm24Proj = calcularProjecaoPreditivaMeta(s24.c + s24.a, s24.aval, metaMm24);
-      const mm48Proj = calcularProjecaoPreditivaMeta(s48.c + s48.a, s48.aval, metaMm48);
+      const s24 = somarContadoresSgq(rowsMm.filter(r => r.prazo === '24H'), 'IAMET24');
+      const s48 = somarContadoresSgq(rowsMm.filter(r => r.prazo === '48H'), 'IAMET48');
+      const c24Base = (typeof calcularIndiceFeidV55 === 'function') ? calcularIndiceFeidV55('IAMET24', s24.c, s24.a, s24.i, s24.n) : { num: s24.c + s24.a, denom: s24.aval };
+      const c48Base = (typeof calcularIndiceFeidV55 === 'function') ? calcularIndiceFeidV55('IAMET48', s48.c, s48.a, s48.i, s48.n) : { num: s48.c + s48.a, denom: s48.aval };
+      const mm24Proj = calcularProjecaoPreditivaMeta(c24Base.num, c24Base.denom, metaMm24);
+      const mm48Proj = calcularProjecaoPreditivaMeta(c48Base.num, c48Base.denom, metaMm48);
       const mm24Tris = tris.map(t => {
-        const st = somarContadoresSgq(rowsMm.filter(r => r.prazo === '24H' && r.tri === t));
-        return { tri: t, label: fYear === 'ALL' ? `${t} (Todos)` : `${t} ${fYear}`, meses: fmtMesesTriCmd(t), c: st.c, a: st.a, i: st.i, ok: st.c + st.a, aval: st.aval, pct: st.sgq };
+        const st = somarContadoresSgq(rowsMm.filter(r => r.prazo === '24H' && r.tri === t), 'IAMET24');
+        const rf = (typeof calcularIndiceFeidV55 === 'function') ? calcularIndiceFeidV55('IAMET24', st.c, st.a, st.i, st.n) : { num: st.c + st.a, denom: st.aval, indicePct: st.sgq };
+        return { tri: t, label: fYear === 'ALL' ? `${t} (Todos)` : `${t} ${fYear}`, meses: fmtMesesTriCmd(t), c: st.c, a: st.a, i: st.i, ok: rf.num, aval: rf.denom, pct: rf.indicePct };
       });
       const mm48Tris = tris.map(t => {
-        const st = somarContadoresSgq(rowsMm.filter(r => r.prazo === '48H' && r.tri === t));
-        return { tri: t, label: fYear === 'ALL' ? `${t} (Todos)` : `${t} ${fYear}`, meses: fmtMesesTriCmd(t), c: st.c, a: st.a, i: st.i, ok: st.c + st.a, aval: st.aval, pct: st.sgq };
+        const st = somarContadoresSgq(rowsMm.filter(r => r.prazo === '48H' && r.tri === t), 'IAMET48');
+        const rf = (typeof calcularIndiceFeidV55 === 'function') ? calcularIndiceFeidV55('IAMET48', st.c, st.a, st.i, st.n) : { num: st.c + st.a, denom: st.aval, indicePct: st.sgq };
+        return { tri: t, label: fYear === 'ALL' ? `${t} (Todos)` : `${t} ${fYear}`, meses: fmtMesesTriCmd(t), c: st.c, a: st.a, i: st.i, ok: rf.num, aval: rf.denom, pct: rf.indicePct };
       });
       const mm24Trend = calcularTendenciaTrimestral(mm24Tris);
       const mm48Trend = calcularTendenciaTrimestral(mm48Tris);
@@ -4402,8 +4457,9 @@
         const c = sub.filter(r => r.veredito === 'CORRETO').length;
         const a = sub.filter(r => r.veredito === 'ACEITÁVEL').length;
         const i = sub.filter(r => r.veredito === 'INCORRETO').length;
-        const aval = c + a + i;
-        return { area, aval, ok: c + a, err: i, pct: aval > 0 ? pct1(c + a, aval) : null, meta: metaAv, prod: 'AVISOS' };
+        const n = sub.filter(r => r.veredito === 'NÃO OBSERVADO').length;
+        const rf = (typeof calcularIndiceFeidV55 === 'function') ? calcularIndiceFeidV55('IAAMT', c, a, i, n) : { num: c + a, denom: c + a + i, indicePct: pct1(c + a, c + a + i) };
+        return { area, aval: rf.denom, ok: rf.num, err: i, pct: rf.indicePct, meta: metaAv, prod: 'AVISOS' };
       }).filter(x => x.aval > 0 && x.pct < metaAv).sort((a, b) => a.pct - b.pct);
 
       const areasMmCrit = METAREA_V_ORDEM.map(area => {
@@ -4598,9 +4654,9 @@
       return {
         fYear, ciclos,
         metas: { feidRef: feidCmd.feidRef, av: metaAv, mm24: metaMm24, mm48: metaMm48 },
-        av: { c: avC, a: avA, i: avI, n: avN, ok: avOk, aval: avAval, tae: pct1(avC, avAval), score: pct1(avC + avA * 0.7, avAval), proj: avProj, trend: avTrend, tris: avTris },
-        mm24: { st: s24, proj: mm24Proj, trend: mm24Trend, tris: mm24Tris },
-        mm48: { st: s48, proj: mm48Proj, trend: mm48Trend, tris: mm48Tris },
+        av: { c: avC, a: avA, i: avI, n: avN, ok: avOk, aval: avAval, tae: rAvCmd.taePct ?? pct1(avC, avAval), score: rAvCmd.scorePct ?? pct1(avC + avA * 0.7, avAval), proj: avProj, trend: avTrend, tris: avTris },
+        mm24: { st: s24, okFeid: c24Base.num, avalFeid: c24Base.denom, proj: mm24Proj, trend: mm24Trend, tris: mm24Tris },
+        mm48: { st: s48, okFeid: c48Base.num, avalFeid: c48Base.denom, proj: mm48Proj, trend: mm48Trend, tris: mm48Tris },
         cnpa: { total: cnpaItems.length, fens: cnpaFens.length, pend: cnpaPend, conf: cnpaConf, aval: cnpaAval, taxa: cnpaTaxa },
         audit: { total: auditList.length, rev: auditRev.length, pend: auditPend, pendAv: auditRevAv, pendMm: auditRevMm, revisores: revisoresUnicos },
         areasAvCrit, areasMmCrit, paramRank,
@@ -4644,13 +4700,13 @@
       if (prod === 'METEORO_24H') {
         meta = feidSim.IAMET24; nomeProd = 'Meteoromarinha 24H (SGQ)';
         trisArr = d.mm24.tris || [];
-        cicloOk = (d.mm24.st.c || 0) + (d.mm24.st.a || 0);
-        cicloAval = d.mm24.st.aval || 0;
+        cicloOk = d.mm24.okFeid ?? ((d.mm24.st.c || 0) + (d.mm24.st.a || 0));
+        cicloAval = d.mm24.avalFeid ?? (d.mm24.st.aval || 0);
       } else if (prod === 'METEORO_48H') {
         meta = feidSim.IAMET48; nomeProd = 'Meteoromarinha 48H (SGQ)';
         trisArr = d.mm48.tris || [];
-        cicloOk = (d.mm48.st.c || 0) + (d.mm48.st.a || 0);
-        cicloAval = d.mm48.st.aval || 0;
+        cicloOk = d.mm48.okFeid ?? ((d.mm48.st.c || 0) + (d.mm48.st.a || 0));
+        cicloAval = d.mm48.avalFeid ?? (d.mm48.st.aval || 0);
       }
 
       const mode = String(secCmdSim.trimestre || 'AUTO');
@@ -5443,6 +5499,7 @@
         aprovacoes: 'secCmdPanelAprovacoes',
         produtividade: 'secCmdPanelProdutividade',
         licoes: 'secCmdPanelLicoes',
+        feid: 'secCmdPanelFeid',
         apresentacao: 'secCmdPanelApresentacao'
       };
       Object.entries(map).forEach(([k, id]) => {
@@ -5456,6 +5513,7 @@
       if (secCmdInnerTab === 'aprovacoes') renderizarAprovacoesComando();
       else if (secCmdInnerTab === 'produtividade') renderizarProdutividadeComando();
       else if (secCmdInnerTab === 'licoes') renderizarLicoesAprendidas();
+      else if (secCmdInnerTab === 'feid') { if (typeof renderizarPainelFeidComandoV55 === 'function') renderizarPainelFeidComandoV55(); }
       else if (secCmdInnerTab === 'apresentacao') renderizarApresentacaoTrimestralComando();
       else renderizarPainelComando();
     }
@@ -5470,6 +5528,16 @@
     }
 
     function verificarLembreteApresentacaoComando() {
+      if (typeof renderizarStudioApresentacaoTrimestralV55 === 'function') {
+        const bdgOk = document.getElementById('secCmdApresBadge');
+        if (bdgOk) {
+          bdgOk.textContent = 'Studio Slides';
+          bdgOk.className = 'badge badge-info';
+        }
+        const bannerOk = document.getElementById('secCmdApresReminderBanner');
+        if (bannerOk) bannerOk.style.display = 'none';
+        return;
+      }
       if (typeof renderizarCentralApresentacaoSgqSubMoura === 'function') {
         const bdgOk = document.getElementById('secCmdApresBadge');
         if (bdgOk) {
@@ -5541,6 +5609,10 @@
     }
 
     function renderizarApresentacaoTrimestralComando() {
+      if (typeof renderizarStudioApresentacaoTrimestralV55 === 'function') {
+        renderizarStudioApresentacaoTrimestralV55();
+        return;
+      }
       if (typeof renderizarCentralApresentacaoSgqSubMoura === 'function') {
         renderizarCentralApresentacaoSgqSubMoura();
         return;

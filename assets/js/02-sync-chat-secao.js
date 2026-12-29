@@ -1461,7 +1461,7 @@
       if (zerarMemoria) {
         try {
           if (typeof resetarCacheShardsArquivosSMM === 'function') resetarCacheShardsArquivosSMM();
-          sectionData = { pinHash: DEFAULT_SECTION_PIN_HASH, files: [], runs: [], runsHistoryLog: [], autoCompareMeta: { enabled: false, policyVersion: 2, lastDailyRunDate: '', lastRunAt: '', lastSummary: '', evaluatedFiles: {} }, sgqIdForceSystem: {}, filesSharded: false, fileShardYears: [], tasks: [], auditoriaIncorretos: [], manualSgq: { avisos: {}, meteoro: {} }, aprovacoesComando: [], licoesAprendidas: [], historicoRegras: [], pcFoldersRemoteLog: [], pcFoldersRemoteMeta: {}, clientStats: [], sgqLabelOverrides: {}, sgqIdConfig: {}, sgqIdTexts: {}, sgqIdOverrides: {}, cmdApresentacaoNotes: '', aiCfg: {}, updatedAt: '' };
+          sectionData = { pinHash: DEFAULT_SECTION_PIN_HASH, files: [], runs: [], runsHistoryLog: [], autoCompareMeta: { enabled: false, policyVersion: 2, lastDailyRunDate: '', lastRunAt: '', lastSummary: '', evaluatedFiles: {} }, sgqIdForceSystem: {}, filesSharded: false, fileShardYears: [], tasks: [], auditoriaIncorretos: [], manualSgq: { avisos: {}, meteoro: {} }, aprovacoesComando: [], licoesAprendidas: [], historicoRegras: [], pcFoldersRemoteLog: [], pcFoldersRemoteMeta: {}, clientStats: [], sgqLabelOverrides: {}, sgqIdConfig: {}, sgqIdTexts: {}, sgqIdOverrides: {}, sgqFeidConfig: {}, feidCatalogV55: null, cmdPresentationsV55: {}, cmdApresentacaoNotes: '', aiCfg: {}, updatedAt: '' };
           if (typeof adestData !== 'undefined' && adestData) {
             adestData.people = [];
             adestData.sheets = [];
@@ -1935,6 +1935,9 @@
               sgqIdConfig: (p.sgqIdConfig && typeof p.sgqIdConfig === 'object') ? p.sgqIdConfig : {},
               sgqIdTexts: (p.sgqIdTexts && typeof p.sgqIdTexts === 'object') ? p.sgqIdTexts : {},
               sgqIdOverrides: (p.sgqIdOverrides && typeof p.sgqIdOverrides === 'object') ? p.sgqIdOverrides : {},
+              sgqFeidConfig: (p.sgqFeidConfig && typeof p.sgqFeidConfig === 'object') ? p.sgqFeidConfig : {},
+              feidCatalogV55: (p.feidCatalogV55 && typeof p.feidCatalogV55 === 'object') ? p.feidCatalogV55 : null,
+              cmdPresentationsV55: (p.cmdPresentationsV55 && typeof p.cmdPresentationsV55 === 'object') ? p.cmdPresentationsV55 : {},
               verifiedAlertsV50: (p.verifiedAlertsV50 && typeof p.verifiedAlertsV50 === 'object') ? p.verifiedAlertsV50 : {},
               cmdApresentacaoNotes: typeof p.cmdApresentacaoNotes === 'string' ? p.cmdApresentacaoNotes : '',
               aiCfg: (p.aiCfg && typeof p.aiCfg === 'object') ? p.aiCfg : {},
@@ -1945,7 +1948,7 @@
           }
         }
       } catch (e) {}
-      return { pinHash: DEFAULT_SECTION_PIN_HASH, files: [], runs: [], runsHistoryLog: [], autoCompareMeta: { enabled: false, policyVersion: 2, lastDailyRunDate: '', lastRunAt: '', lastSummary: '', evaluatedFiles: {} }, previsorAliases: {}, detalhesParsedByPeriod: {}, sgqIdForceSystem: {}, filesSharded: false, fileShardYears: [], tasks: [], auditoriaIncorretos: [], manualSgq: { avisos: {}, meteoro: {} }, aprovacoesComando: [], licoesAprendidas: [], historicoRegras: [], pcFoldersRemoteLog: [], pcFoldersRemoteMeta: {}, clientStats: [], sgqLabelOverrides: {}, sgqIdConfig: {}, sgqIdTexts: {}, sgqIdOverrides: {}, verifiedAlertsV50: {}, cmdApresentacaoNotes: '', aiCfg: {}, driveBridgeCfg: null, ch11ApiCfg: null, updatedAt: '' };
+      return { pinHash: DEFAULT_SECTION_PIN_HASH, files: [], runs: [], runsHistoryLog: [], autoCompareMeta: { enabled: false, policyVersion: 2, lastDailyRunDate: '', lastRunAt: '', lastSummary: '', evaluatedFiles: {} }, previsorAliases: {}, detalhesParsedByPeriod: {}, sgqIdForceSystem: {}, filesSharded: false, fileShardYears: [], tasks: [], auditoriaIncorretos: [], manualSgq: { avisos: {}, meteoro: {} }, aprovacoesComando: [], licoesAprendidas: [], historicoRegras: [], pcFoldersRemoteLog: [], pcFoldersRemoteMeta: {}, clientStats: [], sgqLabelOverrides: {}, sgqIdConfig: {}, sgqIdTexts: {}, sgqIdOverrides: {}, sgqFeidConfig: {}, feidCatalogV55: null, cmdPresentationsV55: {}, verifiedAlertsV50: {}, cmdApresentacaoNotes: '', aiCfg: {}, driveBridgeCfg: null, ch11ApiCfg: null, updatedAt: '' };
     }
 
     let _smmIdbSecSaveTimer = null;
@@ -1999,6 +2002,9 @@
             sgqIdConfig: sectionData.sgqIdConfig || {},
             sgqIdTexts: sectionData.sgqIdTexts || {},
             sgqIdOverrides: sectionData.sgqIdOverrides || {},
+            sgqFeidConfig: sectionData.sgqFeidConfig || {},
+            feidCatalogV55: sectionData.feidCatalogV55 || null,
+            cmdPresentationsV55: sectionData.cmdPresentationsV55 || {},
             verifiedAlertsV50: sectionData.verifiedAlertsV50 || {},
             cmdApresentacaoNotes: sectionData.cmdApresentacaoNotes || '',
             aiCfg: sectionData.aiCfg || {},
@@ -2152,6 +2158,9 @@
               sgqIdConfig: (baseRemote.sgqIdConfig && typeof baseRemote.sgqIdConfig === 'object') ? baseRemote.sgqIdConfig : (sectionData?.sgqIdConfig || {}),
               sgqIdTexts: (baseRemote.sgqIdTexts && typeof baseRemote.sgqIdTexts === 'object') ? baseRemote.sgqIdTexts : (sectionData?.sgqIdTexts || {}),
               sgqIdOverrides: (baseRemote.sgqIdOverrides && typeof baseRemote.sgqIdOverrides === 'object') ? baseRemote.sgqIdOverrides : (sectionData?.sgqIdOverrides || {}),
+              sgqFeidConfig: (baseRemote.sgqFeidConfig && typeof baseRemote.sgqFeidConfig === 'object') ? baseRemote.sgqFeidConfig : (sectionData?.sgqFeidConfig || {}),
+              feidCatalogV55: (baseRemote.feidCatalogV55 && typeof baseRemote.feidCatalogV55 === 'object') ? baseRemote.feidCatalogV55 : (sectionData?.feidCatalogV55 || null),
+              cmdPresentationsV55: (baseRemote.cmdPresentationsV55 && typeof baseRemote.cmdPresentationsV55 === 'object') ? baseRemote.cmdPresentationsV55 : (sectionData?.cmdPresentationsV55 || {}),
               verifiedAlertsV50: (baseRemote.verifiedAlertsV50 && typeof baseRemote.verifiedAlertsV50 === 'object') ? baseRemote.verifiedAlertsV50 : (sectionData?.verifiedAlertsV50 || {}),
               cmdApresentacaoNotes: typeof baseRemote.cmdApresentacaoNotes === 'string' ? baseRemote.cmdApresentacaoNotes : (sectionData?.cmdApresentacaoNotes || ''),
               aiCfg: (baseRemote.aiCfg && typeof baseRemote.aiCfg === 'object') ? baseRemote.aiCfg : (sectionData?.aiCfg || {}),
@@ -6115,6 +6124,7 @@
           revisoesPreservadas: 0
         };
 
+        const feidActiveAv = typeof obterFeidAtivaV55 === 'function' ? obterFeidAtivaV55('IAAMT') : null;
         const runTemp = {
           id: 'run_av_' + Date.now(),
           tipo: 'AVISOS',
@@ -6130,6 +6140,14 @@
           shipSig: curShipSig,
           detSig: curDetSig,
           fileSigs: curFileSigs,
+          ...(feidActiveAv ? {
+            feidStampV55: {
+              controlNo: feidActiveAv.numeroControle,
+              revisionNumber: feidActiveAv.revisionNumber,
+              paramsSignature: feidActiveAv.paramsSignature,
+              publishedAt: feidActiveAv.publishedAt || ''
+            }
+          } : {}),
           receipt
         };
 
@@ -6840,6 +6858,8 @@
           revisoesPreservadas: 0
         };
 
+        const feid24Mm = typeof obterFeidAtivaV55 === 'function' ? obterFeidAtivaV55('IAMET24') : null;
+        const feid48Mm = typeof obterFeidAtivaV55 === 'function' ? obterFeidAtivaV55('IAMET48') : null;
         const runTemp = {
           id: 'run_mm_' + Date.now(),
           tipo: 'METEOROMARINHA',
@@ -6852,6 +6872,20 @@
           shipCount: shipObs.length,
           rows: linhasProcessadas,
           bundleSig: curBundleSigMm,
+          ...(feid24Mm && feid48Mm ? {
+            feidStampV55: {
+              m24: {
+                controlNo: feid24Mm.numeroControle,
+                revisionNumber: feid24Mm.revisionNumber,
+                paramsSignature: feid24Mm.paramsSignature
+              },
+              m48: {
+                controlNo: feid48Mm.numeroControle,
+                revisionNumber: feid48Mm.revisionNumber,
+                paramsSignature: feid48Mm.paramsSignature
+              }
+            }
+          } : {}),
           receipt
         };
 

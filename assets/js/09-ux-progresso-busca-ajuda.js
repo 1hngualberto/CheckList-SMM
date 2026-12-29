@@ -1328,6 +1328,18 @@ var SMM_CAPABILITIES_CATALOG = [
     run: () => smmIrAbaSecao('comando', 'trocarSubPainelComando', 'executivo')
   },
   {
+    id: 'sec_comando_feid',
+    scope: 'supervisor',
+    cat: 'Operação & SGQ (CH-12.2)',
+    icon: '📜',
+    title: 'Central de FEIDs & Parâmetros (5 FEIDs — IAAMT, IAMET 24h/48h, ITRMET, IATEND)',
+    breadcrumb: 'Área Exclusiva CH-12.2 ▸ 🎖️ Painel Comando ▸ 📜 FEID & Parâmetros',
+    keywords: 'feid parametros meta iaamt iamet 24h 48h itrmet iatend editar imprimir odt reformular criterios',
+    howItWorks: 'Permite editar, pré-visualizar em A4 (2 páginas), baixar em .ODT e publicar revisões das 5 FEIDs oficiais (IAAMT, IAMET 24H, IAMET 48H, ITRMET e IATEND), propagando automaticamente os novos critérios para futuras comparações, gráficos e fichas.',
+    steps: ['Abra 🎖️ Painel Comando na Área Exclusiva.', 'Clique na aba interna 📜 FEID & Parâmetros (5 FEIDs).', 'Selecione a FEID desejada para editar, imprimir A4, baixar .ODT ou publicar nova revisão.'],
+    run: () => smmIrAbaSecao('comando', 'trocarSubPainelComando', 'feid')
+  },
+  {
     id: 'sec_efetivo_122',
     scope: 'supervisor',
     cat: 'Gestão CH-12.2',

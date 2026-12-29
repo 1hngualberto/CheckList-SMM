@@ -3517,9 +3517,12 @@ function baixarJson(){
       const pctNoPrazo = list.length ? ((noPrazoCnt / list.length) * 100).toFixed(1) : '—';
       const horasArr = list.map(x => Number(x.tempoRespostaHoras)).filter(n => Number.isFinite(n) && n >= 0);
       const mediaHoras = horasArr.length ? (horasArr.reduce((a, b) => a + b, 0) / horasArr.length).toFixed(1) + 'h' : '—';
+      const notaMinSat = (typeof obterCriteriosFeidAtivosSMM === 'function' && Number.isFinite(Number(obterCriteriosFeidAtivosSMM('IATEND')?.notaMinSatisfacao)))
+        ? Math.max(1, Math.min(5, Math.round(Number(obterCriteriosFeidAtivosSMM('IATEND').notaMinSatisfacao))))
+        : 4;
       const avalArr = list.map(x => Number(x.avaliacaoCliente)).filter(n => Number.isFinite(n) && n >= 1 && n <= 5);
       const mediaAval = avalArr.length ? (avalArr.reduce((a, b) => a + b, 0) / avalArr.length).toFixed(1) + ' ★' : '—';
-      const pctSatisfeitos = avalArr.length ? ((avalArr.filter(n => n >= 4).length / avalArr.length) * 100).toFixed(1) + '%' : '—';
+      const pctSatisfeitos = avalArr.length ? ((avalArr.filter(n => n >= notaMinSat).length / avalArr.length) * 100).toFixed(1) + '%' : '—';
       const typeNames = { avisos: 'Avisos Mau Tempo', meteoromarinha: 'Meteoromarinha', carta_sinotica: 'Cartas Sinóticas', cnpa: 'Alertas CNPA', ship: 'Mensagens SHIP', detalhe: 'Detalhes Svc', outro: 'Outros' };
       const atendProdNames = { avisos: 'Avisos Mau Tempo', meteoromarinha: 'Meteoromarinha', carta_sinotica: 'Cartas Sinóticas', outro: 'Outros' };
       const prodCounts = {};
@@ -3612,7 +3615,7 @@ function baixarJson(){
                 <tr><td style="text-align:left;font-weight:700;">Atendidas no Prazo (≤ ${slaDias} d.u.)</td>${trisAvail.map(t => `<td>${resumoTriMap[t]?.noPrazo ?? 0}</td>`).join('')}</tr>
                 <tr><td style="text-align:left;font-weight:700;">% No Prazo</td>${trisAvail.map(t => { const b = resumoTriMap[t]; return `<td><b>${b && b.total ? ((b.noPrazo / b.total) * 100).toFixed(1) + '%' : '—'}</b></td>`; }).join('')}</tr>
                 <tr><td style="text-align:left;font-weight:700;">Satisfação Média (1–5 ★)</td>${trisAvail.map(t => { const b = resumoTriMap[t]; return `<td>${b && b.qtdNotas ? (b.somaNotas / b.qtdNotas).toFixed(2) + ' ★ (' + b.qtdNotas + ')' : '—'}</td>`; }).join('')}</tr>
-                <tr><td style="text-align:left;font-weight:700;">% Satisfeitos (≥ 4 ★)</td>${trisAvail.map(t => { const b = resumoTriMap[t]; return `<td><b>${b && b.qtdNotas ? ((b.satisfeitos / b.qtdNotas) * 100).toFixed(1) + '%' : '—'}</b></td>`; }).join('')}</tr>
+                <tr><td style="text-align:left;font-weight:700;">% Satisfeitos (≥ ${notaMinSat} ★)</td>${trisAvail.map(t => { const b = resumoTriMap[t]; return `<td><b>${b && b.qtdNotas ? ((b.satisfeitos / b.qtdNotas) * 100).toFixed(1) + '%' : '—'}</b></td>`; }).join('')}</tr>
               </tbody>
             </table>
           </div>
@@ -3647,7 +3650,7 @@ function baixarJson(){
           <div class="adest-kpi" style="border-top-color:#10b981;"><span class="adest-kpi-lbl">📄 Arquivos Entregues</span><span class="adest-kpi-val" style="color:#10b981;">${totFiles}</span><span class="adest-kpi-sub">Produtos meteorológicos</span></div>
           <div class="adest-kpi" style="border-top-color:#a855f7;"><span class="adest-kpi-lbl">🏛️ Solicitantes</span><span class="adest-kpi-val" style="color:#c084fc;">${uniqueReq}</span><span class="adest-kpi-sub">OMs / Clientes distintos</span></div>
           <div class="adest-kpi" style="border-top-color:#22c55e;"><span class="adest-kpi-lbl">⏱️ No Prazo (≤ ${slaDias} d.u.)</span><span class="adest-kpi-val" style="color:#4ade80;">${pctNoPrazo === '—' ? '—' : pctNoPrazo + '%'}</span><span class="adest-kpi-sub">Média: ${escapeHtml(mediaHoras)}</span></div>
-          <div class="adest-kpi" style="border-top-color:#f59e0b;"><span class="adest-kpi-lbl">⭐ Satisfação Média</span><span class="adest-kpi-val" style="color:#fbbf24;">${escapeHtml(mediaAval)}</span><span class="adest-kpi-sub">${avalArr.length} aval. • ${escapeHtml(pctSatisfeitos)} ≥4★</span></div>
+          <div class="adest-kpi" style="border-top-color:#f59e0b;"><span class="adest-kpi-lbl">⭐ Satisfação Média</span><span class="adest-kpi-val" style="color:#fbbf24;">${escapeHtml(mediaAval)}</span><span class="adest-kpi-sub">${avalArr.length} aval. • ${escapeHtml(pctSatisfeitos)} ≥${notaMinSat}★</span></div>
         </div>
         ${triTableHtml}
         <div style="flex-shrink:0;background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:9px 11px;">

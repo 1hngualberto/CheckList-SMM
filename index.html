@@ -28,9 +28,9 @@
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
   <script>(function(){try{var t=localStorage.getItem('smm_theme_v52');if(t!=='dark'&&t!=='light')t='light';document.documentElement.setAttribute('data-theme',t);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#18181B':'#F8FAFC');var qs=new URLSearchParams(window.location.search);var ehPub=qs.has('adestramento')||qs.has('ficha')||qs.has('cadastro')||qs.has('portal')||qs.has('sitrep')||qs.has('pesquisa')||qs.get('modo')==='checklist'||qs.get('skipIntro')==='1';if(!ehPub)document.documentElement.classList.add('smm-boot-intro');}catch(_){}})();</script>
   <style>html.smm-boot-intro #smmIntroOverlay{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;flex-direction:column;overflow:hidden;background:radial-gradient(circle at 50% 44%,#0d3b46 0%,#06202a 48%,#020c14 100%);color:#f8fafc;opacity:1;}</style>
-  <link rel="stylesheet" href="assets/css/smm-tokens.css?v=53.4" />
-  <link rel="stylesheet" href="assets/css/smm-styles.css?v=53.4" />
-  <link rel="stylesheet" href="assets/css/smm-shell-v51.css?v=53.4" />
+  <link rel="stylesheet" href="assets/css/smm-tokens.css?v=55.2" />
+  <link rel="stylesheet" href="assets/css/smm-styles.css?v=55.2" />
+  <link rel="stylesheet" href="assets/css/smm-shell-v51.css?v=55.2" />
 </head>
 <body>
 
@@ -2944,6 +2944,7 @@
             <button type="button" class="sec-inner-tab" data-cpanel="aprovacoes" onclick="trocarSubPainelComando('aprovacoes')">✅ Aprovação Encarregado(a) <span id="secCmdPendAprBadge" class="badge badge-muted" style="display:none;">0</span></button>
             <button type="button" class="sec-inner-tab" data-cpanel="produtividade" onclick="trocarSubPainelComando('produtividade')">📈 Produtividade</button>
             <button type="button" class="sec-inner-tab" data-cpanel="licoes" onclick="trocarSubPainelComando('licoes')">🧠 Lições Aprendidas <span id="secCmdLicoesBadge" class="badge badge-muted" style="display:none;">0</span></button>
+            <button type="button" class="sec-inner-tab" data-cpanel="feid" onclick="trocarSubPainelComando('feid')">📜 FEID &amp; Parâmetros <span id="secCmdFeidBadge" class="badge badge-info">5 FEIDs</span></button>
             <button type="button" class="sec-inner-tab" data-cpanel="apresentacao" onclick="trocarSubPainelComando('apresentacao')">📽️ Apresentação Trimestral <span id="secCmdApresBadge" class="badge badge-warn">Lembrete</span></button>
           </div>
           <div id="secCmdPanelExecutivo" class="sec-inner-panel active">
@@ -2953,6 +2954,7 @@
           <div id="secCmdPanelAprovacoes" class="sec-inner-panel"></div>
           <div id="secCmdPanelProdutividade" class="sec-inner-panel"></div>
           <div id="secCmdPanelLicoes" class="sec-inner-panel"></div>
+          <div id="secCmdPanelFeid" class="sec-inner-panel"></div>
           <div id="secCmdPanelApresentacao" class="sec-inner-panel"></div>
         </div>
 
@@ -3633,7 +3635,7 @@
   </div>
 
   <!-- MODAL: PRÉVIA A4 FIEL — APRESENTAÇÃO DOS INDICADORES DE DESEMPENHO (ID) -->
-  <div id="sgqIdPreviewBackdrop" class="modal-backdrop" style="z-index:9690;" role="dialog" aria-modal="true" onclick="if(event.target===this)fecharModal('sgqIdPreviewBackdrop')">
+  <div id="sgqIdPreviewBackdrop" class="modal-backdrop" style="z-index:10086;" role="dialog" aria-modal="true" onclick="if(event.target===this)fecharModal('sgqIdPreviewBackdrop')">
     <div class="std-modal" style="max-width:960px;width:98vw;max-height:95vh;display:flex;flex-direction:column;">
       <div class="std-modal-head">
         <h3 id="sgqIdPreviewTitle">📄 Prévia Fiel A4 — Apresentação dos Indicadores de Desempenho (ID)</h3>
@@ -3920,10 +3922,10 @@
                 <strong style="font-size:0.86rem;color:var(--accent);">☁️ Google Drive (5 TB) — Ponte Híbrida &amp; Auto-Arquivo de Planilhas</strong>
                 <span id="cfgDriveStatusBadgeV51" class="badge badge-muted">Desconectado</span>
               </div>
-              <div style="font-size:0.74rem;color:var(--text-muted);margin:4px 0 8px;">Conecte seu Google Drive de 5 TB via Google Apps Script gratuito (arquivo <code>google-apps-script/SMM_Drive_Bridge.gs</code>) para espelhar automaticamente todas as planilhas geradas e poupar os 10 GB do R2.</div>
+              <div style="font-size:0.74rem;color:var(--text-muted);margin:4px 0 8px;">Conecte seu Google Drive de 5 TB via Google Apps Script gratuito (<code>SMM_Drive_Bridge.gs</code> local no workspace). O segredo <code>SMM_BRIDGE_TOKEN</code> deve ser configurado como Secret no Cloudflare Worker (<code>/proxy/drive</code>) para nunca trafegar ou ficar salvo no navegador.</div>
               <div style="display:grid;grid-template-columns:1.5fr 1fr;gap:8px;margin-bottom:8px;">
                 <div class="field"><label for="cfgDriveWebAppUrlV51">URL do Web App (Apps Script)</label><input id="cfgDriveWebAppUrlV51" type="url" placeholder="https://script.google.com/macros/s/.../exec" /></div>
-                <div class="field"><label for="cfgDriveTokenV51">Token Secreto da Ponte</label><input id="cfgDriveTokenV51" type="password" placeholder="Mesmo SMM_BRIDGE_TOKEN do script" /></div>
+                <div class="field"><label for="cfgDriveTokenV51">Token da Ponte (Secret SMM_BRIDGE_TOKEN no Worker)</label><input id="cfgDriveTokenV51" type="password" placeholder="Secret SMM_BRIDGE_TOKEN no Cloudflare Worker" autocomplete="off" /></div>
               </div>
               <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:0.76rem;margin-bottom:8px;">
                 <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input id="cfgDriveAutoSheetsV51" type="checkbox" checked /> Auto-arquivar toda planilha gerada (.XLSX/.ODS/.XLS) no Drive 5 TB</label>
@@ -3932,7 +3934,7 @@
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
                 <button type="button" class="btn btn-xs btn-primary" onclick="salvarConfigDriveBridgeUiV51()">💾 Salvar Ponte Drive</button>
                 <button type="button" class="btn btn-xs btn-info" onclick="testarDriveBridgeUiV51()">🧪 Testar Conexão</button>
-                <a class="btn btn-xs btn-ghost" href="google-apps-script/SMM_Drive_Bridge.gs" target="_blank" rel="noopener">📄 Abrir Script .gs</a>
+                <button type="button" class="btn btn-xs btn-ghost" onclick="copiarComandoSecretDriveV55()">🔑 Copiar Comando Secret Worker</button>
               </div>
               <div id="cfgDriveTestDiagV51" style="font-size:0.72rem;margin-top:6px;display:none;line-height:1.4;"></div>
             </div>
@@ -4201,29 +4203,82 @@
     </div>
   </div>
 
-  <script src="assets/js/00-assets-b64.js?v=53.4"></script>
-  <script src="assets/js/01-core-operacao.js?v=53.4"></script>
-  <script src="assets/js/vendor/apexcharts.min.js?v=53.4"></script>
-  <script src="assets/js/23-sgq-apex-encarregado-v53.js?v=53.4"></script>
-  <script src="assets/js/02-sync-chat-secao.js?v=53.4"></script>
-  <script src="assets/js/03-auditoria-sgq-comando.js?v=53.4"></script>
-  <script src="assets/js/04-secao122-sitrep.js?v=53.4"></script>
-  <script src="assets/js/05-usuarios-nav.js?v=53.4"></script>
-  <script src="assets/js/06-pwa-storage-audit.js?v=53.4"></script>
-  <script src="assets/js/07-collab-merge.js?v=53.4"></script>
-  <script src="assets/js/08-ai-gemini-preditivo.js?v=53.4"></script>
-  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=53.4"></script>
-  <script src="assets/js/11-submoura-sgq-docs.js?v=53.4"></script>
-  <script src="assets/js/12-perf-odt-v43.js?v=53.4"></script>
-  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=53.4"></script>
-  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=53.4"></script>
-  <script src="assets/js/15-comp-motor-colab-v44.js?v=53.4"></script>
-  <script src="assets/js/16-ux-operacional-admin-v45.js?v=53.4"></script>
-  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=53.4"></script>
-  <script src="assets/js/18-ux-clean-v47.js?v=53.4"></script>
-  <script src="assets/js/19-secao-explorer-ferias-v48.js?v=53.4"></script>
-  <script src="assets/js/20-comp-live-monitor-v50.js?v=53.4"></script>
-  <script src="assets/js/21-storage-perf-v50.js?v=53.4"></script>
-  <script src="assets/js/22-shell-mobile-v51.js?v=53.4"></script>
+  <!-- MODAL v55.1: 7 FICHAS OFICIAIS SGQ (ID) & PLANILHAS DO SUB -->
+  <div id="sgqFichasIdModalV55" class="modal-backdrop" style="z-index:10045;" role="dialog" aria-modal="true" onclick="if(event.target===this)fecharModal('sgqFichasIdModalV55')">
+    <div class="std-modal" style="max-width:1280px;width:96vw;max-height:93vh;display:flex;flex-direction:column;">
+      <div class="std-modal-head">
+        <h3>📄 Fichas Oficiais SGQ (ID) &amp; Planilhas do Sub</h3>
+        <button type="button" class="btn btn-xs" onclick="fecharModal('sgqFichasIdModalV55')">✕</button>
+      </div>
+      <div id="sgqFichasIdModalBodyV55" class="std-modal-body" style="overflow:auto;display:flex;flex-direction:column;gap:12px;"></div>
+    </div>
+  </div>
+
+  <!-- PLAYER TELA CHEIA v55.1: APRESENTAÇÃO TRIMESTRAL AO COMANDANTE -->
+  <div id="cmdPresPlayerBackdropV55" class="pres-player-backdrop" role="dialog" aria-modal="true" aria-label="Apresentação Trimestral ao Comandante">
+    <div id="cmdPresPlayerStageV55" class="pres-player-stage"></div>
+  </div>
+
+  <!-- STUDIO FOLHA DUPLA FEID (v55.0 — Desktop WYSIWYG Lado a Lado) -->
+  <div id="feidStudioBackdropV55" class="feid-studio-backdrop" role="dialog" aria-modal="true" aria-label="Editor Folha Dupla FEID">
+    <div class="feid-studio-shell">
+      <div id="feidStudioTopbarV55" class="feid-studio-topbar"></div>
+      <div id="feidStudioBodyV55" class="feid-studio-body"></div>
+    </div>
+  </div>
+
+  <!-- MODAL v55.0: PUBLICAÇÃO / REVERSÃO SEGURA DE FEID OFICIAL -->
+  <div id="feidPublishModalV55" class="modal-backdrop" style="z-index:10085;" role="dialog" aria-modal="true" onclick="if(event.target===this)fecharModal('feidPublishModalV55')">
+    <div class="std-modal" style="max-width:680px;width:94vw;max-height:90vh;display:flex;flex-direction:column;">
+      <div class="std-modal-head">
+        <h3 id="feidPublishTitleV55">🚀 Publicar Nova Revisão da FEID</h3>
+        <button type="button" class="btn btn-xs" onclick="fecharModal('feidPublishModalV55')">✕</button>
+      </div>
+      <div id="feidPublishBodyV55" class="std-modal-body" style="overflow:auto;display:flex;flex-direction:column;gap:10px;"></div>
+      <div class="std-modal-foot">
+        <button type="button" class="btn" onclick="fecharModal('feidPublishModalV55')">Cancelar</button>
+        <button type="button" class="btn btn-primary" style="font-weight:800;" onclick="confirmarPublicacaoFeidUiV55()">✅ Confirmar e Publicar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL v55.0: HISTÓRICO DE REVISÕES DAS FEIDS -->
+  <div id="feidHistoryModalV55" class="modal-backdrop" style="z-index:10084;" role="dialog" aria-modal="true" onclick="if(event.target===this)fecharModal('feidHistoryModalV55')">
+    <div class="std-modal" style="max-width:860px;width:94vw;max-height:90vh;display:flex;flex-direction:column;">
+      <div class="std-modal-head">
+        <h3 id="feidHistoryTitleV55">🕘 Histórico de Revisões — FEID</h3>
+        <button type="button" class="btn btn-xs" onclick="fecharModal('feidHistoryModalV55')">✕</button>
+      </div>
+      <div id="feidHistoryBodyV55" class="std-modal-body" style="overflow:auto;display:flex;flex-direction:column;gap:10px;"></div>
+      <div class="std-modal-foot">
+        <button type="button" class="btn btn-primary" onclick="fecharModal('feidHistoryModalV55')">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/js/00-assets-b64.js?v=55.2"></script>
+  <script src="assets/js/01-core-operacao.js?v=55.2"></script>
+  <script src="assets/js/vendor/apexcharts.min.js?v=55.2"></script>
+  <script src="assets/js/23-sgq-apex-encarregado-v53.js?v=55.2"></script>
+  <script src="assets/js/02-sync-chat-secao.js?v=55.2"></script>
+  <script src="assets/js/03-auditoria-sgq-comando.js?v=55.2"></script>
+  <script src="assets/js/04-secao122-sitrep.js?v=55.2"></script>
+  <script src="assets/js/05-usuarios-nav.js?v=55.2"></script>
+  <script src="assets/js/06-pwa-storage-audit.js?v=55.2"></script>
+  <script src="assets/js/07-collab-merge.js?v=55.2"></script>
+  <script src="assets/js/08-ai-gemini-preditivo.js?v=55.2"></script>
+  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=55.2"></script>
+  <script src="assets/js/11-submoura-sgq-docs.js?v=55.2"></script>
+  <script src="assets/js/12-perf-odt-v43.js?v=55.2"></script>
+  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=55.2"></script>
+  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=55.2"></script>
+  <script src="assets/js/15-comp-motor-colab-v44.js?v=55.2"></script>
+  <script src="assets/js/16-ux-operacional-admin-v45.js?v=55.2"></script>
+  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=55.2"></script>
+  <script src="assets/js/18-ux-clean-v47.js?v=55.2"></script>
+  <script src="assets/js/19-secao-explorer-ferias-v48.js?v=55.2"></script>
+  <script src="assets/js/20-comp-live-monitor-v50.js?v=55.2"></script>
+  <script src="assets/js/21-storage-perf-v50.js?v=55.2"></script>
+  <script src="assets/js/22-shell-mobile-v51.js?v=55.2"></script>
 </body>
 </html>

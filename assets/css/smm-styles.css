@@ -8608,3 +8608,902 @@ tr.files-cat-subgroup-row-v49 td {
   color: #ffffff;
   border-color: #b91c1c;
 }
+
+/* =========================================================================
+   ESTILOS v55.0 — CENTRAL DAS 5 FEIDS NO PAINEL DO COMANDO & IMPRESSÃO A4
+   ========================================================================= */
+.feid-cmd-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 18px;
+}
+.feid-cmd-tabs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 8px;
+}
+.feid-cmd-tab-card {
+  text-align: left;
+  background: var(--bg-card);
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.feid-cmd-tab-card:hover {
+  border-color: var(--accent);
+}
+.feid-cmd-tab-card.is-active {
+  border-color: #0284c7;
+  box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.22);
+  background: var(--bg-subtle);
+}
+.feid-cmd-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.feid-cmd-section {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.feid-cmd-section summary {
+  cursor: pointer;
+  font-weight: 800;
+  font-size: 0.86rem;
+  color: var(--accent);
+}
+.feid-editor-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+.feid-diff-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow: auto;
+}
+.feid-diff-row {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 0.77rem;
+}
+
+/* Impressão fiel A4 2 páginas das 5 FEIDs (padrão oficial Marinha do Brasil / CHM) */
+.feid-print-page {
+  width: 210mm;
+  max-width: 100%;
+  margin: 0 auto 14px;
+  background: #ffffff !important;
+  color: #000000 !important;
+  padding: 14mm 16mm;
+  font-family: 'Liberation Sans', Calibri, Arial, sans-serif;
+  font-size: 9.8pt;
+  line-height: 1.32;
+  box-sizing: border-box;
+  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.25);
+}
+.feid-doc-header {
+  text-align: center;
+  font-weight: 700;
+  font-size: 11pt;
+  line-height: 1.25;
+  margin-bottom: 10px;
+  color: #000000;
+}
+.feid-ctrl-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: -1px;
+}
+.feid-ctrl-box {
+  border: 1px solid #000000;
+  padding: 3px 16px;
+  min-width: 40mm;
+  text-align: center;
+  background: #ffffff;
+}
+.feid-ctrl-lbl {
+  font-weight: 700;
+  font-size: 9.2pt;
+}
+.feid-ctrl-val {
+  font-size: 9.5pt;
+}
+.feid-main-table {
+  width: 100%;
+  border-collapse: collapse;
+  color: #000000;
+}
+.feid-main-table td,
+.feid-main-table th {
+  border: 1px solid #000000;
+  padding: 4px 7px;
+  vertical-align: top;
+}
+.feid-lbl {
+  font-weight: 700;
+  font-size: 9.5pt;
+  margin-bottom: 2px;
+}
+.feid-val {
+  font-size: 9.5pt;
+  font-weight: 400;
+}
+.feid-formula-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 7px 6px;
+  font-size: 9.5pt;
+  flex-wrap: wrap;
+}
+.feid-frac {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  vertical-align: middle;
+}
+.feid-frac-num {
+  border-bottom: 1px solid #000000;
+  padding: 0 8px 2px;
+}
+.feid-frac-den {
+  padding: 2px 8px 0;
+}
+.feid-crit-table {
+  width: 96%;
+  margin: 8px auto 4px;
+  border-collapse: collapse;
+  font-size: 9.2pt;
+  color: #000000;
+}
+.feid-crit-table th,
+.feid-crit-table td {
+  border: none;
+  padding: 3px 6px;
+  text-align: center;
+  vertical-align: middle;
+}
+.feid-crit-table th {
+  font-weight: 700;
+}
+.feid-crit-var {
+  font-weight: 700;
+}
+.feid-page-foot {
+  text-align: center;
+  margin-top: 12px;
+  font-size: 9.5pt;
+  color: #000000;
+}
+.feid-anexo-top {
+  text-align: right;
+  font-size: 9.5pt;
+  margin-bottom: 8px;
+  color: #000000;
+}
+.feid-sign-box {
+  text-align: center;
+  margin-top: 18px;
+  line-height: 1.32;
+  font-size: 9.6pt;
+}
+.feid-digital-seal {
+  display: inline-block;
+  border: 1px solid #000000;
+  padding: 1px 6px;
+  margin-top: 4px;
+  font-size: 8.5pt;
+  font-weight: 400;
+}
+@media print {
+  .feid-print-page {
+    box-shadow: none !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    width: 100% !important;
+  }
+  .feid-print-page-break {
+    page-break-before: always !important;
+    break-before: page !important;
+  }
+  #sgqIdPreviewBody .feid-print-page {
+    zoom: 1 !important;
+  }
+  .feid-studio-backdrop {
+    display: none !important;
+  }
+}
+
+/* ==========================================================================
+   VITRINE 5 CARDS + STUDIO FOLHA DUPLA FEID (v55.0 — DESKTOP WYSIWYG)
+   ========================================================================== */
+.feid-showcase-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 12px;
+}
+.feid-showcase-card {
+  background: var(--bg-card);
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  transition: border-color 0.16s ease, transform 0.14s ease, box-shadow 0.16s ease;
+  text-align: left;
+}
+.feid-showcase-card:hover {
+  border-color: #0284c7;
+  transform: translateY(-2px);
+  box-shadow: 0 8px 22px rgba(2, 132, 199, 0.16);
+}
+.feid-showcase-card.is-draft {
+  border-color: rgba(245, 158, 11, 0.55);
+}
+.feid-showcase-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.feid-showcase-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+.feid-showcase-actions {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.feid-studio-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10040;
+  display: none;
+  background: #0f172a;
+  color: #f1f5f9;
+}
+.feid-studio-backdrop.open {
+  display: flex;
+}
+.feid-studio-shell {
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.feid-studio-topbar {
+  flex-shrink: 0;
+  min-height: 54px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 14px;
+  background: #111827;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+}
+.feid-studio-topbar-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.feid-studio-pill {
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: #1e293b;
+  color: #e2e8f0;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+.feid-studio-pill:hover {
+  border-color: #38bdf8;
+  background: #273549;
+}
+.feid-studio-pill.is-active {
+  background: #0284c7;
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+.feid-studio-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  overflow: hidden;
+  background: #1e293b;
+}
+.feid-studio-body.is-readonly {
+  grid-template-columns: 1fr;
+}
+.feid-studio-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-right: 1px solid rgba(148, 163, 184, 0.22);
+}
+.feid-studio-col:last-child {
+  border-right: none;
+}
+.feid-studio-col-head {
+  flex-shrink: 0;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 14px;
+  background: #0f172a;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+.feid-studio-pane {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: auto;
+  padding: 14px 12px 28px;
+  background: #334155;
+}
+.feid-studio-zoom-wrap {
+  width: 210mm;
+  margin: 0 auto;
+  transform-origin: top center;
+}
+
+/* Campos embutidos diretamente sobre o papel branco A4 da folha esquerda */
+.feid-studio-edit-page input[type="text"],
+.feid-studio-edit-page input[type="number"],
+.feid-studio-edit-page textarea,
+.feid-studio-edit-page select {
+  background: rgba(2, 132, 199, 0.07) !important;
+  color: #000000 !important;
+  border: 1px dashed rgba(2, 132, 199, 0.48) !important;
+  border-radius: 3px !important;
+  padding: 2px 5px !important;
+  font-family: 'Liberation Sans', Calibri, Arial, sans-serif !important;
+  font-size: 9.4pt !important;
+  line-height: 1.3 !important;
+  box-sizing: border-box !important;
+  box-shadow: none !important;
+}
+.feid-studio-edit-page input:focus,
+.feid-studio-edit-page textarea:focus,
+.feid-studio-edit-page select:focus {
+  background: #e0f2fe !important;
+  border: 1px solid #0284c7 !important;
+  outline: none !important;
+}
+.feid-ed-line {
+  width: 100%;
+  display: block;
+}
+.feid-ed-hdr {
+  width: 100%;
+  text-align: center;
+  font-weight: 700 !important;
+  font-size: 10.6pt !important;
+  margin-bottom: 2px;
+}
+.feid-ed-center {
+  width: 100%;
+  text-align: center;
+}
+.feid-ed-ta {
+  width: 100%;
+  resize: vertical;
+  min-height: 28px;
+  overflow: hidden;
+  display: block;
+}
+.feid-ed-num {
+  width: 54px !important;
+  text-align: center;
+  font-weight: 700 !important;
+  display: inline-block;
+}
+.feid-ed-num-sm {
+  width: 44px !important;
+  text-align: center;
+  font-weight: 700 !important;
+  display: inline-block;
+}
+.feid-ed-inline-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  margin-top: 6px;
+  padding: 4px 7px;
+  border-radius: 4px;
+  background: rgba(2, 132, 199, 0.08);
+  border: 1px solid rgba(2, 132, 199, 0.22);
+  font-size: 8.6pt;
+  color: #0f172a;
+}
+.feid-ed-inline-bar label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  color: #0f172a !important;
+  font-weight: 600;
+}
+.feid-ed-row-off {
+  opacity: 0.36;
+}
+
+@media (max-width: 768px) {
+  [data-cpanel="feid"],
+  #secCmdPanelFeid,
+  #feidStudioBackdropV55 {
+    display: none !important;
+  }
+}
+
+/* ==========================================================================
+   STUDIO DE APRESENTAÇÃO TRIMESTRAL AO COMANDANTE (v55.1)
+   ========================================================================== */
+.pres-studio-root {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 16px;
+}
+.pres-studio-root.is-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 10042;
+  background: var(--bg-base, #0b1120);
+  padding: 12px 14px;
+  overflow: hidden;
+}
+.pres-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 9px 12px;
+}
+.pres-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.pres-workspace {
+  display: grid;
+  grid-template-columns: 224px minmax(0, 1fr) 308px;
+  gap: 10px;
+  min-height: 620px;
+  align-items: stretch;
+}
+.pres-studio-root.is-fullscreen .pres-workspace {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: calc(100vh - 96px);
+}
+@media (max-width: 1240px) {
+  .pres-workspace {
+    grid-template-columns: 185px minmax(0, 1fr) 265px;
+  }
+}
+@media (max-width: 960px) {
+  .pres-workspace {
+    grid-template-columns: 1fr;
+  }
+}
+.pres-thumb-col,
+.pres-inspector-col {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  max-height: 760px;
+  overflow-y: auto;
+}
+.pres-studio-root.is-fullscreen .pres-thumb-col,
+.pres-studio-root.is-fullscreen .pres-inspector-col {
+  max-height: none;
+}
+.pres-thumb-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.pres-thumb-item {
+  border: 1.5px solid var(--border);
+  background: var(--bg-subtle);
+  border-radius: 8px;
+  padding: 7px 8px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.pres-thumb-item:hover {
+  border-color: var(--accent);
+}
+.pres-thumb-item.is-active {
+  border-color: #0284c7;
+  box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.25);
+  background: rgba(2, 132, 199, 0.12);
+}
+.pres-thumb-item.is-hidden {
+  opacity: 0.48;
+  border-style: dashed;
+}
+.pres-thumb-item.is-drag-over {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.3);
+}
+.pres-thumb-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 3px;
+}
+.pres-stage-col {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+.pres-slide-canvas {
+  width: 100%;
+  max-width: 960px;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 20px 26px 14px;
+  box-sizing: border-box;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+  position: relative;
+}
+.pres-slide-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-shrink: 0;
+}
+.pres-slide-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  gap: 14px;
+  margin-top: 10px;
+  align-items: stretch;
+}
+.pres-slide-body.layout-chart_bullets,
+.pres-slide-body.layout-kpi_chart,
+.pres-slide-body.layout-image_text {
+  grid-template-columns: 1.15fr 1fr;
+}
+.pres-slide-body.layout-dual_charts {
+  grid-template-columns: 1fr 1fr;
+}
+.pres-slide-body.layout-two_cols {
+  grid-template-columns: 1fr 1fr;
+}
+.pres-slide-body.layout-cover,
+.pres-slide-body.layout-closing,
+.pres-slide-body.layout-free_text {
+  grid-template-columns: 1fr;
+}
+.pres-slide-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.70rem;
+  opacity: 0.78;
+  padding-top: 6px;
+  border-top: 1px solid currentColor;
+  border-top-color: rgba(148, 163, 184, 0.25);
+  flex-shrink: 0;
+}
+.pres-panel-box {
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.pres-callout-box {
+  margin-top: auto;
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.pres-chart-slot {
+  width: 100%;
+  height: 100%;
+  min-height: 140px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.pres-chart-slot svg {
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  display: block;
+}
+
+/* 3 Temas Visuais da Apresentação 16:9 */
+.pres-theme-naval_dark {
+  background: radial-gradient(circle at top right, rgba(56, 189, 248, 0.16), transparent 52%), linear-gradient(145deg, #071626 0%, #0f2744 65%, #091b30 100%);
+  color: #f8fafc;
+  border: 1.5px solid rgba(245, 158, 11, 0.45);
+}
+.pres-theme-naval_dark .pres-panel-box {
+  background: rgba(15, 23, 42, 0.62);
+  border: 1px solid rgba(56, 189, 248, 0.24);
+}
+.pres-theme-naval_dark .pres-callout-box {
+  background: rgba(245, 158, 11, 0.14);
+  border-left: 4px solid #f59e0b;
+  color: #fde68a;
+}
+
+.pres-theme-mb_light {
+  background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+  color: #0f172a;
+  border: 2px solid #0b2545;
+}
+.pres-theme-mb_light .pres-panel-box {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+}
+.pres-theme-mb_light .pres-callout-box {
+  background: #eff6ff;
+  border-left: 4px solid #0b2545;
+  color: #0b2545;
+}
+
+.pres-theme-exec_modern {
+  background: radial-gradient(circle at 12% 18%, rgba(16, 185, 129, 0.14), transparent 46%), linear-gradient(135deg, #111827 0%, #1e293b 100%);
+  color: #f1f5f9;
+  border: 1.5px solid rgba(16, 185, 129, 0.40);
+}
+.pres-theme-exec_modern .pres-panel-box {
+  background: rgba(17, 24, 39, 0.68);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+}
+.pres-theme-exec_modern .pres-callout-box {
+  background: rgba(16, 185, 129, 0.14);
+  border-left: 4px solid #10b981;
+  color: #a7f3d0;
+}
+
+/* Inputs inline editáveis dentro do palco 16:9 */
+.pres-edit-title,
+.pres-edit-sub,
+.pres-edit-bullets,
+.pres-edit-callout {
+  width: 100%;
+  box-sizing: border-box !important;
+  border-radius: 6px !important;
+  font-family: inherit !important;
+  box-shadow: none !important;
+}
+.pres-theme-naval_dark .pres-edit-title,
+.pres-theme-naval_dark .pres-edit-sub,
+.pres-theme-naval_dark .pres-edit-bullets,
+.pres-theme-naval_dark .pres-edit-callout,
+.pres-theme-exec_modern .pres-edit-title,
+.pres-theme-exec_modern .pres-edit-sub,
+.pres-theme-exec_modern .pres-edit-bullets,
+.pres-theme-exec_modern .pres-edit-callout {
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: #f8fafc !important;
+  border: 1px dashed rgba(148, 163, 184, 0.34) !important;
+}
+.pres-theme-mb_light .pres-edit-title,
+.pres-theme-mb_light .pres-edit-sub,
+.pres-theme-mb_light .pres-edit-bullets,
+.pres-theme-mb_light .pres-edit-callout {
+  background: rgba(11, 37, 69, 0.04) !important;
+  color: #0f172a !important;
+  border: 1px dashed rgba(11, 37, 69, 0.32) !important;
+}
+.pres-edit-title {
+  font-size: 1.22rem !important;
+  font-weight: 800 !important;
+  padding: 4px 8px !important;
+}
+.pres-edit-sub {
+  font-size: 0.82rem !important;
+  padding: 3px 8px !important;
+  margin-top: 4px;
+}
+.pres-edit-bullets {
+  flex: 1 1 auto;
+  min-height: 110px;
+  resize: none;
+  font-size: 0.82rem !important;
+  line-height: 1.48 !important;
+  padding: 6px 8px !important;
+}
+.pres-edit-callout {
+  font-size: 0.78rem !important;
+  font-weight: 700 !important;
+  padding: 5px 8px !important;
+}
+.pres-ai-suggestion-box {
+  background: rgba(168, 85, 247, 0.12);
+  border: 1px solid rgba(168, 85, 247, 0.42);
+  border-radius: 8px;
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.75rem;
+}
+
+/* Player Tela Cheia dentro do Sistema */
+.pres-player-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10065;
+  display: none;
+  background: #020617;
+  color: #f8fafc;
+}
+.pres-player-backdrop.open {
+  display: flex;
+}
+.pres-player-stage {
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 18px 24px 56px;
+  box-sizing: border-box;
+  position: relative;
+}
+.pres-player-slide-wrap {
+  width: min(94vw, calc(86vh * 16 / 9));
+  aspect-ratio: 16 / 9;
+  display: flex;
+}
+.pres-player-slide-wrap .pres-slide-canvas {
+  max-width: none;
+  width: 100%;
+  height: 100%;
+  padding: 26px 34px 16px;
+}
+.pres-player-bar {
+  position: fixed;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  backdrop-filter: blur(8px);
+  font-size: 0.78rem;
+  z-index: 10068;
+}
+.pres-player-notes {
+  position: fixed;
+  right: 16px;
+  bottom: 64px;
+  width: min(380px, 90vw);
+  max-height: 45vh;
+  overflow: auto;
+  background: rgba(15, 23, 42, 0.95);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 0.80rem;
+  line-height: 1.5;
+  z-index: 10069;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+}
+.pres-player-grid {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.94);
+  z-index: 10070;
+  padding: 26px;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 14px;
+  align-content: start;
+}
+.pres-player-grid-card {
+  border: 1.5px solid rgba(148, 163, 184, 0.28);
+  background: #0f172a;
+  border-radius: 10px;
+  padding: 10px;
+  cursor: pointer;
+  text-align: left;
+  color: #f8fafc;
+}
+.pres-player-grid-card.is-active {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.3);
+}
+
+@media print {
+  .pres-player-backdrop {
+    display: none !important;
+  }
+}

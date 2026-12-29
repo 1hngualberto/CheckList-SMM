@@ -9,7 +9,7 @@
   const SMM_G_CLIENT_ID_KEY = 'smm_google_cal_client_id_v46';
   const SMM_AGENDA_DISMISSED_KEY = 'smm_agenda_alert_dismissed_v46';
   const SMM_SUP_PASS_HASH_KEY = 'smm_sup_pin_hash_v46';
-  const SMM_SUP_DEFAULT_HASH_V46 = '05a0c54fa4265fba29fec2135056f36945499ce1e88096a9c608860ab9e315d3'; // sha256('sup122')
+  const SMM_SUP_DEFAULT_HASH_V46 = '05a0c54fa4265fba29fec2135056f36945499ce1e88096a9c608860ab9e315d3'; // Hash SHA-256 de fallback local
 
   const SMM_POSTOS_GRAD_V46 = ['MN', 'CB', '3ºSG', '2ºSG', '1ºSG', 'SO', 'GM', '2ºTEN', '1ºTEN', 'CT', 'CC', 'CF', 'CMG', 'CA', 'VA', 'AE'];
   const SMM_PROFISSOES_V46 = ['', 'HN', 'ME', 'FR', 'CN', 'ET', 'EF', 'ES', 'OS', 'IM', 'CA', 'FN', 'RM2'];

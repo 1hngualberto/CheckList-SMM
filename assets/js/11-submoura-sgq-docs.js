@@ -127,6 +127,805 @@ const SMM_FEID_DEFAULTS_V54 = {
   IATEND: 95
 };
 
+const SMM_FEID_TEMPLATES_V55 = {
+  IAAMT: {
+    key: 'IAAMT',
+    orgao: 'MARINHA DO BRASIL',
+    om: 'CENTRO DE HIDROGRAFIA DA MARINHA',
+    divisao: 'DIVISÃO DE PREVISÕES METEOCEANOGRÁFICAS',
+    numeroControle: '12-01/2024',
+    titulo: 'Indicador de Acertos dos Avisos de Mau Tempo (IAAMT).',
+    proposito: 'Monitorar o índice de acerto dos avisos de mau tempo emitidos pelo Serviço Meteorológico Marinho (SMM), a fim de identificar os pontos fracos e, se necessário, empreender novos métodos e técnicas para o aperfeiçoamento das previsões.',
+    abreviatura: 'IAAMT',
+    unidade: '%',
+    periodicidade: 'Trimestral',
+    dataEmissao: '01/06/2024',
+    quantificacaoTexto: '',
+    fonteDados: 'Dados de METAR/SPECI de aeródromos costeiros, dados de SYNOP de estações meteorológicas terrestres costeiras, dados SHIP de boias meteoceanográficas e navios, estimativas de sensores satelitais (escaterômetros, radiômetros e altímetros) e imagens de satélite do canal visível.\n\nNa comparação consideram-se as variáveis meteorológicas de: intensidade do vento, altura das ondas e ocorrência de nevoeiro. Essas variáveis referem-se aos tipos de avisos de mau tempo emitidos pelo SMM.',
+    processo: 'Avaliação dos avisos de mau tempo emitidos.',
+    criterioDesdobramento: 'Não se aplica.',
+    metodologiaIntro: 'Com base nos critérios preconizados no anexo H da NAVEMARINST 10-11A, são feitas as comparações entre as condições de tempo e mar adversas previstas nos avisos de mau tempo e as observadas. A classificação pode ser: correto, aceitável ou incorreto. A tabela a seguir contém as faixas de classificação:',
+    metodologiaNotas: 'Há situações em que não há dados disponíveis para comparação dos avisos de mau tempo, por serem em regiões marítimas. Nesses casos não serão considerados para efeito do cálculo do indicador, atribuindo-se a comparação como “Não observado”.',
+    caminhoServidor: 'A planilha de comparação dos avisos de mau tempo fica no servidor de arquivos do CHM, em:\n/CHM-10/CHM-12/CHM-122/SGQ_CH-122/Últimos resultados/Subsídios Indicadores',
+    publicoAlvo: 'Previsores do Serviço Meteorológico Marinho (CH-12 e CH-13)',
+    responsavel: 'CH-12.2 (Seção de Previsão)',
+    observacoes: 'Referência Bibliográfica: Anexo H da NAVEMARINST 10-11A.',
+    proponenteNome: 'Fellipe ROMÃO Sousa Correia',
+    proponentePosto: 'Primeiro-Tenente (T)',
+    proponenteCargo: 'Encarregado da Seção de Previsão',
+    proponenteData: '',
+    chefeNome: 'MARCUS VINÍCIUS Mendes',
+    chefePosto: 'Capitão de Corveta',
+    chefeCargo: 'Encarregado da Div. de Previsões Meteoceanográficas',
+    chefeData: '',
+    chefeAssinadoDigitalmente: true,
+    observacoesChefe: '',
+    revisionNumber: 1,
+    publishedAt: '2024-06-01T00:00:00Z',
+    publishedBy: 'Padrão Oficial CHM',
+    params: {
+      metaPct: 85,
+      incluirAceitavelNoIndice: true,
+      incluirNaoObservadoNoDenominador: false,
+      pesoCorreto: 1.0,
+      pesoAceitavel: 0.7,
+      ventoBftCorretoMaxDesv: 0,
+      ventoBftAceitavelMaxDesv: 1,
+      ondaCorretoMaxM: 0.5,
+      ondaAceitavelMaxM: 1.0,
+      visCorretoMaxDesv: 0,
+      visAceitavelMaxDesv: 1,
+      toleranciaVigenciaHoras: 6,
+      sobreposicaoMinPct: 5.0
+    }
+  },
+  IAMET24: {
+    key: 'IAMET24',
+    orgao: 'MARINHA DO BRASIL',
+    om: 'CENTRO DE HIDROGRAFIA DA MARINHA',
+    divisao: 'DIVISÃO DE PREVISÕES METEOCEANOGRÁFICAS',
+    numeroControle: '12-01/2009',
+    titulo: 'Indicador do Grau de Acertos do METEOROMARINHA',
+    proposito: 'Monitorar o índice de acerto do METEOROMARINHA para 24 horas realizadas pelo Serviço Meteorológico Marinho, a fim de identificar os pontos fracos e, se necessário, empreender novos métodos e técnicas para o aperfeiçoamento das previsões.',
+    abreviatura: 'IAMET',
+    unidade: '%',
+    periodicidade: 'Trimestral',
+    dataEmissao: '02/06/2009',
+    quantificacaoTexto: '',
+    fonteDados: 'Para a coleta dos dados observados a equipe de serviço utiliza diariamente diversas fontes, por exemplo: a carta sinótica de 00 e 12 HMG, estações meteorológicas de superfície (automáticas e convencionais), estações meteorológicas sobre o oceano (navios e boias), imagens e estimativas de satélite, etc.\nNa comparação consideram-se as variáveis meteorológicas de: vento (direção e intensidade), ondas (direção e altura), tempo presente e visibilidade.\nOs dados observados são comparados com a previsão de 24 horas a frente do METEOROMARINHA elaborado no dia D-1.',
+    processo: 'Avaliação da previsão do METEOROMARINHA.',
+    criterioDesdobramento: 'Não se aplica.',
+    metodologiaIntro: 'Com base no anexo H da NAVEMARINST 10-11A, são feitas as comparações entre o previsto e o observado, cuja classificação aplicada deverá ser: correto, aceitável ou incorreto. Há situações em que não há dados disponíveis para comparação com a previsão. Esses casos não serão considerados para efeito do cálculo do indicador.',
+    metodologiaNotas: '',
+    caminhoServidor: '',
+    publicoAlvo: 'CH-12 e CH-13',
+    responsavel: 'CH-122',
+    observacoes: 'Referência Bibliográfica: Anexo H da NAVEMARINST 10-11A.\nNo dia 12 de setembro de 2019, a meta desse indicador foi elevada de ≥ 90% para ≥ 95%, visto que esta foi superada durante alguns trimestres consecutivos.\nNo dia 2 de setembro de 2021 foram feitas correções no texto deixando claro que, para o cálculo do indicador, não são computadas as previsões que não puderam ser observadas.',
+    proponenteNome: 'Diego PEDROSO',
+    proponentePosto: 'Capitão-Tenente (T)',
+    proponenteCargo: 'Encarregado da Seção de Previsão',
+    proponenteData: '3 de setembro de 2021',
+    chefeNome: 'MARCUS VINICIUS Mendes',
+    chefePosto: 'Capitão de Corveta',
+    chefeCargo: 'Encarregado da Divisão de Previsões Meteoceanográficas',
+    chefeData: '3 de setembro de 2021',
+    chefeAssinadoDigitalmente: false,
+    observacoesChefe: '',
+    revisionNumber: 1,
+    publishedAt: '2021-09-03T00:00:00Z',
+    publishedBy: 'Padrão Oficial CHM',
+    params: {
+      metaPct: 95,
+      incluirAceitavelNoIndice: true,
+      incluirNaoObservadoNoDenominador: false,
+      pesoCorreto: 1.0,
+      pesoAceitavel: 0.7,
+      dirCorretoMaxDeg: 45,
+      dirAceitavelMaxDeg: 90,
+      ventoModo: 'kt',
+      ventoKtCorretoMax: 5,
+      ventoKtAceitavelMax: 10,
+      ventoBftCorretoMaxDesv: 0,
+      ventoBftAceitavelMaxDesv: 1,
+      ondaCorretoMaxM: 0.5,
+      ondaAceitavelMaxM: 1.0,
+      visBoaMinM: 9999,
+      visModeradaMinM: 4000,
+      variaveisAtivas: { Vdd: true, Vff: true, OndD: true, OndH: true, Vis: true, WW: true }
+    }
+  },
+  IAMET48: {
+    key: 'IAMET48',
+    orgao: 'MARINHA DO BRASIL',
+    om: 'CENTRO DE HIDROGRAFIA DA MARINHA',
+    divisao: 'DIVISÃO DE PREVISÕES METEOCEANOGRÁFICAS',
+    numeroControle: '12-10/2010',
+    titulo: 'Indicador do Grau de Acertos do METEOROMARINHA 48h',
+    proposito: 'Monitorar o índice de acerto do METEOROMARINHA para 48 horas realizadas pelo Serviço Meteorológico Marinho, a fim de identificar os pontos fracos e, se necessário, empreender novos métodos e técnicas para o aperfeiçoamento das previsões.',
+    abreviatura: 'IAMET48H',
+    unidade: '%',
+    periodicidade: 'Trimestral',
+    dataEmissao: '14/10/2010',
+    quantificacaoTexto: '',
+    fonteDados: 'Para a coleta dos dados observados a equipe de serviço utiliza diariamente diversas fontes, por exemplo: a carta sinótica de 00 e 12 HMG, estações meteorológicas de superfície (automáticas e convencionais), estações meteorológicas sobre o oceano (navios e boias), imagens e estimativas de satélite, etc.\nNa comparação consideram-se as variáveis meteorológicas de: vento (direção e intensidade), ondas (direção e altura), tempo presente e visibilidade.\nOs dados observados são comparados com a previsão de 48 horas a frente do METEOROMARINHA elaborado no dia D-2.',
+    processo: 'Avaliação do METEOROMARINHA.',
+    criterioDesdobramento: 'Não se aplica.',
+    metodologiaIntro: 'Com base no anexo H da NAVEMARINST 10-11A, são feitas as comparações entre o previsto e o observado, cuja classificação aplicada deverá ser: correto, aceitável ou incorreto. Há situações em que não há dados disponíveis para comparação com a previsão. Esses casos não serão considerados para efeito do cálculo do indicador.',
+    metodologiaNotas: '',
+    caminhoServidor: '',
+    publicoAlvo: 'CH-12 e CH-13',
+    responsavel: 'CH-122',
+    observacoes: 'Referência Bibliográfica: Anexo H da NAVEMARINST 10-11A.\nNo dia 12 de setembro de 2019, a meta desse indicador foi elevada de ≥ 90% para ≥ 95%, visto que esta foi superada durante alguns trimestres consecutivos.\nNo dia 2 de setembro de 2021 foram feitas correções no texto deixando claro que, para o cálculo do indicador, não são computadas as previsões que não puderam ser observadas.',
+    proponenteNome: 'Diego PEDROSO',
+    proponentePosto: 'Capitão-Tenente (T)',
+    proponenteCargo: 'Encarregado da Seção de Previsão',
+    proponenteData: '3 de setembro de 2021.',
+    chefeNome: 'MARCUS VINICIUS Mendes',
+    chefePosto: 'Capitão de Corveta',
+    chefeCargo: 'Encarregado da Divisão de Previsões Meteoceanográficas',
+    chefeData: '3 de setembro de 2021.',
+    chefeAssinadoDigitalmente: false,
+    observacoesChefe: '',
+    revisionNumber: 1,
+    publishedAt: '2021-09-03T00:00:00Z',
+    publishedBy: 'Padrão Oficial CHM',
+    params: {
+      metaPct: 95,
+      incluirAceitavelNoIndice: true,
+      incluirNaoObservadoNoDenominador: false,
+      pesoCorreto: 1.0,
+      pesoAceitavel: 0.7,
+      dirCorretoMaxDeg: 45,
+      dirAceitavelMaxDeg: 90,
+      ventoModo: 'kt',
+      ventoKtCorretoMax: 5,
+      ventoKtAceitavelMax: 10,
+      ventoBftCorretoMaxDesv: 0,
+      ventoBftAceitavelMaxDesv: 1,
+      ondaCorretoMaxM: 0.5,
+      ondaAceitavelMaxM: 1.0,
+      visBoaMinM: 9999,
+      visModeradaMinM: 4000,
+      variaveisAtivas: { Vdd: true, Vff: true, OndD: true, OndH: true, Vis: false, WW: false }
+    }
+  },
+  ITRMET: {
+    key: 'ITRMET',
+    orgao: 'MARINHA DO BRASIL',
+    om: 'CENTRO DE HIDROGRAFIA DA MARINHA',
+    divisao: 'DIVISÃO DE PREVISÕES METEOCEANOGRÁFICAS',
+    numeroControle: '12-02/2024',
+    titulo: 'Indicador de Transmissão do METEOROMARINHA (ITRMET — INMARSAT / IRIDIUM / RECIM)',
+    proposito: 'Monitorar a pontualidade e regularidade de transmissão dos boletins METEOROMARINHA nos canais INMARSAT (SafetyNET), IRIDIUM (SafetyCAST) e RECIM (12Z, 18Z e 00Z), garantindo a disseminação tempestiva à navegação.',
+    abreviatura: 'ITRMET',
+    unidade: '%',
+    periodicidade: 'Trimestral',
+    dataEmissao: '01/06/2024',
+    quantificacaoTexto: '',
+    fonteDados: 'Registros diários da aba Transmissões e Controle Consolidado (planilhas SafetyNET e SafetyCAST-Iridium): horário de inserção no sistema (SMM), horário efetivo de transmissão e recibos DHG da Estação Rádio.',
+    processo: 'Transmissão dos boletins Meteoromarinha e Avisos de Mau Tempo.',
+    criterioDesdobramento: 'Monitorado individualmente nos canais INMARSAT, IRIDIUM e RECIM.',
+    metodologiaIntro: 'Cada boletim diário previsto (07:30Z/19:30Z para INMARSAT e IRIDIUM; 12Z/18Z/00Z para RECIM) é classificado em Normal (N), Atrasado (A) ou Não Enviado (X) conforme a janela horária e tolerância definidas nesta FEID:',
+    metodologiaNotas: 'Boletins inseridos na noite anterior (>= 18:00Z) para a rodada de 07:30Z são contabilizados como adiantamento normal.',
+    caminhoServidor: '/CHM-10/CHM-12/CHM-122/SGQ_CH-122/Últimos resultados/Subsídios Indicadores',
+    publicoAlvo: 'Operadores, Auxiliares, Supervisores e Previsores do SMM (CH-12.2)',
+    responsavel: 'CH-12.2 (Seção de Previsão)',
+    observacoes: 'Referência Normativa: Normas Operacionais SMM / NORMAM-701.',
+    proponenteNome: 'Encarregado da Seção de Previsão',
+    proponentePosto: 'Primeiro-Tenente / Capitão-Tenente',
+    proponenteCargo: 'Encarregado da Seção de Previsão',
+    proponenteData: '',
+    chefeNome: 'Encarregado da Divisão de Previsões Meteoceanográficas',
+    chefePosto: 'Capitão de Corveta',
+    chefeCargo: 'Encarregado da Div. de Previsões Meteoceanográficas',
+    chefeData: '',
+    chefeAssinadoDigitalmente: true,
+    observacoesChefe: '',
+    revisionNumber: 1,
+    publishedAt: '2024-06-01T00:00:00Z',
+    publishedBy: 'Padrão Oficial CHM',
+    params: {
+      metaPct: 95,
+      toleranciaInsercaoMin: 0,
+      toleranciaTransmissaoMin: 0,
+      incluirAtrasadoNoIndice: false
+    }
+  },
+  IATEND: {
+    key: 'IATEND',
+    orgao: 'MARINHA DO BRASIL',
+    om: 'CENTRO DE HIDROGRAFIA DA MARINHA',
+    divisao: 'DIVISÃO DE PREVISÕES METEOCEANOGRÁFICAS',
+    numeroControle: '12-03/2024',
+    titulo: 'Indicador de Atendimento ao Cliente e Satisfação (IATEND)',
+    proposito: 'Monitorar a tempestividade no atendimento às solicitações de dados e produtos meteorológicos encaminhadas à Seção CH-12.2, bem como o índice de satisfação apurado nas pesquisas respondidas pelos solicitantes.',
+    abreviatura: 'IATEND',
+    unidade: '%',
+    periodicidade: 'Trimestral',
+    dataEmissao: '01/06/2024',
+    quantificacaoTexto: '',
+    fonteDados: 'Registros da Central de Atendimento (pacotes .ZIP e lançamentos manuais) e respostas da Pesquisa Pública de Satisfação enviada aos solicitantes.',
+    processo: 'Atendimento às solicitações de usuários externos e OMs da Marinha do Brasil.',
+    criterioDesdobramento: 'Acompanhamento conjunto de Prazo (dias úteis) e Satisfação (escala 1 a 5 estrelas).',
+    metodologiaIntro: 'Compara-se o prazo em dias úteis decorrido entre a data da solicitação e o envio efetivo dos produtos frente ao SLA definido nesta FEID, além da avaliação atribuída pelo solicitante:',
+    metodologiaNotas: 'Solicitações sem avaliação do cliente computam apenas o critério de cumprimento de prazo.',
+    caminhoServidor: '/CHM-10/CHM-12/CHM-122/SGQ_CH-122/Últimos resultados/Atendimento',
+    publicoAlvo: 'Seção de Previsão (CH-12.2) e Chefia da Divisão (CH-12)',
+    responsavel: 'CH-12.2 (Seção de Previsão)',
+    observacoes: 'Referência Normativa: Gestão da Qualidade / CHM.',
+    proponenteNome: 'Encarregado da Seção de Previsão',
+    proponentePosto: 'Primeiro-Tenente / Capitão-Tenente',
+    proponenteCargo: 'Encarregado da Seção de Previsão',
+    proponenteData: '',
+    chefeNome: 'Encarregado da Divisão de Previsões Meteoceanográficas',
+    chefePosto: 'Capitão de Corveta',
+    chefeCargo: 'Encarregado da Div. de Previsões Meteoceanográficas',
+    chefeData: '',
+    chefeAssinadoDigitalmente: true,
+    observacoesChefe: '',
+    revisionNumber: 1,
+    publishedAt: '2024-06-01T00:00:00Z',
+    publishedBy: 'Padrão Oficial CHM',
+    params: {
+      metaPct: 95,
+      slaDiasUteis: 2,
+      notaMinSatisfacao: 4
+    }
+  }
+};
+const SMM_FEID_KEYS_ORDER_V55 = ['IAAMT', 'IAMET24', 'IAMET48', 'ITRMET', 'IATEND'];
+
+function _cloneObjFeidV55(obj) {
+  return JSON.parse(JSON.stringify(obj));
+}
+
+function _normalizarParamsFeidV55(feidKey, rawParams = {}, fallbackParams = {}) {
+  const base = { ...(fallbackParams || {}) };
+  const src = (rawParams && typeof rawParams === 'object') ? rawParams : {};
+  const numClamped = (v, fb, min, max, dec = 2) => {
+    const n = Number(String(v ?? '').replace(',', '.'));
+    if (v === '' || v === null || v === undefined || !Number.isFinite(n)) return fb;
+    const cl = Math.max(min, Math.min(max, n));
+    const f = Math.pow(10, dec);
+    return Math.round(cl * f) / f;
+  };
+  const out = { ...base, metaPct: numClamped(src.metaPct, base.metaPct ?? 95, 1, 100, 1) };
+  if (feidKey === 'IAAMT' || feidKey === 'IAMET24' || feidKey === 'IAMET48') {
+    out.incluirAceitavelNoIndice = src.incluirAceitavelNoIndice !== undefined ? Boolean(src.incluirAceitavelNoIndice) : (base.incluirAceitavelNoIndice !== false);
+    out.incluirNaoObservadoNoDenominador = src.incluirNaoObservadoNoDenominador !== undefined ? Boolean(src.incluirNaoObservadoNoDenominador) : Boolean(base.incluirNaoObservadoNoDenominador);
+    out.pesoCorreto = numClamped(src.pesoCorreto, base.pesoCorreto ?? 1.0, 0, 5, 2);
+    out.pesoAceitavel = numClamped(src.pesoAceitavel, base.pesoAceitavel ?? 0.7, 0, 5, 2);
+    out.ondaCorretoMaxM = numClamped(src.ondaCorretoMaxM, base.ondaCorretoMaxM ?? 0.5, 0, 10, 2);
+    out.ondaAceitavelMaxM = Math.max(out.ondaCorretoMaxM, numClamped(src.ondaAceitavelMaxM, base.ondaAceitavelMaxM ?? 1.0, 0, 15, 2));
+    out.ventoBftCorretoMaxDesv = numClamped(src.ventoBftCorretoMaxDesv, base.ventoBftCorretoMaxDesv ?? 0, 0, 6, 0);
+    out.ventoBftAceitavelMaxDesv = Math.max(out.ventoBftCorretoMaxDesv, numClamped(src.ventoBftAceitavelMaxDesv, base.ventoBftAceitavelMaxDesv ?? 1, 0, 8, 0));
+  }
+  if (feidKey === 'IAAMT') {
+    out.visCorretoMaxDesv = numClamped(src.visCorretoMaxDesv, base.visCorretoMaxDesv ?? 0, 0, 6, 0);
+    out.visAceitavelMaxDesv = Math.max(out.visCorretoMaxDesv, numClamped(src.visAceitavelMaxDesv, base.visAceitavelMaxDesv ?? 1, 0, 8, 0));
+    out.toleranciaVigenciaHoras = numClamped(src.toleranciaVigenciaHoras, base.toleranciaVigenciaHoras ?? 6, 0, 48, 1);
+    out.sobreposicaoMinPct = numClamped(src.sobreposicaoMinPct, base.sobreposicaoMinPct ?? 5.0, 0.5, 50, 1);
+  }
+  if (feidKey === 'IAMET24' || feidKey === 'IAMET48') {
+    out.dirCorretoMaxDeg = numClamped(src.dirCorretoMaxDeg, base.dirCorretoMaxDeg ?? 45, 0, 180, 0);
+    out.dirAceitavelMaxDeg = Math.max(out.dirCorretoMaxDeg, numClamped(src.dirAceitavelMaxDeg, base.dirAceitavelMaxDeg ?? 90, 0, 180, 0));
+    out.ventoModo = src.ventoModo === 'bft' ? 'bft' : 'kt';
+    out.ventoKtCorretoMax = numClamped(src.ventoKtCorretoMax, base.ventoKtCorretoMax ?? 5, 0, 60, 0);
+    out.ventoKtAceitavelMax = Math.max(out.ventoKtCorretoMax, numClamped(src.ventoKtAceitavelMax, base.ventoKtAceitavelMax ?? 10, 0, 80, 0));
+    out.visBoaMinM = numClamped(src.visBoaMinM, base.visBoaMinM ?? 9999, 500, 50000, 0);
+    out.visModeradaMinM = Math.min(out.visBoaMinM, numClamped(src.visModeradaMinM, base.visModeradaMinM ?? 4000, 100, 20000, 0));
+    const vDef = base.variaveisAtivas || { Vdd: true, Vff: true, OndD: true, OndH: true, Vis: true, WW: true };
+    const vSrc = (src.variaveisAtivas && typeof src.variaveisAtivas === 'object') ? src.variaveisAtivas : {};
+    out.variaveisAtivas = {
+      Vdd: vSrc.Vdd !== undefined ? Boolean(vSrc.Vdd) : Boolean(vDef.Vdd),
+      Vff: vSrc.Vff !== undefined ? Boolean(vSrc.Vff) : Boolean(vDef.Vff),
+      OndD: vSrc.OndD !== undefined ? Boolean(vSrc.OndD) : Boolean(vDef.OndD),
+      OndH: vSrc.OndH !== undefined ? Boolean(vSrc.OndH) : Boolean(vDef.OndH),
+      Vis: vSrc.Vis !== undefined ? Boolean(vSrc.Vis) : Boolean(vDef.Vis),
+      WW: vSrc.WW !== undefined ? Boolean(vSrc.WW) : Boolean(vDef.WW)
+    };
+  }
+  if (feidKey === 'ITRMET') {
+    out.toleranciaInsercaoMin = numClamped(src.toleranciaInsercaoMin, base.toleranciaInsercaoMin ?? 0, 0, 180, 0);
+    out.toleranciaTransmissaoMin = numClamped(src.toleranciaTransmissaoMin, base.toleranciaTransmissaoMin ?? 0, 0, 180, 0);
+    out.incluirAtrasadoNoIndice = src.incluirAtrasadoNoIndice !== undefined ? Boolean(src.incluirAtrasadoNoIndice) : Boolean(base.incluirAtrasadoNoIndice);
+  }
+  if (feidKey === 'IATEND') {
+    out.slaDiasUteis = numClamped(src.slaDiasUteis, base.slaDiasUteis ?? 2, 1, 30, 0);
+    out.notaMinSatisfacao = numClamped(src.notaMinSatisfacao, base.notaMinSatisfacao ?? 4, 1, 5, 0);
+  }
+  return out;
+}
+
+function calcularAssinaturaParamsFeidV55(feidObj) {
+  const p = feidObj?.params || {};
+  const keys = Object.keys(p).sort();
+  const norm = keys.map(k => {
+    const v = p[k];
+    if (v && typeof v === 'object' && !Array.isArray(v)) {
+      return `${k}:{${Object.keys(v).sort().map(sk => `${sk}:${v[sk]}`).join(',')}}`;
+    }
+    return `${k}:${v}`;
+  }).join('|');
+  let h = 2166136261;
+  const full = `${feidObj?.key || ''}|${feidObj?.numeroControle || ''}|${norm}`;
+  for (let i = 0; i < full.length; i++) {
+    h ^= full.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return `feid_${(h >>> 0).toString(16).padStart(8, '0')}`;
+}
+
+function normalizarFeidItemV55(feidKey, raw = {}) {
+  const tpl = SMM_FEID_TEMPLATES_V55[feidKey] || SMM_FEID_TEMPLATES_V55.IAAMT;
+  const src = (raw && typeof raw === 'object') ? raw : {};
+  const merged = { ..._cloneObjFeidV55(tpl), ...src, key: tpl.key };
+  merged.params = _normalizarParamsFeidV55(tpl.key, src.params || {}, tpl.params);
+  merged.revisionNumber = Math.max(1, parseInt(merged.revisionNumber || 1, 10) || 1);
+  merged.paramsSignature = calcularAssinaturaParamsFeidV55(merged);
+  return merged;
+}
+
+function garantirCatalogoFeidV55(secObj = null) {
+  const sec = secObj || (typeof sectionData !== 'undefined' ? sectionData : null);
+  if (!sec || typeof sec !== 'object') {
+    const activeFallback = {};
+    SMM_FEID_KEYS_ORDER_V55.forEach(k => { activeFallback[k] = normalizarFeidItemV55(k); });
+    return { active: activeFallback, drafts: {}, history: [] };
+  }
+  const hasExistingCatalog = Boolean(sec.feidCatalogV55 && typeof sec.feidCatalogV55 === 'object' && sec.feidCatalogV55.active);
+  if (!sec.feidCatalogV55 || typeof sec.feidCatalogV55 !== 'object') {
+    sec.feidCatalogV55 = { active: {}, drafts: {}, history: [] };
+  }
+  if (!sec.feidCatalogV55.active || typeof sec.feidCatalogV55.active !== 'object') sec.feidCatalogV55.active = {};
+  if (!sec.feidCatalogV55.drafts || typeof sec.feidCatalogV55.drafts !== 'object') sec.feidCatalogV55.drafts = {};
+  if (!Array.isArray(sec.feidCatalogV55.history)) sec.feidCatalogV55.history = [];
+
+  SMM_FEID_KEYS_ORDER_V55.forEach(k => {
+    const prev = sec.feidCatalogV55.active[k];
+    sec.feidCatalogV55.active[k] = normalizarFeidItemV55(k, prev || {});
+  });
+
+  // Migração inicial suave caso houvesse configuração prévia em sgqFeidConfig ou atendSlaDiasUteis antes da v55
+  if (!hasExistingCatalog) {
+    const oldMeta = (sec.sgqFeidConfig && typeof sec.sgqFeidConfig === 'object') ? sec.sgqFeidConfig : null;
+    if (oldMeta) {
+      if (oldMeta.feidRef) sec.feidCatalogV55.active.IAAMT.numeroControle = String(oldMeta.feidRef).replace(/^FEID\s+/i, '').trim() || '12-01/2024';
+      if (oldMeta.IAAMT != null) sec.feidCatalogV55.active.IAAMT.params.metaPct = _normPctMetaV54(oldMeta.IAAMT, 85);
+      if (oldMeta.IAMET24 != null) sec.feidCatalogV55.active.IAMET24.params.metaPct = _normPctMetaV54(oldMeta.IAMET24, 95);
+      if (oldMeta.IAMET48 != null) sec.feidCatalogV55.active.IAMET48.params.metaPct = _normPctMetaV54(oldMeta.IAMET48, 95);
+      if (oldMeta.ITRMET != null) sec.feidCatalogV55.active.ITRMET.params.metaPct = _normPctMetaV54(oldMeta.ITRMET, 95);
+      if (oldMeta.IATEND != null) sec.feidCatalogV55.active.IATEND.params.metaPct = _normPctMetaV54(oldMeta.IATEND, 95);
+    }
+    if (sec.atendSlaDiasUteis != null && Number.isFinite(Number(sec.atendSlaDiasUteis))) {
+      sec.feidCatalogV55.active.IATEND.params.slaDiasUteis = Math.max(1, Math.min(30, Math.round(Number(sec.atendSlaDiasUteis))));
+    }
+    SMM_FEID_KEYS_ORDER_V55.forEach(k => {
+      sec.feidCatalogV55.active[k] = normalizarFeidItemV55(k, sec.feidCatalogV55.active[k]);
+    });
+  }
+  return sec.feidCatalogV55;
+}
+
+function obterCatalogoFeidV55(secObj = null) {
+  return garantirCatalogoFeidV55(secObj);
+}
+
+function resolverChaveFeidV55(indOrFeidKey) {
+  const k = String(indOrFeidKey || '').trim().toUpperCase();
+  if (k.startsWith('ITRMET')) return 'ITRMET';
+  if (k === 'AVISOS') return 'IAAMT';
+  if (k === 'METEORO_24H' || k === 'IAMET') return 'IAMET24';
+  if (k === 'METEORO_48H' || k === 'IAMET48H') return 'IAMET48';
+  return SMM_FEID_TEMPLATES_V55[k] ? k : 'IAAMT';
+}
+
+function obterFeidAtivaV55(indOrFeidKey, secObj = null) {
+  const cat = garantirCatalogoFeidV55(secObj);
+  const fk = resolverChaveFeidV55(indOrFeidKey);
+  return normalizarFeidItemV55(fk, cat.active[fk]);
+}
+
+function obterCriteriosFeidAtivosSMM(indOrFeidKey, secObj = null) {
+  const f = obterFeidAtivaV55(indOrFeidKey, secObj);
+  return _cloneObjFeidV55(f.params || {});
+}
+
+function calcularIndiceFeidV55(indOrFeidKey, c, a, i, n = 0, secObj = null) {
+  const p = obterCriteriosFeidAtivosSMM(indOrFeidKey, secObj);
+  const cv = Number(c || 0);
+  const av = Number(a || 0);
+  const iv = Number(i || 0);
+  const nv = Number(n || 0);
+  const incluiA = p.incluirAceitavelNoIndice !== false;
+  const incluiN = Boolean(p.incluirNaoObservadoNoDenominador);
+  const wC = Number.isFinite(Number(p.pesoCorreto)) ? Number(p.pesoCorreto) : 1.0;
+  const wA = Number.isFinite(Number(p.pesoAceitavel)) ? Number(p.pesoAceitavel) : 0.7;
+  const denom = cv + av + iv + (incluiN ? nv : 0);
+  const numIndice = cv + (incluiA ? av : 0);
+  const pct = (nm, dn) => (dn > 0 ? Number(((nm / dn) * 100).toFixed(1)) : null);
+  return {
+    indicePct: pct(numIndice, denom),
+    taePct: pct(cv, denom),
+    incPct: pct(iv, denom),
+    scorePct: pct(cv * wC + av * wA, denom),
+    num: numIndice,
+    denom,
+    incluiAceitavel: incluiA,
+    incluiNaoObs: incluiN,
+    pesoCorreto: wC,
+    pesoAceitavel: wA
+  };
+}
+
+function montarFormulaQuantificacaoFeidV55(feidObj) {
+  const f = normalizarFeidItemV55(feidObj?.key || 'IAAMT', feidObj || {});
+  const p = f.params;
+  if (String(f.quantificacaoTexto || '').trim()) {
+    return {
+      isCustom: true,
+      textoCompleto: String(f.quantificacaoTexto).trim(),
+      lhs: f.abreviatura,
+      numerador: '',
+      denominador: '',
+      mult: ''
+    };
+  }
+  if (f.key === 'IAAMT') {
+    const denTxt = p.incluirNaoObservadoNoDenominador
+      ? 'Total de avisos de mau tempo (incl. Não Observados)'
+      : 'Total de avisos de mau tempo comparados';
+    return {
+      isCustom: false,
+      lhs: f.abreviatura || 'IAAMT',
+      numerador: p.incluirAceitavelNoIndice ? 'Avisos de mau tempo corretos e aceitáveis' : 'Avisos de mau tempo corretos',
+      denominador: denTxt,
+      mult: 'x 100%'
+    };
+  }
+  if (f.key === 'IAMET24' || f.key === 'IAMET48') {
+    const denTxt = p.incluirNaoObservadoNoDenominador
+      ? 'Total das previsões avaliadas (incl. Não Observadas)'
+      : 'Total das previsões observadas';
+    return {
+      isCustom: false,
+      lhs: f.abreviatura || f.key,
+      numerador: p.incluirAceitavelNoIndice ? 'Previsões corretas e aceitáveis' : 'Previsões corretas',
+      denominador: denTxt,
+      mult: 'x100'
+    };
+  }
+  if (f.key === 'ITRMET') {
+    return {
+      isCustom: false,
+      lhs: f.abreviatura || 'ITRMET',
+      numerador: p.incluirAtrasadoNoIndice ? 'Transmissões normais e atrasadas (N + A)' : 'Transmissões dentro da janela normal (N)',
+      denominador: 'Total de transmissões previstas no trimestre (N + A + X)',
+      mult: 'x 100%'
+    };
+  }
+  return {
+    isCustom: false,
+    lhs: f.abreviatura || 'IATEND',
+    numerador: `Solicitações atendidas no prazo (≤ ${p.slaDiasUteis} dias úteis)`,
+    denominador: 'Total de solicitações atendidas no trimestre',
+    mult: 'x 100%'
+  };
+}
+
+function montarTabelaCriteriosFeidV55(feidObj) {
+  const f = normalizarFeidItemV55(feidObj?.key || 'IAAMT', feidObj || {});
+  const p = f.params;
+  const fmtNum = n => String(Number(n)).replace('.', ',');
+  if (f.key === 'IAAMT') {
+    const bftC = p.ventoBftCorretoMaxDesv === 0 ? 'Mesma faixa' : `Até ${p.ventoBftCorretoMaxDesv} faixa(s) acima ou abaixo`;
+    const bftA = p.ventoBftAceitavelMaxDesv <= p.ventoBftCorretoMaxDesv
+      ? 'Não aplicável (desabilitado)'
+      : `${p.ventoBftCorretoMaxDesv + 1}${p.ventoBftAceitavelMaxDesv > p.ventoBftCorretoMaxDesv + 1 ? ' a ' + p.ventoBftAceitavelMaxDesv : ''} faixa(s) acima ou abaixo`;
+    const bftI = `${Math.max(p.ventoBftCorretoMaxDesv, p.ventoBftAceitavelMaxDesv) + 1} ou mais faixas acima ou abaixo`;
+    const visC = p.visCorretoMaxDesv === 0 ? 'Mesma faixa' : `Até ${p.visCorretoMaxDesv} faixa(s) acima ou abaixo`;
+    const visA = p.visAceitavelMaxDesv <= p.visCorretoMaxDesv
+      ? 'Não aplicável (desabilitado)'
+      : `${p.visCorretoMaxDesv + 1}${p.visAceitavelMaxDesv > p.visCorretoMaxDesv + 1 ? ' a ' + p.visAceitavelMaxDesv : ''} faixa(s) acima ou abaixo`;
+    const visI = `${Math.max(p.visCorretoMaxDesv, p.visAceitavelMaxDesv) + 1} ou mais faixas acima ou abaixo`;
+    return {
+      headers: ['Correto', 'Aceitável', 'Incorreto'],
+      rows: [
+        { variavel: 'Força do vento\n(Escala Beaufort)', correto: bftC, aceitavel: bftA, incorreto: bftI },
+        { variavel: 'Altura de onda\n(metros)', correto: `± ${fmtNum(p.ondaCorretoMaxM)} metro`, aceitavel: p.ondaAceitavelMaxM <= p.ondaCorretoMaxM ? 'Não aplicável' : `± ${fmtNum(p.ondaCorretoMaxM)} a ${fmtNum(p.ondaAceitavelMaxM)} metro`, incorreto: `> ± ${fmtNum(p.ondaAceitavelMaxM)} metro` },
+        { variavel: 'Visibilidade', correto: visC, aceitavel: visA, incorreto: visI },
+        { variavel: 'Janela / Abrangência\n(Motor SMM)', correto: `Vigência ± ${fmtNum(p.toleranciaVigenciaHoras)}h`, aceitavel: `Sobreposição METAREA V ≥ ${fmtNum(p.sobreposicaoMinPct)}%`, incorreto: `Score: C×${fmtNum(p.pesoCorreto)} + A×${fmtNum(p.pesoAceitavel)}` }
+      ]
+    };
+  }
+  if (f.key === 'IAMET24' || f.key === 'IAMET48') {
+    const va = p.variaveisAtivas || {};
+    const rows = [];
+    if (va.Vdd !== false || va.OndD !== false) {
+      const lblD = [va.Vdd !== false ? 'Direção do Vento (Vdd)' : '', va.OndD !== false ? 'Direção da Onda (OndD)' : ''].filter(Boolean).join(' e ');
+      rows.push({ variavel: lblD, correto: `≤ ${p.dirCorretoMaxDeg}°`, aceitavel: `${p.dirCorretoMaxDeg + 1}° a ${p.dirAceitavelMaxDeg}°`, incorreto: `> ${p.dirAceitavelMaxDeg}°` });
+    }
+    if (va.Vff !== false) {
+      if (p.ventoModo === 'bft') {
+        rows.push({
+          variavel: 'Intensidade do Vento (Vff • Beaufort)',
+          correto: p.ventoBftCorretoMaxDesv === 0 ? 'Mesma faixa Bft' : `± ${p.ventoBftCorretoMaxDesv} faixa(s) Bft`,
+          aceitavel: `Até ± ${p.ventoBftAceitavelMaxDesv} faixa(s) Bft`,
+          incorreto: `> ± ${p.ventoBftAceitavelMaxDesv} faixa(s) Bft`
+        });
+      } else {
+        rows.push({ variavel: 'Intensidade do Vento (Vff • nós)', correto: `≤ ${p.ventoKtCorretoMax} kt`, aceitavel: `${p.ventoKtCorretoMax + 1} a ${p.ventoKtAceitavelMax} kt`, incorreto: `> ${p.ventoKtAceitavelMax} kt` });
+      }
+    }
+    if (va.OndH !== false) {
+      rows.push({
+        variavel: 'Altura de Onda (OndH • Hs)',
+        correto: `≤ ± ${fmtNum(p.ondaCorretoMaxM)} m`,
+        aceitavel: `± ${fmtNum(p.ondaCorretoMaxM)} a ${fmtNum(p.ondaAceitavelMaxM)} m`,
+        incorreto: `> ± ${fmtNum(p.ondaAceitavelMaxM)} m`
+      });
+    }
+    if (va.Vis) {
+      rows.push({
+        variavel: 'Visibilidade (Vis)',
+        correto: `Boa ≥ ${p.visBoaMinM} m / Classe exata`,
+        aceitavel: `Moderada ≥ ${p.visModeradaMinM} m (desvio 1 faixa)`,
+        incorreto: `Divergência ≥ 2 faixas (< ${p.visModeradaMinM} m)`
+      });
+    }
+    if (va.WW) {
+      rows.push({
+        variavel: 'Tempo Presente (WW)',
+        correto: 'Fenômeno confirmado ou Tempo Bom',
+        aceitavel: 'Previsto isolado sem registro na área',
+        incorreto: 'Fenômeno significativo omitido / divergente'
+      });
+    }
+    return { headers: ['Correto', 'Aceitável', 'Incorreto'], rows };
+  }
+  if (f.key === 'ITRMET') {
+    return {
+      headers: ['Normal (N)', 'Atrasado (A)', 'Não Enviado (X)'],
+      rows: [
+        { variavel: 'INMARSAT / IRIDIUM\n(07:30Z e 19:30Z)', correto: `Inserção ≤ 07:25/19:25 + ${p.toleranciaInsercaoMin} min • Trm ≤ 07:30/19:30 + ${p.toleranciaTransmissaoMin} min`, aceitavel: p.incluirAtrasadoNoIndice ? 'Fora da janela (conta no índice)' : 'Fora da janela (penaliza índice)', incorreto: 'Sem registro no dia' },
+        { variavel: 'RECIM (12Z, 18Z, 00Z)', correto: `Dentro do prazo + tolerância (${p.toleranciaTransmissaoMin} min)`, aceitavel: 'Enviado fora da janela ou pela Rádio em atraso', incorreto: 'Não enviado / sem DHG' }
+      ]
+    };
+  }
+  return {
+    headers: ['No Prazo / Satisfeito', 'Fora do Padrão', 'Peso / Referência'],
+    rows: [
+      { variavel: 'Prazo de Atendimento (SLA)', correto: `≤ ${p.slaDiasUteis} dia(s) útil(eis)`, aceitavel: `> ${p.slaDiasUteis} dia(s) útil(eis)`, incorreto: `Meta ≥ ${fmtNum(p.metaPct)}%` },
+      { variavel: 'Pesquisa de Satisfação', correto: `Nota ≥ ${p.notaMinSatisfacao} ★`, aceitavel: `Nota < ${p.notaMinSatisfacao} ★`, incorreto: 'Escala 1 a 5 ★' }
+    ]
+  };
+}
+
+function resumirDiferencasFeidV55(antesObj = {}, depoisObj = {}) {
+  const diffs = [];
+  const rotulosCampos = {
+    numeroControle: 'Nº de Controle',
+    titulo: 'Título do Indicador',
+    proposito: 'Propósito',
+    abreviatura: 'Abreviatura',
+    periodicidade: 'Periodicidade',
+    dataEmissao: 'Data de Emissão',
+    quantificacaoTexto: 'Fórmula Manual',
+    fonteDados: 'Fonte dos Dados',
+    processo: 'Processo',
+    criterioDesdobramento: 'Desdobramento',
+    metodologiaIntro: 'Metodologia',
+    metodologiaNotas: 'Notas Metodológicas',
+    caminhoServidor: 'Servidor / Arquivos',
+    publicoAlvo: 'Público-alvo',
+    responsavel: 'Responsável',
+    observacoes: 'Observações',
+    proponenteNome: 'Proponente (Nome)',
+    proponentePosto: 'Proponente (Posto)',
+    proponenteCargo: 'Proponente (Cargo)',
+    proponenteData: 'Proponente (Data)',
+    chefeNome: 'Chefe Imediato (Nome)',
+    chefePosto: 'Chefe Imediato (Posto)',
+    chefeCargo: 'Chefe Imediato (Cargo)',
+    chefeData: 'Chefe Imediato (Data)',
+    chefeAssinadoDigitalmente: 'Assinatura Digital Chefe',
+    observacoesChefe: 'Observações do Chefe'
+  };
+  Object.entries(rotulosCampos).forEach(([k, lbl]) => {
+    const v1 = typeof antesObj[k] === 'boolean' ? (antesObj[k] ? 'Sim' : 'Não') : String(antesObj[k] ?? '').trim();
+    const v2 = typeof depoisObj[k] === 'boolean' ? (depoisObj[k] ? 'Sim' : 'Não') : String(depoisObj[k] ?? '').trim();
+    if (v1 !== v2) diffs.push({ campo: lbl, antes: v1.slice(0, 90) || '—', depois: v2.slice(0, 90) || '—' });
+  });
+  const rotulosParams = {
+    metaPct: 'Meta (%)',
+    incluirAceitavelNoIndice: 'Incluir Aceitável (C+A) no índice',
+    incluirNaoObservadoNoDenominador: 'Incluir Não Observado no denominador',
+    pesoCorreto: 'Peso Correto (Score)',
+    pesoAceitavel: 'Peso Aceitável (Score)',
+    ventoBftCorretoMaxDesv: 'Vento Beaufort Correto (máx. faixas)',
+    ventoBftAceitavelMaxDesv: 'Vento Beaufort Aceitável (máx. faixas)',
+    ondaCorretoMaxM: 'Onda Correto (± m)',
+    ondaAceitavelMaxM: 'Onda Aceitável (± m)',
+    visCorretoMaxDesv: 'Visibilidade Correto (máx. faixas)',
+    visAceitavelMaxDesv: 'Visibilidade Aceitável (máx. faixas)',
+    toleranciaVigenciaHoras: 'Tolerância Vigência Avisos (± h)',
+    sobreposicaoMinPct: 'Sobreposição Mín. METAREA V (%)',
+    dirCorretoMaxDeg: 'Direção Correto (°)',
+    dirAceitavelMaxDeg: 'Direção Aceitável (°)',
+    ventoModo: 'Modo Vento Meteoro',
+    ventoKtCorretoMax: 'Vento Meteoro Correto (kt)',
+    ventoKtAceitavelMax: 'Vento Meteoro Aceitável (kt)',
+    visBoaMinM: 'Visibilidade Boa Mín. (m)',
+    visModeradaMinM: 'Visibilidade Moderada Mín. (m)',
+    toleranciaInsercaoMin: 'Tolerância Inserção ITRMET (min)',
+    toleranciaTransmissaoMin: 'Tolerância Transmissão ITRMET (min)',
+    incluirAtrasadoNoIndice: 'Incluir Atrasado no ITRMET',
+    slaDiasUteis: 'SLA Atendimento (dias úteis)',
+    notaMinSatisfacao: 'Nota Mínima Satisfação (★)'
+  };
+  const p1 = antesObj?.params || {};
+  const p2 = depoisObj?.params || {};
+  Object.entries(rotulosParams).forEach(([k, lbl]) => {
+    if (!(k in p1) && !(k in p2)) return;
+    if (String(p1[k]) !== String(p2[k])) diffs.push({ campo: lbl, antes: String(p1[k] ?? '—'), depois: String(p2[k] ?? '—') });
+  });
+  if (p1.variaveisAtivas || p2.variaveisAtivas) {
+    const va1 = p1.variaveisAtivas || {};
+    const va2 = p2.variaveisAtivas || {};
+    ['Vdd', 'Vff', 'OndD', 'OndH', 'Vis', 'WW'].forEach(vk => {
+      if (Boolean(va1[vk]) !== Boolean(va2[vk])) {
+        diffs.push({ campo: `Variável ${vk}`, antes: va1[vk] ? 'Ativa' : 'Omitida', depois: va2[vk] ? 'Ativa' : 'Omitida' });
+      }
+    });
+  }
+  return diffs;
+}
+
+function sincronizarCamposLegadosComFeidV55(secObj = null) {
+  const sec = secObj || (typeof sectionData !== 'undefined' ? sectionData : null);
+  if (!sec || typeof sec !== 'object') return null;
+  const cat = garantirCatalogoFeidV55(sec);
+  const a = cat.active;
+  const refPrefix = a.IAAMT?.numeroControle ? `FEID ${a.IAAMT.numeroControle}` : 'FEID 12-01/2024';
+  sec.sgqFeidConfig = {
+    feidRef: refPrefix,
+    IAAMT: a.IAAMT.params.metaPct,
+    IAMET24: a.IAMET24.params.metaPct,
+    IAMET48: a.IAMET48.params.metaPct,
+    ITRMET: a.ITRMET.params.metaPct,
+    IATEND: a.IATEND.params.metaPct
+  };
+  sec.atendSlaDiasUteis = a.IATEND.params.slaDiasUteis;
+  return sec.sgqFeidConfig;
+}
+
+async function salvarRascunhoFeidV55(feidKey, draftObj, secObj = null) {
+  const sec = secObj || (typeof sectionData !== 'undefined' ? sectionData : null);
+  const cat = garantirCatalogoFeidV55(sec);
+  const fk = resolverChaveFeidV55(feidKey);
+  const norm = normalizarFeidItemV55(fk, draftObj || {});
+  norm.draftUpdatedAt = new Date().toISOString();
+  cat.drafts[fk] = norm;
+  if (typeof salvarDadosSecaoNuvem === 'function') await salvarDadosSecaoNuvem().catch(() => {});
+  return norm;
+}
+
+async function descartarRascunhoFeidV55(feidKey, secObj = null) {
+  const sec = secObj || (typeof sectionData !== 'undefined' ? sectionData : null);
+  const cat = garantirCatalogoFeidV55(sec);
+  const fk = resolverChaveFeidV55(feidKey);
+  delete cat.drafts[fk];
+  if (typeof salvarDadosSecaoNuvem === 'function') await salvarDadosSecaoNuvem().catch(() => {});
+  return true;
+}
+
+function _repropagarInterfacePosFeidV55() {
+  if (typeof renderizarGraficosSgq === 'function') renderizarGraficosSgq();
+  if (typeof renderizarPainelComando === 'function') renderizarPainelComando();
+  if (typeof renderizarCentralApresentacaoSgqSubMoura === 'function') renderizarCentralApresentacaoSgqSubMoura();
+  if (typeof renderizarEstatisticasAtendimento === 'function') renderizarEstatisticasAtendimento();
+  if (typeof renderizarSeletorArquivosCompV48 === 'function') {
+    renderizarSeletorArquivosCompV48('AVISOS');
+    renderizarSeletorArquivosCompV48('METEOROMARINHA');
+  }
+  if (typeof propagarAlteracaoSistemaSMM === 'function') propagarAlteracaoSistemaSMM('sgq');
+}
+
+async function publicarRevisaoFeidV55(feidKey, novoObj, motivo, publicadorNome = '', secObj = null) {
+  const sec = secObj || (typeof sectionData !== 'undefined' ? sectionData : null);
+  const cat = garantirCatalogoFeidV55(sec);
+  const fk = resolverChaveFeidV55(feidKey);
+  const motTrim = String(motivo || '').trim();
+  if (!motTrim) throw new Error('Informe o motivo da reformulação antes de publicar a FEID.');
+
+  const anterior = _cloneObjFeidV55(cat.active[fk]);
+  const proximo = normalizarFeidItemV55(fk, novoObj || {});
+  const revNext = (Number(anterior.revisionNumber) || 1) + 1;
+  const nowIso = new Date().toISOString();
+  const dataBr = new Date(nowIso).toLocaleDateString('pt-BR');
+  const pubNome = String(publicadorNome || (typeof smmAuthSession !== 'undefined' ? (smmAuthSession?.fullName || smmAuthSession?.email) : '') || 'Encarregado(a) CH-12.2').trim();
+
+  const diffs = resumirDiferencasFeidV55(anterior, proximo);
+  const obsCur = String(proximo.observacoes || '').trim();
+  const noteLine = `[Rev. ${revNext} • ${dataBr} • ${pubNome}] ${motTrim}`;
+  if (!obsCur.includes(noteLine)) {
+    proximo.observacoes = obsCur ? `${obsCur}\n${noteLine}` : noteLine;
+  }
+  proximo.revisionNumber = revNext;
+  proximo.publishedAt = nowIso;
+  proximo.publishedBy = pubNome;
+  proximo.paramsSignature = calcularAssinaturaParamsFeidV55(proximo);
+
+  cat.active[fk] = proximo;
+  delete cat.drafts[fk];
+  cat.history.unshift({
+    id: `feidhist_${fk}_r${revNext}_${Date.now()}`,
+    feidKey: fk,
+    revisionNumber: revNext,
+    numeroControle: proximo.numeroControle,
+    publishedAt: nowIso,
+    publishedBy: pubNome,
+    motivo: motTrim,
+    diffsCount: diffs.length,
+    diffs: diffs.slice(0, 24),
+    prevSnapshot: anterior,
+    snapshot: _cloneObjFeidV55(proximo)
+  });
+  if (cat.history.length > 60) cat.history = cat.history.slice(0, 60);
+
+  sincronizarCamposLegadosComFeidV55(sec);
+  if (typeof registrarAuditLogSMM === 'function') {
+    registrarAuditLogSMM('FEID', 'PUBLICAR_REVISAO', `${fk} (${proximo.numeroControle} Rev.${revNext})`, motTrim, {
+      feidKey: fk,
+      revisionNumber: revNext,
+      diffsCount: diffs.length
+    });
+  }
+
+  let archivedInfo = null;
+  try {
+    if (typeof gerarBlobZip === 'function') {
+      const blobOdt = gerarBlobOdtFeidNativoV55(fk, proximo);
+      const ctrlSlug = String(proximo.numeroControle || fk).replace(/[^a-zA-Z0-9_-]+/g, '-');
+      const nomeOdt = `FEID_${fk}_${ctrlSlug}_Rev${revNext}_${nowIso.slice(0, 10)}.odt`;
+      if (typeof arquivarPlanilhaGeradaAutomaticamenteSMM === 'function') {
+        archivedInfo = await arquivarPlanilhaGeradaAutomaticamenteSMM(
+          nomeOdt,
+          blobOdt,
+          'application/vnd.oasis.opendocument.text',
+          {
+            allowOdt: true,
+            targetFolder: `planilhas/${nowIso.slice(0, 4)}/FEID/`,
+            detectedMeta: `FEID Oficial ${fk} (${proximo.numeroControle}) • Rev.${revNext}`
+          }
+        );
+      }
+    }
+  } catch (_) {}
+
+  if (typeof salvarDadosSecaoNuvem === 'function') await salvarDadosSecaoNuvem().catch(() => {});
+  _repropagarInterfacePosFeidV55();
+  return { active: proximo, diffs, archivedInfo, revisionNumber: revNext };
+}
+
+async function reverterFeidParaHistoricoV55(historyId, motivo = '', publicadorNome = '', secObj = null) {
+  const sec = secObj || (typeof sectionData !== 'undefined' ? sectionData : null);
+  const cat = garantirCatalogoFeidV55(sec);
+  const entry = cat.history.find(h => h && h.id === historyId);
+  if (!entry) throw new Error('Revisão histórica não encontrada.');
+  const targetSnap = entry.prevSnapshot || entry.snapshot;
+  const fk = resolverChaveFeidV55(entry.feidKey);
+  const motUse = String(motivo || '').trim() || `Reversão para revisão ${entry.prevSnapshot ? 'anterior à ' : ''}Rev.${entry.revisionNumber} (${entry.numeroControle})`;
+  return await publicarRevisaoFeidV55(fk, _cloneObjFeidV55(targetSnap), motUse, publicadorNome, sec);
+}
+
+async function restaurarFeidPadraoOriginalV55(feidKey, motivo = '', publicadorNome = '', secObj = null) {
+  const fk = resolverChaveFeidV55(feidKey);
+  const tpl = _cloneObjFeidV55(SMM_FEID_TEMPLATES_V55[fk]);
+  const motUse = String(motivo || '').trim() || `Restauração ao padrão oficial original da Marinha/CHM (${tpl.numeroControle})`;
+  return await publicarRevisaoFeidV55(fk, tpl, motUse, publicadorNome, secObj);
+}
+
 function obterZoomSubMouraV54() {
   try {
     const n = Number(localStorage.getItem(SMM_SUBMOURA_ZOOM_KEY));
@@ -165,22 +964,51 @@ function _normPctMetaV54(v, fallback) {
   return (raw !== '' && Number.isFinite(n) && n >= 1 && n <= 100) ? Math.round(n * 10) / 10 : fallback;
 }
 
+function obterRefsFeidSMM(secObj = null) {
+  const sec = secObj || ((typeof sectionData !== 'undefined' && sectionData && typeof sectionData === 'object') ? sectionData : null);
+  const raw = (sec?.sgqFeidConfig && typeof sec.sgqFeidConfig === 'object') ? sec.sgqFeidConfig : {};
+  const hasCat = Boolean(sec?.feidCatalogV55?.active);
+  const cat = hasCat ? garantirCatalogoFeidV55(sec) : null;
+  const feidRefAv = hasCat && cat.active.IAAMT?.numeroControle
+    ? `FEID ${cat.active.IAAMT.numeroControle}`
+    : (String(raw.feidRef || SMM_FEID_DEFAULTS_V54.feidRef).trim() || SMM_FEID_DEFAULTS_V54.feidRef);
+  return hasCat ? {
+    IAAMT: `FEID ${cat.active.IAAMT.numeroControle}`,
+    IAMET24: `FEID ${cat.active.IAMET24.numeroControle}`,
+    IAMET48: `FEID ${cat.active.IAMET48.numeroControle}`,
+    ITRMET: `FEID ${cat.active.ITRMET.numeroControle}`,
+    IATEND: `FEID ${cat.active.IATEND.numeroControle}`
+  } : {
+    IAAMT: feidRefAv,
+    IAMET24: 'FEID 12-01/2009',
+    IAMET48: 'FEID 12-10/2010',
+    ITRMET: 'FEID 12-02/2024',
+    IATEND: 'FEID 12-03/2024'
+  };
+}
+
 function obterMetasFeidSMM() {
-  const raw = (typeof sectionData !== 'undefined' && sectionData?.sgqFeidConfig && typeof sectionData.sgqFeidConfig === 'object')
-    ? sectionData.sgqFeidConfig : {};
+  const sec = (typeof sectionData !== 'undefined' && sectionData && typeof sectionData === 'object') ? sectionData : null;
+  const raw = (sec?.sgqFeidConfig && typeof sec.sgqFeidConfig === 'object') ? sec.sgqFeidConfig : {};
+  const hasCat = Boolean(sec?.feidCatalogV55?.active);
+  const cat = hasCat ? garantirCatalogoFeidV55(sec) : null;
+  const getMeta = (k, fb) => hasCat ? _normPctMetaV54(cat.active[k]?.params?.metaPct, fb) : _normPctMetaV54(raw[k], fb);
+  const feidRefAv = hasCat && cat.active.IAAMT?.numeroControle ? `FEID ${cat.active.IAAMT.numeroControle}` : String(raw.feidRef || SMM_FEID_DEFAULTS_V54.feidRef).trim();
   return {
-    feidRef: String(raw.feidRef || SMM_FEID_DEFAULTS_V54.feidRef).trim() || SMM_FEID_DEFAULTS_V54.feidRef,
-    IAAMT: _normPctMetaV54(raw.IAAMT, SMM_FEID_DEFAULTS_V54.IAAMT),
-    IAMET24: _normPctMetaV54(raw.IAMET24, SMM_FEID_DEFAULTS_V54.IAMET24),
-    IAMET48: _normPctMetaV54(raw.IAMET48, SMM_FEID_DEFAULTS_V54.IAMET48),
-    ITRMET: _normPctMetaV54(raw.ITRMET, SMM_FEID_DEFAULTS_V54.ITRMET),
-    IATEND: _normPctMetaV54(raw.IATEND, SMM_FEID_DEFAULTS_V54.IATEND)
+    feidRef: feidRefAv || SMM_FEID_DEFAULTS_V54.feidRef,
+    IAAMT: getMeta('IAAMT', SMM_FEID_DEFAULTS_V54.IAAMT),
+    IAMET24: getMeta('IAMET24', SMM_FEID_DEFAULTS_V54.IAMET24),
+    IAMET48: getMeta('IAMET48', SMM_FEID_DEFAULTS_V54.IAMET48),
+    ITRMET: getMeta('ITRMET', SMM_FEID_DEFAULTS_V54.ITRMET),
+    IATEND: getMeta('IATEND', SMM_FEID_DEFAULTS_V54.IATEND)
   };
 }
 
 function obterIndicadorOficialComMetaSMM(indKey) {
   const base = SMM_SGQ_INDICADORES_OFICIAIS.find(x => x.key === indKey) || SMM_SGQ_INDICADORES_OFICIAIS[0];
   const cfg = obterMetasFeidSMM();
+  const refs = obterRefsFeidSMM();
+  const fk = resolverChaveFeidV55(base.key);
   let metaPct = base.metaPct;
   if (base.key === 'IAAMT') metaPct = cfg.IAAMT;
   else if (base.key === 'IAMET24') metaPct = cfg.IAMET24;
@@ -192,12 +1020,13 @@ function obterIndicadorOficialComMetaSMM(indKey) {
     ...base,
     metaPct,
     metaLabel: `≥ ${metaTxt}%`,
-    feidRef: cfg.feidRef
+    feidRef: refs[fk] || cfg.feidRef
   };
 }
 
 async function salvarMetasFeidSMM(patch = {}) {
   if (typeof sectionData === 'undefined' || !sectionData) return obterMetasFeidSMM();
+  const cat = garantirCatalogoFeidV55(sectionData);
   const cur = obterMetasFeidSMM();
   const next = {
     feidRef: String(patch.feidRef !== undefined ? patch.feidRef : cur.feidRef).trim() || SMM_FEID_DEFAULTS_V54.feidRef,
@@ -207,17 +1036,19 @@ async function salvarMetasFeidSMM(patch = {}) {
     ITRMET: _normPctMetaV54(patch.ITRMET !== undefined ? patch.ITRMET : cur.ITRMET, cur.ITRMET),
     IATEND: _normPctMetaV54(patch.IATEND !== undefined ? patch.IATEND : cur.IATEND, cur.IATEND)
   };
+  if (patch.feidRef !== undefined) {
+    cat.active.IAAMT.numeroControle = next.feidRef.replace(/^FEID\s+/i, '').trim() || '12-01/2024';
+  }
+  cat.active.IAAMT.params.metaPct = next.IAAMT;
+  cat.active.IAMET24.params.metaPct = next.IAMET24;
+  cat.active.IAMET48.params.metaPct = next.IAMET48;
+  cat.active.ITRMET.params.metaPct = next.ITRMET;
+  cat.active.IATEND.params.metaPct = next.IATEND;
+  SMM_FEID_KEYS_ORDER_V55.forEach(k => { cat.active[k] = normalizarFeidItemV55(k, cat.active[k]); });
   sectionData.sgqFeidConfig = next;
   if (typeof salvarDadosSecaoNuvem === 'function') await salvarDadosSecaoNuvem().catch(() => {});
-  if (typeof renderizarGraficosSgq === 'function') renderizarGraficosSgq();
-  if (typeof renderizarPainelComando === 'function') renderizarPainelComando();
-  if (typeof renderizarCentralApresentacaoSgqSubMoura === 'function') renderizarCentralApresentacaoSgqSubMoura();
-  if (typeof renderizarSeletorArquivosCompV48 === 'function') {
-    renderizarSeletorArquivosCompV48('AVISOS');
-    renderizarSeletorArquivosCompV48('METEOROMARINHA');
-  }
-  if (typeof propagarAlteracaoSistemaSMM === 'function') propagarAlteracaoSistemaSMM('sgq');
-  return next;
+  _repropagarInterfacePosFeidV55();
+  return obterMetasFeidSMM();
 }
 
 // -----------------------------------------------------------------------------
@@ -570,6 +1401,9 @@ function extrairMinutosHoraZSMM(rawTxt) {
 }
 
 function classificarTransmissaoBoletimSMM(tipo, slot, reg) {
+  const itrCfg = typeof obterCriteriosFeidAtivosSMM === 'function' ? obterCriteriosFeidAtivosSMM('ITRMET') : {};
+  const tolIns = Math.max(0, Number(itrCfg.toleranciaInsercaoMin) || 0);
+  const tolTrm = Math.max(0, Number(itrCfg.toleranciaTransmissaoMin) || 0);
   if (tipo === 'inmarsat' || tipo === 'iridium') {
     const arr = Array.isArray(reg) ? reg : [];
     const ins = String(arr[0] || '').trim();
@@ -583,12 +1417,12 @@ function classificarTransmissaoBoletimSMM(tipo, slot, reg) {
     if (slot === '0730') {
       // Inserção na noite anterior (>= 18:00Z) para o boletim de 07:30Z é adiantamento = NORMAL
       if (mIns !== null && mIns >= 18 * 60) mIns -= 1440;
-      const insAtrasou = mIns !== null && mIns > (7 * 60 + 25);
-      const trmAtrasou = mTrm !== null && mTrm > (7 * 60 + 30);
+      const insAtrasou = mIns !== null && mIns > (7 * 60 + 25 + tolIns);
+      const trmAtrasou = mTrm !== null && mTrm > (7 * 60 + 30 + tolTrm);
       return (insAtrasou || trmAtrasou) ? 'A' : 'N';
     }
-    const insAtrasou = mIns !== null && mIns > (19 * 60 + 25);
-    const trmAtrasou = mTrm !== null && mTrm > (19 * 60 + 30);
+    const insAtrasou = mIns !== null && mIns > (19 * 60 + 25 + tolIns);
+    const trmAtrasou = mTrm !== null && mTrm > (19 * 60 + 30 + tolTrm);
     return (insAtrasou || trmAtrasou) ? 'A' : 'N';
   }
 
@@ -613,12 +1447,12 @@ function classificarTransmissaoBoletimSMM(tipo, slot, reg) {
       if (mFallback === null) return 'X';
       minsList.push(mFallback);
     }
-    if (slot === '12') return minsList.some(m => m > (17 * 60 + 30)) ? 'A' : 'N';
-    if (slot === '18') return minsList.some(m => m > (23 * 60 + 30)) ? 'A' : 'N';
+    if (slot === '12') return minsList.some(m => m > (17 * 60 + 30 + tolTrm)) ? 'A' : 'N';
+    if (slot === '18') return minsList.some(m => m > (23 * 60 + 30 + tolTrm)) ? 'A' : 'N';
     // PORT 00 (limite 05:30Z; envio entre 18:00Z e 23:59Z da noite anterior = no prazo)
     return minsList.some(mRaw => {
       const m = mRaw >= 18 * 60 ? mRaw - 1440 : mRaw;
-      return m > (5 * 60 + 30);
+      return m > (5 * 60 + 30 + tolTrm);
     }) ? 'A' : 'N';
   }
 
@@ -683,11 +1517,14 @@ function calcularItrmetTrimestreSMM(canal, cicloAno, triNum, cutoffIso = null) {
   }
   const total = n + a + x;
   const r1 = v => Number(((v * 100) / total).toFixed(1));
+  const itrCfg = typeof obterCriteriosFeidAtivosSMM === 'function' ? obterCriteriosFeidAtivosSMM('ITRMET') : {};
+  const incluirA = Boolean(itrCfg.incluirAtrasadoNoIndice);
   return {
-    normalPct: r1(n),
+    normalPct: r1(incluirA ? (n + a) : n),
     atrasadoPct: r1(a),
     naoEnviadoPct: r1(x),
     counts: { n, a, x, total },
+    incluirAtrasadoNoIndice: incluirA,
     source: 'AUTOMATICO_LIVRO'
   };
 }
@@ -1430,11 +2267,10 @@ function calcularAcertoIaamtNoSistemaSMM(ciclo, triNum) {
     base = obterContagensBaseAvisosTri(ciclo, triLabel);
   }
   if (base && (base.c != null || base.a != null || base.i != null)) {
-    const c = Number(base.c || 0), a = Number(base.a || 0), i = Number(base.i || 0);
-    const tot = c + a + i;
-    if (tot > 0) {
-      const okPct = Number((((c + a) * 100) / tot).toFixed(1));
-      return { val: okPct, err: Number((100 - okPct).toFixed(1)), source: man ? 'Gráficos SGQ (Editado)' : 'Gráficos SGQ (Automático)' };
+    const c = Number(base.c || 0), a = Number(base.a || 0), i = Number(base.i || 0), n = Number(base.n || 0);
+    const res = calcularIndiceFeidV55('IAAMT', c, a, i, n);
+    if (res.denom > 0 && res.indicePct != null) {
+      return { val: res.indicePct, err: res.incPct != null ? res.incPct : Number((100 - res.indicePct).toFixed(1)), source: man ? 'Gráficos SGQ (Editado)' : 'Gráficos SGQ (Automático)' };
     }
   }
   return null;
@@ -1512,7 +2348,11 @@ function alternarFonteOficialSistemaFichaIdSMM(indKey, ciclo, triNum) {
 function calcularAtendimentoTrimestreSMM(ciclo, triNum) {
   const stats = (typeof sectionData !== 'undefined' && Array.isArray(sectionData?.clientStats)) ? sectionData.clientStats : [];
   if (!stats.length) return null;
-  const slaDias = typeof obterSlaDiasUteisAtendV53 === 'function' ? obterSlaDiasUteisAtendV53() : 2;
+  const atendCfg = typeof obterCriteriosFeidAtivosSMM === 'function' ? obterCriteriosFeidAtivosSMM('IATEND') : {};
+  const slaDias = Number.isFinite(Number(atendCfg.slaDiasUteis)) && Number(atendCfg.slaDiasUteis) >= 1
+    ? Math.round(Number(atendCfg.slaDiasUteis))
+    : (typeof obterSlaDiasUteisAtendV53 === 'function' ? obterSlaDiasUteisAtendV53() : 2);
+  const notaMin = Number.isFinite(Number(atendCfg.notaMinSatisfacao)) ? Math.max(1, Math.min(5, Math.round(Number(atendCfg.notaMinSatisfacao)))) : 4;
   const targetCiclo = Number(ciclo);
   const targetTri = Number(triNum);
   const matches = stats.filter(x => {
@@ -1539,7 +2379,7 @@ function calcularAtendimentoTrimestreSMM(ciclo, triNum) {
     if (Number.isFinite(nota) && nota >= 1 && nota <= 5) {
       qtdNotas++;
       somaNotas += nota;
-      if (nota >= 4) satisfeitos++;
+      if (nota >= notaMin) satisfeitos++;
     }
   });
   const total = matches.length;
@@ -1551,7 +2391,8 @@ function calcularAtendimentoTrimestreSMM(ciclo, triNum) {
     satisfeitos,
     satPct: qtdNotas > 0 ? Number(((satisfeitos / qtdNotas) * 100).toFixed(1)) : null,
     mediaNota: qtdNotas > 0 ? Number((somaNotas / qtdNotas).toFixed(2)) : null,
-    slaDias
+    slaDias,
+    notaMinSatisfacao: notaMin
   };
 }
 
@@ -1854,6 +2695,9 @@ function montarHtmlFichaIdOficialA4SMM(indKey, cicloAno, triNum, chartDataUrl = 
   const selo = (typeof SELO_Q_SGQ_DATA_URL === 'string' && SELO_Q_SGQ_DATA_URL) ? SELO_Q_SGQ_DATA_URL : '';
   const dataTxt = formatarDataFichaIdExtensoAbrSMM(cfg.reportDateIso);
   const idxObtidoTxt = currentPt?.main != null ? formatarPctBrSMM(currentPt.main, indKey === 'IAAMT' ? 2 : 1) : '—';
+  const atendCfgF = obterCriteriosFeidAtivosSMM('IATEND');
+  const slaDiasF = Math.max(1, Math.round(Number(atendCfgF?.slaDiasUteis) || 2));
+  const notaMinF = Math.max(1, Math.min(5, Math.round(Number(atendCfgF?.notaMinSatisfacao) || 4)));
   const atendTableHtml = indCfg.tipo === 'ATENDIMENTO' ? `
     <table style="width:100%;border-collapse:collapse;font-family:'Liberation Sans',Arial,sans-serif;font-size:8.5pt;color:#000;margin-top:8px;">
       <thead>
@@ -1864,10 +2708,10 @@ function montarHtmlFichaIdOficialA4SMM(indKey, cicloAno, triNum, chartDataUrl = 
       </thead>
       <tbody>
         <tr><td style="border:1px solid #000;padding:3px 6px;">Solicitações Recebidas</td>${points.map(pt => `<td style="border:1px solid #000;padding:3px 6px;text-align:center;">${pt.atendStats ? pt.atendStats.total : '—'}</td>`).join('')}</tr>
-        <tr><td style="border:1px solid #000;padding:3px 6px;">Atendidas no Prazo (≤ 2 d.u.)</td>${points.map(pt => `<td style="border:1px solid #000;padding:3px 6px;text-align:center;">${pt.atendStats ? pt.atendStats.noPrazo : '—'}</td>`).join('')}</tr>
+        <tr><td style="border:1px solid #000;padding:3px 6px;">Atendidas no Prazo (≤ ${slaDiasF} d.u.)</td>${points.map(pt => `<td style="border:1px solid #000;padding:3px 6px;text-align:center;">${pt.atendStats ? pt.atendStats.noPrazo : '—'}</td>`).join('')}</tr>
         <tr><td style="border:1px solid #000;padding:3px 6px;font-weight:700;">% No Prazo</td>${points.map(pt => `<td style="border:1px solid #000;padding:3px 6px;text-align:center;font-weight:700;">${pt.s1 != null ? esc(formatarPctBrSMM(pt.s1, 1)) : '—'}</td>`).join('')}</tr>
         <tr><td style="border:1px solid #000;padding:3px 6px;">Satisfação Média (1–5 ★)</td>${points.map(pt => `<td style="border:1px solid #000;padding:3px 6px;text-align:center;">${pt.atendStats?.mediaNota != null ? esc(String(pt.atendStats.mediaNota).replace('.', ',') + ' ★ (' + pt.atendStats.qtdNotas + ')') : '—'}</td>`).join('')}</tr>
-        <tr><td style="border:1px solid #000;padding:3px 6px;font-weight:700;">% Satisfeitos (≥ 4 ★)</td>${points.map(pt => `<td style="border:1px solid #000;padding:3px 6px;text-align:center;font-weight:700;">${pt.s2 != null ? esc(formatarPctBrSMM(pt.s2, 1)) : '—'}</td>`).join('')}</tr>
+        <tr><td style="border:1px solid #000;padding:3px 6px;font-weight:700;">% Satisfeitos (≥ ${notaMinF} ★)</td>${points.map(pt => `<td style="border:1px solid #000;padding:3px 6px;text-align:center;font-weight:700;">${pt.s2 != null ? esc(formatarPctBrSMM(pt.s2, 1)) : '—'}</td>`).join('')}</tr>
       </tbody>
     </table>` : '';
 
@@ -2015,6 +2859,9 @@ function gerarBlobOdtFichaIdNativoSMM(indKey, cicloAno, triNum, chartDataUrlOver
     `Andamento das Ações Anteriormente Propostas: ${texts.andamento}`
   ].map(line => `<table:table-row><table:table-cell table:style-name="CeBox" table:number-columns-spanned="4"><text:p text:style-name="PBox">${escapeXmlOdfSMM(line)}</text:p></table:table-cell><table:covered-table-cell/><table:covered-table-cell/><table:covered-table-cell/></table:table-row>`).join('');
 
+  const atendCfgOdt = obterCriteriosFeidAtivosSMM('IATEND');
+  const slaDiasOdt = Math.max(1, Math.round(Number(atendCfgOdt?.slaDiasUteis) || 2));
+  const notaMinOdt = Math.max(1, Math.min(5, Math.round(Number(atendCfgOdt?.notaMinSatisfacao) || 4)));
   const atendOdtTbl = indCfg.tipo === 'ATENDIMENTO' ? `
       <text:p text:style-name="PSpacer"/>
       <table:table table:name="TabelaAtend4Tri" table:style-name="TblFull">
@@ -2030,7 +2877,7 @@ function gerarBlobOdtFichaIdNativoSMM(indKey, cicloAno, triNum, chartDataUrlOver
           ${points.map(pt => `<table:table-cell table:style-name="CeBox"><text:p text:style-name="PBox">${escapeXmlOdfSMM(pt.atendStats ? String(pt.atendStats.total) : '—')}</text:p></table:table-cell>`).join('')}
         </table:table-row>
         <table:table-row>
-          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PBox">No Prazo (≤ 2 d.u.)</text:p></table:table-cell>
+          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PBox">No Prazo (≤ ${slaDiasOdt} d.u.)</text:p></table:table-cell>
           ${points.map(pt => `<table:table-cell table:style-name="CeBox"><text:p text:style-name="PBox">${escapeXmlOdfSMM(pt.atendStats ? String(pt.atendStats.noPrazo) : '—')}</text:p></table:table-cell>`).join('')}
         </table:table-row>
         <table:table-row>
@@ -2042,7 +2889,7 @@ function gerarBlobOdtFichaIdNativoSMM(indKey, cicloAno, triNum, chartDataUrlOver
           ${points.map(pt => `<table:table-cell table:style-name="CeBox"><text:p text:style-name="PBox">${escapeXmlOdfSMM(pt.atendStats?.mediaNota != null ? String(pt.atendStats.mediaNota).replace('.', ',') + ' ★' : '—')}</text:p></table:table-cell>`).join('')}
         </table:table-row>
         <table:table-row>
-          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PBoxBold">% Satisfeitos (≥ 4 ★)</text:p></table:table-cell>
+          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PBoxBold">% Satisfeitos (≥ ${notaMinOdt} ★)</text:p></table:table-cell>
           ${points.map(pt => `<table:table-cell table:style-name="CeBox"><text:p text:style-name="PBoxBold">${escapeXmlOdfSMM(pt.s2 != null ? formatarPctBrSMM(pt.s2, 1) : '—')}</text:p></table:table-cell>`).join('')}
         </table:table-row>
       </table:table>` : '';
@@ -2217,6 +3064,419 @@ async function imprimirFichaIdOficialA4SMM(indKey, cicloAno, triNum) {
   setTimeout(() => { window.print(); }, 60);
 }
 
+// -----------------------------------------------------------------------------
+// 5B. GERADOR FIEL DE FEID OFICIAL (2 PÁGINAS A4 + PDF + .ODT EDITÁVEL SIGAD)
+// -----------------------------------------------------------------------------
+function _nl2brEscFeidV55(str) {
+  const esc = s => (typeof escapeHtml === 'function' ? escapeHtml(s) : String(s || ''));
+  return esc(str || '').replace(/\r?\n/g, '<br/>');
+}
+
+function montarHtmlFeidOficialA4V55(feidKey, opts = {}) {
+  const esc = s => (typeof escapeHtml === 'function' ? escapeHtml(s) : String(s || ''));
+  const fk = resolverChaveFeidV55(feidKey);
+  const f = opts?.feidOverride
+    ? normalizarFeidItemV55(fk, opts.feidOverride)
+    : obterFeidAtivaV55(fk);
+  const p = f.params || {};
+  const metaTxt = Number.isInteger(Number(p.metaPct)) ? String(p.metaPct) : String(p.metaPct).replace('.', ',');
+  const form = montarFormulaQuantificacaoFeidV55(f);
+  const crit = montarTabelaCriteriosFeidV55(f);
+
+  const formulaHtml = form.isCustom
+    ? `<div class="feid-formula-box">${_nl2brEscFeidV55(form.textoCompleto)}</div>`
+    : `<div class="feid-formula-box">
+        <span class="feid-formula-lhs">${esc(form.lhs)} =</span>
+        <span class="feid-frac">
+          <span class="feid-frac-num">${esc(form.numerador)}</span>
+          <span class="feid-frac-den">${esc(form.denominador)}</span>
+        </span>
+        <span class="feid-formula-mult">${esc(form.mult)}</span>
+      </div>`;
+
+  const critTblHtml = crit.rows.length ? `
+    <table class="feid-crit-table">
+      <thead>
+        <tr>
+          <th style="width:28%;"></th>
+          ${crit.headers.map(h => `<th>${esc(h)}</th>`).join('')}
+        </tr>
+      </thead>
+      <tbody>
+        ${crit.rows.map(r => `<tr>
+          <td class="feid-crit-var">${_nl2brEscFeidV55(r.variavel)}</td>
+          <td>${_nl2brEscFeidV55(r.correto)}</td>
+          <td>${_nl2brEscFeidV55(r.aceitavel)}</td>
+          <td>${_nl2brEscFeidV55(r.incorreto)}</td>
+        </tr>`).join('')}
+      </tbody>
+    </table>` : '';
+
+  const signSealHtml = f.chefeAssinadoDigitalmente
+    ? `<div class="feid-digital-seal">ASSINADO DIGITALMENTE</div>`
+    : '';
+
+  return `
+    <div class="sgq-id-print-page feid-print-page">
+      <div class="feid-doc-header">
+        <div class="feid-doc-org">${esc(f.orgao)}</div>
+        <div class="feid-doc-om">${esc(f.om)}</div>
+        <div class="feid-doc-div">${esc(f.divisao)}</div>
+      </div>
+
+      <div class="feid-ctrl-row">
+        <div class="feid-ctrl-box">
+          <div class="feid-ctrl-lbl">Nº de controle</div>
+          <div class="feid-ctrl-val">${esc(f.numeroControle)}</div>
+        </div>
+      </div>
+
+      <table class="feid-main-table">
+        <tr>
+          <td colspan="4">
+            <div class="feid-lbl">Título: (nome do indicador)</div>
+            <div class="feid-val">${_nl2brEscFeidV55(f.titulo)}</div>
+          </td>
+        </tr>
+        <tr>
+          <td colspan="4">
+            <div class="feid-lbl">Propósito: (para que o indicador se destina)</div>
+            <div class="feid-val">${_nl2brEscFeidV55(f.proposito)}</div>
+          </td>
+        </tr>
+        <tr class="feid-4col-row">
+          <td style="width:25%;text-align:center;">
+            <div class="feid-lbl">Abreviatura:</div>
+            <div class="feid-val">${esc(f.abreviatura)}</div>
+          </td>
+          <td style="width:25%;text-align:center;">
+            <div class="feid-lbl">Unidade de medida:</div>
+            <div class="feid-val">${esc(f.unidade)}</div>
+          </td>
+          <td style="width:25%;text-align:center;">
+            <div class="feid-lbl">Periodicidade:</div>
+            <div class="feid-val">${esc(f.periodicidade)}</div>
+          </td>
+          <td style="width:25%;text-align:center;">
+            <div class="feid-lbl">Data:</div>
+            <div class="feid-val">${esc(f.dataEmissao)}</div>
+          </td>
+        </tr>
+        <tr>
+          <td colspan="4">
+            <div class="feid-lbl">Quantificação do indicador: (cálculo expresso por uma relação matemática)</div>
+            ${formulaHtml}
+          </td>
+        </tr>
+        <tr>
+          <td colspan="4">
+            <div class="feid-lbl">Fonte dos dados: (onde foram obtidos os dados):</div>
+            <div class="feid-val">${_nl2brEscFeidV55(f.fonteDados)}</div>
+          </td>
+        </tr>
+        <tr>
+          <td colspan="4">
+            <div class="feid-lbl">Processo (onde se aplica):</div>
+            <div class="feid-val">${_nl2brEscFeidV55(f.processo)}</div>
+          </td>
+        </tr>
+        <tr>
+          <td colspan="4">
+            <div class="feid-lbl">Meta (valor desejável a ser atingido):</div>
+            <div class="feid-val">${esc(f.abreviatura)} ≥ ${esc(metaTxt)} %</div>
+          </td>
+        </tr>
+        <tr>
+          <td colspan="4">
+            <div class="feid-lbl">Critério para desdobramento da meta: (tabela com subníveis para a meta, se aplicável):</div>
+            <div class="feid-val">${_nl2brEscFeidV55(f.criterioDesdobramento)}</div>
+          </td>
+        </tr>
+        <tr>
+          <td colspan="4">
+            <div class="feid-lbl">Metodologia de análise (metodologia adotada para a análise dos dados ou resultados):</div>
+            <div class="feid-val">${_nl2brEscFeidV55(f.metodologiaIntro)}</div>
+            ${critTblHtml}
+            ${f.metodologiaNotas ? `<div class="feid-val" style="margin-top:8px;">${_nl2brEscFeidV55(f.metodologiaNotas)}</div>` : ''}
+            ${f.caminhoServidor ? `<div class="feid-val" style="margin-top:8px;">${_nl2brEscFeidV55(f.caminhoServidor)}</div>` : ''}
+          </td>
+        </tr>
+      </table>
+
+      <div class="feid-page-foot">1 de 2</div>
+    </div>
+
+    <div class="sgq-id-print-page feid-print-page feid-print-page-break">
+      <div class="feid-anexo-top">Anexo a FEID ${esc(f.numeroControle)}</div>
+
+      <table class="feid-main-table">
+        <tr>
+          <td colspan="2">
+            <div class="feid-lbl">Público-alvo: (pessoas ou setores que utilizam os resultados)</div>
+            <div class="feid-val">${_nl2brEscFeidV55(f.publicoAlvo)}</div>
+          </td>
+        </tr>
+        <tr>
+          <td colspan="2">
+            <div class="feid-lbl">Responsável pelo indicador:</div>
+            <div class="feid-val">${_nl2brEscFeidV55(f.responsavel)}</div>
+          </td>
+        </tr>
+        <tr>
+          <td colspan="2">
+            <div class="feid-lbl">Observações:</div>
+            <div class="feid-val">${_nl2brEscFeidV55(f.observacoes)}</div>
+          </td>
+        </tr>
+        <tr>
+          <td style="width:52%;height:118px;vertical-align:top;">
+            <div class="feid-lbl">Assinatura do proponente:</div>
+            <div class="feid-sign-box">
+              <div>${esc(f.proponenteNome)}</div>
+              <div>${esc(f.proponentePosto)}</div>
+              <div>${esc(f.proponenteCargo)}</div>
+            </div>
+          </td>
+          <td style="width:48%;vertical-align:top;">
+            <div class="feid-lbl">Data: <span style="font-weight:400;">${esc(f.proponenteData)}</span></div>
+          </td>
+        </tr>
+        <tr>
+          <td style="width:52%;height:126px;vertical-align:top;">
+            <div class="feid-lbl">Assinatura do Chefe Imediato:</div>
+            <div class="feid-sign-box">
+              <div><strong>${esc(f.chefeNome)}</strong></div>
+              <div>${esc(f.chefePosto)}</div>
+              <div>${esc(f.chefeCargo)}</div>
+              ${signSealHtml}
+            </div>
+          </td>
+          <td style="width:48%;vertical-align:top;">
+            <div class="feid-lbl">Data: <span style="font-weight:400;">${esc(f.chefeData)}</span></div>
+          </td>
+        </tr>
+        <tr>
+          <td colspan="2" style="height:44px;vertical-align:top;">
+            <div class="feid-lbl">Observações do Chefe Imediato:</div>
+            ${f.observacoesChefe ? `<div class="feid-val">${_nl2brEscFeidV55(f.observacoesChefe)}</div>` : ''}
+          </td>
+        </tr>
+      </table>
+
+      <div class="feid-page-foot" style="margin-top:24px;">2 de 2</div>
+    </div>`;
+}
+
+function gerarBlobOdtFeidNativoV55(feidKey, feidOverride = null) {
+  if (typeof gerarBlobZip !== 'function') throw new Error('gerarBlobZip indisponível');
+  const enc = new TextEncoder();
+  const now = new Date();
+  const fk = resolverChaveFeidV55(feidKey);
+  const f = feidOverride ? normalizarFeidItemV55(fk, feidOverride) : obterFeidAtivaV55(fk);
+  const p = f.params || {};
+  const metaTxt = Number.isInteger(Number(p.metaPct)) ? String(p.metaPct) : String(p.metaPct).replace('.', ',');
+  const form = montarFormulaQuantificacaoFeidV55(f);
+  const crit = montarTabelaCriteriosFeidV55(f);
+  const escX = s => escapeXmlOdfSMM(s);
+  const linesToParas = (txt, stName = 'PVal') => String(txt || '').split(/\r?\n/).map(ln => `<text:p text:style-name="${stName}">${escX(ln)}</text:p>`).join('');
+
+  const stylesXml = `<?xml version="1.0" encoding="UTF-8"?>
+<office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.2">
+  <office:font-face-decls>
+    <style:font-face style:name="Liberation Sans" svg:font-family="&apos;Liberation Sans&apos;" style:font-family-generic="swiss" style:font-pitch="variable"/>
+  </office:font-face-decls>
+  <office:styles>
+    <style:style style:name="Standard" style:family="paragraph" style:class="text">
+      <style:text-properties style:font-name="Liberation Sans" fo:font-size="10pt" fo:color="#000000"/>
+    </style:style>
+  </office:styles>
+  <office:automatic-styles>
+    <style:page-layout style:name="MpmFeid">
+      <style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm" fo:margin-top="1.5cm" fo:margin-bottom="1.5cm" fo:margin-left="1.8cm" fo:margin-right="1.8cm"/>
+    </style:page-layout>
+  </office:automatic-styles>
+  <office:master-styles>
+    <style:master-page style:name="Standard" style:page-layout-name="MpmFeid"/>
+  </office:master-styles>
+</office:document-styles>`;
+
+  const formulaOdt = form.isCustom
+    ? linesToParas(form.textoCompleto, 'PForm')
+    : `<text:p text:style-name="PForm">${escX(form.lhs)} = (${escX(form.numerador)}) / (${escX(form.denominador)}) ${escX(form.mult)}</text:p>`;
+
+  const critOdt = crit.rows.length ? `
+    <table:table table:name="TblCrit" table:style-name="TblSub">
+      <table:table-column table:style-name="CSub1"/><table:table-column table:style-name="CSub2"/><table:table-column table:style-name="CSub2"/><table:table-column table:style-name="CSub2"/>
+      <table:table-row>
+        <table:table-cell table:style-name="CeClean"><text:p text:style-name="PValBold"/></table:table-cell>
+        ${crit.headers.map(h => `<table:table-cell table:style-name="CeClean"><text:p text:style-name="PValCenterBold">${escX(h)}</text:p></table:table-cell>`).join('')}
+      </table:table-row>
+      ${crit.rows.map(r => `<table:table-row>
+        <table:table-cell table:style-name="CeClean">${linesToParas(r.variavel, 'PValCenterBold')}</table:table-cell>
+        <table:table-cell table:style-name="CeClean">${linesToParas(r.correto, 'PValCenter')}</table:table-cell>
+        <table:table-cell table:style-name="CeClean">${linesToParas(r.aceitavel, 'PValCenter')}</table:table-cell>
+        <table:table-cell table:style-name="CeClean">${linesToParas(r.incorreto, 'PValCenter')}</table:table-cell>
+      </table:table-row>`).join('')}
+    </table:table>` : '';
+
+  const contentXml = `<?xml version="1.0" encoding="UTF-8"?>
+<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.2">
+  <office:font-face-decls>
+    <style:font-face style:name="Liberation Sans" svg:font-family="&apos;Liberation Sans&apos;" style:font-family-generic="swiss" style:font-pitch="variable"/>
+  </office:font-face-decls>
+  <office:automatic-styles>
+    <style:style style:name="TblMain" style:family="table"><style:table-properties style:width="17.4cm" table:align="center" table:border-model="collapsing"/></style:style>
+    <style:style style:name="TblCtrl" style:family="table"><style:table-properties style:width="4.2cm" table:align="right" table:border-model="collapsing"/></style:style>
+    <style:style style:name="TblSub" style:family="table"><style:table-properties style:width="16.4cm" table:align="center" table:border-model="collapsing"/></style:style>
+    <style:style style:name="C4" style:family="table-column"><style:table-column-properties style:column-width="4.35cm"/></style:style>
+    <style:style style:name="C2A" style:family="table-column"><style:table-column-properties style:column-width="9.1cm"/></style:style>
+    <style:style style:name="C2B" style:family="table-column"><style:table-column-properties style:column-width="8.3cm"/></style:style>
+    <style:style style:name="CCtrl" style:family="table-column"><style:table-column-properties style:column-width="4.2cm"/></style:style>
+    <style:style style:name="CSub1" style:family="table-column"><style:table-column-properties style:column-width="4.4cm"/></style:style>
+    <style:style style:name="CSub2" style:family="table-column"><style:table-column-properties style:column-width="4.0cm"/></style:style>
+    <style:style style:name="CeBox" style:family="table-cell"><style:table-cell-properties fo:border="0.5pt solid #000000" fo:padding="0.14cm" style:vertical-align="top"/></style:style>
+    <style:style style:name="CeClean" style:family="table-cell"><style:table-cell-properties fo:border="none" fo:padding="0.08cm" style:vertical-align="middle"/></style:style>
+    <style:style style:name="PHdr" style:family="paragraph"><style:paragraph-properties fo:text-align="center"/><style:text-properties style:font-name="Liberation Sans" fo:font-size="11pt" fo:font-weight="bold"/></style:style>
+    <style:style style:name="PLbl" style:family="paragraph"><style:text-properties style:font-name="Liberation Sans" fo:font-size="9.5pt" fo:font-weight="bold"/></style:style>
+    <style:style style:name="PVal" style:family="paragraph"><style:text-properties style:font-name="Liberation Sans" fo:font-size="9.5pt"/></style:style>
+    <style:style style:name="PValBold" style:family="paragraph"><style:text-properties style:font-name="Liberation Sans" fo:font-size="9.5pt" fo:font-weight="bold"/></style:style>
+    <style:style style:name="PValCenter" style:family="paragraph"><style:paragraph-properties fo:text-align="center"/><style:text-properties style:font-name="Liberation Sans" fo:font-size="9.5pt"/></style:style>
+    <style:style style:name="PValCenterBold" style:family="paragraph"><style:paragraph-properties fo:text-align="center"/><style:text-properties style:font-name="Liberation Sans" fo:font-size="9.5pt" fo:font-weight="bold"/></style:style>
+    <style:style style:name="PForm" style:family="paragraph"><style:paragraph-properties fo:text-align="center" fo:margin-top="0.15cm" fo:margin-bottom="0.15cm"/><style:text-properties style:font-name="Liberation Sans" fo:font-size="9.5pt"/></style:style>
+    <style:style style:name="PRight" style:family="paragraph"><style:paragraph-properties fo:text-align="right" fo:margin-bottom="0.15cm"/><style:text-properties style:font-name="Liberation Sans" fo:font-size="9.5pt"/></style:style>
+    <style:style style:name="PFoot" style:family="paragraph"><style:paragraph-properties fo:text-align="center" fo:margin-top="0.25cm"/><style:text-properties style:font-name="Liberation Sans" fo:font-size="9.5pt"/></style:style>
+    <style:style style:name="PBreak" style:family="paragraph"><style:paragraph-properties fo:break-before="page" fo:text-align="right" fo:margin-bottom="0.2cm"/><style:text-properties style:font-name="Liberation Sans" fo:font-size="9.5pt"/></style:style>
+  </office:automatic-styles>
+  <office:body>
+    <office:text>
+      <text:p text:style-name="PHdr">${escX(f.orgao)}</text:p>
+      <text:p text:style-name="PHdr">${escX(f.om)}</text:p>
+      <text:p text:style-name="PHdr">${escX(f.divisao)}</text:p>
+      <table:table table:name="TblCtrl" table:style-name="TblCtrl">
+        <table:table-column table:style-name="CCtrl"/>
+        <table:table-row><table:table-cell table:style-name="CeBox"><text:p text:style-name="PValCenterBold">Nº de controle</text:p><text:p text:style-name="PValCenter">${escX(f.numeroControle)}</text:p></table:table-cell></table:table-row>
+      </table:table>
+      <table:table table:name="TblFeidP1" table:style-name="TblMain">
+        <table:table-column table:style-name="C4"/><table:table-column table:style-name="C4"/><table:table-column table:style-name="C4"/><table:table-column table:style-name="C4"/>
+        <table:table-row><table:table-cell table:style-name="CeBox" table:number-columns-spanned="4"><text:p text:style-name="PLbl">Título: (nome do indicador)</text:p>${linesToParas(f.titulo)}</table:table-cell><table:covered-table-cell/><table:covered-table-cell/><table:covered-table-cell/></table:table-row>
+        <table:table-row><table:table-cell table:style-name="CeBox" table:number-columns-spanned="4"><text:p text:style-name="PLbl">Propósito: (para que o indicador se destina)</text:p>${linesToParas(f.proposito)}</table:table-cell><table:covered-table-cell/><table:covered-table-cell/><table:covered-table-cell/></table:table-row>
+        <table:table-row>
+          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PValCenterBold">Abreviatura:</text:p><text:p text:style-name="PValCenter">${escX(f.abreviatura)}</text:p></table:table-cell>
+          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PValCenterBold">Unidade de medida:</text:p><text:p text:style-name="PValCenter">${escX(f.unidade)}</text:p></table:table-cell>
+          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PValCenterBold">Periodicidade:</text:p><text:p text:style-name="PValCenter">${escX(f.periodicidade)}</text:p></table:table-cell>
+          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PValCenterBold">Data:</text:p><text:p text:style-name="PValCenter">${escX(f.dataEmissao)}</text:p></table:table-cell>
+        </table:table-row>
+        <table:table-row><table:table-cell table:style-name="CeBox" table:number-columns-spanned="4"><text:p text:style-name="PLbl">Quantificação do indicador: (cálculo expresso por uma relação matemática)</text:p>${formulaOdt}</table:table-cell><table:covered-table-cell/><table:covered-table-cell/><table:covered-table-cell/></table:table-row>
+        <table:table-row><table:table-cell table:style-name="CeBox" table:number-columns-spanned="4"><text:p text:style-name="PLbl">Fonte dos dados: (onde foram obtidos os dados):</text:p>${linesToParas(f.fonteDados)}</table:table-cell><table:covered-table-cell/><table:covered-table-cell/><table:covered-table-cell/></table:table-row>
+        <table:table-row><table:table-cell table:style-name="CeBox" table:number-columns-spanned="4"><text:p text:style-name="PLbl">Processo (onde se aplica):</text:p>${linesToParas(f.processo)}</table:table-cell><table:covered-table-cell/><table:covered-table-cell/><table:covered-table-cell/></table:table-row>
+        <table:table-row><table:table-cell table:style-name="CeBox" table:number-columns-spanned="4"><text:p text:style-name="PLbl">Meta (valor desejável a ser atingido):</text:p><text:p text:style-name="PVal">${escX(f.abreviatura)} ≥ ${escX(metaTxt)} %</text:p></table:table-cell><table:covered-table-cell/><table:covered-table-cell/><table:covered-table-cell/></table:table-row>
+        <table:table-row><table:table-cell table:style-name="CeBox" table:number-columns-spanned="4"><text:p text:style-name="PLbl">Critério para desdobramento da meta: (tabela com subníveis para a meta, se aplicável):</text:p>${linesToParas(f.criterioDesdobramento)}</table:table-cell><table:covered-table-cell/><table:covered-table-cell/><table:covered-table-cell/></table:table-row>
+        <table:table-row><table:table-cell table:style-name="CeBox" table:number-columns-spanned="4"><text:p text:style-name="PLbl">Metodologia de análise (metodologia adotada para a análise dos dados ou resultados):</text:p>${linesToParas(f.metodologiaIntro)}${critOdt}${f.metodologiaNotas ? linesToParas(f.metodologiaNotas) : ''}${f.caminhoServidor ? linesToParas(f.caminhoServidor) : ''}</table:table-cell><table:covered-table-cell/><table:covered-table-cell/><table:covered-table-cell/></table:table-row>
+      </table:table>
+      <text:p text:style-name="PFoot">1 de 2</text:p>
+
+      <text:p text:style-name="PBreak">Anexo a FEID ${escX(f.numeroControle)}</text:p>
+      <table:table table:name="TblFeidP2" table:style-name="TblMain">
+        <table:table-column table:style-name="C2A"/><table:table-column table:style-name="C2B"/>
+        <table:table-row><table:table-cell table:style-name="CeBox" table:number-columns-spanned="2"><text:p text:style-name="PLbl">Público-alvo: (pessoas ou setores que utilizam os resultados)</text:p>${linesToParas(f.publicoAlvo)}</table:table-cell><table:covered-table-cell/></table:table-row>
+        <table:table-row><table:table-cell table:style-name="CeBox" table:number-columns-spanned="2"><text:p text:style-name="PLbl">Responsável pelo indicador:</text:p>${linesToParas(f.responsavel)}</table:table-cell><table:covered-table-cell/></table:table-row>
+        <table:table-row><table:table-cell table:style-name="CeBox" table:number-columns-spanned="2"><text:p text:style-name="PLbl">Observações:</text:p>${linesToParas(f.observacoes)}</table:table-cell><table:covered-table-cell/></table:table-row>
+        <table:table-row>
+          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PLbl">Assinatura do proponente:</text:p><text:p text:style-name="PValCenter">${escX(f.proponenteNome)}</text:p><text:p text:style-name="PValCenter">${escX(f.proponentePosto)}</text:p><text:p text:style-name="PValCenter">${escX(f.proponenteCargo)}</text:p></table:table-cell>
+          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PLbl">Data: ${escX(f.proponenteData)}</text:p></table:table-cell>
+        </table:table-row>
+        <table:table-row>
+          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PLbl">Assinatura do Chefe Imediato:</text:p><text:p text:style-name="PValCenterBold">${escX(f.chefeNome)}</text:p><text:p text:style-name="PValCenter">${escX(f.chefePosto)}</text:p><text:p text:style-name="PValCenter">${escX(f.chefeCargo)}</text:p>${f.chefeAssinadoDigitalmente ? '<text:p text:style-name="PValCenterBold">[ASSINADO DIGITALMENTE]</text:p>' : ''}</table:table-cell>
+          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PLbl">Data: ${escX(f.chefeData)}</text:p></table:table-cell>
+        </table:table-row>
+        <table:table-row><table:table-cell table:style-name="CeBox" table:number-columns-spanned="2"><text:p text:style-name="PLbl">Observações do Chefe Imediato:</text:p>${f.observacoesChefe ? linesToParas(f.observacoesChefe) : '<text:p text:style-name="PVal"/>'}</table:table-cell><table:covered-table-cell/></table:table-row>
+      </table:table>
+      <text:p text:style-name="PFoot">2 de 2</text:p>
+    </office:text>
+  </office:body>
+</office:document-content>`;
+
+  const manifestXml = `<?xml version="1.0" encoding="UTF-8"?>
+<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2">
+  <manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/>
+  <manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>
+  <manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/>
+  <manifest:file-entry manifest:full-path="meta.xml" manifest:media-type="text/xml"/>
+  <manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/>
+</manifest:manifest>`;
+
+  const metaXml = typeof gerarMetaXmlOdfSMM === 'function'
+    ? gerarMetaXmlOdfSMM(`FEID_${fk}_${f.numeroControle}`)
+    : `<?xml version="1.0" encoding="UTF-8"?><office:document-meta xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" office:version="1.2"><office:meta/></office:document-meta>`;
+  const settingsXml = typeof gerarSettingsXmlOdfSMM === 'function'
+    ? gerarSettingsXmlOdfSMM()
+    : `<?xml version="1.0" encoding="UTF-8"?><office:document-settings xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" office:version="1.2"><office:settings/></office:document-settings>`;
+
+  const zipBlob = gerarBlobZip([
+    { path: 'mimetype', bytes: enc.encode('application/vnd.oasis.opendocument.text'), date: now },
+    { path: 'content.xml', bytes: enc.encode(contentXml), date: now },
+    { path: 'styles.xml', bytes: enc.encode(stylesXml), date: now },
+    { path: 'meta.xml', bytes: enc.encode(metaXml), date: now },
+    { path: 'settings.xml', bytes: enc.encode(settingsXml), date: now },
+    { path: 'META-INF/manifest.xml', bytes: enc.encode(manifestXml), date: now }
+  ]);
+  return new Blob([zipBlob], { type: 'application/vnd.oasis.opendocument.text' });
+}
+
+function baixarFeidOdtV55(feidKey, feidOverride = null) {
+  try {
+    const fk = resolverChaveFeidV55(feidKey);
+    const f = feidOverride ? normalizarFeidItemV55(fk, feidOverride) : obterFeidAtivaV55(fk);
+    const ctrlSlug = String(f.numeroControle || fk).replace(/[^a-zA-Z0-9_-]+/g, '-');
+    const nome = `FEID_${fk}_${ctrlSlug}_Rev${f.revisionNumber}.odt`;
+    const blob = gerarBlobOdtFeidNativoV55(fk, f);
+    if (typeof baixarBlobGenerico === 'function') baixarBlobGenerico(nome, blob);
+    else {
+      const u = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = u; a.download = nome; document.body.appendChild(a); a.click();
+      setTimeout(() => { try { a.remove(); } catch (_) {} try { URL.revokeObjectURL(u); } catch (_) {} }, 4000);
+    }
+    return true;
+  } catch (err) {
+    if (typeof mostrarToast === 'function') mostrarToast('❌ Erro ao gerar FEID .ODT: ' + (err?.message || err), 'error');
+    return false;
+  }
+}
+
+function imprimirFeidOficialA4V55(feidKey, feidOverride = null) {
+  const pa = document.getElementById('printArea');
+  if (!pa) return;
+  pa.classList.add('is-multipage-print');
+  pa.innerHTML = montarHtmlFeidOficialA4V55(feidKey, { feidOverride });
+  setTimeout(() => { window.print(); }, 60);
+}
+
+function abrirPreviaFeidOficialA4V55(feidKey, feidOverride = null, extraTag = '') {
+  const fk = resolverChaveFeidV55(feidKey);
+  const f = feidOverride ? normalizarFeidItemV55(fk, feidOverride) : obterFeidAtivaV55(fk);
+  window.__smmFeidPreviewOverrideV55 = feidOverride ? _cloneObjFeidV55(f) : null;
+  const zoomPctId = obterZoomSubMouraV54();
+  const tit = `📜 FEID ${fk} (${f.numeroControle}) • Rev.${f.revisionNumber}${extraTag ? ' — ' + extraTag : ''} — Prévia A4 (2 páginas)`;
+  const tEl = document.getElementById('sgqIdPreviewTitle');
+  const bEl = document.getElementById('sgqIdPreviewBody');
+  const fEl = document.getElementById('sgqIdPreviewFoot');
+  if (tEl) tEl.textContent = tit;
+  if (bEl) bEl.innerHTML = montarHtmlFeidOficialA4V55(fk, { feidOverride });
+  if (fEl) {
+    fEl.innerHTML = `
+      <div style="display:inline-flex;align-items:center;gap:4px;margin-right:auto;" title="Ajustar zoom visual da prévia">
+        <button type="button" class="btn btn-xs" style="padding:2px 8px;font-weight:800;" onclick="ajustarZoomSubMouraV54(-15)">A−</button>
+        <button id="sgqIdZoomPctLblV54" type="button" class="btn btn-xs btn-ghost mono" style="padding:2px 7px;" onclick="definirZoomSubMouraV54(100)">${zoomPctId}%</button>
+        <button type="button" class="btn btn-xs" style="padding:2px 8px;font-weight:800;" onclick="ajustarZoomSubMouraV54(15)">A+</button>
+      </div>
+      <button type="button" class="btn" onclick="fecharModal('sgqIdPreviewBackdrop')">Fechar</button>
+      <button type="button" class="btn btn-info" onclick="baixarFeidOdtV55('${fk}', window.__smmFeidPreviewOverrideV55 || null)">📝 Baixar .ODT (Editável / SIGAD)</button>
+      <button type="button" class="btn btn-primary" style="font-weight:800;" onclick="imprimirFeidOficialA4V55('${fk}', window.__smmFeidPreviewOverrideV55 || null)">🖨️ Imprimir / Salvar PDF A4</button>`;
+  }
+  document.getElementById('sgqIdPreviewBackdrop')?.classList.add('open');
+  aplicarZoomPreviaFichaIdV54();
+}
+
 async function imprimirPacote6FichasIdA4SMM(cicloAno, triNum) {
   if (typeof SMM_SUBMOURA_TX_SEED === 'undefined' && typeof garantirSubMouraSeedCarregadoSMM === 'function') {
     await garantirSubMouraSeedCarregadoSMM();
@@ -2259,6 +3519,13 @@ async function abrirPreviaFichaIdOficialSMM(indKey, cicloAno, triNum) {
 // 6. PAINEL DE APRESENTAÇÃO TRIMESTRAL NO PAINEL COMANDO
 // -----------------------------------------------------------------------------
 function abrirApresentacaoSgqNoComando() {
+  const bd = document.getElementById('sgqFichasIdModalV55');
+  if (bd) {
+    bd.classList.add('open');
+    if (typeof decorarModaisExpansiveisV53 === 'function') decorarModaisExpansiveisV53(bd);
+    renderizarCentralApresentacaoSgqSubMoura('sgqFichasIdModalBodyV55');
+    return;
+  }
   if (!document.getElementById('sectionWorkspaceBackdrop')?.classList.contains('open')) {
     if (typeof abrirWorkspaceSecao === 'function') abrirWorkspaceSecao();
   }
@@ -2331,8 +3598,10 @@ function detectarCicloTriSgqPadraoSMM() {
   return m === 12 ? { ciclo: y, tri: 4 } : { ciclo: curCiclo, tri: curTri };
 }
 
-function renderizarCentralApresentacaoSgqSubMoura() {
-  const box = document.getElementById('secCmdPanelApresentacao');
+function renderizarCentralApresentacaoSgqSubMoura(targetId = 'sgqFichasIdModalBodyV55') {
+  const box = document.getElementById(targetId)
+    || document.getElementById('sgqFichasIdModalBodyV55')
+    || document.getElementById('secCmdPanelApresentacao');
   if (!box) return;
   if (typeof sincronizarRespostasPesquisaAtendimentoV53 === 'function') {
     const nowSync = Date.now();
@@ -2344,8 +3613,8 @@ function renderizarCentralApresentacaoSgqSubMoura() {
   if (typeof SMM_SUBMOURA_TX_SEED === 'undefined' && typeof garantirSubMouraSeedCarregadoSMM === 'function') {
     box.innerHTML = `<div class="gov-card"><div class="empty-state" style="padding:26px;">⏳ Carregando histórico 2025–2026 e indicadores SGQ...</div></div>`;
     garantirSubMouraSeedCarregadoSMM().then(() => {
-      if (document.getElementById('sectionWorkspaceBackdrop')?.classList.contains('open')) {
-        renderizarCentralApresentacaoSgqSubMoura();
+      if (document.getElementById('sgqFichasIdModalV55')?.classList.contains('open') || document.getElementById('sectionWorkspaceBackdrop')?.classList.contains('open')) {
+        renderizarCentralApresentacaoSgqSubMoura(targetId);
       }
     });
     return;
