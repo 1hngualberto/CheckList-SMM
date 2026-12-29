@@ -360,25 +360,25 @@
     if (modal) modal.classList.add('open');
     atualizarCamposModalConfigSecaoV47();
     if (typeof global.obterCapabilitiesR2GatewayV55 === 'function') {
-      global.obterCapabilitiesR2GatewayV55().then(() => {
+      global.obterCapabilitiesR2GatewayV55(true).then(() => {
         if (modal?.classList?.contains('open')) atualizarCamposModalConfigSecaoV47();
       }).catch(() => {});
     }
   }
 
   function copiarComandoSecretDriveV55() {
-    const cmd = 'npx wrangler secret put SMM_BRIDGE_TOKEN --name smm-r2-gateway';
+    const cmd = 'cf workers secrets update SMM_BRIDGE_TOKEN --worker smm-r2-gateway --type secret_text --text "COLE_SEU_TOKEN_AQUI"';
     if (typeof global.copiarTexto === 'function') {
-      global.copiarTexto(cmd, '🔑 Comando copiado! Execute na pasta cloudflare-r2-worker e depois clique em "Testar Conexão".');
+      global.copiarTexto(cmd, '🔑 Comando cf CLI copiado! Troque COLE_SEU_TOKEN_AQUI pelo seu SMM_BRIDGE_TOKEN (ou cadastre no painel Cloudflare → Workers → Variables and Secrets).');
     } else if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
       navigator.clipboard.writeText(cmd).catch(() => {});
     }
   }
 
-  async function salvarConfigDriveBridgeUiV51() {
+  async function salvarConfigDriveBridgeUiV51(forceHealth = false) {
     if (typeof global.salvarConfigDriveBridgeSMM !== 'function') return;
     const caps = (typeof global.obterCapabilitiesR2GatewayV55 === 'function')
-      ? await global.obterCapabilitiesR2GatewayV55().catch(() => null)
+      ? await global.obterCapabilitiesR2GatewayV55(Boolean(forceHealth)).catch(() => null)
       : ((typeof window !== 'undefined' && window.smmR2GatewayCapabilitiesV55) || null);
     const proxyReady = Boolean(caps?.driveProxyConfigured);
     const webAppUrl = (document.getElementById('cfgDriveWebAppUrlV51')?.value || '').trim();
@@ -411,24 +411,33 @@
     const diagEl = document.getElementById('cfgDriveTestDiagV51');
     if (bEl) { bEl.textContent = '⏳ Testando...'; bEl.className = 'badge badge-warn'; }
     if (diagEl) { diagEl.style.display = 'none'; diagEl.textContent = ''; }
-    await salvarConfigDriveBridgeUiV51();
+    await salvarConfigDriveBridgeUiV51(true);
     if (typeof global.testarConexaoDriveBridgeSMM !== 'function') return;
     if (typeof global.mostrarToast === 'function') global.mostrarToast('⏳ Testando conexão com Google Drive 5 TB...');
     const res = await global.testarConexaoDriveBridgeSMM();
     if (res?.ok) {
-      if (bEl) { bEl.textContent = '🟢 Conectado (5 TB)'; bEl.className = 'badge badge-success'; }
+      const viaProxy = res?.via === 'worker_proxy';
+      if (bEl) {
+        bEl.textContent = viaProxy ? '🟢 Proxy Seguro Ativo (5 TB)' : '⚠️ Conectado (Modo Legado)';
+        bEl.className = `badge ${viaProxy ? 'badge-success' : 'badge-warn'}`;
+      }
+      atualizarCamposModalConfigSecaoV47();
       if (diagEl) {
         diagEl.style.display = 'block';
         diagEl.style.color = 'var(--success, #10b981)';
-        diagEl.textContent = `✅ Conectado à pasta "${res.rootName || 'SMM_CH122_ACERVO'}" no Google Drive (${res.service || 'SMM Bridge'}).`;
+        diagEl.textContent = `✅ Conectado à pasta "${res.rootName || 'SMM_CH122_ACERVO'}" no Google Drive (${res.service || 'SMM Bridge'}) via ${viaProxy ? '/proxy/drive (Worker Secret)' : 'chamada direta legada'}.`;
       }
       if (typeof global.mostrarToast === 'function') global.mostrarToast(`✅ Google Drive 5 TB conectado! Pasta: ${res.rootName || 'SMM_CH122_ACERVO'}`);
     } else {
       const errMsg = String(res?.error || 'verifique URL e Token');
       let hint = 'Confira se a URL termina em /exec e se o Apps Script foi implantado como App da Web com acesso "Qualquer pessoa".';
-      if (/INVALID_TOKEN/i.test(errMsg)) hint = 'O Token digitado aqui está diferente da propriedade SMM_BRIDGE_TOKEN salva nas Configurações do Projeto no Apps Script.';
-      else if (/Failed to fetch|NetworkError|CORS/i.test(errMsg)) hint = 'Falha CORS/rede ao chamar script.google.com — confira no Apps Script: Implantar → Gerenciar implantações → Executar como "Eu" e Quem pode acessar "Qualquer pessoa" (gere uma Nova implantação se editou propriedades).';
-      else if (/HTTP 40[134]/i.test(errMsg)) hint = 'A implantação não está pública ("Qualquer pessoa") ou a URL /exec está incorreta.';
+      if (/INVALID_TOKEN/i.test(errMsg)) {
+        hint = 'O Secret SMM_BRIDGE_TOKEN está diferente da propriedade salva nas Configurações do Projeto no Apps Script.';
+      } else if (res?.via === 'direct_legacy' && /Failed to fetch|NetworkError|CORS/i.test(errMsg)) {
+        hint = 'O Secret SMM_BRIDGE_TOKEN ainda não está ativo no Cloudflare Worker (driveProxyConfigured: false), então o navegador tentou chamar script.google.com diretamente e sofreu bloqueio de CORS. Cadastre SMM_BRIDGE_TOKEN no Worker (botão 🔑 Copiar Comando Secret Worker ou no painel Cloudflare → Workers & Pages → smm-r2-gateway → Settings → Variables and Secrets) para ativar /proxy/drive e eliminar o erro de CORS.';
+      } else if (/HTTP 40[134]/i.test(errMsg)) {
+        hint = 'A implantação não está pública ("Qualquer pessoa"), a URL /exec está incorreta ou falta permissão de Supervisor.';
+      }
       if (bEl) { bEl.textContent = '⚠️ Falha no teste'; bEl.className = 'badge badge-danger'; }
       if (diagEl) {
         diagEl.style.display = 'block';

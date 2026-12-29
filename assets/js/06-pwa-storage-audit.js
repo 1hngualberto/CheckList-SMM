@@ -1604,11 +1604,11 @@ async function salvarConfigDriveBridgeSMM(patch = {}) {
   };
 }
 
-async function chamarGoogleDriveBridgeSMM(payloadObj) {
+async function chamarGoogleDriveBridgeSMM(payloadObj, opts = {}) {
   const cfg = obterConfigDriveBridgeSMM();
   let caps = (typeof window !== 'undefined' && window.smmR2GatewayCapabilitiesV55) || (typeof globalThis !== 'undefined' && globalThis.smmR2GatewayCapabilitiesV55) || null;
-  if ((!caps || !caps.ok) && typeof obterCapabilitiesR2GatewayV55 === 'function') {
-    caps = await obterCapabilitiesR2GatewayV55().catch(() => caps);
+  if ((opts?.forceHealthCheck || !caps || !caps.ok) && typeof obterCapabilitiesR2GatewayV55 === 'function') {
+    caps = await obterCapabilitiesR2GatewayV55(Boolean(opts?.forceHealthCheck)).catch(() => caps);
   }
   const hasJwt = Boolean(typeof smmAuthSession !== 'undefined' && smmAuthSession?.access_token);
   const r2Base = typeof SMM_R2_GATEWAY_URL_V50 === 'string' ? SMM_R2_GATEWAY_URL_V50 : '';
@@ -1634,22 +1634,28 @@ async function chamarGoogleDriveBridgeSMM(payloadObj) {
         // Fallback legado controlado abaixo se o Secret ainda não estiver no Worker
       } else {
         if (!resp.ok) {
-          return { ok: false, error: data?.error || `HTTP ${resp.status}` };
+          return { ok: false, via: 'worker_proxy', error: data?.error || `HTTP ${resp.status}` };
         }
         if (data && typeof data === 'object' && data.ok && cfg.token) {
           salvarConfigDriveBridgeSMM({ token: '', purgeLegacyToken: true, enabled: true }).catch(() => {});
         }
-        return data && typeof data === 'object' ? data : { ok: false, error: 'Resposta inválida da Ponte Drive' };
+        return data && typeof data === 'object'
+          ? { ...data, via: 'worker_proxy' }
+          : { ok: false, via: 'worker_proxy', error: 'Resposta inválida da Ponte Drive' };
       }
     } catch (e) {
       if (!cfg.token || !cfg.webAppUrl) {
-        return { ok: false, error: String(e?.message || e) };
+        return { ok: false, via: 'worker_proxy', error: String(e?.message || e) };
       }
     }
   }
 
   if (!cfg.webAppUrl || !cfg.token) {
-    return { ok: false, error: 'URL da Ponte Drive ou autenticação (Secret SMM_BRIDGE_TOKEN no Worker) não configurados.' };
+    return {
+      ok: false,
+      via: 'direct_legacy',
+      error: 'URL da Ponte Drive ou autenticação (Secret SMM_BRIDGE_TOKEN no Worker) não configurados.'
+    };
   }
   try {
     const resp = await fetch(cfg.webAppUrl, {
@@ -1658,16 +1664,18 @@ async function chamarGoogleDriveBridgeSMM(payloadObj) {
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ ...payloadObj, token: cfg.token })
     });
-    if (!resp.ok) return { ok: false, error: `HTTP ${resp.status}` };
+    if (!resp.ok) return { ok: false, via: 'direct_legacy', error: `HTTP ${resp.status}` };
     const data = await resp.json().catch(() => null);
-    return data && typeof data === 'object' ? data : { ok: false, error: 'Resposta inválida da Ponte Drive' };
+    return data && typeof data === 'object'
+      ? { ...data, via: 'direct_legacy' }
+      : { ok: false, via: 'direct_legacy', error: 'Resposta inválida da Ponte Drive' };
   } catch (e) {
-    return { ok: false, error: String(e?.message || e) };
+    return { ok: false, via: 'direct_legacy', error: String(e?.message || e) };
   }
 }
 
 async function testarConexaoDriveBridgeSMM() {
-  const res = await chamarGoogleDriveBridgeSMM({ action: 'health' });
+  const res = await chamarGoogleDriveBridgeSMM({ action: 'health' }, { forceHealthCheck: true });
   return res;
 }
 
