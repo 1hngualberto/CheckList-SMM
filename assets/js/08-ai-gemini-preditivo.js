@@ -16,7 +16,7 @@ const SMM_GEMINI_INTERACTIONS_URL = 'https://generativelanguage.googleapis.com/v
 const SMM_PRED_CFG_KEY = 'smm_predictive_thresholds_v1';
 const SMM_PRED_ACK_KEY = 'smm_predictive_alert_ack_v1';
 
-let smmAiEdgeUnavailable = false;
+let smmAiEdgeRetryAfterMs = 0;
 let smmAiBatchBusy = false;
 let smmAiBatchAbortCtrl = null;
 let smmAiBatchCancelRequested = false;
@@ -45,7 +45,8 @@ function obterChaveGeminiSecao() {
 }
 
 function iaGeminiDisponivelSMM() {
-  return Boolean(obterChaveGeminiSecao() || (!smmAiEdgeUnavailable && smmAuthSession?.access_token));
+  const edgeReady = Date.now() >= smmAiEdgeRetryAfterMs;
+  return Boolean(obterChaveGeminiSecao() || (edgeReady && smmAuthSession?.access_token));
 }
 
 function atualizarStatusUiGeminiSMM() {
@@ -178,8 +179,12 @@ async function executarInteracaoGeminiSMM({ action = 'geral', systemInstruction 
     return { ok: false, aborted: true, error: 'Análise interrompida pelo usuário.' };
   }
 
+  const fetchAi = typeof smmFetchComTimeoutIntegral === 'function'
+    ? (u, o) => smmFetchComTimeoutIntegral(u, o, 35000)
+    : (u, o) => fetch(u, o);
+
   // 1) Tenta Edge Function smm-ai-meteo (se configurada no Supabase — funciona inclusive para Operadores na Passagem)
-  if (!smmAiEdgeUnavailable && cloudSyncCfg?.url && cloudSyncCfg?.anonKey && smmAuthSession?.access_token) {
+  if (Date.now() >= smmAiEdgeRetryAfterMs && cloudSyncCfg?.url && cloudSyncCfg?.anonKey && smmAuthSession?.access_token) {
     try {
       const fetchOptsFn = {
         method: 'POST',
@@ -196,12 +201,13 @@ async function executarInteracaoGeminiSMM({ action = 'geral', systemInstruction 
         })
       };
       if (signal) fetchOptsFn.signal = signal;
-      const rFn = await fetch(`${cloudSyncCfg.url.replace(/\/+$/, '')}/functions/v1/smm-ai-meteo`, fetchOptsFn);
+      const rFn = await fetchAi(`${cloudSyncCfg.url.replace(/\/+$/, '')}/functions/v1/smm-ai-meteo`, fetchOptsFn);
       if (rFn.status === 404) {
-        smmAiEdgeUnavailable = true;
+        smmAiEdgeRetryAfterMs = Date.now() + 5 * 60 * 1000;
       } else {
         const jFn = await rFn.json().catch(() => ({}));
         if (rFn.ok && jFn?.ok) {
+          smmAiEdgeRetryAfterMs = 0;
           return {
             ok: true,
             via: 'edge_function',
@@ -219,7 +225,7 @@ async function executarInteracaoGeminiSMM({ action = 'geral', systemInstruction 
       if (e?.name === 'AbortError' || signal?.aborted) {
         return { ok: false, aborted: true, error: 'Análise interrompida pelo usuário.' };
       }
-      smmAiEdgeUnavailable = true;
+      smmAiEdgeRetryAfterMs = Date.now() + 60 * 1000;
     }
   }
   if (signal?.aborted) {
@@ -262,7 +268,7 @@ async function executarInteracaoGeminiSMM({ action = 'geral', systemInstruction 
       body: JSON.stringify(payload)
     };
     if (signal) fetchOptsDirect.signal = signal;
-    const r = await fetch(SMM_GEMINI_INTERACTIONS_URL, fetchOptsDirect);
+    const r = await fetchAi(SMM_GEMINI_INTERACTIONS_URL, fetchOptsDirect);
     const j = await r.json().catch(() => ({}));
     if (!r.ok) {
       return { ok: false, error: j?.error?.message || `Gemini API retornou HTTP ${r.status}` };

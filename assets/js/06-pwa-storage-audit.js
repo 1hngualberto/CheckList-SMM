@@ -8,6 +8,15 @@
 const SMM_STORAGE_BUCKET = 'smm-arquivos';
 let smmPwaDeferredPrompt = null;
 let smmStorageBucketReady = null; // null = desconhecido, true/false = testado
+let smmStorageBucketFailedAt = 0;
+function podeUsarSupabaseStorageSMM() {
+  if (smmStorageBucketReady !== false) return true;
+  if (smmStorageBucketFailedAt > 0 && (Date.now() - smmStorageBucketFailedAt) > 60000) {
+    smmStorageBucketReady = null;
+    return true;
+  }
+  return false;
+}
 let smmAuditState = {
   loaded: false,
   loading: false,
@@ -386,7 +395,10 @@ async function uploadArquivoStorageOuLegadoSMM(folder, docKey, abOrBytes, fileNa
       const r2UpOk = await verificarR2GatewayV50();
       if (r2UpOk) {
         const r2Url = `${SMM_R2_GATEWAY_URL_V50}/objects/${encodeStorageObjectPath(storagePath)}`;
-        const rUpR2 = await fetch(r2Url, {
+        const fetchR2 = typeof smmFetchComTimeoutIntegral === 'function'
+          ? (u, o) => smmFetchComTimeoutIntegral(u, o, 35000)
+          : (u, o) => fetch(u, o);
+        const rUpR2 = await fetchR2(r2Url, {
           method: 'PUT',
           headers: {
             'Authorization': `Bearer ${smmAuthSession.access_token}`,
@@ -404,7 +416,7 @@ async function uploadArquivoStorageOuLegadoSMM(folder, docKey, abOrBytes, fileNa
   }
 
   // 2) Tenta gravar diretamente no Supabase Storage privado (evita Base64 no Postgres)
-  if (smmAuthSession?.access_token && smmStorageBucketReady !== false) {
+  if (smmAuthSession?.access_token && podeUsarSupabaseStorageSMM()) {
     try {
       const storageUrl = `${cloudSyncCfg.url.replace(/\/+$/, '')}/storage/v1/object/${SMM_STORAGE_BUCKET}/${encodeStorageObjectPath(storagePath)}`;
       const storageHdrs = { 'Content-Type': mime, 'x-upsert': 'true' };
@@ -421,11 +433,15 @@ async function uploadArquivoStorageOuLegadoSMM(folder, docKey, abOrBytes, fileNa
         });
       if (rUp.ok) {
         smmStorageBucketReady = true;
+        smmStorageBucketFailedAt = 0;
         return { ok: true, storagePath, storageMode: 'storage' };
       }
       if (rUp.status === 400 || rUp.status === 404) {
         const errTxt = await rUp.text().catch(() => '');
-        if (/bucket.*not found|not_found/i.test(errTxt)) smmStorageBucketReady = false;
+        if (/bucket\s+not\s+found/i.test(errTxt)) {
+          smmStorageBucketReady = false;
+          smmStorageBucketFailedAt = Date.now();
+        }
       }
     } catch (e) {}
   }
@@ -610,8 +626,8 @@ async function baixarArquivoStorageOuLegadoSMM(docKey, storagePath = '', storage
 
   const trySupaStorage = async () => {
     if (extSignal?.aborted) return null;
-    if (!candidatePaths.length || smmStorageBucketReady === false || !smmAuthSession?.access_token) {
-      recordDiag('storage', smmStorageBucketReady === false ? 'bucket ausente' : (!smmAuthSession?.access_token ? 'sem sessão' : 'sem path'));
+    if (!candidatePaths.length || !podeUsarSupabaseStorageSMM() || !smmAuthSession?.access_token) {
+      recordDiag('storage', !podeUsarSupabaseStorageSMM() ? 'bucket ausente' : (!smmAuthSession?.access_token ? 'sem sessão' : 'sem path'));
       return null;
     }
     for (const p of candidatePaths) {
@@ -628,6 +644,7 @@ async function baixarArquivoStorageOuLegadoSMM(docKey, storagePath = '', storage
           }, timeoutMs, extSignal);
         if (r && r.ok) {
           smmStorageBucketReady = true;
+          smmStorageBucketFailedAt = 0;
           const ab = await _lerRespTimeoutLocal(r, 'arrayBuffer', timeoutMs, extSignal);
           if (!ab) continue;
           recordDiag(`storage:${p}`, '200 OK');
@@ -641,7 +658,11 @@ async function baixarArquivoStorageOuLegadoSMM(docKey, storagePath = '', storage
         recordDiag(`storage:${p}`, `HTTP ${r?.status || 0}`);
         if (r && (r.status === 400 || r.status === 404)) {
           const errTxt = await _lerRespTimeoutLocal(r, 'text', 4000, extSignal).catch(() => '');
-          if (/bucket.*not found|not_found/i.test(errTxt || '')) { smmStorageBucketReady = false; break; }
+          if (/bucket\s+not\s+found/i.test(errTxt || '')) {
+            smmStorageBucketReady = false;
+            smmStorageBucketFailedAt = Date.now();
+            break;
+          }
         }
       } catch (e) {
         if (extSignal?.aborted) { recordDiag(`storage:${p}`, 'cancelado'); break; }
@@ -1934,7 +1955,10 @@ async function chamarGoogleDriveBridgeSMM(payloadObj, opts = {}) {
       const sendBody = { ...(payloadObj || {}) };
       delete sendBody.token;
       if (cfg.webAppUrl) sendBody.webAppUrl = cfg.webAppUrl;
-      const resp = await fetch(`${r2Base}/proxy/drive`, {
+      const fetchDrive = typeof smmFetchComTimeoutIntegral === 'function'
+        ? (u, o) => smmFetchComTimeoutIntegral(u, o, 35000)
+        : (u, o) => fetch(u, o);
+      const resp = await fetchDrive(`${r2Base}/proxy/drive`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${smmAuthSession.access_token}`,
@@ -1957,12 +1981,19 @@ async function chamarGoogleDriveBridgeSMM(payloadObj, opts = {}) {
           : { ok: false, via: 'worker_proxy', error: 'Resposta inválida da Ponte Drive' };
       }
     } catch (e) {
-      if (!cfg.token || !cfg.webAppUrl) {
+      if (caps?.driveProxyConfigured || !cfg.token || !cfg.webAppUrl) {
         return { ok: false, via: 'worker_proxy', error: String(e?.message || e) };
       }
     }
   }
 
+  if (caps?.driveProxyConfigured) {
+    return {
+      ok: false,
+      via: 'worker_proxy',
+      error: 'Ponte Drive via Cloudflare Worker ativa — faça login como Supervisor para autenticar.'
+    };
+  }
   if (!cfg.webAppUrl || !cfg.token) {
     return {
       ok: false,
@@ -1971,7 +2002,10 @@ async function chamarGoogleDriveBridgeSMM(payloadObj, opts = {}) {
     };
   }
   try {
-    const resp = await fetch(cfg.webAppUrl, {
+    const fetchDriveLeg = typeof smmFetchComTimeoutIntegral === 'function'
+      ? (u, o) => smmFetchComTimeoutIntegral(u, o, 35000)
+      : (u, o) => fetch(u, o);
+    const resp = await fetchDriveLeg(cfg.webAppUrl, {
       method: 'POST',
       mode: 'cors',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },

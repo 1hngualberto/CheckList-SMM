@@ -3079,7 +3079,7 @@ function baixarJson(){
       const stations = ['SBRJ', 'SBGL', 'SBSC', 'SBJR'];
       // 1) VATSIM ICAO METAR/SPECI (texto oficial real com CORS aberto!)
       try {
-        const r = await fetch(`https://metar.vatsim.net/${stations.join(',')}`);
+        const r = await smmFetchComTimeoutIntegral(`https://metar.vatsim.net/${stations.join(',')}`, {}, 10000);
         if (r.ok) {
           const txt = (await r.text()).trim();
           const lines = txt.split(/\r?\n/).map(s => s.trim()).filter(l => /\bSB[A-Z]{2}\b/.test(l));
@@ -3088,7 +3088,7 @@ function baixarJson(){
       } catch (e) {}
       // 2) Fallback NOAA AviationWeather
       try {
-        const r2 = await fetch(`https://aviationweather.gov/api/data/metar?ids=${stations.join(',')}&format=raw`);
+        const r2 = await smmFetchComTimeoutIntegral(`https://aviationweather.gov/api/data/metar?ids=${stations.join(',')}&format=raw`, {}, 10000);
         if (r2.ok) {
           const txt = (await r2.text()).trim();
           const lines = txt.split(/\r?\n/).map(s => s.trim()).filter(l => /\bSB[A-Z]{2}\b/.test(l));
@@ -3101,7 +3101,7 @@ function baixarJson(){
     async function buscarTafOficial() {
       // Projeção operacional 24h estilo TAF (SBRJ / SBGL) via Open-Meteo (CORS aberto, zero erro de console) + acesso direto REDEMET/NOAA
       try {
-        const r2 = await fetch('https://api.open-meteo.com/v1/forecast?latitude=-22.9105&longitude=-43.1631&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation_probability,precipitation,weather_code&wind_speed_unit=kn&timezone=America%2FSao_Paulo&forecast_days=2');
+        const r2 = await smmFetchComTimeoutIntegral('https://api.open-meteo.com/v1/forecast?latitude=-22.9105&longitude=-43.1631&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation_probability,precipitation,weather_code&wind_speed_unit=kn&timezone=America%2FSao_Paulo&forecast_days=2', {}, 10000);
         if (r2.ok) {
           const j = await r2.json();
           const h = j.hourly || {};
@@ -3130,7 +3130,7 @@ function baixarJson(){
       const bdg = document.getElementById('meteoDefesaCivilBadge');
       const critList = [];
       try {
-        const r = await fetch('https://apiprevmet3.inmet.gov.br/avisos/ativos');
+        const r = await smmFetchComTimeoutIntegral('https://apiprevmet3.inmet.gov.br/avisos/ativos', {}, 10000);
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         const data = await r.json();
         const allRaw = [...(data?.hoje || []), ...(data?.futuro || [])];
@@ -5190,7 +5190,7 @@ function baixarJson(){
       if (digits.length !== 8) return;
       try {
         mostrarToast('🔎 Buscando CEP...');
-        const r = await fetch(`https://viacep.com.br/ws/${digits}/json/`);
+        const r = await smmFetchComTimeoutIntegral(`https://viacep.com.br/ws/${digits}/json/`, {}, 10000);
         if (!r.ok) return;
         const j = await r.json();
         if (j.erro) { mostrarToast('⚠️ CEP não encontrado nos Correios.'); return; }

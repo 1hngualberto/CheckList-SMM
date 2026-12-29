@@ -108,6 +108,15 @@ async function fetchSupabaseComAuthRetrySMM(url, fetchOpts = {}, extraHeaders = 
     }
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     let onExtAbort = null;
+    let cleaned = false;
+    const cleanup = () => {
+      if (cleaned) return;
+      cleaned = true;
+      if (timer) clearTimeout(timer);
+      if (extSignal && onExtAbort && typeof extSignal.removeEventListener === 'function') {
+        extSignal.removeEventListener('abort', onExtAbort);
+      }
+    };
     if (ctrl && extSignal && typeof extSignal.addEventListener === 'function') {
       onExtAbort = () => { try { ctrl.abort(extSignal.reason || new Error('SMM_SUPABASE_ABORTED')); } catch (_) {} };
       extSignal.addEventListener('abort', onExtAbort, { once: true });
@@ -117,14 +126,61 @@ async function fetchSupabaseComAuthRetrySMM(url, fetchOpts = {}, extraHeaders = 
     }, timeoutMs) : null;
     if (timer && typeof timer.unref === 'function') timer.unref();
     try {
-      const reqOpts = { ...cleanOpts, headers: buildHeaders() };
+      const hdrs = buildHeaders();
+      const reqOpts = { ...cleanOpts, headers: hdrs };
       if (ctrl) reqOpts.signal = ctrl.signal;
-      return await fetch(url, reqOpts);
-    } finally {
-      if (timer) clearTimeout(timer);
-      if (extSignal && onExtAbort && typeof extSignal.removeEventListener === 'function') {
-        extSignal.removeEventListener('abort', onExtAbort);
+      const resp = await fetch(url, reqOpts);
+      const reqMethod = String(cleanOpts.method || 'GET').toUpperCase();
+      const prefHdr = String(hdrs?.Prefer || hdrs?.prefer || '').toLowerCase();
+      const noBodyExpected = !resp || !ctrl || resp.status === 204 || resp.status === 304 || reqMethod === 'HEAD' || prefHdr.includes('return=minimal');
+      if (noBodyExpected) {
+        cleanup();
+        return resp;
       }
+      const wrapRead = (mName) => function () {
+        if (typeof resp[mName] !== 'function') {
+          cleanup();
+          return Promise.resolve(null);
+        }
+        return new Promise((resolve, reject) => {
+          if (ctrl.signal.aborted) {
+            cleanup();
+            const ae = ctrl.signal.reason instanceof Error ? ctrl.signal.reason : new Error('SMM_SUPABASE_TIMEOUT');
+            ae.name = 'AbortError';
+            reject(ae);
+            return;
+          }
+          const onAb = () => {
+            cleanup();
+            const ae = ctrl.signal.reason instanceof Error ? ctrl.signal.reason : new Error('SMM_SUPABASE_TIMEOUT');
+            ae.name = 'AbortError';
+            reject(ae);
+          };
+          ctrl.signal.addEventListener('abort', onAb, { once: true });
+          Promise.resolve(resp[mName].call(resp)).then(
+            (v) => { ctrl.signal.removeEventListener('abort', onAb); cleanup(); resolve(v); },
+            (e) => { ctrl.signal.removeEventListener('abort', onAb); cleanup(); reject(e); }
+          );
+        });
+      };
+      return {
+        ok: resp.ok,
+        status: resp.status,
+        statusText: resp.statusText,
+        headers: resp.headers,
+        url: resp.url,
+        redirected: resp.redirected,
+        type: resp.type,
+        body: resp.body,
+        clone: () => (typeof resp.clone === 'function' ? resp.clone() : resp),
+        text: wrapRead('text'),
+        json: wrapRead('json'),
+        arrayBuffer: wrapRead('arrayBuffer'),
+        blob: wrapRead('blob')
+      };
+    } catch (err) {
+      cleanup();
+      throw err;
     }
   };
 

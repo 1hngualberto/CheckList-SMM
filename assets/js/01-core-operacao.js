@@ -857,9 +857,108 @@
       return out;
     }
 
+    function smmFetchComTimeoutIntegral(url, opts = {}, timeoutMs = 12000) {
+      const ms = Math.max(500, Number(timeoutMs || 12000));
+      const rawOpts = (opts && typeof opts === 'object') ? opts : {};
+      const extSignal = rawOpts.signal || null;
+      const cleanOpts = { ...rawOpts };
+      delete cleanOpts.signal;
+      delete cleanOpts.timeoutMs;
+
+      if (extSignal?.aborted) {
+        const ae = new Error('SMM_FETCH_ABORTED');
+        ae.name = 'AbortError';
+        return Promise.reject(ae);
+      }
+      if (typeof AbortController === 'undefined') {
+        return fetch(url, cleanOpts);
+      }
+
+      const ctrl = new AbortController();
+      let cleaned = false;
+      let onExtAbort = null;
+      const cleanup = () => {
+        if (cleaned) return;
+        cleaned = true;
+        if (timer) clearTimeout(timer);
+        if (extSignal && onExtAbort && typeof extSignal.removeEventListener === 'function') {
+          extSignal.removeEventListener('abort', onExtAbort);
+        }
+      };
+      if (extSignal && typeof extSignal.addEventListener === 'function') {
+        onExtAbort = () => { try { ctrl.abort(extSignal.reason || new Error('SMM_FETCH_ABORTED')); } catch (_) {} };
+        extSignal.addEventListener('abort', onExtAbort, { once: true });
+      }
+      const timer = setTimeout(() => {
+        try { ctrl.abort(new Error(`SMM_FETCH_TIMEOUT_${ms}MS`)); } catch (_) {}
+      }, ms);
+      if (typeof timer.unref === 'function') timer.unref();
+
+      const reqMethod = String(cleanOpts.method || 'GET').toUpperCase();
+      return fetch(url, { ...cleanOpts, signal: ctrl.signal }).then((resp) => {
+        if (!resp || resp.status === 204 || resp.status === 304 || reqMethod === 'HEAD') {
+          cleanup();
+          return resp;
+        }
+        const wrapReader = (methodName) => function () {
+          if (typeof resp[methodName] !== 'function') {
+            cleanup();
+            return Promise.resolve(null);
+          }
+          return new Promise((resolve, reject) => {
+            if (ctrl.signal.aborted) {
+              cleanup();
+              const errAb = ctrl.signal.reason instanceof Error ? ctrl.signal.reason : new Error(`SMM_FETCH_TIMEOUT_${ms}MS`);
+              errAb.name = 'AbortError';
+              reject(errAb);
+              return;
+            }
+            const onAbortRead = () => {
+              cleanup();
+              const errAb = ctrl.signal.reason instanceof Error ? ctrl.signal.reason : new Error(`SMM_FETCH_TIMEOUT_${ms}MS`);
+              errAb.name = 'AbortError';
+              reject(errAb);
+            };
+            ctrl.signal.addEventListener('abort', onAbortRead, { once: true });
+            Promise.resolve(resp[methodName].call(resp)).then(
+              (val) => {
+                ctrl.signal.removeEventListener('abort', onAbortRead);
+                cleanup();
+                resolve(val);
+              },
+              (err) => {
+                ctrl.signal.removeEventListener('abort', onAbortRead);
+                cleanup();
+                reject(err);
+              }
+            );
+          });
+        };
+        return {
+          ok: resp.ok,
+          status: resp.status,
+          statusText: resp.statusText,
+          headers: resp.headers,
+          url: resp.url,
+          redirected: resp.redirected,
+          type: resp.type,
+          body: resp.body,
+          clone: () => (typeof resp.clone === 'function' ? resp.clone() : resp),
+          text: wrapReader('text'),
+          json: wrapReader('json'),
+          arrayBuffer: wrapReader('arrayBuffer'),
+          blob: wrapReader('blob')
+        };
+      }, (err) => {
+        cleanup();
+        throw err;
+      });
+    }
+
     if (typeof window !== 'undefined') {
       window.escJsAttrSMM = escJsAttrSMM;
       window.sanitizarHtmlPassagemA4SMM = sanitizarHtmlPassagemA4SMM;
+      window.smmFetchComTimeoutIntegral = smmFetchComTimeoutIntegral;
     }
 
     function avaliarValidadeBpme(termino) {
@@ -3074,7 +3173,10 @@
           const proxyUrl = `${SMM_SIMCOSTA_PROXY_BASE}?boiaID=${encodeURIComponent(id)}&time1=${t1}&time2=${t2}&params=${encodeURIComponent(params)}`;
           const pHeaders = { 'Accept': 'application/json' };
           if (apiKey) pHeaders['X-Simcosta-Key'] = apiKey;
-          const rProxy = await fetch(proxyUrl, { headers: pHeaders });
+          if (typeof smmAuthSession !== 'undefined' && smmAuthSession?.access_token) {
+            pHeaders['Authorization'] = `Bearer ${smmAuthSession.access_token}`;
+          }
+          const rProxy = await smmFetchComTimeoutIntegral(proxyUrl, { headers: pHeaders }, 10000);
           if (rProxy.ok) {
             const parsed = await rProxy.json().catch(() => null);
             if (Array.isArray(parsed) || Array.isArray(parsed?.data)) data = parsed;
@@ -3085,7 +3187,7 @@
             const directUrl = `https://simcosta.furg.br/api/intrans_data?boiaID=${encodeURIComponent(id)}&type=json&time1=${t1}&time2=${t2}&params=${encodeURIComponent(params)}`;
             const dHeaders = { 'Accept': 'application/json' };
             if (apiKey) dHeaders['x-api-key'] = apiKey;
-            const resp = await fetch(directUrl, { headers: dHeaders });
+            const resp = await smmFetchComTimeoutIntegral(directUrl, { headers: dHeaders }, 10000);
             if (resp.ok) {
               const parsed = await resp.json().catch(() => null);
               if (Array.isArray(parsed) || Array.isArray(parsed?.data)) data = parsed;
@@ -3250,7 +3352,7 @@
 
       // 1. FONTE PRIMÁRIA: Aeroporto Santos Dumont (SBRJ: -22.9105, -43.1631)
       try {
-        const rSbrj = await fetch(`${omBaseAtmos}?latitude=-22.9105&longitude=-43.1631&hourly=precipitation,wind_speed_10m,wind_gusts_10m,visibility,weather_code,cloud_cover,cape&wind_speed_unit=kn&timezone=America%2FSao_Paulo&${omRangeQuery}`);
+        const rSbrj = await smmFetchComTimeoutIntegral(`${omBaseAtmos}?latitude=-22.9105&longitude=-43.1631&hourly=precipitation,wind_speed_10m,wind_gusts_10m,visibility,weather_code,cloud_cover,cape&wind_speed_unit=kn&timezone=America%2FSao_Paulo&${omRangeQuery}`, {}, 12000);
         if (rSbrj.ok) {
           const sj = await rSbrj.json();
           sbrjHourly = { h: sj.hourly || {}, ts: parseOmSeries(sj.hourly?.time || []) };
@@ -3267,9 +3369,9 @@
       // 3. Dados horários Baía de Guanabara (Atmos) + Exterior/Maré (Open-Meteo Marine)
       try {
         const [rOm, rExt, rMar] = await Promise.all([
-          fetch(`${omBaseAtmos}?latitude=-22.8833&longitude=-43.1333&hourly=precipitation,wind_speed_10m,wind_gusts_10m,visibility&wind_speed_unit=kn&timezone=America%2FSao_Paulo&${omRangeQuery}`).catch(() => null),
-          fetch(`${omBaseAtmos}?latitude=-22.98&longitude=-43.13&hourly=wind_gusts_10m&wind_speed_unit=kn&timezone=America%2FSao_Paulo&${omRangeQuery}`).catch(() => null),
-          fetch(`https://marine-api.open-meteo.com/v1/marine?latitude=-22.98&longitude=-43.13&hourly=wave_height,sea_level_height_msl&timezone=America%2FSao_Paulo&${useArchiveOm ? `start_date=${sDateIso}&end_date=${eDateIso}` : 'past_days=5&forecast_days=1'}`).catch(() => null)
+          smmFetchComTimeoutIntegral(`${omBaseAtmos}?latitude=-22.8833&longitude=-43.1333&hourly=precipitation,wind_speed_10m,wind_gusts_10m,visibility&wind_speed_unit=kn&timezone=America%2FSao_Paulo&${omRangeQuery}`, {}, 12000).catch(() => null),
+          smmFetchComTimeoutIntegral(`${omBaseAtmos}?latitude=-22.98&longitude=-43.13&hourly=wind_gusts_10m&wind_speed_unit=kn&timezone=America%2FSao_Paulo&${omRangeQuery}`, {}, 12000).catch(() => null),
+          smmFetchComTimeoutIntegral(`https://marine-api.open-meteo.com/v1/marine?latitude=-22.98&longitude=-43.13&hourly=wave_height,sea_level_height_msl&timezone=America%2FSao_Paulo&${useArchiveOm ? `start_date=${sDateIso}&end_date=${eDateIso}` : 'past_days=5&forecast_days=1'}`, {}, 12000).catch(() => null)
         ]);
         if (rOm && rOm.ok) {
           const om = await rOm.json();
@@ -3979,10 +4081,10 @@
 
       try {
         const [rMar, rAtm, rSbrj, rSbgl, simRes] = await Promise.all([
-          fetch('https://marine-api.open-meteo.com/v1/marine?latitude=-22.98&longitude=-43.13&hourly=wave_height,wave_direction,wave_period,swell_wave_height,sea_level_height_msl,sea_surface_temperature&timezone=America%2FSao_Paulo&forecast_days=2').catch(() => null),
-          fetch('https://api.open-meteo.com/v1/forecast?latitude=-22.98&longitude=-43.13&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,surface_pressure&wind_speed_unit=kn&timezone=America%2FSao_Paulo&forecast_days=2').catch(() => null),
-          fetch('https://api.open-meteo.com/v1/forecast?latitude=-22.9105&longitude=-43.1631&current=temperature_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,surface_pressure&hourly=visibility&wind_speed_unit=kn&timezone=America%2FSao_Paulo&forecast_days=1').catch(() => null),
-          fetch('https://api.open-meteo.com/v1/forecast?latitude=-22.8099&longitude=-43.2505&current=temperature_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,surface_pressure&hourly=visibility&wind_speed_unit=kn&timezone=America%2FSao_Paulo&forecast_days=1').catch(() => null),
+          smmFetchComTimeoutIntegral('https://marine-api.open-meteo.com/v1/marine?latitude=-22.98&longitude=-43.13&hourly=wave_height,wave_direction,wave_period,swell_wave_height,sea_level_height_msl,sea_surface_temperature&timezone=America%2FSao_Paulo&forecast_days=2', {}, 12000).catch(() => null),
+          smmFetchComTimeoutIntegral('https://api.open-meteo.com/v1/forecast?latitude=-22.98&longitude=-43.13&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,surface_pressure&wind_speed_unit=kn&timezone=America%2FSao_Paulo&forecast_days=2', {}, 12000).catch(() => null),
+          smmFetchComTimeoutIntegral('https://api.open-meteo.com/v1/forecast?latitude=-22.9105&longitude=-43.1631&current=temperature_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,surface_pressure&hourly=visibility&wind_speed_unit=kn&timezone=America%2FSao_Paulo&forecast_days=1', {}, 12000).catch(() => null),
+          smmFetchComTimeoutIntegral('https://api.open-meteo.com/v1/forecast?latitude=-22.8099&longitude=-43.2505&current=temperature_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,surface_pressure&hourly=visibility&wind_speed_unit=kn&timezone=America%2FSao_Paulo&forecast_days=1', {}, 12000).catch(() => null),
           consultarBoiasSiMCosta(24)
         ]);
 
@@ -4912,7 +5014,7 @@
         let data = null;
         // 1º: Tenta explicitamente o modelo europeu ECMWF IFS (padrão do Windy)
         try {
-          const rEcmwf = await fetch(`${baseUrl}&models=ecmwf_ifs025`);
+          const rEcmwf = await smmFetchComTimeoutIntegral(`${baseUrl}&models=ecmwf_ifs025`, {}, 12000);
           if (rEcmwf.ok) {
             const j = await rEcmwf.json();
             if (j?.hourly?.time?.length) data = j;
@@ -4921,7 +5023,7 @@
         // Fallback automático caso o endpoint ECMWF esteja indisponível na região/data
         if (!data) {
           fonteModelo = 'Open-Meteo (GFS/ICON)';
-          const res = await fetch(baseUrl);
+          const res = await smmFetchComTimeoutIntegral(baseUrl, {}, 12000);
           if (!res.ok) throw new Error('Offline');
           data = await res.json();
         }

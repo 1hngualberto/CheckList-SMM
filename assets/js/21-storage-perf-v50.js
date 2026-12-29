@@ -13,8 +13,10 @@
   const SMM_R2_GATEWAY_URL_V50 = 'https://smm-r2-gateway.antunes-synop.workers.dev';
 
   let _idbPromise = null;
-  let _r2HealthChecked = false;
+  let _r2HealthCheckedAt = 0;
   let _r2Healthy = null;
+  const _R2_HEALTH_OK_TTL_MS = 5 * 60 * 1000;
+  const _R2_HEALTH_FAIL_TTL_MS = 30 * 1000;
   let _r2Capabilities = {
     ok: false,
     r2Bound: false,
@@ -535,11 +537,18 @@
   }
 
   async function verificarR2GatewayV50(force = false) {
-    if (_r2HealthChecked && !force && _r2Healthy !== null) return _r2Healthy;
-    _r2HealthChecked = true;
+    const now = Date.now();
+    if (!force && _r2Healthy !== null && _r2HealthCheckedAt > 0) {
+      const ttl = _r2Healthy ? _R2_HEALTH_OK_TTL_MS : _R2_HEALTH_FAIL_TTL_MS;
+      if ((now - _r2HealthCheckedAt) < ttl) return _r2Healthy;
+    }
+    _r2HealthCheckedAt = now;
     try {
-      const r = await fetch(`${SMM_R2_GATEWAY_URL_V50}/health`, { method: 'GET' });
-      if (!r.ok) { _r2Healthy = false; return false; }
+      const doFetch = typeof global.smmFetchComTimeoutIntegral === 'function'
+        ? (u, o) => global.smmFetchComTimeoutIntegral(u, o, 6000)
+        : (u, o) => fetch(u, o);
+      const r = await doFetch(`${SMM_R2_GATEWAY_URL_V50}/health`, { method: 'GET' });
+      if (!r || !r.ok) { _r2Healthy = false; return false; }
       const j = await r.json().catch(() => ({}));
       _r2Capabilities = {
         ok: Boolean(j?.ok),

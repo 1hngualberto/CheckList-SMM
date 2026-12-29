@@ -934,17 +934,44 @@
       abrirWhatsappUrl('', txt);
     }
 
+    // v55.6 P1-C: cache LRU (máx. 30 itens) com URL.revokeObjectURL para evitar vazamento de memória em plantões longos
+    const SMM_CHAT_MEDIA_CACHE_MAX = 30;
+    function _guardarUrlMidiaChatCacheSMM(docKey, blobUrl) {
+      if (!docKey || !blobUrl || typeof chatMediaUrlCache === 'undefined') return blobUrl;
+      if (chatMediaUrlCache.has(docKey)) {
+        const prev = chatMediaUrlCache.get(docKey);
+        if (prev && prev !== blobUrl) {
+          try { URL.revokeObjectURL(prev); } catch (_) {}
+        }
+        chatMediaUrlCache.delete(docKey);
+      }
+      chatMediaUrlCache.set(docKey, blobUrl);
+      while (chatMediaUrlCache.size > SMM_CHAT_MEDIA_CACHE_MAX) {
+        const oldestKey = chatMediaUrlCache.keys().next().value;
+        const oldestUrl = chatMediaUrlCache.get(oldestKey);
+        chatMediaUrlCache.delete(oldestKey);
+        if (oldestUrl) {
+          try { URL.revokeObjectURL(oldestUrl); } catch (_) {}
+        }
+      }
+      return blobUrl;
+    }
+
     async function carregarMidiaChatSobDemanda(docKey, elId, kind, storagePath = '', storageProvider = '') {
       if (!docKey || !cloudSyncCfg?.url || !cloudSyncCfg?.anonKey) return;
       let url = chatMediaUrlCache.get(docKey);
+      if (url) {
+        // Promove item mais recente no LRU
+        chatMediaUrlCache.delete(docKey);
+        chatMediaUrlCache.set(docKey, url);
+      }
       if (!url) {
         try {
           if (typeof baixarArquivoStorageOuLegadoSMM === 'function') {
             const dl = await baixarArquivoStorageOuLegadoSMM(docKey, storagePath || `chat/${docKey}`, storageProvider || '');
             if (dl?.bytes?.length) {
               const blob = new Blob([dl.bytes], { type: dl.mimeType || 'application/octet-stream' });
-              url = URL.createObjectURL(blob);
-              chatMediaUrlCache.set(docKey, url);
+              url = _guardarUrlMidiaChatCacheSMM(docKey, URL.createObjectURL(blob));
             }
           } else {
             const r = await fetch(`${cloudSyncCfg.url}/rest/v1/smm_shared_docs?doc_key=eq.${encodeURIComponent(docKey)}&select=data_base64,mime_type,file_name`, {
@@ -958,8 +985,7 @@
             const u8 = new Uint8Array(bin.length);
             for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
             const blob = new Blob([u8], { type: d.mime_type || 'application/octet-stream' });
-            url = URL.createObjectURL(blob);
-            chatMediaUrlCache.set(docKey, url);
+            url = _guardarUrlMidiaChatCacheSMM(docKey, URL.createObjectURL(blob));
           }
         } catch (e) { return; }
       }
@@ -1012,7 +1038,7 @@
           storageProvider = 'legacy_db';
         }
         const blobUrl = URL.createObjectURL(new Blob([bytes], { type: mime }));
-        chatMediaUrlCache.set(docKey, blobUrl);
+        _guardarUrlMidiaChatCacheSMM(docKey, blobUrl);
         const inp = document.getElementById('chatMsgInput');
         const caption = (inp?.value || '').trim();
         await enviarMensagemChat({
@@ -3247,8 +3273,74 @@
         if (['xlsx'].includes(ext)) {
           try {
             const ab = await file.arrayBuffer();
-            const xml = await extrairEntradaZip(ab, 'xl/sharedStrings.xml');
-            return sanitizarTextoJsonb(limparTagsXmlParaTexto(xml));
+            // v55.6 P1-C: leitura integral de todas as abas (strings + números + datas + inlineStr), sem truncar
+            if (typeof window !== 'undefined'
+              && typeof window.lerEntradasZipPlanilhaSubMouraV54 === 'function'
+              && typeof window.extrairMatrizesXlsxEntriesV54 === 'function') {
+              const entries = await window.lerEntradasZipPlanilhaSubMouraV54(new Uint8Array(ab));
+              const sheets = window.extrairMatrizesXlsxEntriesV54(entries) || [];
+              if (sheets.length) {
+                const blocos = [];
+                sheets.forEach((sh) => {
+                  const linhas = (sh.rows || [])
+                    .map((r) => (r || []).map((c) => String(c ?? '').trim()).join('\t').replace(/\t+$/, ''))
+                    .filter((l) => l.trim() !== '');
+                  if (linhas.length) blocos.push(`=== ${sh.name || 'Planilha'} ===\n${linhas.join('\n')}`);
+                });
+                if (blocos.length) return sanitizarTextoJsonb(blocos.join('\n\n'), Number.MAX_SAFE_INTEGER);
+              }
+            }
+            // Fallback autônomo: combina xl/sharedStrings.xml + xl/worksheets/sheet1.xml (números + strings + inlineStr)
+            const sstXml = await extrairEntradaZip(ab, 'xl/sharedStrings.xml').catch(() => '');
+            const sst = [];
+            if (sstXml) {
+              const siRe = /<si\b[^>]*>([\s\S]*?)<\/si>/gi;
+              let mSi;
+              while ((mSi = siRe.exec(sstXml)) !== null) {
+                const txt = mSi[1].replace(/<t\b[^>]*>([\s\S]*?)<\/t>/gi, '$1').replace(/<[^>]+>/g, '');
+                sst.push(txt
+                  .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+                  .replace(/&quot;/g, '"').replace(/&apos;/g, "'"));
+              }
+            }
+            const sheetXml = await extrairEntradaZip(ab, 'xl/worksheets/sheet1.xml').catch(() => '');
+            if (sheetXml) {
+              const outLines = [];
+              const rowRe = /<row\b[^>]*>([\s\S]*?)<\/row>/gi;
+              let mRow;
+              while ((mRow = rowRe.exec(sheetXml)) !== null) {
+                const cells = [];
+                const cRe = /<c\b([^>]*)>([\s\S]*?)<\/c>/gi;
+                let mC;
+                while ((mC = cRe.exec(mRow[1])) !== null) {
+                  const attrs = mC[1] || '';
+                  const inner = mC[2] || '';
+                  const tMatch = /\bt="([^"]+)"/i.exec(attrs);
+                  const tipo = tMatch ? tMatch[1] : '';
+                  let val = '';
+                  if (tipo === 'inlineStr') {
+                    val = inner.replace(/<t\b[^>]*>([\s\S]*?)<\/t>/gi, '$1').replace(/<[^>]+>/g, '');
+                  } else {
+                    const vMatch = /<v\b[^>]*>([\s\S]*?)<\/v>/i.exec(inner);
+                    if (vMatch) {
+                      const rawV = vMatch[1];
+                      if (tipo === 's') {
+                        const idx = parseInt(rawV, 10);
+                        val = Number.isFinite(idx) && sst[idx] != null ? sst[idx] : rawV;
+                      } else {
+                        val = rawV;
+                      }
+                    }
+                  }
+                  cells.push(String(val).trim());
+                }
+                const line = cells.join('\t').replace(/\t+$/, '');
+                if (line.trim()) outLines.push(line);
+              }
+              if (outLines.length) return sanitizarTextoJsonb(outLines.join('\n'), Number.MAX_SAFE_INTEGER);
+            }
+            if (sst.length) return sanitizarTextoJsonb(sst.join('\n'), Number.MAX_SAFE_INTEGER);
+            return sanitizarTextoJsonb(`[Planilha XLSX salva na nuvem: ${file.name} (${kb} KB)]`);
           } catch (e) {
             return sanitizarTextoJsonb(`[Planilha XLSX salva na nuvem: ${file.name} (${kb} KB)]`);
           }

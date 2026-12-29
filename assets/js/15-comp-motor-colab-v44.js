@@ -1018,8 +1018,15 @@ async function consultarOgimetFallbackEstacaoV44(icao, ano, mes, signal = null) 
     ? SMM_R2_GATEWAY_URL_V50
     : 'https://smm-r2-gateway.antunes-synop.workers.dev';
   const url = `${proxyBase}/proxy/ogimet?lugar=${encodeURIComponent(icao)}&begin=${begin}&end=${end}`;
+  const ogiHeaders = {};
+  if (typeof smmAuthSession !== 'undefined' && smmAuthSession?.access_token) {
+    ogiHeaders['Authorization'] = `Bearer ${smmAuthSession.access_token}`;
+  }
   try {
-    const r = await _v44FetchComTimeout(url, 8500, signal ? { signal } : {});
+    const r = await _v44FetchComTimeout(url, 8500, {
+      ...(Object.keys(ogiHeaders).length ? { headers: ogiHeaders } : {}),
+      ...(signal ? { signal } : {})
+    });
     if (!r) {
       smmV44OgimetBreaker.failures++;
       if (smmV44OgimetBreaker.failures >= 2) {
@@ -1165,8 +1172,13 @@ async function carregarSimcostaMesV44(ano, mes, onProgress = null, opts = {}) {
     let txt = '';
     let gotOk = false;
     try {
+      const proxyHeaders = {};
+      if (simKey) proxyHeaders['X-Simcosta-Key'] = simKey;
+      if (typeof smmAuthSession !== 'undefined' && smmAuthSession?.access_token) {
+        proxyHeaders['Authorization'] = `Bearer ${smmAuthSession.access_token}`;
+      }
       const rProxy = await _v44FetchComTimeout(proxyUrl, 8500, {
-        ...(simKey ? { headers: { 'X-Simcosta-Key': simKey } } : {}),
+        ...(Object.keys(proxyHeaders).length ? { headers: proxyHeaders } : {}),
         ...(signal ? { signal } : {})
       });
       if (rProxy && rProxy.ok) {
@@ -1650,8 +1662,46 @@ function normalizarRegistroCh11V52(reg, metaFallback = null, cfg = {}) {
   };
 }
 
+function _v55SplitCsvLine(line, sep) {
+  const s = String(line || '');
+  const out = [];
+  let cur = '';
+  let inQuotes = false;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '"') {
+      if (inQuotes && s[i + 1] === '"') {
+        cur += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === sep && !inQuotes) {
+      out.push(cur.trim());
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  out.push(cur.trim());
+  return out.map(v => v.replace(/^["']|["']$/g, '').trim());
+}
+
+function _v55DetectarSepCsv(headerLine) {
+  const counts = { ';': 0, ',': 0, '\t': 0 };
+  let inQ = false;
+  for (let i = 0; i < headerLine.length; i++) {
+    const ch = headerLine[i];
+    if (ch === '"') { inQ = !inQ; continue; }
+    if (!inQ && counts[ch] !== undefined) counts[ch]++;
+  }
+  if (counts[';'] > counts[','] && counts[';'] >= counts['\t']) return ';';
+  if (counts['\t'] > counts[','] && counts['\t'] > counts[';']) return '\t';
+  return ',';
+}
+
 function parsearArquivoLocalCh11V52(rawText, fileName = '', cfg = {}) {
-  const txt = String(rawText || '').trim();
+  const txt = String(rawText || '').replace(/^\uFEFF/, '').trim();
   if (!txt) return [];
   const metaMatch = Object.entries(SMM_V44_BOIAS_CH11_META).find(([id, m]) => {
     const fnLow = _v44Norm(fileName);
@@ -1670,12 +1720,12 @@ function parsearArquivoLocalCh11V52(rawText, fileName = '', cfg = {}) {
       }
     } catch (_) {}
   } else {
-    const lines = txt.split(/\r?\n/).filter(l => l.trim());
+    const lines = txt.split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#') && !l.startsWith('//'));
     if (lines.length >= 2) {
-      const sep = (lines[0].split(';').length > lines[0].split(',').length) ? ';' : ',';
-      const hdr = lines[0].split(sep).map(h => h.replace(/^["']|["']$/g, '').trim());
+      const sep = _v55DetectarSepCsv(lines[0]);
+      const hdr = _v55SplitCsvLine(lines[0], sep);
       for (let i = 1; i < lines.length; i++) {
-        const cols = lines[i].split(sep).map(v => v.replace(/^["']|["']$/g, '').trim());
+        const cols = _v55SplitCsvLine(lines[i], sep);
         const obj = {};
         hdr.forEach((h, idx) => { if (h) obj[h] = cols[idx] ?? ''; });
         records.push(obj);

@@ -419,7 +419,10 @@
     const nowIso = new Date().toISOString();
     const futIso = new Date(Date.now() + 30 * 86400000).toISOString();
     const url = `https://www.googleapis.com/calendar/v3/calendars/primary/events?singleEvents=true&orderBy=startTime&timeMin=${encodeURIComponent(nowIso)}&timeMax=${encodeURIComponent(futIso)}&maxResults=40`;
-    const r = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+    const doFetch = typeof global.smmFetchComTimeoutIntegral === 'function'
+      ? (u, o) => global.smmFetchComTimeoutIntegral(u, o, 12000)
+      : (u, o) => fetch(u, o);
+    const r = await doFetch(url, { headers: { Authorization: `Bearer ${token}` } });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const data = await r.json();
     const items = Array.isArray(data.items) ? data.items : [];

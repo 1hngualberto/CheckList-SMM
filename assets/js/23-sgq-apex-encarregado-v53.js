@@ -353,10 +353,52 @@
     };
   }
 
+  // v55.6 P1-D: Lazy-load de ApexCharts (527 KB fora do boot inicial; mantém SVG 2D imediato até carregar)
+  const SMM_APEX_SRC_V55 = 'assets/js/vendor/apexcharts.min.js?v=55.6';
+  let _apexLoadPromiseV55 = null;
+
+  function garantirApexChartsCarregadoV55() {
+    if (typeof global.ApexCharts === 'function') return Promise.resolve(true);
+    if (_apexLoadPromiseV55) return _apexLoadPromiseV55;
+    if (typeof document === 'undefined') return Promise.resolve(false);
+    _apexLoadPromiseV55 = new Promise((resolve) => {
+      try {
+        const existing = document.querySelector('script[data-smm-apex-loader="1"]');
+        if (existing) {
+          existing.addEventListener('load', () => resolve(typeof global.ApexCharts === 'function'), { once: true });
+          existing.addEventListener('error', () => { _apexLoadPromiseV55 = null; resolve(false); }, { once: true });
+          return;
+        }
+        const s = document.createElement('script');
+        s.src = SMM_APEX_SRC_V55;
+        s.async = true;
+        s.setAttribute('data-smm-apex-loader', '1');
+        s.onload = () => resolve(typeof global.ApexCharts === 'function');
+        s.onerror = () => { _apexLoadPromiseV55 = null; resolve(false); };
+        (document.head || document.documentElement).appendChild(s);
+      } catch (_) {
+        _apexLoadPromiseV55 = null;
+        resolve(false);
+      }
+    });
+    return _apexLoadPromiseV55;
+  }
+
   /** Hidrata gráficos de tela marcados com [data-apex-spec] usando ApexCharts com fallback ao SVG 2D plano. */
   function hidratarGraficosApexSgqV53(containerEl) {
     destruirInstanciasApexForaDoDom();
-    if (!containerEl || typeof global.ApexCharts !== 'function') return 0;
+    if (!containerEl) return 0;
+    if (typeof global.ApexCharts !== 'function') {
+      const hasCards = Boolean(containerEl.querySelector?.('.sgq-chart-card[data-apex-spec]'));
+      if (hasCards) {
+        garantirApexChartsCarregadoV55().then((ok) => {
+          if (ok && containerEl.isConnected) {
+            try { hidratarGraficosApexSgqV53(containerEl); } catch (_) {}
+          }
+        });
+      }
+      return 0;
+    }
 
     const cards = containerEl.querySelectorAll('.sgq-chart-card[data-apex-spec]');
     let count = 0;
@@ -1682,7 +1724,11 @@
                 return;
               }
             }
-            try { new BroadcastChannel('smm_pesq_sync_v53').postMessage({ type: 'NEW_RESPONSE', roomId: token, at: respondedAt }); } catch (_) {}
+            try {
+              const bc = new BroadcastChannel('smm_pesq_sync_v53');
+              bc.postMessage({ type: 'NEW_RESPONSE', roomId: token, at: respondedAt });
+              bc.close();
+            } catch (_) {}
             render(cfg.thankYouTitle);
             return;
           }
@@ -1720,7 +1766,11 @@
               return;
             }
           }
-          try { new BroadcastChannel('smm_pesq_sync_v53').postMessage({ type: 'NEW_RESPONSE', roomId: respId, at: respondedAt }); } catch (_) {}
+          try {
+            const bc = new BroadcastChannel('smm_pesq_sync_v53');
+            bc.postMessage({ type: 'NEW_RESPONSE', roomId: respId, at: respondedAt });
+            bc.close();
+          } catch (_) {}
           render(cfg.thankYouTitle);
         } finally {
           if (btnSend && btnSend.isConnected) {
@@ -4950,9 +5000,11 @@
       global.baixarArquivo(fname, htmlStr, 'text/html;charset=utf-8');
     } else if (typeof Blob !== 'undefined' && typeof document !== 'undefined') {
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([htmlStr], { type: 'text/html;charset=utf-8' }));
+      const dlUrl = URL.createObjectURL(new Blob([htmlStr], { type: 'text/html;charset=utf-8' }));
+      a.href = dlUrl;
       a.download = fname;
       a.click();
+      setTimeout(() => { try { URL.revokeObjectURL(dlUrl); } catch (_) {} }, 15000);
     }
     toast(`⬇️ Arquivo ${fname} gerado (100% autossuficiente para o auditório)!`);
   }

@@ -1,7 +1,7 @@
 // Service Worker — Sistema de Gestão Operacional SMM (CH-12.2 / CHM)
-// Estratégia segura: Network-First para HTML/CSS/JS (sempre busca atualizações quando online)
-// e fallback automático do cache se a internet oscilar; NUNCA intercepta APIs externas nem Supabase.
-const SMM_SW_CACHE = 'smm-ch122-shell-v55.5';
+// v55.6 P1-D: pré-cache leve (sem seed 225 KB nem ApexCharts 527 KB), instalação tolerante a falhas
+// parciais (Promise.allSettled), timeout de 4s na navegação offline/instável e fallback ignoreSearch.
+const SMM_SW_CACHE = 'smm-ch122-shell-v55.6';
 const SMM_SHELL_ASSETS = [
   './',
   './index.html',
@@ -11,40 +11,47 @@ const SMM_SHELL_ASSETS = [
   './assets/icons/apple-touch-icon.png',
   './assets/img/sgq-parallax-hero.svg',
   './assets/img/sgq-parallax-radar.svg',
-  './assets/css/smm-tokens.css?v=55.5',
-  './assets/css/smm-styles.css?v=55.5',
-  './assets/css/smm-shell-v51.css?v=55.5',
-  './assets/js/00-assets-b64.js?v=55.5',
-  './assets/js/01-core-operacao.js?v=55.5',
-  './assets/js/02-sync-chat-secao.js?v=55.5',
-  './assets/js/03-auditoria-sgq-comando.js?v=55.5',
-  './assets/js/04-secao122-sitrep.js?v=55.5',
-  './assets/js/05-usuarios-nav.js?v=55.5',
-  './assets/js/06-pwa-storage-audit.js?v=55.5',
-  './assets/js/07-collab-merge.js?v=55.5',
-  './assets/js/08-ai-gemini-preditivo.js?v=55.5',
-  './assets/js/09-ux-progresso-busca-ajuda.js?v=55.5',
-  './assets/js/10-submoura-seed-2026.js?v=55.5',
-  './assets/js/11-submoura-sgq-docs.js?v=55.5',
-  './assets/js/12-perf-odt-v43.js?v=55.5',
-  './assets/js/13-sync-sharding-incremental-v43_1.js?v=55.5',
-  './assets/js/14-comp-preflight-detalhe-v43_2.js?v=55.5',
-  './assets/js/15-comp-motor-colab-v44.js?v=55.5',
-  './assets/js/16-ux-operacional-admin-v45.js?v=55.5',
-  './assets/js/17-agenda-rh-supervisor-v46.js?v=55.5',
-  './assets/js/18-ux-clean-v47.js?v=55.5',
-  './assets/js/19-secao-explorer-ferias-v48.js?v=55.5',
-  './assets/js/20-comp-live-monitor-v50.js?v=55.5',
-  './assets/js/21-storage-perf-v50.js?v=55.5',
-  './assets/js/22-shell-mobile-v51.js?v=55.5',
-  './assets/js/vendor/apexcharts.min.js?v=55.5',
-  './assets/js/23-sgq-apex-encarregado-v53.js?v=55.5'
+  './assets/css/smm-tokens.css?v=55.6',
+  './assets/css/smm-styles.css?v=55.6',
+  './assets/css/smm-shell-v51.css?v=55.6',
+  './assets/js/00-assets-b64.js?v=55.6',
+  './assets/js/01-core-operacao.js?v=55.6',
+  './assets/js/02-sync-chat-secao.js?v=55.6',
+  './assets/js/03-auditoria-sgq-comando.js?v=55.6',
+  './assets/js/04-secao122-sitrep.js?v=55.6',
+  './assets/js/05-usuarios-nav.js?v=55.6',
+  './assets/js/06-pwa-storage-audit.js?v=55.6',
+  './assets/js/07-collab-merge.js?v=55.6',
+  './assets/js/08-ai-gemini-preditivo.js?v=55.6',
+  './assets/js/09-ux-progresso-busca-ajuda.js?v=55.6',
+  './assets/js/11-submoura-sgq-docs.js?v=55.6',
+  './assets/js/12-perf-odt-v43.js?v=55.6',
+  './assets/js/13-sync-sharding-incremental-v43_1.js?v=55.6',
+  './assets/js/14-comp-preflight-detalhe-v43_2.js?v=55.6',
+  './assets/js/15-comp-motor-colab-v44.js?v=55.6',
+  './assets/js/16-ux-operacional-admin-v45.js?v=55.6',
+  './assets/js/17-agenda-rh-supervisor-v46.js?v=55.6',
+  './assets/js/18-ux-clean-v47.js?v=55.6',
+  './assets/js/19-secao-explorer-ferias-v48.js?v=55.6',
+  './assets/js/20-comp-live-monitor-v50.js?v=55.6',
+  './assets/js/21-storage-perf-v50.js?v=55.6',
+  './assets/js/22-shell-mobile-v51.js?v=55.6',
+  './assets/js/23-sgq-apex-encarregado-v53.js?v=55.6'
 ];
+
+function fetchComTimeoutSw(req, timeoutMs = 4000) {
+  const ac = typeof AbortController === 'function' ? new AbortController() : null;
+  let timer = null;
+  if (ac) timer = setTimeout(() => { try { ac.abort(); } catch (_) {} }, timeoutMs);
+  const opts = { cache: 'no-cache' };
+  if (ac) opts.signal = ac.signal;
+  return fetch(req, opts).finally(() => { if (timer) clearTimeout(timer); });
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(SMM_SW_CACHE)
-      .then((cache) => cache.addAll(SMM_SHELL_ASSETS).catch(() => {}))
+      .then((cache) => Promise.allSettled(SMM_SHELL_ASSETS.map((u) => cache.add(u))))
       .then(() => self.skipWaiting())
   );
 });
@@ -65,8 +72,10 @@ self.addEventListener('fetch', (event) => {
   // Nunca intercepta origens externas (Supabase, Open-Meteo, ViaCEP, CDNs, ESPN, METAR, etc.)
   if (url.origin !== self.location.origin) return;
 
-  // Para ícones PNG e imagens de prévia OG estáticas: Cache-First com atualização em fundo
-  if (url.pathname.includes('/assets/icons/') || url.pathname.includes('/assets/og/')) {
+  // Cache-First com atualização em fundo para ícones, imagens OG e bundles lazy pesados (seed/ApexCharts)
+  const isLazyHeavy = url.pathname.endsWith('/10-submoura-seed-2026.js')
+    || url.pathname.endsWith('/apexcharts.min.js');
+  if (url.pathname.includes('/assets/icons/') || url.pathname.includes('/assets/og/') || isLazyHeavy) {
     event.respondWith(
       caches.match(req).then((cached) => {
         const net = fetch(req).then((res) => {
@@ -75,14 +84,39 @@ self.addEventListener('fetch', (event) => {
             caches.open(SMM_SW_CACHE).then((c) => c.put(req, clone));
           }
           return res;
-        }).catch(() => cached);
+        }).catch(() => cached || caches.match(req, { ignoreSearch: true }));
         return cached || net;
       })
     );
     return;
   }
 
-  // Para HTML, CSS e JS da aplicação: Network-First (sempre atualizado quando online; resiliente offline)
+  // Navegação HTML: Network-First com timeout de 4s para não travar no celular em rede instável
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      fetchComTimeoutSw(req, 4000)
+        .then((res) => {
+          if (res && res.ok) {
+            const clone = res.clone();
+            caches.open(SMM_SW_CACHE).then((c) => c.put(req, clone));
+          }
+          return res;
+        })
+        .catch(async () => {
+          const exact = await caches.match(req) || await caches.match(req, { ignoreSearch: true });
+          if (exact) return exact;
+          const fallback = await caches.match('./index.html') || await caches.match('./index.html', { ignoreSearch: true });
+          if (fallback) return fallback;
+          return new Response('Sem conexão no momento. Recarregue quando a rede voltar.', {
+            status: 503,
+            headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+          });
+        })
+    );
+    return;
+  }
+
+  // Para CSS e JS da aplicação: Network-First com fallback por ignoreSearch
   event.respondWith(
     fetch(req, { cache: 'no-cache' })
       .then((res) => {
@@ -93,12 +127,8 @@ self.addEventListener('fetch', (event) => {
         return res;
       })
       .catch(async () => {
-        const exact = await caches.match(req);
+        const exact = await caches.match(req) || await caches.match(req, { ignoreSearch: true });
         if (exact) return exact;
-        if (req.mode === 'navigate') {
-          const fallback = await caches.match('./index.html');
-          if (fallback) return fallback;
-        }
         return new Response('Sem conexão no momento. Recarregue quando a rede voltar.', {
           status: 503,
           headers: { 'Content-Type': 'text/plain; charset=utf-8' }

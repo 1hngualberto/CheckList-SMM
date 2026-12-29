@@ -331,12 +331,18 @@ function instalarMotorMergeColaborativoSMM() {
           const localFiles = sectionData.files;
           const localRuns = sectionData.runs;
           const localAuds = sectionData.auditoriaIncorretos;
+          const usaSqlNorm = Boolean(sectionData.sqlNormalizedV50);
           sectionData = {
             ...sectionData,
             ...merged,
             files: Array.isArray(localFiles) && localFiles.length ? localFiles : (Array.isArray(merged?.files) ? merged.files : []),
-            runs: Array.isArray(localRuns) && localRuns.length ? localRuns : (Array.isArray(merged?.runs) ? merged.runs : []),
-            auditoriaIncorretos: Array.isArray(localAuds) && localAuds.length ? localAuds : (Array.isArray(merged?.auditoriaIncorretos) ? merged.auditoriaIncorretos : [])
+            // v55.6 P1-C: no modo legado (sem SQL normalizado), preserva o resultado do 3-Way Merge em runs e auditoriaIncorretos
+            runs: usaSqlNorm
+              ? (Array.isArray(localRuns) && localRuns.length ? localRuns : (Array.isArray(merged?.runs) ? merged.runs : []))
+              : (Array.isArray(merged?.runs) ? merged.runs : (Array.isArray(localRuns) ? localRuns : [])),
+            auditoriaIncorretos: usaSqlNorm
+              ? (Array.isArray(localAuds) && localAuds.length ? localAuds : (Array.isArray(merged?.auditoriaIncorretos) ? merged.auditoriaIncorretos : []))
+              : (Array.isArray(merged?.auditoriaIncorretos) ? merged.auditoriaIncorretos : (Array.isArray(localAuds) ? localAuds : []))
           };
           if (typeof salvarDadosSecaoLocal === 'function') salvarDadosSecaoLocal();
         });
