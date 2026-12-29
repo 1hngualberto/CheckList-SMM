@@ -5,6 +5,10 @@
     let auditReviewerSession = { ativo: false, nome: '', email: '', drafts: {} };
     let secAuditDiagFilter = 'ALL';
     let secAuditShowAll = false;
+    if (typeof window !== 'undefined' && typeof window._smmBridgeLexicalGlobal === 'function') {
+      window._smmBridgeLexicalGlobal('auditReviewerSession', () => auditReviewerSession, (v) => { auditReviewerSession = v; });
+      window._smmBridgeLexicalGlobal('secAuditShowAll', () => secAuditShowAll, (v) => { secAuditShowAll = Boolean(v); });
+    }
     let secGrafModo = 'AVISOS';
     let secMeteoroShowAllTris = false;
 
@@ -208,6 +212,9 @@
       'VISIBILIDADE': 'Vis',
       'VIS': 'Vis'
     };
+    if (typeof window !== 'undefined' && typeof window._smmBridgeLexicalGlobal === 'function') {
+      window._smmBridgeLexicalGlobal('MAPA_PARAM_METEORO_SIGLA', () => MAPA_PARAM_METEORO_SIGLA);
+    }
 
     const MAPA_CLS_CONCEITO = {
       'CORRETO': 'C',
@@ -7719,6 +7726,12 @@
     };
 
     let adestData = carregarAdestLocal();
+    if (typeof window !== 'undefined') {
+      if (typeof window._smmBridgeLexicalGlobal === 'function') {
+        window._smmBridgeLexicalGlobal('adestData', () => adestData, (v) => { adestData = v; });
+      }
+      window.getAdestDataV46 = () => adestData;
+    }
     let adestLoadedFromCloud = false;
     let adestInnerTab = 'smm';
     let adestSelectedTplId = 'tpl_supervisor';
@@ -8093,6 +8106,7 @@
             const remoteSheets = Array.isArray(remote.sheets) ? remote.sheets : [];
             const remoteTpls = normalizarTemplatesAdest(remote.templates, remoteSheets);
             adestData = {
+              ...remote,
               people: Array.isArray(remote.people) ? remote.people : [],
               sheets: remoteSheets,
               orders: Array.isArray(remote.orders) ? remote.orders : [],
@@ -8102,6 +8116,8 @@
               customFields: Array.isArray(remote.customFields) ? remote.customFields : [],
               sitrepConfig: { alertTime: '09:30', headerText: '*Bom dia, SITREP do 122.*', ...(remote.sitrepConfig || {}) },
               sitrepDays: (remote.sitrepDays && typeof remote.sitrepDays === 'object') ? remote.sitrepDays : {},
+              pendingApprovals: Array.isArray(remote.pendingApprovals) ? remote.pendingApprovals : (Array.isArray(adestData?.pendingApprovals) ? adestData.pendingApprovals : []),
+              dismissedAlertsV48: (remote.dismissedAlertsV48 && typeof remote.dismissedAlertsV48 === 'object') ? remote.dismissedAlertsV48 : ((adestData?.dismissedAlertsV48 && typeof adestData.dismissedAlertsV48 === 'object') ? adestData.dismissedAlertsV48 : {}),
               updatedAt: rows[0].updated_at || new Date().toISOString()
             };
             if (typeof descriptografarOficiaisEmMemoria === 'function') {
@@ -9045,12 +9061,13 @@
           </table>
         </div>`;
 
+      const shIdJs = typeof escJsAttrSMM === 'function' ? escJsAttrSMM(sh.id) : escapeHtml(sh.id);
       document.getElementById('adestReviewFoot').innerHTML = `
         <button class="btn" onclick="fecharModal('adestReviewBackdrop')">Fechar</button>
-        ${sh.status !== 'APROVADA' ? `<button class="btn btn-danger" onclick="devolverPapeletaSupervisor('${sh.id}')">↩️ Devolver p/ Ajustes</button>` : ''}
-        <button class="btn btn-success" style="font-weight:800;" onclick="aprovarPapeletaSupervisor('${sh.id}')">${sh.status === 'APROVADA' ? '✅ Já Aprovada (Atualizar)' : '✅ Aprovar Capacitação'}</button>
-        <button class="btn btn-info" onclick="baixarPapeletaOficialOdt('${sh.id}')">📝 .ODT Oficial</button>
-        <button class="btn btn-warn" style="font-weight:800;" onclick="gerarOsAPartirDePapeleta('${sh.id}')">📜 Gerar Minuta da OS</button>`;
+        ${sh.status !== 'APROVADA' ? `<button class="btn btn-danger" onclick="devolverPapeletaSupervisor('${shIdJs}')">↩️ Devolver p/ Ajustes</button>` : ''}
+        <button class="btn btn-success" style="font-weight:800;" onclick="aprovarPapeletaSupervisor('${shIdJs}')">${sh.status === 'APROVADA' ? '✅ Já Aprovada (Atualizar)' : '✅ Aprovar Capacitação'}</button>
+        <button class="btn btn-info" onclick="baixarPapeletaOficialOdt('${shIdJs}')">📝 .ODT Oficial</button>
+        <button class="btn btn-warn" style="font-weight:800;" onclick="gerarOsAPartirDePapeleta('${shIdJs}')">📜 Gerar Minuta da OS</button>`;
       document.getElementById('adestReviewBackdrop').classList.add('open');
     }
 

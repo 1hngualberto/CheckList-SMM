@@ -171,6 +171,100 @@ function copiarSqlBlindagemV393() {
   copiarTexto(SMM_BLINDAGEM_V39_3_SQL, '📋 SQL Blindagem v39.3 (Portal & Links) copiado! Cole no SQL Editor do Supabase e clique em RUN.');
 }
 
+const SMM_SQL_BLINDAGEM_V55_5_P0 = `-- BLINDAGEM CRÍTICA P0 (v55.5) — SEÇÃO CH-12.2 / SMM (CHM)
+-- 100% IDEMPOTENTE: Tabelas SQL v50 + RLS + RPC Pesquisa Append-Only + Anti-DoS Upload Público
+CREATE TABLE IF NOT EXISTS public.smm_comp_runs (
+  run_key text PRIMARY KEY, tipo text NOT NULL, periodo text NOT NULL, origem text DEFAULT 'CONSOLIDADA',
+  engine_version text, created_at timestamptz DEFAULT now(), executado_em timestamptz, executado_por text DEFAULT '',
+  folder_hash text, ship_count integer DEFAULT 0, row_count integer DEFAULT 0,
+  rows_json jsonb NOT NULL DEFAULT '[]'::jsonb, receipt_json jsonb, updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS public.smm_auditoria_items (
+  id text PRIMARY KEY, modulo text NOT NULL DEFAULT 'AVISOS', periodo text DEFAULT '', run_id text,
+  status_atual text DEFAULT 'INCORRETO', payload_json jsonb NOT NULL DEFAULT '{}'::jsonb, updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS public.smm_files_index (
+  doc_key text PRIMARY KEY, file_id text, category text DEFAULT 'outros', ref_date text DEFAULT '', ref_ym text DEFAULT '',
+  ref_year text DEFAULT '', file_name text NOT NULL, original_name text DEFAULT '', target_folder text DEFAULT '',
+  source_subfolder text DEFAULT '', detected_meta text DEFAULT '', num_aviso text DEFAULT '', tipo_aviso text DEFAULT '',
+  areas_detectadas jsonb DEFAULT '[]'::jsonb, is_template boolean DEFAULT false, mime_type text DEFAULT 'application/octet-stream',
+  size_bytes bigint DEFAULT 0, content_hash text, storage_provider text DEFAULT 'legacy_db', storage_path text DEFAULT '',
+  cloud_saved boolean DEFAULT true, text_preview text DEFAULT '', uploaded_by text DEFAULT '',
+  uploaded_at timestamptz DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_smm_comp_runs_periodo ON public.smm_comp_runs (periodo DESC);
+CREATE INDEX IF NOT EXISTS idx_smm_auditoria_periodo ON public.smm_auditoria_items (modulo, periodo);
+CREATE INDEX IF NOT EXISTS idx_smm_files_index_year ON public.smm_files_index (ref_year, category);
+CREATE INDEX IF NOT EXISTS idx_smm_files_index_provider ON public.smm_files_index (storage_provider);
+ALTER TABLE public.smm_comp_runs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.smm_auditoria_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.smm_files_index ENABLE ROW LEVEL SECURITY;
+DO $$ DECLARE pol record; BEGIN
+  FOR pol IN SELECT schemaname, tablename, policyname FROM pg_policies WHERE schemaname = 'public' AND tablename IN ('smm_comp_runs','smm_auditoria_items','smm_files_index') LOOP
+    EXECUTE format('DROP POLICY IF EXISTS %I ON %I.%I;', pol.policyname, pol.schemaname, pol.tablename);
+  END LOOP;
+END $$;
+CREATE POLICY "smm_comp_runs_auth_select" ON public.smm_comp_runs FOR SELECT TO authenticated USING (public.smm_is_supervisor());
+CREATE POLICY "smm_comp_runs_supervisor_write" ON public.smm_comp_runs FOR ALL TO authenticated USING (public.smm_is_supervisor()) WITH CHECK (public.smm_is_supervisor());
+CREATE POLICY "smm_auditoria_items_supervisor_all" ON public.smm_auditoria_items FOR ALL TO authenticated USING (public.smm_is_supervisor()) WITH CHECK (public.smm_is_supervisor());
+CREATE POLICY "smm_files_index_auth_select" ON public.smm_files_index FOR SELECT TO authenticated USING (true);
+CREATE POLICY "smm_files_index_supervisor_all" ON public.smm_files_index FOR ALL TO authenticated USING (public.smm_is_supervisor()) WITH CHECK (public.smm_is_supervisor());
+CREATE OR REPLACE FUNCTION public.smm_submit_survey_response(p_resp_id text, p_state_json jsonb) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE v_clean jsonb; BEGIN
+  IF p_resp_id IS NULL OR p_resp_id !~ '^smm-ficha-pesq-r-[a-z0-9_]{6,64}$' THEN RAISE EXCEPTION 'Identificador de pesquisa inválido'; END IF;
+  IF p_state_json IS NULL OR jsonb_typeof(p_state_json) <> 'object' THEN RAISE EXCEPTION 'Payload de pesquisa inválido'; END IF;
+  IF octet_length(p_state_json::text) > 65536 THEN RAISE EXCEPTION 'Resposta excede o limite permitido (64 KB)'; END IF;
+  v_clean := p_state_json || jsonb_build_object('respId', p_resp_id, 'status', 'APROVADA', 'respondedAt', coalesce(nullif(p_state_json ->> 'respondedAt', ''), to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')));
+  INSERT INTO public.smm_sync_rooms (room_id, state_json, cnpa_json, history_json, updated_by, updated_at)
+  VALUES (p_resp_id, v_clean, '{}'::jsonb, '{}'::jsonb, 'public_survey_v55_5', now()) ON CONFLICT (room_id) DO NOTHING;
+  RETURN true;
+END; $$;
+CREATE OR REPLACE FUNCTION public.smm_get_public_sheet(p_room_id text) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
+DECLARE v_res jsonb; BEGIN
+  IF p_room_id IS NULL OR (p_room_id NOT LIKE 'smm-adest-%' AND p_room_id NOT LIKE 'smm-ficha-%') THEN RAISE EXCEPTION 'Token inválido'; END IF;
+  IF (p_room_id = 'smm-ficha-pesq-inbox' OR p_room_id LIKE 'smm-ficha-pesq-r-%') AND NOT public.smm_is_supervisor() THEN RAISE EXCEPTION 'Acesso restrito à Seção CH-12.2'; END IF;
+  SELECT state_json INTO v_res FROM public.smm_sync_rooms WHERE room_id = p_room_id LIMIT 1;
+  RETURN v_res;
+END; $$;
+CREATE OR REPLACE FUNCTION public.smm_save_public_sheet(p_room_id text, p_state_json jsonb) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE v_cur jsonb; v_cur_status text; v_cur_resp text; v_is_sup boolean := public.smm_is_supervisor(); v_payload jsonb := p_state_json; BEGIN
+  IF p_room_id IS NULL OR (p_room_id NOT LIKE 'smm-adest-%' AND p_room_id NOT LIKE 'smm-ficha-%') THEN RAISE EXCEPTION 'Token inválido'; END IF;
+  IF p_state_json IS NULL OR jsonb_typeof(p_state_json) <> 'object' THEN RAISE EXCEPTION 'Payload inválido'; END IF;
+  IF octet_length(p_state_json::text) > 262144 THEN RAISE EXCEPTION 'Payload excede o limite permitido (256 KB)'; END IF;
+  IF p_room_id IN ('smm-ficha-pesq-cfg', 'smm-ficha-pesq-inbox') AND NOT v_is_sup THEN RAISE EXCEPTION 'Alteração restrita à Seção CH-12.2'; END IF;
+  SELECT state_json INTO v_cur FROM public.smm_sync_rooms WHERE room_id = p_room_id LIMIT 1;
+  IF v_cur IS NOT NULL AND NOT v_is_sup THEN
+    v_cur_status := upper(coalesce(v_cur ->> 'status', '')); v_cur_resp := coalesce(v_cur ->> 'respondedAt', '');
+    IF v_cur_status IN ('APROVADA', 'REVOGADA') THEN RAISE EXCEPTION 'Este link já foi concluído/encerrado pela Seção CH-12.2'; END IF;
+    IF p_room_id LIKE 'smm-ficha-pesq-%' AND v_cur_resp <> '' THEN RAISE EXCEPTION 'Esta pesquisa de satisfação já foi respondida'; END IF;
+  END IF;
+  IF p_room_id LIKE 'smm-ficha-pesq-%' AND p_room_id <> 'smm-ficha-pesq-cfg' AND coalesce(v_payload ->> 'respondedAt', '') <> '' THEN v_payload := v_payload || jsonb_build_object('status', 'APROVADA'); END IF;
+  INSERT INTO public.smm_sync_rooms (room_id, state_json, cnpa_json, history_json, updated_by, updated_at)
+  VALUES (p_room_id, v_payload, '{}'::jsonb, '{}'::jsonb, CASE WHEN v_is_sup THEN 'rpc_pub_sheet_sup' ELSE 'rpc_pub_sheet' END, now())
+  ON CONFLICT (room_id) DO UPDATE SET state_json = EXCLUDED.state_json, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at;
+  RETURN true;
+END; $$;
+CREATE OR REPLACE FUNCTION public.smm_upload_public_doc(p_doc_key text, p_file_name text, p_mime_type text, p_data_base64 text) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE v_recent_count integer := 0; v_len integer := octet_length(coalesce(p_data_base64, '')); BEGIN
+  IF p_doc_key IS NULL OR p_doc_key !~ '^sec122-(pubdoc|fichadoc)-[A-Za-z0-9_-]{6,120}$' THEN RAISE EXCEPTION 'Chave de documento inválida'; END IF;
+  IF v_len <= 0 OR v_len > 3600000 THEN RAISE EXCEPTION 'Anexo inválido ou acima do limite permitido (~2,6 MB)'; END IF;
+  SELECT count(*)::integer INTO v_recent_count FROM public.smm_shared_docs WHERE uploaded_by = 'rpc_pub_doc' AND uploaded_at >= (now() - interval '15 minutes');
+  IF v_recent_count >= 25 AND NOT public.smm_is_supervisor() THEN PERFORM pg_sleep(0.50); RAISE EXCEPTION 'Limite temporário de envio atingido. Aguarde alguns minutos e tente novamente.'; END IF;
+  PERFORM pg_sleep(0.20);
+  INSERT INTO public.smm_shared_docs (doc_key, room_id, file_name, mime_type, data_base64, uploaded_by, uploaded_at)
+  VALUES (p_doc_key, 'smm-chm-adestramento', left(coalesce(nullif(trim(p_file_name), ''), 'anexo'), 180), left(coalesce(nullif(trim(p_mime_type), ''), 'application/octet-stream'), 120), p_data_base64, 'rpc_pub_doc', now())
+  ON CONFLICT (doc_key) DO NOTHING;
+  RETURN true;
+END; $$;
+GRANT EXECUTE ON FUNCTION public.smm_submit_survey_response(text, jsonb) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.smm_get_public_sheet(text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.smm_save_public_sheet(text, jsonb) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.smm_upload_public_doc(text, text, text, text) TO anon, authenticated;`;
+
+function copiarSqlBlindagemP0V555() {
+  copiarTexto(SMM_SQL_BLINDAGEM_V55_5_P0, '🛡️ SQL Blindagem P0 (v55.5) copiado! Cole no SQL Editor do Supabase e clique em RUN.');
+}
+
 // -----------------------------------------------------------------------------
 // 1) PWA — SERVICE WORKER & BOTÃO INSTALAR APP
 // -----------------------------------------------------------------------------
@@ -1542,6 +1636,7 @@ function renderizarPainelAuditStorage() {
     <div style="display:flex;gap:7px;flex-wrap:wrap;">
       <button type="button" class="btn btn-xs btn-primary" style="font-weight:800;" onclick="copiarSqlFase1Supabase()">📋 Copiar SQL da Fase 1</button>
       <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="copiarSqlBlindagemV393()">🛡️ Copiar SQL Blindagem v39.3 (Portal &amp; Links)</button>
+      <button type="button" class="btn btn-xs btn-danger" style="font-weight:800;" onclick="copiarSqlBlindagemP0V555()">🛡️ Copiar SQL Blindagem P0 (v55.5)</button>
       <a class="btn btn-xs btn-info" href="${escapeHtml(sqlUrl)}" target="_blank" rel="noopener">🌐 Abrir SQL Editor ↗</a>
       <button type="button" class="btn btn-xs btn-success" style="font-weight:800;" onclick="carregarDiagnosticoAuditStorage(true)">🔄 Verificar Status</button>
     </div>
@@ -1620,6 +1715,7 @@ function renderizarPainelAuditStorage() {
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button type="button" class="btn btn-xs btn-primary" style="font-weight:800;" onclick="acionarInstalacaoPwaSMM()">📲 Instalar App neste Dispositivo</button>
           <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="copiarSqlBlindagemV393()">🛡️ Copiar SQL Blindagem v39.3</button>
+          <button type="button" class="btn btn-xs btn-danger" style="font-weight:800;" onclick="copiarSqlBlindagemP0V555()">🛡️ Copiar SQL Blindagem P0 (v55.5)</button>
         </div>
       </div>
     </div>

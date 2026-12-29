@@ -454,6 +454,9 @@
             METEOROMARINHA_STEPS.forEach(s => { if (!r.checks[s.id]) r.checks[s.id] = { done: false, at: null }; });
           });
           PASSAGEM_SYSTEMS.forEach(s => { if (!state.passagem.systems[s.id]) state.passagem.systems[s.id] = s.opts[0]; });
+          if (state.passagem && state.passagem.a4ManualHtml) {
+            state.passagem.a4ManualHtml = sanitizarHtmlPassagemA4SMM(state.passagem.a4ManualHtml);
+          }
           if (!Array.isArray(state.passagem.avariasList)) state.passagem.avariasList = [];
           if (!state.schedule || !state.schedule.length) state.schedule = JSON.parse(JSON.stringify(DEFAULT_SCHEDULE_DEZ_2026));
           if (!Array.isArray(state.prevCnpaToCompare)) state.prevCnpaToCompare = [];
@@ -507,6 +510,21 @@
       agendarPushCloudSync();
     }
     if (typeof window !== 'undefined') {
+      window._smmBridgeLexicalGlobal = function _smmBridgeLexicalGlobal(name, getFn, setFn) {
+        const g = typeof window !== 'undefined' ? window : globalThis;
+        if (!g || !name || typeof getFn !== 'function') return;
+        try {
+          const desc = Object.getOwnPropertyDescriptor(g, name);
+          if (desc && desc.configurable === false) return;
+          if (Object.prototype.hasOwnProperty.call(g, name) && !desc?.get && g[name] !== undefined && getFn() == null && typeof setFn === 'function') {
+            setFn(g[name]);
+          }
+          const propDef = { get: getFn, configurable: true, enumerable: true };
+          if (typeof setFn === 'function') propDef.set = setFn;
+          Object.defineProperty(g, name, propDef);
+        } catch (_) {}
+      };
+      window._smmBridgeLexicalGlobal('state', () => state, (v) => { state = v; });
       window.DEFAULT_SCHEDULED_TASKS = DEFAULT_SCHEDULED_TASKS;
       window.METEOROMARINHA_STEPS = METEOROMARINHA_STEPS;
       window.EVENT_TEMPLATES = EVENT_TEMPLATES;
@@ -734,6 +752,115 @@
     function formatDaysLabel(days) { const map = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']; return days.map(d => map[d]).join('/'); }
     function formatCountdown(min) { if (min <= 0) return 'agora'; const h = Math.floor(min / 60), m = min % 60; return h === 0 ? `${m}m` : `${h}h${pad2(m)}`; }
     function escapeHtml(s) { return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+    function escJsAttrSMM(val) {
+      return escapeHtml(
+        String(val ?? '')
+          .replace(/\\/g, '\\\\')
+          .replace(/'/g, "\\'")
+          .replace(/\r/g, '\\r')
+          .replace(/\n/g, '\\n')
+      );
+    }
+
+    function sanitizarHtmlPassagemA4SMM(rawHtml) {
+      if (rawHtml === null || rawHtml === undefined) return null;
+      const src = String(rawHtml);
+      if (!src.trim()) return '';
+      const FORBIDDEN_TAGS = new Set([
+        'SCRIPT', 'IFRAME', 'FRAME', 'FRAMESET', 'OBJECT', 'EMBED', 'APPLET',
+        'FORM', 'INPUT', 'BUTTON', 'SELECT', 'TEXTAREA', 'META', 'LINK', 'BASE',
+        'STYLE', 'SVG', 'MATH', 'TEMPLATE', 'AUDIO', 'VIDEO', 'SOURCE', 'TRACK',
+        'CANVAS', 'NOSCRIPT'
+      ]);
+      const isSafeUrl = (val) => {
+        const clean = String(val || '').replace(/[\u0000-\u0020]+/g, '').trim();
+        if (!clean) return true;
+        if (/^#/i.test(clean)) return true;
+        if (/^https?:\/\//i.test(clean)) return true;
+        if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(clean)) return true;
+        return false;
+      };
+      const cleanStyle = (st) => {
+        const s = String(st || '');
+        if (!s) return '';
+        if (/expression\s*\(|javascript\s*:|vbscript\s*:|-moz-binding|behavior\s*:|@import|url\s*\(/i.test(s)) {
+          return s
+            .replace(/expression\s*\([^)]*\)/gi, '')
+            .replace(/url\s*\([^)]*\)/gi, '')
+            .replace(/(?:javascript|vbscript)\s*:[^;]*/gi, '')
+            .replace(/(?:-moz-binding|behavior)\s*:[^;]*/gi, '')
+            .trim();
+        }
+        return s;
+      };
+      if (typeof DOMParser !== 'undefined') {
+        try {
+          const parser = new DOMParser();
+          const doc = parser.parseFromString(src, 'text/html');
+          if (doc && doc.body) {
+            const walk = (node) => {
+              const children = Array.from(node.childNodes || []);
+              for (let i = 0; i < children.length; i++) {
+                const ch = children[i];
+                if (ch.nodeType === 1) {
+                  const tag = String(ch.tagName || '').toUpperCase();
+                  if (FORBIDDEN_TAGS.has(tag)) {
+                    ch.remove();
+                    continue;
+                  }
+                  const attrs = Array.from(ch.attributes || []);
+                  for (let j = 0; j < attrs.length; j++) {
+                    const aName = String(attrs[j].name || '').toLowerCase();
+                    const aVal = String(attrs[j].value || '');
+                    if (aName.startsWith('on') || aName === 'srcdoc' || aName === 'formaction' || aName === 'xlink:href' || aName === 'xmlns') {
+                      ch.removeAttribute(attrs[j].name);
+                    } else if (aName === 'href' || aName === 'src' || aName === 'action' || aName === 'background' || aName === 'poster') {
+                      if (!isSafeUrl(aVal)) ch.removeAttribute(attrs[j].name);
+                    } else if (aName === 'style') {
+                      const cs = cleanStyle(aVal);
+                      if (cs) ch.setAttribute('style', cs);
+                      else ch.removeAttribute('style');
+                    }
+                  }
+                  walk(ch);
+                } else if (ch.nodeType === 8) {
+                  ch.remove();
+                }
+              }
+            };
+            walk(doc.body);
+            return doc.body.innerHTML;
+          }
+        } catch (_) {}
+      }
+      // Fallback determinístico para ambientes sem DOMParser (ex.: testes Node vm)
+      let out = src;
+      const pairedRe = /<(script|iframe|frame|frameset|object|embed|applet|form|style|svg|math|template|audio|video|canvas|noscript)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
+      const singleRe = /<\/?(?:script|iframe|frame|frameset|object|embed|applet|form|input|button|select|textarea|meta|link|base|style|svg|math|template|audio|video|source|track|canvas|noscript)\b[^>]*>/gi;
+      let prev = '';
+      for (let pass = 0; pass < 4 && out !== prev; pass++) {
+        prev = out;
+        out = out.replace(pairedRe, '').replace(singleRe, '');
+      }
+      out = out
+        .replace(/\s+on[a-z0-9_-]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+        .replace(/\s+(?:srcdoc|formaction|xlink:href)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+        .replace(/\s+(href|src|action|background|poster)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi, (m, attr, v1, v2, v3) => {
+          const val = v1 ?? v2 ?? v3 ?? '';
+          return isSafeUrl(val) ? ` ${attr}="${escapeHtml(val)}"` : '';
+        })
+        .replace(/\s+style\s*=\s*(?:"([^"]*)"|'([^']*)')/gi, (m, v1, v2) => {
+          const cs = cleanStyle(v1 ?? v2 ?? '');
+          return cs ? ` style="${escapeHtml(cs)}"` : '';
+        });
+      return out;
+    }
+
+    if (typeof window !== 'undefined') {
+      window.escJsAttrSMM = escJsAttrSMM;
+      window.sanitizarHtmlPassagemA4SMM = sanitizarHtmlPassagemA4SMM;
+    }
 
     function avaliarValidadeBpme(termino) {
       if (!termino) return 'ok';
@@ -3572,7 +3699,7 @@
       listEl.innerHTML = filtrados.map(rec => {
         const pend = rec.fenomenos.some(f => f.ocorreu === 'PENDENTE');
         const stBadge = pend ? `<span class="badge badge-warn">⏳ Pend.</span>` : `<span class="badge badge-success">✓ Comparado</span>`;
-        return `<button class="cnpa-arch-item ${rec.id === selectedCnpaArchId ? 'active' : ''}" onclick="selectedCnpaArchId='${rec.id}';renderizarAcervoCnpa()">
+        return `<button class="cnpa-arch-item ${rec.id === selectedCnpaArchId ? 'active' : ''}" onclick="selectedCnpaArchId='${escJsAttrSMM(rec.id)}';renderizarAcervoCnpa()">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
             <strong>🚨 Alerta ${escapeHtml(rec.controle)}</strong>
             ${stBadge}
@@ -3582,6 +3709,7 @@
       }).join('');
 
       const rec = filtrados.find(x => x.id === selectedCnpaArchId) || filtrados[0];
+      const recIdJs = escJsAttrSMM(rec.id);
       detEl.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
           <div>
@@ -3589,11 +3717,11 @@
             <span style="font-size:0.78rem;color:var(--text-muted);margin-left:6px;">Emitido em ${escapeHtml(rec.emitidoEm)} às ${escapeHtml(rec.createdAt || '')}</span>
           </div>
           <div style="display:flex;gap:5px;flex-wrap:wrap;">
-            <button id="btnCompareSbrjNow" class="btn btn-xs btn-primary" onclick="compararAlertaCnpaAuto('${rec.id}')">🛰️ Comparar SBRJ + Boias</button>
-            <button class="btn btn-xs btn-warn" onclick="editarAlertaCnpa('${rec.id}')">✏️ Editar Alerta</button>
-            <button class="btn btn-xs btn-info" onclick="baixarImagemAcervoCnpa('${rec.id}')">🖼️ Baixar Arte</button>
-            <button class="btn btn-xs" onclick="baixarTxtAcervoCnpa('${rec.id}')">📄 .TXT</button>
-            <button class="btn btn-xs btn-danger" onclick="excluirAlertaCnpaAcervo('${rec.id}')">🗑️</button>
+            <button id="btnCompareSbrjNow" class="btn btn-xs btn-primary" onclick="compararAlertaCnpaAuto('${recIdJs}')">🛰️ Comparar SBRJ + Boias</button>
+            <button class="btn btn-xs btn-warn" onclick="editarAlertaCnpa('${recIdJs}')">✏️ Editar Alerta</button>
+            <button class="btn btn-xs btn-info" onclick="baixarImagemAcervoCnpa('${recIdJs}')">🖼️ Baixar Arte</button>
+            <button class="btn btn-xs" onclick="baixarTxtAcervoCnpa('${recIdJs}')">📄 .TXT</button>
+            <button class="btn btn-xs btn-danger" onclick="excluirAlertaCnpaAcervo('${recIdJs}')">🗑️</button>
           </div>
         </div>
         ${(obterImagemAlertaCnpa(rec)) ? `<img src="${obterImagemAlertaCnpa(rec)}" alt="Arte Alerta CNPA ${escapeHtml(rec.controle)}" class="cnpa-arch-img" />` : ''}
@@ -4479,19 +4607,20 @@
       }
 
       tbody.innerHTML = filtradas.map(b => {
+        const bIdJs = escJsAttrSMM(b.id);
         const vs = avaliarValidadeBpme(b.termino), usaE = canalUsaEmailOuSite(b.canal), usaR = canalUsaRecim(b.canal);
         const trCls = b.cat === 'AGUARDANDO' ? 'row-waiting' : vs === 'expired' ? 'row-expired' : vs === 'ending' ? 'row-ending' : bpmeEstaConcluida(b) ? 'row-sent' : '';
         const catB = b.cat === 'SAR' ? `<span class="badge badge-danger">SAR</span>` : b.cat === 'AGUARDANDO' ? `<span class="badge badge-purple">AG.</span>` : b.cat === 'FIXA' ? `<span class="badge badge-info">FIXA</span>` : `<span class="badge badge-warn">ESP</span>`;
-        const emailCell = !usaE ? '—' : b.emailTimeZ ? `<span class="sent-chip">✓ ${escapeHtml(b.emailTimeZ)} <button class="undo-x" onclick="limparEnvioBpme('${b.id}','emailTimeZ')">×</button></span>` : `<button class="chk-send-btn" onclick="registrarEnvioBpme('${b.id}','emailTimeZ')">📧 Enviar</button>`;
-        const recimCell = !usaR ? '—' : b.recimTimeZ ? `<span class="sent-chip">✓ ${escapeHtml(b.recimTimeZ)} <button class="undo-x" onclick="limparEnvioBpme('${b.id}','recimTimeZ')">×</button></span>` : `<button class="chk-send-btn is-recim" onclick="registrarEnvioBpme('${b.id}','recimTimeZ')">📡 RECIM</button>`;
+        const emailCell = !usaE ? '—' : b.emailTimeZ ? `<span class="sent-chip">✓ ${escapeHtml(b.emailTimeZ)} <button class="undo-x" onclick="limparEnvioBpme('${bIdJs}','emailTimeZ')">×</button></span>` : `<button class="chk-send-btn" onclick="registrarEnvioBpme('${bIdJs}','emailTimeZ')">📧 Enviar</button>`;
+        const recimCell = !usaR ? '—' : b.recimTimeZ ? `<span class="sent-chip">✓ ${escapeHtml(b.recimTimeZ)} <button class="undo-x" onclick="limparEnvioBpme('${bIdJs}','recimTimeZ')">×</button></span>` : `<button class="chk-send-btn is-recim" onclick="registrarEnvioBpme('${bIdJs}','recimTimeZ')">📡 RECIM</button>`;
         const waitS = usaR && b.recimTimeZ && !b.secomDateTime.trim();
-        const secomCell = !usaR ? '—' : `<input class="secom-input ${waitS ? 'waiting-secom' : ''}" maxlength="17" value="${escapeHtml(b.secomDateTime)}" placeholder="${waitS ? placeholderReciboSecom() : 'O/I/P/R DDHHMMZ'}" title="Somente prefixo O (Oscar), I (Índia), P (Papa) ou R (Romeu) + data-hora (ex.: ${placeholderReciboSecom()})" oninput="atualizarCampoBpme('${b.id}','secomDateTime',this.value,this)" onblur="validarBlurReciboSecom(this)" />`;
+        const secomCell = !usaR ? '—' : `<input class="secom-input ${waitS ? 'waiting-secom' : ''}" maxlength="17" value="${escapeHtml(b.secomDateTime)}" placeholder="${waitS ? placeholderReciboSecom() : 'O/I/P/R DDHHMMZ'}" title="Somente prefixo O (Oscar), I (Índia), P (Papa) ou R (Romeu) + data-hora (ex.: ${placeholderReciboSecom()})" oninput="atualizarCampoBpme('${bIdJs}','secomDateTime',this.value,this)" onblur="validarBlurReciboSecom(this)" />`;
 
         const apVal = b.addPortal || (b.cat === 'FIXA' ? '-' : 'SIM');
         const portalPill = apVal === 'SIM'
-          ? `<button type="button" class="bpme-portal-pill is-yes" onclick="alternarPortalBpme('${b.id}')" title="ADD AO PORTAL BPME: SIM (Passagem de Serviço) — clique para marcar como NÃO">🌐 Portal ✓</button>`
+          ? `<button type="button" class="bpme-portal-pill is-yes" onclick="alternarPortalBpme('${bIdJs}')" title="ADD AO PORTAL BPME: SIM (Passagem de Serviço) — clique para marcar como NÃO">🌐 Portal ✓</button>`
           : apVal === 'NÃO'
-            ? `<button type="button" class="bpme-portal-pill is-no" onclick="alternarPortalBpme('${b.id}')" title="ADD AO PORTAL BPME: NÃO — clique para incluir no Portal BPME (SIM)">🌐 + Portal</button>`
+            ? `<button type="button" class="bpme-portal-pill is-no" onclick="alternarPortalBpme('${bIdJs}')" title="ADD AO PORTAL BPME: NÃO — clique para incluir no Portal BPME (SIM)">🌐 + Portal</button>`
             : '';
 
         return `<tr class="${trCls}" title="${escapeHtml(b.obs || '')}">
@@ -4501,7 +4630,7 @@
           <td style="text-align:center;">${emailCell}</td>
           <td style="text-align:center;">${recimCell}</td>
           <td>${secomCell}</td>
-          <td style="text-align:center;white-space:nowrap;"><button class="btn btn-xs btn-ghost" onclick="abrirModalBpme('${b.id}')">✏️</button><button class="btn btn-xs btn-ghost" onclick="excluirBpme('${b.id}')">🗑️</button></td>
+          <td style="text-align:center;white-space:nowrap;"><button class="btn btn-xs btn-ghost" onclick="abrirModalBpme('${bIdJs}')">✏️</button><button class="btn btn-xs btn-ghost" onclick="excluirBpme('${bIdJs}')">🗑️</button></td>
         </tr>`;
       }).join('');
 
@@ -5941,7 +6070,13 @@
       ).join('');
     }
 
-    function marcarA4EditadoManualmente() { state.passagem.a4ManualHtml = document.getElementById('psA4Editor').innerHTML; document.getElementById('psA4DirtyBanner').style.display = 'inline-flex'; salvarEstado(); }
+    function marcarA4EditadoManualmente() {
+      const ed = document.getElementById('psA4Editor');
+      state.passagem.a4ManualHtml = sanitizarHtmlPassagemA4SMM(ed ? ed.innerHTML : '');
+      const db = document.getElementById('psA4DirtyBanner');
+      if (db) db.style.display = 'inline-flex';
+      salvarEstado();
+    }
 
     // Folha A4 100% fiel ao modelo oficial 24.pdf do SMM!
     function gerarHtmlFolhaPassagemA4() {
@@ -6026,7 +6161,9 @@
       if (force) state.passagem.a4ManualHtml = null;
       const ed = document.getElementById('psA4Editor'), db = document.getElementById('psA4DirtyBanner');
       if (state.passagem.a4ManualHtml && !force) {
-        if (document.activeElement !== ed) ed.innerHTML = state.passagem.a4ManualHtml;
+        const safeA4 = sanitizarHtmlPassagemA4SMM(state.passagem.a4ManualHtml);
+        state.passagem.a4ManualHtml = safeA4;
+        if (document.activeElement !== ed) ed.innerHTML = safeA4;
         db.style.display = 'inline-flex';
       } else {
         ed.innerHTML = gerarHtmlFolhaPassagemA4();

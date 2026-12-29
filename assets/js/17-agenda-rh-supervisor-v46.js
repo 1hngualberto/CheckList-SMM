@@ -23,12 +23,24 @@
 
   function getSecDataV46() {
     if (typeof global.getSectionDataV45 === 'function') return global.getSectionDataV45();
+    if (typeof sectionData !== 'undefined' && sectionData) return sectionData;
     return global.sectionData || null;
   }
 
   function getAdestDataV46() {
     if (typeof global.getAdestDataV46 === 'function') return global.getAdestDataV46();
+    if (typeof adestData !== 'undefined' && adestData) return adestData;
     return global.adestData || null;
+  }
+
+  function getAuthSessV46() {
+    if (typeof smmAuthSession !== 'undefined' && smmAuthSession) return smmAuthSession;
+    return global.smmAuthSession || null;
+  }
+
+  function isSecUnlockedV46() {
+    if (typeof sectionUnlocked !== 'undefined') return Boolean(sectionUnlocked);
+    return Boolean(global.sectionUnlocked);
   }
 
   function toastV46(msg, type = 'info') {
@@ -215,7 +227,7 @@
     const sec = getSecDataV46();
     if (sec) sec.agendaEvents = arr;
     try { localStorage.setItem(SMM_AGENDA_LOCAL_KEY, JSON.stringify(arr)); } catch (_) {}
-    if (sec && typeof global.salvarDadosSecaoNuvem === 'function' && global.sectionUnlocked) {
+    if (sec && typeof global.salvarDadosSecaoNuvem === 'function' && isSecUnlockedV46()) {
       global.salvarDadosSecaoNuvem();
     }
     atualizarBadgeAgendaV46();
@@ -655,7 +667,7 @@
   }
 
   function usuarioAtualPodeAprovarComoSupervisorV46() {
-    const sess = global.smmAuthSession;
+    const sess = getAuthSessV46();
     if (sess?.isSupervisor === true || String(sess?.role || '').toLowerCase() === 'supervisor') return true;
     const cfg = garantirDelegacaoConfigV46();
     const myEmail = String(sess?.email || '').trim().toLowerCase();
@@ -795,7 +807,7 @@
     const ad = getAdestDataV46();
     if (!ad) return null;
     garantirDelegacaoConfigV46();
-    const myEmail = String(global.smmAuthSession?.email || '').trim().toLowerCase();
+    const myEmail = String(getAuthSessV46()?.email || '').trim().toLowerCase();
     const req = {
       id: 'req_' + Date.now() + '_' + Math.floor(Math.random() * 999),
       kind: payload.kind || 'SOLICITACAO_RH', // 'CADASTRO_FICHA' | 'SOLICITACAO_RH'
@@ -848,7 +860,7 @@
           notes: req.notes || '',
           docName: req.attachmentName || '',
           docDataUrl: req.attachmentDataUrl || '',
-          approvedBy: global.smmAuthSession?.fullName || global.smmAuthSession?.email || 'Supervisor',
+          approvedBy: getAuthSessV46()?.fullName || getAuthSessV46()?.email || 'Supervisor',
           approvedAt: new Date().toISOString()
         });
       }
@@ -856,7 +868,7 @@
     }
     req.status = 'APROVADA';
     req.resolvedAt = new Date().toISOString();
-    req.resolvedBy = global.smmAuthSession?.fullName || global.smmAuthSession?.email || 'Supervisor';
+    req.resolvedBy = getAuthSessV46()?.fullName || getAuthSessV46()?.email || 'Supervisor';
     if (typeof global.salvarAdestNuvem === 'function') await global.salvarAdestNuvem();
     renderizarBannerAprovacoesSupervisorV46();
     renderizarModalAprovacoesSupervisorV46();
@@ -876,7 +888,7 @@
     req.status = 'REPROVADA';
     req.rejectReason = motivo || 'Revisar informações e reenviar.';
     req.resolvedAt = new Date().toISOString();
-    req.resolvedBy = global.smmAuthSession?.fullName || global.smmAuthSession?.email || 'Supervisor';
+    req.resolvedBy = getAuthSessV46()?.fullName || getAuthSessV46()?.email || 'Supervisor';
     if (typeof global.salvarAdestNuvem === 'function') await global.salvarAdestNuvem();
     renderizarBannerAprovacoesSupervisorV46();
     renderizarModalAprovacoesSupervisorV46();
@@ -944,7 +956,7 @@
     const ad = getAdestDataV46();
     let p = personObj;
     if (!p && ad && Array.isArray(ad.people)) {
-      const sess = global.smmAuthSession;
+      const sess = getAuthSessV46();
       const myEmail = String(sess?.email || '').trim().toLowerCase();
       const myName = String(sess?.fullName || '').trim().toUpperCase();
       p = ad.people.find(x => {

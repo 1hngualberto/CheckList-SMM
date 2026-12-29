@@ -4156,19 +4156,139 @@ function baixarJson(){
       return Boolean(p && p.isSectionMember && p.circle === 'Oficial' && !oficiaisEstaoDesbloqueados());
     }
 
+    const SMM_CRYPTO_IDB_NAME_V55 = 'smm_ch122_crypto_v55';
+    const SMM_CRYPTO_IDB_STORE_V55 = 'keys';
+    const SMM_CRYPTO_IDB_DATAKEY_ID = 'sec_datakey_v55';
+    let _smmCryptoIdbPromiseV55 = null;
+
+    function _smmCryptoIdbOpen() {
+      if (_smmCryptoIdbPromiseV55) return _smmCryptoIdbPromiseV55;
+      if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+      _smmCryptoIdbPromiseV55 = new Promise(resolve => {
+        try {
+          const req = indexedDB.open(SMM_CRYPTO_IDB_NAME_V55, 1);
+          req.onupgradeneeded = ev => {
+            const db = ev.target.result;
+            if (!db.objectStoreNames.contains(SMM_CRYPTO_IDB_STORE_V55)) {
+              db.createObjectStore(SMM_CRYPTO_IDB_STORE_V55);
+            }
+          };
+          req.onsuccess = ev => resolve(ev.target.result);
+          req.onerror = () => resolve(null);
+        } catch (_) {
+          resolve(null);
+        }
+      });
+      return _smmCryptoIdbPromiseV55;
+    }
+
+    async function _smmCryptoIdbGet(key) {
+      const db = await _smmCryptoIdbOpen();
+      if (!db) return null;
+      return new Promise(resolve => {
+        try {
+          const tx = db.transaction(SMM_CRYPTO_IDB_STORE_V55, 'readonly');
+          const req = tx.objectStore(SMM_CRYPTO_IDB_STORE_V55).get(String(key));
+          req.onsuccess = () => resolve(req.result ?? null);
+          req.onerror = () => resolve(null);
+        } catch (_) {
+          resolve(null);
+        }
+      });
+    }
+
+    async function _smmCryptoIdbPut(key, val) {
+      const db = await _smmCryptoIdbOpen();
+      if (!db) return false;
+      return new Promise(resolve => {
+        try {
+          const tx = db.transaction(SMM_CRYPTO_IDB_STORE_V55, 'readwrite');
+          const req = tx.objectStore(SMM_CRYPTO_IDB_STORE_V55).put(val, String(key));
+          req.onsuccess = () => resolve(true);
+          req.onerror = () => resolve(false);
+        } catch (_) {
+          resolve(false);
+        }
+      });
+    }
+
+    async function _smmCryptoIdbDel(key) {
+      const db = await _smmCryptoIdbOpen();
+      if (!db) return false;
+      return new Promise(resolve => {
+        try {
+          const tx = db.transaction(SMM_CRYPTO_IDB_STORE_V55, 'readwrite');
+          const req = tx.objectStore(SMM_CRYPTO_IDB_STORE_V55).delete(String(key));
+          req.onsuccess = () => resolve(true);
+          req.onerror = () => resolve(false);
+        } catch (_) {
+          resolve(false);
+        }
+      });
+    }
+
+    async function _garantirChaveAesNaoExportavelSMM(aesKey) {
+      if (!aesKey) return null;
+      if (aesKey.extractable === false) return aesKey;
+      const rawBuf = await crypto.subtle.exportKey('raw', aesKey);
+      const rawBytes = new Uint8Array(rawBuf);
+      try {
+        return await crypto.subtle.importKey('raw', rawBytes, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+      } finally {
+        try { rawBytes.fill(0); } catch (_) {}
+      }
+    }
+
+    async function _salvarChaveDadosNaoExportavelSMM(aesKeySource, rememberPc) {
+      const nonExt = await _garantirChaveAesNaoExportavelSMM(aesKeySource);
+      const curSid = typeof SYNC_CLIENT_ID !== 'undefined' ? String(SYNC_CLIENT_ID) : '';
+      try {
+        await _smmCryptoIdbPut(SMM_CRYPTO_IDB_DATAKEY_ID, {
+          aesKey: nonExt,
+          persistent: Boolean(rememberPc),
+          sessionId: curSid,
+          savedAt: Date.now()
+        });
+      } catch (_) {}
+      try {
+        if (typeof localStorage !== 'undefined') localStorage.removeItem(SEC_DATAKEY_LOCAL_STORAGE);
+        if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(SEC_DATAKEY_LOCAL_STORAGE);
+      } catch (_) {}
+      return nonExt;
+    }
+
     async function tentarRestaurarChavesEmSessao() {
       const cfg = garantirSecurityCfg();
-      // 1) Tenta restaurar Chave de Dados salva neste PC (ou sessão)
-      if (cfg.dataKeyEnabled && !secDataKeyAesObj) {
+      const curSid = typeof SYNC_CLIENT_ID !== 'undefined' ? String(SYNC_CLIENT_ID) : '';
+      // 1) Tenta restaurar Chave de Dados como CryptoKey não-exportável do IndexedDB (v55.5 P0-B)
+      if (cfg.dataKeyEnabled && !secDataKeyAesObj && cfg.encRsaPrivateKey) {
         try {
-          const savedJwk = localStorage.getItem(SEC_DATAKEY_LOCAL_STORAGE) || sessionStorage.getItem(SEC_DATAKEY_LOCAL_STORAGE);
-          if (savedJwk && cfg.encRsaPrivateKey) {
-            const jwk = JSON.parse(savedJwk);
-            const aes = await crypto.subtle.importKey('jwk', jwk, { name: 'AES-GCM' }, true, ['encrypt', 'decrypt']);
-            const privJwk = await descriptografarAesGcm(aes, cfg.encRsaPrivateKey);
-            const privKey = await crypto.subtle.importKey('jwk', privJwk, { name: 'RSA-OAEP', hash: 'SHA-256' }, true, ['decrypt']);
-            secDataKeyAesObj = aes;
+          const idbRec = await _smmCryptoIdbGet(SMM_CRYPTO_IDB_DATAKEY_ID);
+          if (idbRec?.aesKey && (idbRec.persistent || (curSid && idbRec.sessionId === curSid))) {
+            const privJwk = await descriptografarAesGcm(idbRec.aesKey, cfg.encRsaPrivateKey);
+            const privKey = await crypto.subtle.importKey('jwk', privJwk, { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['decrypt']);
+            secDataKeyAesObj = idbRec.aesKey;
             secDataRsaPrivObj = privKey;
+          }
+        } catch (_) {
+          secDataKeyAesObj = null;
+          secDataRsaPrivObj = null;
+        }
+        // 1b) Migração automática e limpeza de JWK legado em localStorage/sessionStorage
+        try {
+          const fromLocal = typeof localStorage !== 'undefined' ? localStorage.getItem(SEC_DATAKEY_LOCAL_STORAGE) : null;
+          const fromSession = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(SEC_DATAKEY_LOCAL_STORAGE) : null;
+          const savedJwk = fromLocal || fromSession;
+          if (!secDataKeyAesObj && savedJwk) {
+            const jwk = JSON.parse(savedJwk);
+            const aesTmp = await crypto.subtle.importKey('jwk', jwk, { name: 'AES-GCM' }, true, ['encrypt', 'decrypt']);
+            const privJwk = await descriptografarAesGcm(aesTmp, cfg.encRsaPrivateKey);
+            const privKey = await crypto.subtle.importKey('jwk', privJwk, { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['decrypt']);
+            secDataKeyAesObj = await _salvarChaveDadosNaoExportavelSMM(aesTmp, Boolean(fromLocal));
+            secDataRsaPrivObj = privKey;
+          } else if (savedJwk) {
+            try { if (typeof localStorage !== 'undefined') localStorage.removeItem(SEC_DATAKEY_LOCAL_STORAGE); } catch (_) {}
+            try { if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(SEC_DATAKEY_LOCAL_STORAGE); } catch (_) {}
           }
         } catch (e) {
           secDataKeyAesObj = null;
@@ -4224,6 +4344,69 @@ function baixarJson(){
       }
     }
 
+    function _temCamposSensiveisPessoaPreenchidosSMM(p) {
+      if (!p || typeof p !== 'object') return false;
+      return Boolean(
+        String(p.nomeCompleto || '').trim()
+        || String(p.nip || '').trim()
+        || String(p.obs || '').trim()
+        || String(p.photoDataUrl || '').trim()
+        || (p.secProfile && typeof p.secProfile === 'object' && Object.keys(p.secProfile).length > 0)
+      );
+    }
+
+    async function hidratarAdestRemotoParaMergeSMM(remoteObj) {
+      if (!remoteObj || typeof remoteObj !== 'object') return remoteObj;
+      const clone = JSON.parse(JSON.stringify(remoteObj));
+      const cfg = (clone.securityCfg && typeof clone.securityCfg === 'object')
+        ? { ...criarSecurityCfgPadrao(), ...clone.securityCfg }
+        : garantirSecurityCfg();
+      const people = Array.isArray(clone.people) ? clone.people : [];
+      for (let i = 0; i < people.length; i++) {
+        const p = people[i];
+        if (!p || !p.isSectionMember) continue;
+        if (p.circle === 'Oficial' && cfg.officerPassEnabled && p.encOfficerData) {
+          if (secOfficerAesObj) {
+            try {
+              const dec = await descriptografarAesGcm(secOfficerAesObj, p.encOfficerData);
+              p.nomeCompleto = dec.nomeCompleto || '';
+              p.nip = dec.nip || '';
+              p.sectionRole = dec.sectionRole || p.sectionRole || '';
+              p.obs = dec.obs || '';
+              p.photoDataUrl = dec.photoDataUrl || '';
+              p.secProfile = dec.secProfile || criarPerfilSecaoPadrao(p);
+              p._officerLocked = false;
+            } catch (_) {
+              p._officerLocked = true;
+            }
+          } else {
+            p._officerLocked = true;
+          }
+        } else if (p.circle !== 'Oficial' && cfg.dataKeyEnabled && p.encSectionData) {
+          if (secDataRsaPrivObj) {
+            try {
+              const dec = await descriptografarHibridoRsaPrivada(secDataRsaPrivObj, p.encSectionData);
+              p.nomeCompleto = dec.nomeCompleto || '';
+              p.nip = dec.nip || '';
+              p.sectionRole = dec.sectionRole || p.sectionRole || '';
+              p.obs = dec.obs || '';
+              p.photoDataUrl = dec.photoDataUrl || '';
+              p.secProfile = dec.secProfile || criarPerfilSecaoPadrao(p);
+              p._sectionLocked = false;
+            } catch (_) {
+              p._sectionLocked = true;
+            }
+          } else {
+            p._sectionLocked = true;
+          }
+        }
+      }
+      return clone;
+    }
+    if (typeof window !== 'undefined') {
+      window.hidratarAdestRemotoParaMergeSMM = hidratarAdestRemotoParaMergeSMM;
+    }
+
     async function prepararAdestDataParaNuvem(rawData) {
       const clone = JSON.parse(JSON.stringify(rawData));
       const cfg = clone.securityCfg || criarSecurityCfgPadrao();
@@ -4231,8 +4414,12 @@ function baixarJson(){
       for (let i = 0; i < people.length; i++) {
         const p = people[i];
         if (!p || !p.isSectionMember) continue;
+        const temConteudo = _temCamposSensiveisPessoaPreenchidosSMM(p);
         if (p.circle === 'Oficial' && cfg.officerPassEnabled) {
-          if (secOfficerAesObj && !p._officerLocked) {
+          const podeRecifrarOf = Boolean(
+            secOfficerAesObj && !p._officerLocked && (temConteudo || !p.encOfficerData || p._allowEmptyEncrypt === true)
+          );
+          if (podeRecifrarOf) {
             const secretPayload = {
               nomeCompleto: p.nomeCompleto || '',
               nip: p.nip || '',
@@ -4244,12 +4431,17 @@ function baixarJson(){
             p.encOfficerData = await criptografarAesGcm(secOfficerAesObj, secretPayload);
             p.nomeCompleto = ''; p.nip = ''; p.obs = ''; p.photoDataUrl = ''; p.secProfile = null;
             delete p._officerLocked;
+            delete p._allowEmptyEncrypt;
           } else if (p.encOfficerData) {
             p.nomeCompleto = ''; p.nip = ''; p.obs = ''; p.photoDataUrl = ''; p.secProfile = null;
             delete p._officerLocked;
+            delete p._allowEmptyEncrypt;
           }
         } else if (p.circle !== 'Oficial' && cfg.dataKeyEnabled && cfg.rsaPublicKeyJwk) {
-          if (!p._sectionLocked) {
+          const podeRecifrarSec = Boolean(
+            !p._sectionLocked && (temConteudo || !p.encSectionData || p._allowEmptyEncrypt === true)
+          );
+          if (podeRecifrarSec) {
             const secretPayload = {
               nomeCompleto: p.nomeCompleto || '',
               nip: p.nip || '',
@@ -4261,9 +4453,11 @@ function baixarJson(){
             p.encSectionData = await criptografarHibridoRsaPublica(cfg.rsaPublicKeyJwk, secretPayload);
             p.nomeCompleto = ''; p.nip = ''; p.obs = ''; p.photoDataUrl = ''; p.secProfile = null;
             delete p._sectionLocked;
+            delete p._allowEmptyEncrypt;
           } else if (p.encSectionData) {
             p.nomeCompleto = ''; p.nip = ''; p.obs = ''; p.photoDataUrl = ''; p.secProfile = null;
             delete p._sectionLocked;
+            delete p._allowEmptyEncrypt;
           }
         }
       }
@@ -4388,12 +4582,17 @@ function baixarJson(){
         );
         const pubJwk = await crypto.subtle.exportKey('jwk', rsaPair.publicKey);
         const privJwk = await crypto.subtle.exportKey('jwk', rsaPair.privateKey);
+        const dataAesJwk = await crypto.subtle.exportKey('jwk', aesKey);
         const encPriv = await criptografarAesGcm(aesKey, privJwk);
 
         const recoveryCode = gerarCodigoRecuperacaoForte();
         const recSalt = bytesParaB64(crypto.getRandomValues(new Uint8Array(16)));
         const recAes = await derivarChaveAesPbkdf2(recoveryCode, recSalt);
-        const encRecBundle = { salt: recSalt, data: await criptografarAesGcm(recAes, privJwk) };
+        const encRecBundle = {
+          v: 2,
+          salt: recSalt,
+          data: await criptografarAesGcm(recAes, { privJwk, dataAesJwk })
+        };
 
         const cfg = garantirSecurityCfg();
         cfg.dataKeyEnabled = true;
@@ -4402,11 +4601,8 @@ function baixarJson(){
         cfg.encRsaPrivateKey = encPriv;
         cfg.encRecoveryBundle = encRecBundle;
 
-        secDataKeyAesObj = aesKey;
-        secDataRsaPrivObj = rsaPair.privateKey;
-        const aesJwk = JSON.stringify(await crypto.subtle.exportKey('jwk', aesKey));
-        sessionStorage.setItem(SEC_DATAKEY_LOCAL_STORAGE, aesJwk);
-        if (remember) localStorage.setItem(SEC_DATAKEY_LOCAL_STORAGE, aesJwk);
+        secDataKeyAesObj = await _salvarChaveDadosNaoExportavelSMM(aesKey, remember);
+        secDataRsaPrivObj = await crypto.subtle.importKey('jwk', privJwk, { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['decrypt']);
 
         await salvarAdestNuvem();
         atualizarPillsSegurancaSecao122();
@@ -4439,12 +4635,9 @@ function baixarJson(){
       try {
         const aes = await derivarChaveAesPbkdf2(k, cfg.dataKeySalt);
         const privJwk = await descriptografarAesGcm(aes, cfg.encRsaPrivateKey);
-        const privKey = await crypto.subtle.importKey('jwk', privJwk, { name: 'RSA-OAEP', hash: 'SHA-256' }, true, ['decrypt']);
-        secDataKeyAesObj = aes;
+        const privKey = await crypto.subtle.importKey('jwk', privJwk, { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['decrypt']);
+        secDataKeyAesObj = await _salvarChaveDadosNaoExportavelSMM(aes, remember);
         secDataRsaPrivObj = privKey;
-        const aesJwk = JSON.stringify(await crypto.subtle.exportKey('jwk', aes));
-        sessionStorage.setItem(SEC_DATAKEY_LOCAL_STORAGE, aesJwk);
-        if (remember) localStorage.setItem(SEC_DATAKEY_LOCAL_STORAGE, aesJwk);
         atualizarPillsSegurancaSecao122();
         fecharModal('secCryptoSetupBackdrop');
         if (typeof sincronizarInboxPortalPublico === 'function') await sincronizarInboxPortalPublico();
@@ -4461,12 +4654,18 @@ function baixarJson(){
       if (!code || !cfg.encRecoveryBundle?.salt) { mostrarToast('⚠️ Informe o Código de Recuperação.'); return; }
       try {
         const recAes = await derivarChaveAesPbkdf2(code, cfg.encRecoveryBundle.salt);
-        const privJwk = await descriptografarAesGcm(recAes, cfg.encRecoveryBundle.data);
-        const privKey = await crypto.subtle.importKey('jwk', privJwk, { name: 'RSA-OAEP', hash: 'SHA-256' }, true, ['decrypt']);
-        secDataKeyAesObj = recAes;
+        const recPayload = await descriptografarAesGcm(recAes, cfg.encRecoveryBundle.data);
+        let privJwk = recPayload;
+        let targetAes = recAes;
+        if (recPayload && typeof recPayload === 'object' && recPayload.privJwk) {
+          privJwk = recPayload.privJwk;
+          if (recPayload.dataAesJwk) {
+            targetAes = await crypto.subtle.importKey('jwk', recPayload.dataAesJwk, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+          }
+        }
+        const privKey = await crypto.subtle.importKey('jwk', privJwk, { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['decrypt']);
+        secDataKeyAesObj = await _salvarChaveDadosNaoExportavelSMM(targetAes, false);
         secDataRsaPrivObj = privKey;
-        const aesJwk = JSON.stringify(await crypto.subtle.exportKey('jwk', recAes));
-        sessionStorage.setItem(SEC_DATAKEY_LOCAL_STORAGE, aesJwk);
         atualizarPillsSegurancaSecao122();
         fecharModal('secCryptoSetupBackdrop');
         renderizarPainelSecaoCH122();
@@ -4479,6 +4678,7 @@ function baixarJson(){
     function esquecerChaveDadosEstePC() {
       secDataKeyAesObj = null;
       secDataRsaPrivObj = null;
+      _smmCryptoIdbDel(SMM_CRYPTO_IDB_DATAKEY_ID).catch(() => {});
       try {
         localStorage.removeItem(SEC_DATAKEY_LOCAL_STORAGE);
         sessionStorage.removeItem(SEC_DATAKEY_LOCAL_STORAGE);
@@ -5660,16 +5860,21 @@ function baixarJson(){
               <button type="button" class="btn btn-xs btn-success" onclick="enviarResumoAlertasWhatsapp()">📲 WhatsApp Geral</button>
             </div>
           </div>
-          ${alerts.map((a, aIdx) => `
+          ${alerts.map((a, aIdx) => {
+            const pIdJs = typeof escJsAttrSMM === 'function' ? escJsAttrSMM(a.personId) : escapeHtml(a.personId);
+            const tabJs = typeof escJsAttrSMM === 'function' ? escJsAttrSMM(a.tab || 'carreira') : escapeHtml(a.tab || 'carreira');
+            const sigJs = typeof escJsAttrSMM === 'function' ? escJsAttrSMM(a.sig || '') : escapeHtml(a.sig || '');
+            return `
             <div class="sec122-alert-item ${a.severity}">
               <div><strong>${escapeHtml(a.title)}</strong> — ${escapeHtml(a.detail)}</div>
               <div style="display:flex;gap:4px;flex-wrap:wrap;">
-                ${a.personId ? `<button type="button" class="btn btn-xs btn-primary" onclick="abrirModalFichaSecaoCH122('${a.personId}','${a.tab || 'carreira'}')">🗂️ Abrir</button>` : `<button type="button" class="btn btn-xs btn-primary" onclick="trocarSubPainelSecaoCH122('sitrep')">📅 Ver no SITREP</button>`}
+                ${a.personId ? `<button type="button" class="btn btn-xs btn-primary" onclick="abrirModalFichaSecaoCH122('${pIdJs}','${tabJs}')">🗂️ Abrir</button>` : `<button type="button" class="btn btn-xs btn-primary" onclick="trocarSubPainelSecaoCH122('sitrep')">📅 Ver no SITREP</button>`}
                 ${a.waMsg ? `<button type="button" class="btn btn-xs btn-success" onclick="abrirAlertaWhatsappSecao(${aIdx})">📲 Militar</button>` : ''}
-                ${a.isHealthAlert ? `<button type="button" class="btn btn-xs btn-warn" onclick="enviarCopiaAlertaIsWhatsapp(${aIdx},'chefe')" title="Enviar cópia deste alerta de IS para o Chefe da Seção">📲 Cópia Chefe</button><button type="button" class="btn btn-xs btn-info" onclick="enviarCopiaAlertaIsWhatsapp(${aIdx},'supervisor')" title="Enviar cópia deste alerta de IS para o Supervisor">📲 Cópia Sup.</button><button type="button" class="btn btn-xs" onclick="marcarIsJaRealizadaMilitar('${a.personId}')" title="Marcar que o militar já realizou a IS e pausar alertas">✅ IS Feita</button>` : ''}
-                <button type="button" class="btn btn-xs" onclick="if(typeof marcarAlertaVerificadoV48==='function')marcarAlertaVerificadoV48('${escapeHtml(a.sig || '')}')" title="Remover este aviso após conferência">✓ Verificado</button>
+                ${a.isHealthAlert ? `<button type="button" class="btn btn-xs btn-warn" onclick="enviarCopiaAlertaIsWhatsapp(${aIdx},'chefe')" title="Enviar cópia deste alerta de IS para o Chefe da Seção">📲 Cópia Chefe</button><button type="button" class="btn btn-xs btn-info" onclick="enviarCopiaAlertaIsWhatsapp(${aIdx},'supervisor')" title="Enviar cópia deste alerta de IS para o Supervisor">📲 Cópia Sup.</button><button type="button" class="btn btn-xs" onclick="marcarIsJaRealizadaMilitar('${pIdJs}')" title="Marcar que o militar já realizou a IS e pausar alertas">✅ IS Feita</button>` : ''}
+                <button type="button" class="btn btn-xs" onclick="if(typeof marcarAlertaVerificadoV48==='function')marcarAlertaVerificadoV48('${sigJs}')" title="Remover este aviso após conferência">✓ Verificado</button>
               </div>
-            </div>`).join('')}
+            </div>`;
+          }).join('')}
         </div>` : '';
 
       const pullOpts = nonSecSmm.length

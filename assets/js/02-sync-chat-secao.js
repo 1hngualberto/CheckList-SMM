@@ -10,6 +10,24 @@
     })();
 
     let cloudSyncCfg = null;
+    if (typeof window !== 'undefined') {
+      const _bridge02 = typeof window._smmBridgeLexicalGlobal === 'function'
+        ? window._smmBridgeLexicalGlobal
+        : (name, getFn, setFn) => {
+            try {
+              const desc = Object.getOwnPropertyDescriptor(window, name);
+              if (desc && desc.configurable === false) return;
+              if (Object.prototype.hasOwnProperty.call(window, name) && !desc?.get && window[name] !== undefined && getFn() == null && typeof setFn === 'function') {
+                setFn(window[name]);
+              }
+              const pd = { get: getFn, configurable: true, enumerable: true };
+              if (typeof setFn === 'function') pd.set = setFn;
+              Object.defineProperty(window, name, pd);
+            } catch (_) {}
+          };
+      _bridge02('SYNC_CLIENT_ID', () => SYNC_CLIENT_ID);
+      _bridge02('cloudSyncCfg', () => cloudSyncCfg, (v) => { cloudSyncCfg = v; });
+    }
     let cloudSyncTimer = null;
     let cloudSyncPollTimer = null;
     let cloudSyncRealtimeClient = null;
@@ -163,6 +181,9 @@
           nextState = { ...criarEstadoInicial(null), ...merge3WaySMM(baseSnap, state, row.state_json, '', []) };
         }
         state = nextState;
+        if (state?.passagem?.a4ManualHtml && typeof sanitizarHtmlPassagemA4SMM === 'function') {
+          state.passagem.a4ManualHtml = sanitizarHtmlPassagemA4SMM(state.passagem.a4ManualHtml);
+        }
         if (typeof garantirPortDualDataSMM === 'function') garantirPortDualDataSMM();
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
         if (row.cnpa_json && Array.isArray(row.cnpa_json.items)) {
@@ -193,6 +214,17 @@
     const SMM_AUTH_SESSION_KEY = 'smm_supabase_auth_session_v1';
     const SMM_TRANSITION_BYPASS_KEY = 'smm_auth_transition_bypass_v1';
     let smmAuthSession = null;
+    if (typeof window !== 'undefined' && typeof window._smmBridgeLexicalGlobal === 'function') {
+      window._smmBridgeLexicalGlobal('smmAuthSession', () => smmAuthSession, (v) => { smmAuthSession = v; });
+    } else if (typeof window !== 'undefined') {
+      try {
+        const d = Object.getOwnPropertyDescriptor(window, 'smmAuthSession');
+        if (!d || d.configurable !== false) {
+          if (Object.prototype.hasOwnProperty.call(window, 'smmAuthSession') && !d?.get && window.smmAuthSession !== undefined) smmAuthSession = window.smmAuthSession;
+          Object.defineProperty(window, 'smmAuthSession', { get: () => smmAuthSession, set: (v) => { smmAuthSession = v; }, configurable: true, enumerable: true });
+        }
+      } catch (_) {}
+    }
 
     function ehEmailSupervisorAuth(email, appMeta) {
       const e = String(email || '').trim().toLowerCase();
@@ -1833,6 +1865,24 @@
     let sectionData = carregarDadosSecaoLocal();
     let currentAvisosRun = null;
     let currentMeteoroRun = null;
+    if (typeof window !== 'undefined') {
+      const _bSec02 = typeof window._smmBridgeLexicalGlobal === 'function'
+        ? window._smmBridgeLexicalGlobal
+        : (name, getFn, setFn) => {
+            try {
+              const desc = Object.getOwnPropertyDescriptor(window, name);
+              if (desc && desc.configurable === false) return;
+              if (Object.prototype.hasOwnProperty.call(window, name) && !desc?.get && window[name] !== undefined && getFn() == null && typeof setFn === 'function') setFn(window[name]);
+              const pd = { get: getFn, configurable: true, enumerable: true };
+              if (typeof setFn === 'function') pd.set = setFn;
+              Object.defineProperty(window, name, pd);
+            } catch (_) {}
+          };
+      _bSec02('sectionUnlocked', () => sectionUnlocked, (v) => { sectionUnlocked = Boolean(v); });
+      _bSec02('sectionData', () => sectionData, (v) => { sectionData = v; });
+      _bSec02('currentAvisosRun', () => currentAvisosRun, (v) => { currentAvisosRun = v; });
+      _bSec02('currentMeteoroRun', () => currentMeteoroRun, (v) => { currentMeteoroRun = v; });
+    }
 
     // SHA-256 puro em JS (funciona em HTTP e HTTPS sem depender de crypto.subtle)
     function sha256Hex(ascii) {
@@ -2093,7 +2143,7 @@
             sqlRes = await carregarSecaoSqlV50().catch(() => ({ ok: false }));
           }
 
-          const hasRemoteObj = Boolean(remote && typeof remote === 'object' && Object.keys(remote).length);
+            const hasRemoteObj = Boolean(remote && typeof remote === 'object' && Object.keys(remote).length);
           if (hasRemoteObj || (sqlRes && sqlRes.ok) || (!r.ok && typeof carregarShardsArquivosSecaoSMM === 'function')) {
             const baseRemote = hasRemoteObj ? remote : {};
             let mergedFiles = Array.isArray(baseRemote.files) ? baseRemote.files : [];
@@ -2103,17 +2153,33 @@
             let finalLog = Array.isArray(baseRemote.runsHistoryLog) ? baseRemote.runsHistoryLog : [];
             let auditoriaArr = Array.isArray(baseRemote.auditoriaIncorretos) ? baseRemote.auditoriaIncorretos : [];
 
-            if (sqlRes?.ok) {
-              if (sqlRes.filesOk && sqlRes.files.length) {
-                mergedFiles = sqlRes.files;
+            const podeUsarSqlComoFontePrincipal = Boolean(
+              sqlRes?.ok && (Boolean(baseRemote?.sqlNormalizedV50) || (!hasRemoteObj && !r.ok))
+            );
+            if (podeUsarSqlComoFontePrincipal) {
+              const inlineLocalFiles = Array.isArray(baseRemote.files)
+                ? baseRemote.files.filter(f => f && typeof f === 'object' && !f.cloudSaved && !f.storagePath)
+                : [];
+              if (sqlRes.filesOk) {
+                const byKeySql = new Map();
+                (sqlRes.files || []).forEach(f => {
+                  if (!f || typeof f !== 'object') return;
+                  const k = f.docKey || f.id || `${f.category}|${f.fileName}|${f.refDate}`;
+                  byKeySql.set(k, f);
+                });
+                inlineLocalFiles.forEach(f => {
+                  const k = f.docKey || f.id || `${f.category}|${f.fileName}|${f.refDate}`;
+                  byKeySql.set(k, f);
+                });
+                mergedFiles = Array.from(byKeySql.values());
                 sqlUsed = true;
               }
-              if (sqlRes.runsOk && sqlRes.runs.length) {
-                finalRuns = sqlRes.runs;
+              if (sqlRes.runsOk) {
+                finalRuns = Array.isArray(sqlRes.runs) ? sqlRes.runs : [];
                 sqlUsed = true;
               }
-              if (sqlRes.auditOk && (sqlRes.auditoriaIncorretos.length || sqlRes.runs.length)) {
-                auditoriaArr = sqlRes.auditoriaIncorretos;
+              if (sqlRes.auditOk) {
+                auditoriaArr = Array.isArray(sqlRes.auditoriaIncorretos) ? sqlRes.auditoriaIncorretos : [];
                 sqlUsed = true;
               }
             }
@@ -2138,9 +2204,18 @@
               finalLog = cons.runsHistoryLog;
             }
 
-            const preservedDrive = (baseRemote.driveBridgeCfg && typeof baseRemote.driveBridgeCfg === 'object')
+            const rawPreservedDrive = (baseRemote.driveBridgeCfg && typeof baseRemote.driveBridgeCfg === 'object')
               ? baseRemote.driveBridgeCfg
               : (sectionData?.driveBridgeCfg || null);
+            const preservedDrive = rawPreservedDrive
+              ? (() => {
+                  const c = { ...rawPreservedDrive };
+                  if (typeof window !== 'undefined' && window.smmR2GatewayCapabilitiesV55?.driveProxyConfigured) {
+                    c.token = '';
+                  }
+                  return c;
+                })()
+              : null;
             const preservedCh11 = _sanitizarCh11CfgPublicaSMM(
               (baseRemote.ch11ApiCfg && typeof baseRemote.ch11ApiCfg === 'object')
                 ? baseRemote.ch11ApiCfg
@@ -2148,6 +2223,7 @@
             );
             sectionData = {
               pinHash: (!baseRemote.pinHash || LEGACY_SECTION_PIN_HASHES.has(baseRemote.pinHash)) ? (sectionData?.pinHash || DEFAULT_SECTION_PIN_HASH) : baseRemote.pinHash,
+              sqlNormalizedV50: Boolean(sqlUsed),
               files: mergedFiles,
               runs: finalRuns,
               runsHistoryLog: finalLog,
@@ -2191,10 +2267,10 @@
               ch11ApiCfg: preservedCh11,
               updatedAt: rows?.[0]?.updated_at || new Date().toISOString()
             };
-            if (preservedDrive?.webAppUrl && preservedDrive?.token) {
+            if (preservedDrive?.webAppUrl) {
               try {
                 if (!localStorage.getItem('smm_drive_bridge_cfg_v51')) {
-                  localStorage.setItem('smm_drive_bridge_cfg_v51', JSON.stringify(preservedDrive));
+                  localStorage.setItem('smm_drive_bridge_cfg_v51', JSON.stringify({ ...preservedDrive, token: '' }));
                 }
               } catch (_) {}
             }
@@ -2529,6 +2605,10 @@
           const bdgErr = document.getElementById('sectionWsSyncBadge');
           if (bdgErr) bdgErr.textContent = `⚠️ Sync pendente • ${(sectionData.files || []).length} arq.`;
           return false;
+        }
+        if (usedSqlDelta) {
+          sectionData.sqlNormalizedV50 = true;
+          sectionData.filesSharded = true;
         }
         const bdg = document.getElementById('sectionWsSyncBadge');
         if (bdg) bdg.textContent = `☁️ Online • ${(sectionData.files || []).length} arq.`;
@@ -4458,6 +4538,9 @@
     }
 
     let secMeteoroShowAll = false;
+    if (typeof window !== 'undefined' && typeof window._smmBridgeLexicalGlobal === 'function') {
+      window._smmBridgeLexicalGlobal('secMeteoroShowAll', () => secMeteoroShowAll, (v) => { secMeteoroShowAll = Boolean(v); });
+    }
 
     function abrirWorkspaceSecao(_skipHist = false) {
       if (!_skipHist && typeof registrarPassoNavegacao === 'function') registrarPassoNavegacao();
@@ -4609,6 +4692,9 @@
     }
 
     let secFilesSelectedYear = 'ALL';
+    if (typeof window !== 'undefined' && typeof window._smmBridgeLexicalGlobal === 'function') {
+      window._smmBridgeLexicalGlobal('secFilesSelectedYear', () => secFilesSelectedYear, (v) => { secFilesSelectedYear = String(v || 'ALL'); });
+    }
 
     function selecionarAnoArquivosSecao(yr) {
       secFilesSelectedYear = yr || 'ALL';

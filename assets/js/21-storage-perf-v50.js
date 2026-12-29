@@ -106,19 +106,30 @@
     });
   }
 
+  function getCloudCfgV50() {
+    if (typeof cloudSyncCfg !== 'undefined' && cloudSyncCfg) return cloudSyncCfg;
+    return global.cloudSyncCfg || null;
+  }
+
+  function getAuthSessV50() {
+    if (typeof smmAuthSession !== 'undefined' && smmAuthSession) return smmAuthSession;
+    return global.smmAuthSession || null;
+  }
+
   function getSupaFetchFn() {
     if (typeof global.fetchSupabaseComAuthRetrySMM === 'function') {
       return (url, opts, hdrs) => global.fetchSupabaseComAuthRetrySMM(url, opts, hdrs);
     }
-    const cfg = global.cloudSyncCfg;
+    const cfg = getCloudCfgV50();
+    const sess = getAuthSessV50();
     const mkHdrs = typeof global.montarHeadersSupabase === 'function'
       ? global.montarHeadersSupabase
-      : (k, h) => ({ apikey: k, Authorization: `Bearer ${global.smmAuthSession?.access_token || k}`, ...(h || {}) });
+      : (k, h) => ({ apikey: k, Authorization: `Bearer ${sess?.access_token || k}`, ...(h || {}) });
     return (url, opts, hdrs) => fetch(url, { ...(opts || {}), headers: mkHdrs(cfg?.anonKey, hdrs) });
   }
 
   async function fetchPostgrestPaginadoV50(relUrl, pageSize = 1000, maxPages = 20) {
-    const cfg = global.cloudSyncCfg;
+    const cfg = getCloudCfgV50();
     if (!cfg?.url || !cfg?.anonKey) return { ok: false, rows: [] };
     const supaFetch = getSupaFetchFn();
     const out = [];
@@ -196,7 +207,7 @@
   }
 
   async function carregarSecaoSqlV50() {
-    const cfg = global.cloudSyncCfg;
+    const cfg = getCloudCfgV50();
     if (!cfg?.url || !cfg?.anonKey) return { ok: false };
     try {
       const [runsRes, auditRes, filesRes] = await Promise.all([
@@ -205,7 +216,9 @@
         fetchPostgrestPaginadoV50('smm_files_index?select=doc_key,file_id,category,ref_date,file_name,original_name,target_folder,source_subfolder,detected_meta,num_aviso,tipo_aviso,areas_detectadas,is_template,mime_type,size_bytes,content_hash,storage_provider,storage_path,cloud_saved,text_preview,uploaded_by,uploaded_at&order=uploaded_at.desc', 1000, 30)
       ]);
 
-      if (!runsRes.ok && !auditRes.ok && !filesRes.ok) return { ok: false };
+      if (!runsRes.ok || !auditRes.ok || !filesRes.ok) {
+        return { ok: false, runsOk: runsRes.ok, auditOk: auditRes.ok, filesOk: filesRes.ok };
+      }
 
       const runs = (runsRes.ok ? runsRes.rows : []).map(row => {
         const obj = {
@@ -242,11 +255,13 @@
         const mMet = fnForDate.match(/^[MC](\d{2})(\d{2})(\d{2})(?:00|12)\b/i);
         if (mShip) effRd = `${mShip[1]}-${mShip[2]}-${mShip[3]}`;
         else if (mMet) effRd = `20${mMet[1]}-${mMet[2]}-${mMet[3]}`;
+        const stPath = String(row.storage_path || '');
         const f = {
           id: row.file_id || `sf_sql_${row.doc_key}`,
           docKey: row.doc_key,
-          storagePath: row.storage_path || '',
-          storageProvider: row.storage_provider || 'legacy_db',
+          storagePath: stPath,
+          storageProvider: row.storage_provider || (stPath.startsWith('gdrive:') ? 'gdrive' : (stPath.startsWith('r2:') ? 'r2' : 'legacy_db')),
+          ...(stPath.startsWith('gdrive:') ? { driveFileId: stPath.slice(7) } : {}),
           ...(row.content_hash ? { contentHash: row.content_hash } : {}),
           refDate: effRd,
           year: effRd.slice(0, 4),
@@ -291,7 +306,7 @@
 
   async function upsertLotesPostgrestV50(table, onConflictCol, records, batchSize = 150) {
     if (!records.length) return true;
-    const cfg = global.cloudSyncCfg;
+    const cfg = getCloudCfgV50();
     const supaFetch = getSupaFetchFn();
     const url = `${cfg.url.replace(/\/+$/, '')}/rest/v1/${table}?on_conflict=${encodeURIComponent(onConflictCol)}`;
     const hdrs = {
@@ -311,7 +326,7 @@
 
   async function deletePorChavesPostgrestV50(table, col, keys, batchSize = 120) {
     if (!keys.length) return true;
-    const cfg = global.cloudSyncCfg;
+    const cfg = getCloudCfgV50();
     const supaFetch = getSupaFetchFn();
     for (let i = 0; i < keys.length; i += batchSize) {
       const slice = keys.slice(i, i + batchSize);
@@ -329,12 +344,15 @@
   function montarSlimRootPayloadV50(secData, runsCount, audsCount, filesCount) {
     const rawAuto = (secData.autoCompareMeta && typeof secData.autoCompareMeta === 'object') ? secData.autoCompareMeta : {};
     const { evaluatedFiles: _evIgnored, ...leanAutoMeta } = rawAuto;
+    const inlineLocalOnly = (Array.isArray(secData.files) ? secData.files : [])
+      .filter(f => f && typeof f === 'object' && !f.cloudSaved && !f.storagePath)
+      .slice(0, 50);
     return {
       ...secData,
       sqlNormalizedV50: true,
       runs: [],
       auditoriaIncorretos: [],
-      files: [],
+      files: inlineLocalOnly,
       filesSharded: true,
       runsTotalCount: runsCount,
       auditoriaTotalCount: audsCount,
@@ -344,10 +362,11 @@
   }
 
   async function salvarDeltaSecaoSqlV50(secData, opts = {}) {
-    const cfg = global.cloudSyncCfg;
+    const cfg = getCloudCfgV50();
+    const sess = getAuthSessV50();
     if (!cfg?.url || !cfg?.anonKey || !secData) return { ok: false, usedSql: false };
     // Somente supervisor tem policy de escrita ampla em smm_comp_runs e smm_auditoria_items
-    if (global.smmAuthSession && global.smmAuthSession.isSupervisor === false) {
+    if (sess && sess.isSupervisor === false) {
       return { ok: false, usedSql: false };
     }
     if (opts?.metadataOnly || (!_sqlSyncPrimed && !(secData.files || []).length && !(secData.runs || []).length)) {
@@ -359,7 +378,7 @@
       const auds = Array.isArray(secData.auditoriaIncorretos) ? secData.auditoriaIncorretos : [];
       const files = Array.isArray(secData.files) ? secData.files : [];
 
-      if (_sqlSyncPrimed && opts?.lightMetaSync) {
+      if (_sqlSyncPrimed && Boolean(secData.sqlNormalizedV50) && opts?.lightMetaSync) {
         return {
           ok: true,
           usedSql: true,

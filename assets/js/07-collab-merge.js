@@ -159,7 +159,7 @@ function registrarBaseSnapshotSalaSMM(roomId, snapshotObj, updatedAt) {
   };
 }
 
-async function verificarEMesclarAntesDeSalvarSMM(roomId, localObj, applyMergedFn) {
+async function verificarEMesclarAntesDeSalvarSMM(roomId, localObj, applyMergedFn, transformRemoteFn = null) {
   if (!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey || !roomId) {
     return { merged: localObj, hadRemoteChange: false, conflicts: [], remoteActor: '' };
   }
@@ -188,9 +188,12 @@ async function verificarEMesclarAntesDeSalvarSMM(roomId, localObj, applyMergedFn
       : await fetch(fullUrl, { headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Accept': 'application/json' }) });
     if (!rFull.ok) return { merged: localObj, hadRemoteChange: false, conflicts: [], remoteActor: '' };
     const fullRows = await rFull.json();
-    const remoteJson = fullRows?.[0]?.state_json;
+    let remoteJson = fullRows?.[0]?.state_json;
     if (!remoteJson || typeof remoteJson !== 'object' || !Object.keys(remoteJson).length) {
       return { merged: localObj, hadRemoteChange: false, conflicts: [], remoteActor: '' };
+    }
+    if (typeof transformRemoteFn === 'function') {
+      remoteJson = await transformRemoteFn(remoteJson);
     }
 
     const remoteActor = String(fullRows?.[0]?.updated_by || '').split('|')[1] || 'outro usuário';
@@ -282,7 +285,8 @@ function instalarMotorMergeColaborativoSMM() {
   // 2) ÁREA EXCLUSIVA (smm-chm-secao-comparacoes)
   const cloneSecaoSemFilesSMM = (sec) => {
     if (!sec || typeof sec !== 'object') return sec;
-    const isNormalized = Boolean(sec.sqlNormalizedV50 || sec.filesSharded);
+    const isSqlNormalized = Boolean(sec.sqlNormalizedV50);
+    const isFilesSharded = Boolean(sec.sqlNormalizedV50 || sec.filesSharded);
     const {
       files: _ignoredFiles,
       runs: _ignoredRuns,
@@ -291,12 +295,15 @@ function instalarMotorMergeColaborativoSMM() {
       ...rest
     } = sec;
     const leanAuto = (_rawAuto && typeof _rawAuto === 'object')
-      ? { ..._rawAuto, evaluatedFiles: isNormalized ? {} : (_rawAuto.evaluatedFiles || {}) }
+      ? { ..._rawAuto, evaluatedFiles: isSqlNormalized ? {} : (_rawAuto.evaluatedFiles || {}) }
       : _rawAuto;
-    if (isNormalized) {
+    if (isSqlNormalized) {
       return { ...rest, runs: [], auditoriaIncorretos: [], autoCompareMeta: leanAuto };
     }
-    return { ...rest, runs: _ignoredRuns, auditoriaIncorretos: _ignoredAuds, autoCompareMeta: leanAuto };
+    if (isFilesSharded) {
+      return { ...rest, runs: _ignoredRuns, auditoriaIncorretos: _ignoredAuds, autoCompareMeta: leanAuto };
+    }
+    return { ...rest, files: _ignoredFiles, runs: _ignoredRuns, auditoriaIncorretos: _ignoredAuds, autoCompareMeta: leanAuto };
   };
   const origCarregarSec = window.carregarDadosSecaoNuvem;
   if (typeof origCarregarSec === 'function' && !origCarregarSec.__smmCollabWrapped) {
@@ -366,13 +373,58 @@ function instalarMotorMergeColaborativoSMM() {
   if (typeof origSalvarAdest === 'function' && !origSalvarAdest.__smmCollabWrapped) {
     const wrappedSaveAdest = function () {
       return enfileirarSalvamentoSalaSMM(ADEST_ROOM_ID, async () => {
-        // Mescla somente se não estiver em criptografia opaca
+        const localById = new Map();
+        (Array.isArray(adestData?.people) ? adestData.people : []).forEach(p => {
+          if (p && p.id) localById.set(p.id, p);
+        });
+        const transformRemote = typeof window.hidratarAdestRemotoParaMergeSMM === 'function'
+          ? window.hidratarAdestRemotoParaMergeSMM
+          : null;
         const mRes = await verificarEMesclarAntesDeSalvarSMM(ADEST_ROOM_ID, adestData, (merged) => {
           if (merged && Array.isArray(merged.people)) {
-            adestData = { ...adestData, ...merged };
+            const safePeople = merged.people.map(mp => {
+              if (!mp || !mp.isSectionMember) return mp;
+              const lp = mp.id ? localById.get(mp.id) : null;
+              const hasPlain = Boolean(
+                String(mp.nomeCompleto || '').trim()
+                || String(mp.nip || '').trim()
+                || String(mp.obs || '').trim()
+                || String(mp.photoDataUrl || '').trim()
+                || (mp.secProfile && typeof mp.secProfile === 'object' && Object.keys(mp.secProfile).length > 0)
+              );
+              const isOff = mp.circle === 'Oficial';
+              const localUnlocked = lp && (isOff ? !lp._officerLocked : !lp._sectionLocked);
+              const localHasPlain = lp && Boolean(
+                String(lp.nomeCompleto || '').trim()
+                || String(lp.nip || '').trim()
+                || String(lp.obs || '').trim()
+                || String(lp.photoDataUrl || '').trim()
+                || (lp.secProfile && typeof lp.secProfile === 'object' && Object.keys(lp.secProfile).length > 0)
+              );
+              if (!hasPlain && localUnlocked && localHasPlain) {
+                return {
+                  ...mp,
+                  nomeCompleto: lp.nomeCompleto || '',
+                  nip: lp.nip || '',
+                  sectionRole: mp.sectionRole || lp.sectionRole || '',
+                  obs: lp.obs || '',
+                  photoDataUrl: lp.photoDataUrl || '',
+                  secProfile: lp.secProfile || null,
+                  ...(isOff ? { _officerLocked: false } : { _sectionLocked: false })
+                };
+              }
+              if (!hasPlain && (mp.encSectionData || mp.encOfficerData)) {
+                return {
+                  ...mp,
+                  ...(isOff ? { _officerLocked: true } : { _sectionLocked: true })
+                };
+              }
+              return mp;
+            });
+            adestData = { ...adestData, ...merged, people: safePeople };
             if (typeof salvarAdestLocal === 'function') salvarAdestLocal();
           }
-        });
+        }, transformRemote);
         const ok = await origSalvarAdest.call(this);
         if (ok) registrarBaseSnapshotSalaSMM(ADEST_ROOM_ID, adestData, adestData.updatedAt);
         if (mRes.hadRemoteChange) {

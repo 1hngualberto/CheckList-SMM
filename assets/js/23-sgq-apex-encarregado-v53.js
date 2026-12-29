@@ -786,16 +786,60 @@
     return normalizarConfigPesquisaV53(cfg);
   }
 
+  function getCloudCfgV53() {
+    if (typeof cloudSyncCfg !== 'undefined' && cloudSyncCfg?.url) return cloudSyncCfg;
+    if (global.cloudSyncCfg?.url) return global.cloudSyncCfg;
+    if (typeof global.carregarConfigCloudSync === 'function') {
+      try {
+        const c = global.carregarConfigCloudSync();
+        if (c?.url) return c;
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  function getAuthSessV53() {
+    if (typeof smmAuthSession !== 'undefined' && smmAuthSession) return smmAuthSession;
+    return global.smmAuthSession || null;
+  }
+
   async function salvarConfigPesquisaV53(cfgInput) {
     const cfg = normalizarConfigPesquisaV53({ ...(cfgInput || {}), updatedAt: new Date().toISOString() });
     const sec = getSecData();
     if (sec) sec.surveyConfig = cfg;
     try { if (typeof localStorage !== 'undefined') localStorage.setItem(PESQ_CFG_LS_KEY, JSON.stringify(cfg)); } catch (_) {}
     if (typeof global.salvarDadosSecaoNuvem === 'function') await global.salvarDadosSecaoNuvem();
-    if (typeof global.chamarRpcSupabase === 'function') {
-      // Nunca envia status APROVADA/REVOGADA para manter smm-ficha-pesq-cfg sempre editável
-      const pubPayload = { ...cfg, kind: 'PESQUISA_CFG' };
-      delete pubPayload.status;
+    // Nunca envia status APROVADA/REVOGADA para manter smm-ficha-pesq-cfg sempre editável pelo Supervisor
+    const pubPayload = { ...cfg, kind: 'PESQUISA_CFG' };
+    delete pubPayload.status;
+    let savedAuthRest = false;
+    const cloudCfg = getCloudCfgV53();
+    const authSess = getAuthSessV53();
+    if (cloudCfg?.url && cloudCfg?.anonKey && authSess?.access_token && authSess?.isSupervisor !== false) {
+      try {
+        const postUrl = `${cloudCfg.url.replace(/\/+$/, '')}/rest/v1/smm_sync_rooms?on_conflict=room_id`;
+        const postHdrs = { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' };
+        const bodyStr = JSON.stringify({
+          room_id: PESQ_CFG_ROOM,
+          state_json: pubPayload,
+          cnpa_json: {},
+          history_json: {},
+          updated_by: `${(typeof SYNC_CLIENT_ID !== 'undefined' ? SYNC_CLIENT_ID : 'sup')}|${authSess.email || 'supervisor'}`,
+          updated_at: cfg.updatedAt
+        });
+        const r = typeof global.fetchSupabaseComAuthRetrySMM === 'function'
+          ? await global.fetchSupabaseComAuthRetrySMM(postUrl, { method: 'POST', body: bodyStr }, postHdrs)
+          : await fetch(postUrl, {
+              method: 'POST',
+              headers: typeof global.montarHeadersSupabase === 'function'
+                ? global.montarHeadersSupabase(cloudCfg.anonKey, postHdrs)
+                : { apikey: cloudCfg.anonKey, Authorization: `Bearer ${authSess.access_token}`, ...postHdrs },
+              body: bodyStr
+            });
+        if (r?.ok) savedAuthRest = true;
+      } catch (_) {}
+    }
+    if (!savedAuthRest && typeof global.chamarRpcSupabase === 'function') {
       await global.chamarRpcSupabase('smm_save_public_sheet', { p_room_id: PESQ_CFG_ROOM, p_state_json: pubPayload }).catch(() => {});
     }
     return cfg;
@@ -1284,23 +1328,67 @@
       } catch (_) {}
     }
 
-    // 2. Respostas enviadas pelo Link Geral Personalizável (smm-ficha-pesq-inbox)
+    // 2. Respostas enviadas pelo Link Geral Personalizável (v55.5 P0-D: leitura direta autenticada de smm-ficha-pesq-r-%)
     try {
-      const rpcInbox = await global.chamarRpcSupabase('smm_get_public_sheet', { p_room_id: PESQ_INBOX_ROOM });
-      const inboxData = rpcInbox?.ok && rpcInbox.data ? rpcInbox.data : null;
-      const entries = Array.isArray(inboxData?.items) ? inboxData.items : [];
       const seenSet = new Set(sec.surveyImportedIds);
       const normKey = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
       const nowMs = Date.now();
+      const collectedMap = new Map();
+      const cloudCfg = getCloudCfgV53();
+      const authSess = getAuthSessV53();
+      const canAuthRest = Boolean(cloudCfg?.url && cloudCfg?.anonKey && authSess?.access_token);
 
-      for (const entry of entries) {
-        const rid = String(entry?.respId || '').trim();
-        if (!rid || seenSet.has(rid)) continue;
-        let full = entry;
+      if (canAuthRest) {
+        const supaFetch = (url) => (typeof global.fetchSupabaseComAuthRetrySMM === 'function'
+          ? global.fetchSupabaseComAuthRetrySMM(url, {}, { Accept: 'application/json' })
+          : fetch(url, {
+              headers: typeof global.montarHeadersSupabase === 'function'
+                ? global.montarHeadersSupabase(cloudCfg.anonKey, { Accept: 'application/json' })
+                : { apikey: cloudCfg.anonKey, Authorization: `Bearer ${authSess.access_token}`, Accept: 'application/json' }
+            }));
+        const baseRest = cloudCfg.url.replace(/\/+$/, '');
+        // 2a) Busca direta de todas as respostas individuais atômicas (smm-ficha-pesq-r-%)
         try {
-          const rFull = await global.chamarRpcSupabase('smm_get_public_sheet', { p_room_id: rid });
-          if (rFull?.ok && rFull.data) full = { ...entry, ...rFull.data };
+          const rResp = await supaFetch(`${baseRest}/rest/v1/smm_sync_rooms?room_id=like.smm-ficha-pesq-r-%25&select=room_id,state_json,updated_at&order=updated_at.desc&limit=400`);
+          if (rResp?.ok) {
+            const rows = await rResp.json();
+            (Array.isArray(rows) ? rows : []).forEach(rw => {
+              const rid = String(rw?.room_id || rw?.state_json?.respId || '').trim();
+              if (!rid || !rw?.state_json || typeof rw.state_json !== 'object') return;
+              collectedMap.set(rid, { ...rw.state_json, respId: rid, respondedAt: rw.state_json.respondedAt || rw.updated_at });
+            });
+          }
         } catch (_) {}
+        // 2b) Fallback somente-leitura para eventuais respostas legadas no inbox antigo (anteriores à v55.5)
+        try {
+          const rLeg = await supaFetch(`${baseRest}/rest/v1/smm_sync_rooms?room_id=eq.${encodeURIComponent(PESQ_INBOX_ROOM)}&select=state_json&limit=1`);
+          if (rLeg?.ok) {
+            const legRows = await rLeg.json();
+            const legItems = Array.isArray(legRows?.[0]?.state_json?.items) ? legRows[0].state_json.items : [];
+            legItems.forEach(item => {
+              const rid = String(item?.respId || '').trim();
+              if (rid && !collectedMap.has(rid)) collectedMap.set(rid, item);
+            });
+          }
+        } catch (_) {}
+      } else if (typeof global.chamarRpcSupabase === 'function') {
+        const rpcInbox = await global.chamarRpcSupabase('smm_get_public_sheet', { p_room_id: PESQ_INBOX_ROOM });
+        const entries = Array.isArray(rpcInbox?.data?.items) ? rpcInbox.data.items : [];
+        entries.forEach(entry => {
+          const rid = String(entry?.respId || '').trim();
+          if (rid && !collectedMap.has(rid)) collectedMap.set(rid, entry);
+        });
+      }
+
+      for (const [rid, fullRaw] of collectedMap.entries()) {
+        if (!rid || seenSet.has(rid)) continue;
+        let full = fullRaw;
+        if (!full.answers && !canAuthRest && typeof global.chamarRpcSupabase === 'function') {
+          try {
+            const rFull = await global.chamarRpcSupabase('smm_get_public_sheet', { p_room_id: rid });
+            if (rFull?.ok && rFull.data) full = { ...fullRaw, ...rFull.data };
+          } catch (_) {}
+        }
         const notaRaw = Number.isFinite(Number(full.rating)) ? Number(full.rating) : extrairNotaIndiceRespostaPesquisaV53(full.answers || {}, cfg);
         const nota = Number.isFinite(notaRaw) ? Math.min(5, Math.max(1, Math.round(notaRaw))) : null;
         const reqNorm = normKey(full.requester);
@@ -1584,7 +1672,8 @@
               prazoOk,
               comment: obs,
               answers,
-              respondedAt
+              respondedAt,
+              status: 'APROVADA'
             };
             if (typeof global.chamarRpcSupabase === 'function') {
               const rpc = await global.chamarRpcSupabase('smm_save_public_sheet', { p_room_id: token, p_state_json: payload });
@@ -1613,36 +1702,23 @@
             prazoOk,
             comment: obs,
             answers,
-            respondedAt
+            respondedAt,
+            status: 'APROVADA'
           };
           if (typeof global.chamarRpcSupabase === 'function') {
-            const rpcR = await global.chamarRpcSupabase('smm_save_public_sheet', { p_room_id: respId, p_state_json: payload });
+            // v55.5 P0-D: RPC append-only isolada (sem ler nem gravar PESQ_INBOX_ROOM no cliente público)
+            let rpcR = await global.chamarRpcSupabase('smm_submit_survey_response', { p_resp_id: respId, p_state_json: payload });
+            const missingRpc = !rpcR?.ok && (
+              Number(rpcR?.status) === 404
+              || /PGRST202|could not find the function|does not exist|not found/i.test(String(rpcR?.error || ''))
+            );
+            if (missingRpc) {
+              rpcR = await global.chamarRpcSupabase('smm_save_public_sheet', { p_room_id: respId, p_state_json: payload });
+            }
             if (!rpcR?.ok) {
               toast(`⚠️ Falha ao registrar resposta: ${rpcR?.error || `HTTP ${rpcR?.status || 0}`}`);
               return;
             }
-            try {
-              const rInb = await global.chamarRpcSupabase('smm_get_public_sheet', { p_room_id: PESQ_INBOX_ROOM });
-              const prevItems = Array.isArray(rInb?.data?.items) ? rInb.data.items : [];
-              const nextItems = prevItems.filter(x => x && x.respId !== respId);
-              nextItems.unshift({
-                respId,
-                linkSlug: payload.linkSlug,
-                requester: payload.requester,
-                products: payload.products,
-                period: payload.period,
-                periodFrom: payload.periodFrom,
-                periodTo: payload.periodTo,
-                rating: payload.rating,
-                prazoOk: payload.prazoOk,
-                comment: payload.comment,
-                respondedAt
-              });
-              await global.chamarRpcSupabase('smm_save_public_sheet', {
-                p_room_id: PESQ_INBOX_ROOM,
-                p_state_json: { kind: 'PESQUISA_INBOX', updatedAt: respondedAt, items: nextItems.slice(0, 500) }
-              });
-            } catch (_) {}
           }
           try { new BroadcastChannel('smm_pesq_sync_v53').postMessage({ type: 'NEW_RESPONSE', roomId: respId, at: respondedAt }); } catch (_) {}
           render(cfg.thankYouTitle);

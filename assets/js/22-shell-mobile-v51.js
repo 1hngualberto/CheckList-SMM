@@ -813,7 +813,7 @@
         <button type="button" class="smm-mob-list-row" onclick="abrirSecaoMobileSubAbaV51('secao122')"><div class="smm-mob-list-row-left"><span>🏛️</span><div><strong>Seção CH-12.2 (Completa)</strong><small>Efetivo, Dossiê, SITREP 09:30, Fichas, Planilhas &amp; Links QR</small></div></div><span>›</span></button>
         <button type="button" class="smm-mob-list-row" onclick="abrirSecaoMobileSubAbaV51('adestramento')"><div class="smm-mob-list-row-left"><span>🎓</span><div><strong>Capacitação &amp; SMM (Completa)</strong><small>Papeletas, Efetivo SMM, Ordens de Serviço &amp; Links</small></div></div><span>›</span></button>
         <button type="button" class="smm-mob-list-row" onclick="abrirSecaoMobileSubAbaV51('cnpa')"><div class="smm-mob-list-row-left"><span>🚨</span><div><strong>Alertas CNPA (Últimos 3 anos)</strong><small>Emitir alerta, planilha METAR/Boias &amp; acervo</small></div></div><span>›</span></button>
-        <button type="button" class="smm-mob-list-row" onclick="if(typeof sectionUnlocked!=='undefined'&&sectionUnlocked){abrirModalAgendaV46();}else{global.__smmPendingSecSubTabV51='secao122';abrirLoginSecao();}"><div class="smm-mob-list-row-left"><span>📅</span><div><strong>Agenda CH-12.2</strong><small>Compromissos da Seção &amp; sincronização .ICS</small></div></div><span>›</span></button>
+        <button type="button" class="smm-mob-list-row" onclick="if(typeof sectionUnlocked!=='undefined'&&sectionUnlocked){abrirModalAgendaV46();}else{window.__smmPendingSecSubTabV51='secao122';abrirLoginSecao();}"><div class="smm-mob-list-row-left"><span>📅</span><div><strong>Agenda CH-12.2</strong><small>Compromissos da Seção &amp; sincronização .ICS</small></div></div><span>›</span></button>
       </div>
 
       <div class="smm-mob-list-title">SGQ &amp; Análises</div>
@@ -827,7 +827,7 @@
       <div class="smm-mob-list-title">Administração &amp; Desktop</div>
       <div class="smm-mob-list-group">
         <button type="button" class="smm-mob-list-row" onclick="abrirSecaoMobileSubAbaV51('usuarios')"><div class="smm-mob-list-row-left"><span>👥</span><div><strong>Usuários &amp; Permissões</strong><small>Operadores e Supervisores</small></div></div><span>›</span></button>
-        <button type="button" class="smm-mob-list-row" onclick="if(typeof sectionUnlocked!=='undefined'&&sectionUnlocked){abrirModalConfigSecaoV47();}else{global.__smmPendingSecSubTabV51='secao122';abrirLoginSecao();}"><div class="smm-mob-list-row-left"><span>⚙️</span><div><strong>Configurações &amp; Drive 5 TB</strong><small>Ponte Google Drive, Chave Dados, Oficiais &amp; Ficha</small></div></div><span>›</span></button>
+        <button type="button" class="smm-mob-list-row" onclick="if(typeof sectionUnlocked!=='undefined'&&sectionUnlocked){abrirModalConfigSecaoV47();}else{window.__smmPendingSecSubTabV51='secao122';abrirLoginSecao();}"><div class="smm-mob-list-row-left"><span>⚙️</span><div><strong>Configurações &amp; Drive 5 TB</strong><small>Ponte Google Drive, Chave Dados, Oficiais &amp; Ficha</small></div></div><span>›</span></button>
       </div>`;
   }
 

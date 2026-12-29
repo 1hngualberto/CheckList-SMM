@@ -32,3 +32,33 @@ const CNPA_CRESTS_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAA
     if (CNPA_CRESTS_DATA_URL.startsWith('data:')) cnpaCrestsImg.src = CNPA_CRESTS_DATA_URL;
     if (CNPA_QR_DATA_URL.startsWith('data:')) cnpaQrImg.src = CNPA_QR_DATA_URL;
 
+    // Ponte global léxica (v55.5 P0-A): expõe constantes de topo para módulos IIFE (16..23)
+    (function _exporConstantesBaseSMMV55() {
+      const g = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : null);
+      if (!g) return;
+      const defs = [
+        ['STORAGE_KEY', () => STORAGE_KEY],
+        ['HISTORY_KEY', () => HISTORY_KEY],
+        ['CNPA_ARCHIVE_KEY', () => CNPA_ARCHIVE_KEY],
+        ['CLOUD_SYNC_CFG_KEY', () => CLOUD_SYNC_CFG_KEY],
+        ['CHAT_PROFILE_KEY', () => CHAT_PROFILE_KEY],
+        ['CLOUD_SYNC_DEFAULTS', () => CLOUD_SYNC_DEFAULTS],
+        ['PERM_CNPA_ROOM_ID', () => PERM_CNPA_ROOM_ID],
+        ['PERM_HISTORY_ROOM_ID', () => PERM_HISTORY_ROOM_ID],
+        ['CLOUD_BACKUP_ROOM_ID', () => CLOUD_BACKUP_ROOM_ID],
+        ['SECTION_ROOM_ID', () => SECTION_ROOM_ID],
+        ['SECTION_CACHE_KEY', () => SECTION_CACHE_KEY],
+        ['BRASAO_CH122_DATA_URL', () => BRASAO_CH122_DATA_URL],
+        ['BRASAO_REPUBLICA_DATA_URL', () => BRASAO_REPUBLICA_DATA_URL],
+        ['CNPA_CRESTS_DATA_URL', () => CNPA_CRESTS_DATA_URL],
+        ['CNPA_QR_DATA_URL', () => CNPA_QR_DATA_URL]
+      ];
+      defs.forEach(([k, getFn]) => {
+        try {
+          const desc = Object.getOwnPropertyDescriptor(g, k);
+          if (desc && desc.configurable === false) return;
+          Object.defineProperty(g, k, { get: getFn, configurable: true, enumerable: true });
+        } catch (_) {}
+      });
+    })();
+

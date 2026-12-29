@@ -53,12 +53,19 @@
 
   function getSecDataV48() {
     if (typeof global.getSectionDataV45 === 'function') return global.getSectionDataV45();
+    if (typeof sectionData !== 'undefined' && sectionData) return sectionData;
     return global.sectionData || { files: [], runs: [] };
   }
 
   function getAdestDataV48() {
     if (typeof global.getAdestDataV46 === 'function') return global.getAdestDataV46();
+    if (typeof adestData !== 'undefined' && adestData) return adestData;
     return global.adestData || { people: [] };
+  }
+
+  function getAuthSessV48() {
+    if (typeof smmAuthSession !== 'undefined' && smmAuthSession) return smmAuthSession;
+    return global.smmAuthSession || null;
   }
 
   /* --------------------------------------------------------------------------
@@ -126,7 +133,7 @@
   function ehAcaoDaPropriaContaLogadaV48(metaObj) {
     if (!metaObj || typeof metaObj !== 'object') return false;
     if (String(metaObj.source || '').toLowerCase() === 'celular') return false;
-    const curEmail = String(global.smmAuthSession?.email || '').trim().toLowerCase();
+    const curEmail = String(getAuthSessV48()?.email || '').trim().toLowerCase();
     if (!curEmail) return false;
     const actor = String(
       metaObj.updatedByEmail ||
@@ -2706,7 +2713,7 @@
       p.secProfile.rank = p.rank;
       p.secProfile.nomeCompleto = nomeComp;
       p.secProfile.fullName = nomeComp;
-      p.secProfile.updatedByEmail = global.smmAuthSession?.email || p.secProfile.updatedByEmail || '';
+      p.secProfile.updatedByEmail = getAuthSessV48()?.email || p.secProfile.updatedByEmail || '';
       p.secProfile.source = 'pc_logado';
     }
     if (typeof global.propagarAlteracaoSistemaSMM === 'function') {

@@ -894,10 +894,10 @@ function abrirDossieMilitarSMM(personId) {
         </div>
       </div>
       <div class="smm-dos-hero-actions">
-        ${p.isSectionMember ? `<button type="button" class="btn btn-xs btn-info" onclick="fecharModal('milDossierBackdrop');abrirModalFichaSecaoCH122('${p.id}','busca')">🗂️ Ficha 12.2 Completa</button>` : ''}
-        <button type="button" class="btn btn-xs btn-success" onclick="fecharModal('milDossierBackdrop');if(typeof abrirModalNovaPapeletaRapida==='function')abrirModalNovaPapeletaRapida('${p.id}')">📋 Capacitação</button>
-        <button type="button" class="btn btn-xs btn-warn" onclick="fecharModal('milDossierBackdrop');if(typeof abrirModalOsAdest==='function')abrirModalOsAdest(null,{personId:'${p.id}'})">📜 Nova OS</button>
-        <button type="button" class="btn btn-xs" onclick="fecharModal('milDossierBackdrop');if(typeof abrirModalPessoaAdest==='function')abrirModalPessoaAdest('${p.id}')">✏️ Cadastro SMM</button>
+        ${p.isSectionMember ? `<button type="button" class="btn btn-xs btn-info" onclick="fecharModal('milDossierBackdrop');abrirModalFichaSecaoCH122('${typeof escJsAttrSMM === 'function' ? escJsAttrSMM(p.id) : smmEsc(p.id)}','busca')">🗂️ Ficha 12.2 Completa</button>` : ''}
+        <button type="button" class="btn btn-xs btn-success" onclick="fecharModal('milDossierBackdrop');if(typeof abrirModalNovaPapeletaRapida==='function')abrirModalNovaPapeletaRapida('${typeof escJsAttrSMM === 'function' ? escJsAttrSMM(p.id) : smmEsc(p.id)}')">📋 Capacitação</button>
+        <button type="button" class="btn btn-xs btn-warn" onclick="fecharModal('milDossierBackdrop');if(typeof abrirModalOsAdest==='function')abrirModalOsAdest(null,{personId:'${typeof escJsAttrSMM === 'function' ? escJsAttrSMM(p.id) : smmEsc(p.id)}'})">📜 Nova OS</button>
+        <button type="button" class="btn btn-xs" onclick="fecharModal('milDossierBackdrop');if(typeof abrirModalPessoaAdest==='function')abrirModalPessoaAdest('${typeof escJsAttrSMM === 'function' ? escJsAttrSMM(p.id) : smmEsc(p.id)}')">✏️ Cadastro SMM</button>
       </div>
     </div>
 
@@ -906,7 +906,7 @@ function abrirDossieMilitarSMM(personId) {
         <strong style="font-size:0.79rem;color:#c084fc;">📝 Resumo Gerado do Card do Militar</strong>
         <div style="display:flex;gap:5px;flex-wrap:wrap;">
           <button type="button" class="btn btn-xs btn-info" onclick="copiarTexto(document.getElementById('milDossierSummaryText')?.textContent||'','📋 Resumo do militar copiado!')">📋 Copiar Resumo</button>
-          <button type="button" class="btn btn-xs btn-warn" onclick="enriquecerResumoMilitarComIASMM('${p.id}')">✨ Melhorar Texto com IA</button>
+          <button type="button" class="btn btn-xs btn-warn" onclick="enriquecerResumoMilitarComIASMM('${typeof escJsAttrSMM === 'function' ? escJsAttrSMM(p.id) : smmEsc(p.id)}')">✨ Melhorar Texto com IA</button>
         </div>
       </div>
       <div id="milDossierSummaryText" class="smm-dos-summary-text">${smmEsc(resumoTxt)}</div>
@@ -921,17 +921,18 @@ function abrirDossieMilitarSMM(personId) {
         <div style="display:flex;flex-direction:column;gap:6px;max-height:290px;overflow-y:auto;">
           ${docsHtml}
         </div>
-        ${p.isSectionMember ? `<div style="padding-top:4px;"><button type="button" class="btn btn-xs btn-ghost" onclick="fecharModal('milDossierBackdrop');abrirModalFichaSecaoCH122('${p.id}','afastamentos')">➕ Anexar Novo Documento na Ficha</button></div>` : ''}
+        ${p.isSectionMember ? `<div style="padding-top:4px;"><button type="button" class="btn btn-xs btn-ghost" onclick="fecharModal('milDossierBackdrop');abrirModalFichaSecaoCH122('${typeof escJsAttrSMM === 'function' ? escJsAttrSMM(p.id) : smmEsc(p.id)}','afastamentos')">➕ Anexar Novo Documento na Ficha</button></div>` : ''}
       </div>
       ${sitrepBlockHtml}
     </div>
     ${cursosHtml}`;
 
   if (footEl) {
+    const pIdFootJs = typeof escJsAttrSMM === 'function' ? escJsAttrSMM(p.id) : smmEsc(p.id);
     footEl.innerHTML = `
       <span style="font-size:0.73rem;color:var(--text-muted);">Clique em qualquer documento acima para abrir/revisar diretamente.</span>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        <button type="button" class="btn btn-xs btn-info" onclick="fecharModal('milDossierBackdrop');${p.isSectionMember ? `if(typeof abrirModalFichaSecaoCH122==='function')abrirModalFichaSecaoCH122('${p.id}','busca')` : `if(typeof abrirModalPessoaAdest==='function')abrirModalPessoaAdest('${p.id}')`}">✏️ Editar Dados</button>
+        <button type="button" class="btn btn-xs btn-info" onclick="fecharModal('milDossierBackdrop');${p.isSectionMember ? `if(typeof abrirModalFichaSecaoCH122==='function')abrirModalFichaSecaoCH122('${pIdFootJs}','busca')` : `if(typeof abrirModalPessoaAdest==='function')abrirModalPessoaAdest('${pIdFootJs}')`}">✏️ Editar Dados</button>
         <button type="button" class="btn btn-primary" onclick="fecharModal('milDossierBackdrop')">Fechar</button>
       </div>`;
   }
