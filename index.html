@@ -28,9 +28,9 @@
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
   <script>(function(){try{var t=localStorage.getItem('smm_theme_v52');if(t!=='dark'&&t!=='light')t='light';document.documentElement.setAttribute('data-theme',t);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#18181B':'#F8FAFC');var qs=new URLSearchParams(window.location.search);var ehPub=qs.has('adestramento')||qs.has('ficha')||qs.has('cadastro')||qs.has('portal')||qs.has('sitrep')||qs.has('pesquisa')||qs.get('modo')==='checklist'||qs.get('skipIntro')==='1';if(!ehPub)document.documentElement.classList.add('smm-boot-intro');}catch(_){}})();</script>
   <style>html.smm-boot-intro #smmIntroOverlay{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;flex-direction:column;overflow:hidden;background:radial-gradient(circle at 50% 44%,#0d3b46 0%,#06202a 48%,#020c14 100%);color:#f8fafc;opacity:1;}</style>
-  <link rel="stylesheet" href="assets/css/smm-tokens.css?v=55.3" />
-  <link rel="stylesheet" href="assets/css/smm-styles.css?v=55.3" />
-  <link rel="stylesheet" href="assets/css/smm-shell-v51.css?v=55.3" />
+  <link rel="stylesheet" href="assets/css/smm-tokens.css?v=55.4" />
+  <link rel="stylesheet" href="assets/css/smm-styles.css?v=55.4" />
+  <link rel="stylesheet" href="assets/css/smm-shell-v51.css?v=55.4" />
 </head>
 <body>
 
@@ -2137,6 +2137,18 @@
         <button class="btn btn-xs" onclick="cancelarConfirmacaoUpload()">✕</button>
       </div>
       <div class="std-modal-body" style="display:flex;flex-direction:column;gap:10px;">
+        <div id="confirmUploadForeignAlert" style="display:none;background:rgba(220,38,38,0.12);border:1.5px solid rgba(239,68,68,0.65);border-radius:8px;padding:10px 12px;font-size:0.81rem;color:var(--text);">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div>
+              <strong style="color:#f87171;">🛡️ Proteção do Acervo SMM: arquivo(s) fora do padrão detectado(s)</strong>
+              <div id="confirmUploadForeignMsg" style="font-size:0.74rem;color:var(--text-muted);margin-top:2px;">Itens que não pertencem ao acervo oficial vêm <b>desmarcados por padrão</b>. Só serão arquivados se você marcar explicitamente que deseja enviá-los.</div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-xs btn-success" onclick="selecionarConfirmUploadPreset('acervo')">🛡️ Manter só acervo oficial</button>
+              <button type="button" class="btn btn-xs btn-warn" onclick="selecionarConfirmUploadPreset('all')">☑️ Marcar todos</button>
+            </div>
+          </div>
+        </div>
         <div style="background:rgba(245,158,11,0.12);border:1.5px solid rgba(217,119,6,0.55);border-radius:8px;padding:9px 12px;font-size:0.83rem;font-weight:700;color:var(--text);">
           Os arquivos abaixo serão padronizados e arquivados nestas pastas e trimestres. Confirma o salvamento?
           <div style="font-size:0.74rem;font-weight:500;color:var(--text-muted);margin-top:3px;">Você pode ajustar a categoria ou a data de referência antes de confirmar — o nome padronizado, o trimestre e a pasta de destino são atualizados na hora.</div>
@@ -2145,6 +2157,7 @@
           <table class="upload-dest-table">
             <thead>
               <tr>
+                <th style="width:48px;text-align:center;">Incluir</th>
                 <th>Arquivo Original → Padronizado</th>
                 <th>Categoria</th>
                 <th>Data Ref.</th>
@@ -4256,29 +4269,29 @@
     </div>
   </div>
 
-  <script src="assets/js/00-assets-b64.js?v=55.3"></script>
-  <script src="assets/js/01-core-operacao.js?v=55.3"></script>
-  <script src="assets/js/vendor/apexcharts.min.js?v=55.3"></script>
-  <script src="assets/js/23-sgq-apex-encarregado-v53.js?v=55.3"></script>
-  <script src="assets/js/02-sync-chat-secao.js?v=55.3"></script>
-  <script src="assets/js/03-auditoria-sgq-comando.js?v=55.3"></script>
-  <script src="assets/js/04-secao122-sitrep.js?v=55.3"></script>
-  <script src="assets/js/05-usuarios-nav.js?v=55.3"></script>
-  <script src="assets/js/06-pwa-storage-audit.js?v=55.3"></script>
-  <script src="assets/js/07-collab-merge.js?v=55.3"></script>
-  <script src="assets/js/08-ai-gemini-preditivo.js?v=55.3"></script>
-  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=55.3"></script>
-  <script src="assets/js/11-submoura-sgq-docs.js?v=55.3"></script>
-  <script src="assets/js/12-perf-odt-v43.js?v=55.3"></script>
-  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=55.3"></script>
-  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=55.3"></script>
-  <script src="assets/js/15-comp-motor-colab-v44.js?v=55.3"></script>
-  <script src="assets/js/16-ux-operacional-admin-v45.js?v=55.3"></script>
-  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=55.3"></script>
-  <script src="assets/js/18-ux-clean-v47.js?v=55.3"></script>
-  <script src="assets/js/19-secao-explorer-ferias-v48.js?v=55.3"></script>
-  <script src="assets/js/20-comp-live-monitor-v50.js?v=55.3"></script>
-  <script src="assets/js/21-storage-perf-v50.js?v=55.3"></script>
-  <script src="assets/js/22-shell-mobile-v51.js?v=55.3"></script>
+  <script src="assets/js/00-assets-b64.js?v=55.4"></script>
+  <script src="assets/js/01-core-operacao.js?v=55.4"></script>
+  <script src="assets/js/vendor/apexcharts.min.js?v=55.4"></script>
+  <script src="assets/js/23-sgq-apex-encarregado-v53.js?v=55.4"></script>
+  <script src="assets/js/02-sync-chat-secao.js?v=55.4"></script>
+  <script src="assets/js/03-auditoria-sgq-comando.js?v=55.4"></script>
+  <script src="assets/js/04-secao122-sitrep.js?v=55.4"></script>
+  <script src="assets/js/05-usuarios-nav.js?v=55.4"></script>
+  <script src="assets/js/06-pwa-storage-audit.js?v=55.4"></script>
+  <script src="assets/js/07-collab-merge.js?v=55.4"></script>
+  <script src="assets/js/08-ai-gemini-preditivo.js?v=55.4"></script>
+  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=55.4"></script>
+  <script src="assets/js/11-submoura-sgq-docs.js?v=55.4"></script>
+  <script src="assets/js/12-perf-odt-v43.js?v=55.4"></script>
+  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=55.4"></script>
+  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=55.4"></script>
+  <script src="assets/js/15-comp-motor-colab-v44.js?v=55.4"></script>
+  <script src="assets/js/16-ux-operacional-admin-v45.js?v=55.4"></script>
+  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=55.4"></script>
+  <script src="assets/js/18-ux-clean-v47.js?v=55.4"></script>
+  <script src="assets/js/19-secao-explorer-ferias-v48.js?v=55.4"></script>
+  <script src="assets/js/20-comp-live-monitor-v50.js?v=55.4"></script>
+  <script src="assets/js/21-storage-perf-v50.js?v=55.4"></script>
+  <script src="assets/js/22-shell-mobile-v51.js?v=55.4"></script>
 </body>
 </html>

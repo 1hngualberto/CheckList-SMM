@@ -6839,15 +6839,32 @@
         adicionarLogPastasPC(`Ignorado automaticamente (modelo em branco / fraseologia de aviso): ${relPath}`, 'warn');
         return { ok: false, skipped: true, reason: 'modelo em branco de aviso', cloudSaved: false, errMsg: '' };
       }
+      if (info.acervoPertence === false) {
+        cfg.seenFiles[sk] = '__SKIPPED__';
+        adicionarLogPastasPC(`Bloqueado (fora do acervo SMM: ${info.acervoMotivo || 'não reconhecido'}): ${relPath}`, 'warn');
+        return { ok: false, skipped: true, reason: info.acervoMotivo || 'fora do acervo SMM', cloudSaved: false, errMsg: '' };
+      }
       if (!PC_SLOT_EXTS[info.category]) {
         cfg.seenFiles[sk] = '__SKIPPED__';
         adicionarLogPastasPC(`Bloqueado localmente (classificado como "${info.category}", fora dos 5 tipos oficiais): ${relPath}`, 'warn');
         return { ok: false, skipped: true, reason: 'categoria fora dos 5 tipos oficiais', cloudSaved: false, errMsg: '' };
       }
       const ab = (file && typeof file.arrayBuffer === 'function') ? await file.arrayBuffer() : null;
+      let abUploadFinal = ab;
+      let uploadMime = file.type || 'application/octet-stream';
+      let uploadSize = file.size || 0;
+      if (info.category === 'carta_sinotica' && abUploadFinal && typeof otimizarCartaSinoticaSePesadaSMM === 'function') {
+        const optC = await otimizarCartaSinoticaSePesadaSMM(file, abUploadFinal);
+        if (optC?.compressed && optC.bytes?.byteLength) {
+          abUploadFinal = optC.bytes.buffer.slice(optC.bytes.byteOffset, optC.bytes.byteOffset + optC.bytes.byteLength);
+          uploadMime = optC.mime || uploadMime;
+          uploadSize = optC.bytes.byteLength;
+          info.fileName = info.fileName.replace(/\.[^.]+$/, `.${optC.ext}`);
+        }
+      }
       const normTextoNovo = sanitizarTextoJsonb(texto || '', info.category === 'carta_sinotica' ? 600 : Number.MAX_SAFE_INTEGER);
       const contentHash = (typeof calcularHashConteudoArquivoSMM === 'function')
-        ? calcularHashConteudoArquivoSMM(ab, normTextoNovo)
+        ? calcularHashConteudoArquivoSMM(abUploadFinal || ab, normTextoNovo)
         : '';
       const ymNovo = String(info.refDate || '').slice(0, 7);
       const candKey = (typeof chaveDedupArquivoV49 === 'function')
@@ -6897,10 +6914,10 @@
       let errMsg = '';
       if (cloudSyncCfg?.url && cloudSyncCfg?.anonKey) {
         try {
-          const abUpload = ab || (typeof file.arrayBuffer === 'function' ? await file.arrayBuffer() : null);
+          const abUpload = abUploadFinal || ab || (typeof file.arrayBuffer === 'function' ? await file.arrayBuffer() : null);
           if (abUpload) {
             if (typeof uploadArquivoStorageOuLegadoSMM === 'function') {
-              const up = await uploadArquivoStorageOuLegadoSMM('secao', docKey, abUpload, info.fileName, file.type || 'application/octet-stream', SECTION_ROOM_ID, autor);
+              const up = await uploadArquivoStorageOuLegadoSMM('secao', docKey, abUpload, info.fileName, uploadMime, SECTION_ROOM_ID, autor);
               cloudSaved = up.ok;
               storagePath = up.storagePath || '';
               storageProvider = up.storageMode || '';
@@ -6920,7 +6937,7 @@
                   doc_key: docKey,
                   room_id: SECTION_ROOM_ID,
                   file_name: info.fileName,
-                  mime_type: file.type || 'application/octet-stream',
+                  mime_type: uploadMime,
                   data_base64: b64,
                   uploaded_by: autor,
                   uploaded_at: new Date().toISOString()

@@ -22,6 +22,12 @@ let smmAuditState = {
   migrating: false,
   migrateAbort: false,
   migrateLog: '',
+  coldArchiving: false,
+  coldAbort: false,
+  coldLog: '',
+  coldEligibleCount: 0,
+  coldEligibleBytes: 0,
+  coldMonthsCutoff: 12,
   rows: [],
   filterModule: 'ALL',
   filterActor: 'ALL',
@@ -893,6 +899,207 @@ function pausarMigracaoR2SMM() {
   renderizarPainelAuditStorage();
 }
 
+function listarArquivosElegiveisArquivamentoFrioSMM(filesArr, mesesLimite = 12, refNow = new Date()) {
+  const list = Array.isArray(filesArr) ? filesArr : [];
+  const months = Math.max(1, Number(mesesLimite || 12));
+  const baseDate = refNow instanceof Date && !isNaN(refNow.getTime()) ? new Date(refNow.getTime()) : new Date();
+  baseDate.setUTCMonth(baseDate.getUTCMonth() - months);
+  const cutoffIso = baseDate.toISOString().slice(0, 10);
+
+  return list.filter(f => {
+    if (!f || typeof f !== 'object') return false;
+    const sp = String(f.storagePath || '').trim();
+    const prov = String(f.storageProvider || '').trim().toLowerCase();
+    if (prov === 'gdrive' || sp.startsWith('gdrive:')) return false;
+    if (prov === 'legacy_db' || prov === 'local') return false;
+    const inR2 = prov === 'r2' || (f.cloudSaved !== false && Boolean(sp));
+    if (!inR2) return false;
+    const rd = String(f.refDate || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(rd)) return false;
+    return rd < cutoffIso;
+  });
+}
+
+function pausarArquivamentoFrioSMM() {
+  if (!smmAuditState.coldArchiving) return;
+  smmAuditState.coldAbort = true;
+  smmAuditState.coldLog = '⏸️ Pausa solicitada para o Arquivamento Frio... aguardando arquivo atual concluir.';
+  renderizarPainelAuditStorage();
+}
+
+async function arquivarFrioR2ParaDriveSMM(mesesLimite = 12) {
+  if (smmAuditState.coldArchiving || smmAuditState.migrating) {
+    mostrarToast('⏳ Já existe uma operação de armazenamento em andamento.');
+    return;
+  }
+  if (!smmAuthSession?.access_token || !smmAuthSession?.isSupervisor) {
+    mostrarToast('🔒 Somente Supervisores autenticados podem executar o Arquivamento Frio.');
+    return;
+  }
+  let caps = null;
+  if (typeof obterCapabilitiesR2GatewayV55 === 'function') {
+    caps = await obterCapabilitiesR2GatewayV55(true).catch(() => null);
+  }
+  const dCfg = typeof obterConfigDriveBridgeSMM === 'function' ? obterConfigDriveBridgeSMM() : null;
+  const driveOk = Boolean(dCfg && (dCfg.webAppUrl || caps?.driveUrlConfigured) && (caps?.driveProxyConfigured || dCfg.token));
+  if (!driveOk || typeof enviarArquivoParaGoogleDriveBridgeSMM !== 'function') {
+    mostrarToast('⚠️ Configure e teste a Ponte Google Drive (5 TB) nas Configurações antes de arquivar.');
+    return;
+  }
+  const eligible = listarArquivosElegiveisArquivamentoFrioSMM(sectionData?.files, mesesLimite);
+  if (!eligible.length) {
+    mostrarToast(`ℹ️ Nenhum arquivo no R2 com mais de ${mesesLimite} mês(es) para arquivamento frio.`);
+    return;
+  }
+  const totalMb = (eligible.reduce((s, f) => s + Number(f?.size || 0), 0) / 1048576).toFixed(2);
+  abrirConfirmacao(
+    '🧊 Arquivamento Frio: Cloudflare R2 → Google Drive (5 TB)',
+    `Serão movidos até ${eligible.length} arquivo(s) antigo(s) (> ${mesesLimite} meses • ~${totalMb} MB) do Cloudflare R2 para o seu Google Drive de 5 TB.\n\nSegurança anti-perda em 3 etapas:\n1. Baixa do R2 e envia para SMM_CH122_ACERVO no Drive;\n2. Atualiza e confirma o novo ponteiro (gdrive:) no Supabase;\n3. Somente após confirmação grava DELETE no R2.\n\nDeseja iniciar agora?`,
+    () => executarArquivamentoFrioR2ParaDriveSMM(mesesLimite),
+    '🧊 Iniciar Arquivamento Frio',
+    false
+  );
+}
+
+async function executarArquivamentoFrioR2ParaDriveSMM(mesesLimite = 12) {
+  if (smmAuditState.coldArchiving) return;
+  const eligible = listarArquivosElegiveisArquivamentoFrioSMM(sectionData?.files, mesesLimite);
+  if (!eligible.length) return;
+
+  smmAuditState.coldArchiving = true;
+  smmAuditState.coldAbort = false;
+  smmAuditState.coldLog = `⏳ Preparando Arquivamento Frio de ${eligible.length} arquivo(s)...`;
+  renderizarPainelAuditStorage();
+
+  const r2UrlBase = typeof SMM_R2_GATEWAY_URL_V50 === 'string' ? SMM_R2_GATEWAY_URL_V50 : '';
+  let movidos = 0;
+  let falhas = 0;
+  let bytesLiberados = 0;
+  let abortMsg = '';
+
+  try {
+    const batchSize = 10;
+    for (let start = 0; start < eligible.length; start += batchSize) {
+      if (smmAuditState.coldAbort) {
+        abortMsg = 'Arquivamento pausado com segurança pelo usuário.';
+        break;
+      }
+      const chunk = eligible.slice(start, start + batchSize);
+      const pendingDeleteR2 = [];
+      const revertSnapshot = [];
+
+      for (let i = 0; i < chunk.length; i++) {
+        if (smmAuditState.coldAbort) break;
+        const f = chunk[i];
+        const idxGlobal = start + i + 1;
+        smmAuditState.coldLog = `🧊 (${idxGlobal}/${eligible.length}) Movendo ${f.fileName || f.docKey} p/ Drive 5 TB...`;
+        if (i % 3 === 0) renderizarPainelAuditStorage();
+
+        try {
+          const dl = await baixarArquivoStorageOuLegadoSMM(f.docKey, f.storagePath || '', 'r2');
+          if (!dl?.bytes?.length) {
+            falhas++;
+            continue;
+          }
+          const drRes = await enviarArquivoParaGoogleDriveBridgeSMM({
+            docKey: f.docKey,
+            fileName: f.fileName || f.originalName || f.docKey,
+            mimeType: f.mimeType || dl.mimeType || 'application/octet-stream',
+            bytes: dl.bytes,
+            category: f.category || 'outros',
+            refDate: f.refDate || '',
+            contentHash: f.contentHash || ''
+          });
+          if (!drRes?.ok || !drRes.fileId) {
+            falhas++;
+            continue;
+          }
+
+          const oldPath = String(f.storagePath || '').replace(/^r2:/, '').trim();
+          revertSnapshot.push({
+            file: f,
+            storagePath: f.storagePath,
+            storageProvider: f.storageProvider,
+            driveFileId: f.driveFileId,
+            driveWebUrl: f.driveWebUrl,
+            detectedMeta: f.detectedMeta
+          });
+
+          f.storagePath = `gdrive:${drRes.fileId}`;
+          f.storageProvider = 'gdrive';
+          f.driveFileId = drRes.fileId;
+          f.driveWebUrl = drRes.webUrl || '';
+          if (oldPath) {
+            pendingDeleteR2.push({ path: oldPath, size: Number(f.size || dl.bytes.length || 0) });
+          } else {
+            movidos++;
+            bytesLiberados += Number(f.size || dl.bytes.length || 0);
+          }
+        } catch (_) {
+          falhas++;
+        }
+      }
+
+      if (revertSnapshot.length > 0) {
+        let savedIdx = false;
+        if (typeof salvarDadosSecaoNuvem === 'function') {
+          savedIdx = Boolean(await salvarDadosSecaoNuvem({ silent: true, skipConsolidate: true }).catch(() => false));
+        }
+        if (!savedIdx) {
+          revertSnapshot.forEach(snap => {
+            snap.file.storagePath = snap.storagePath;
+            snap.file.storageProvider = snap.storageProvider;
+            if (snap.driveFileId === undefined) delete snap.file.driveFileId;
+            else snap.file.driveFileId = snap.driveFileId;
+            if (snap.driveWebUrl === undefined) delete snap.file.driveWebUrl;
+            else snap.file.driveWebUrl = snap.driveWebUrl;
+          });
+          abortMsg = 'Falha ao confirmar ponteiros gdrive: no Supabase. Exclusão no R2 abortada — nenhum arquivo removido do R2.';
+          break;
+        }
+
+        if (typeof renovarTokenSupabaseAuthSePreciso === 'function') {
+          await renovarTokenSupabaseAuthSePreciso().catch(() => {});
+        }
+        for (const delItem of pendingDeleteR2) {
+          try {
+            if (r2UrlBase && smmAuthSession?.access_token) {
+              const rDel = await fetch(`${r2UrlBase}/objects/${encodeStorageObjectPath(delItem.path)}`, {
+                method: 'DELETE',
+                headers: { Authorization: `Bearer ${smmAuthSession.access_token}` }
+              });
+              if (rDel.ok || rDel.status === 404) {
+                movidos++;
+                bytesLiberados += delItem.size;
+              } else {
+                falhas++;
+              }
+            }
+          } catch (_) {
+            falhas++;
+          }
+        }
+      }
+
+      if (typeof smmYieldMainThread === 'function') await smmYieldMainThread();
+    }
+
+    if (abortMsg) {
+      smmAuditState.coldLog = `⚠️ ${abortMsg} (${movidos} arquivado(s) antes da parada).`;
+      mostrarToast(smmAuditState.coldLog);
+    } else {
+      registrarAuditLogSMM('STORAGE', 'ARQUIVAMENTO_FRIO_DRIVE', 'Cloudflare R2 -> Google Drive 5 TB', `Movidos ${movidos} arquivo(s) (${(bytesLiberados / 1048576).toFixed(2)} MB liberados do R2)`);
+      smmAuditState.coldLog = `✅ Arquivamento Frio concluído! ${movidos} arquivo(s) movido(s) para o Drive 5 TB (${(bytesLiberados / 1048576).toFixed(2)} MB liberados do R2)${falhas ? ` • ${falhas} falha(s)` : ''}.`;
+      mostrarToast(smmAuditState.coldLog);
+    }
+  } finally {
+    smmAuditState.coldArchiving = false;
+    smmAuditState.coldAbort = false;
+    await carregarDiagnosticoAuditStorage(false).catch(() => {});
+    renderizarPainelAuditStorage();
+  }
+}
+
 async function migrarAnexosLegadosParaStorageSMM() {
   if (smmAuditState.migrating) return;
   if (smmAuditState.r2Ready) {
@@ -1363,10 +1570,17 @@ function renderizarPainelAuditStorage() {
           <span class="badge ${(smmAuditState.r2Ready || smmAuditState.storageReady) ? 'badge-success' : 'badge-warn'}">${smmAuditState.r2Ready ? '✅ Cloudflare R2 Ativo' : (smmAuditState.storageReady ? '✅ Bucket Ativo' : '⏳ Pendente SQL')}</span>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:0.76rem;">
-          ${smmAuditState.r2Ready
-            ? `<span class="badge badge-success">☁️ No R2: <b>${smmAuditState.r2Count} arq. (${(smmAuditState.r2Bytes / 1048576).toFixed(1)} MB / 10 GB)</b></span>
-               <span class="badge ${(smmAuditState.r2PendingCount || 0) > 0 ? 'badge-warn' : 'badge-success'}">⏳ Pendentes p/ R2: <b>${smmAuditState.r2PendingCount ?? '—'}</b></span>`
-            : `<span class="badge badge-info">☁️ No Storage: <b>${smmAuditState.storageFilesCount}</b></span>`}
+          ${(() => {
+            const coldList = listarArquivosElegiveisArquivamentoFrioSMM(typeof sectionData !== 'undefined' ? sectionData?.files : [], smmAuditState.coldMonthsCutoff || 12);
+            const coldMb = (coldList.reduce((s, f) => s + Number(f?.size || 0), 0) / 1048576).toFixed(1);
+            smmAuditState.coldEligibleCount = coldList.length;
+            smmAuditState.coldEligibleBytes = coldList.reduce((s, f) => s + Number(f?.size || 0), 0);
+            return smmAuditState.r2Ready
+              ? `<span class="badge badge-success">☁️ No R2: <b>${smmAuditState.r2Count} arq. (${(smmAuditState.r2Bytes / 1048576).toFixed(1)} MB / 10 GB)</b></span>
+                 <span class="badge ${(smmAuditState.r2PendingCount || 0) > 0 ? 'badge-warn' : 'badge-success'}">⏳ Pendentes p/ R2: <b>${smmAuditState.r2PendingCount ?? '—'}</b></span>
+                 <span class="badge ${coldList.length > 0 ? 'badge-info' : 'badge-success'}">🧊 Frio p/ Drive (&gt;12m): <b>${coldList.length} arq. (${coldMb} MB)</b></span>`
+              : `<span class="badge badge-info">☁️ No Storage: <b>${smmAuditState.storageFilesCount}</b></span>`;
+          })()}
           <span class="badge ${(smmAuditState.legacyDocsCount || 0) > 0 ? 'badge-warn' : 'badge-success'}">🗄️ Legado Base64 (DB): <b>${smmAuditState.legacyDocsCount ?? '—'}</b></span>
           ${(() => {
             const idxInfo = smmAuditState.indexInfo || (typeof estimarTamanhoIndiceSecaoMB === 'function' ? estimarTamanhoIndiceSecaoMB() : null);
@@ -1377,17 +1591,20 @@ function renderizarPainelAuditStorage() {
         </div>
         <div style="font-size:0.73rem;color:var(--text-muted);line-height:1.4;">
           ${smmAuditState.r2Ready
-            ? 'Novos uploads já vão direto para o bucket privado <code>smm-arquivos</code> no Cloudflare R2 (10 GB grátis, egress zero). A migração envia o histórico da Seção e só apaga o Base64 do Postgres após confirmação dupla.'
+            ? 'Novos uploads já vão direto para o bucket privado <code>smm-arquivos</code> no Cloudflare R2 (10 GB grátis, egress zero). Use o Arquivamento Frio para mover ciclos fechados (&gt; 12 meses) do R2 para o Google Drive de 5 TB com confirmação dupla.'
             : 'Novos anexos já vão automaticamente para o bucket privado <code>smm-arquivos</code> quando o SQL da Fase 1 está ativo. A migração salva os ponteiros na nuvem antes de apagar qualquer Base64 legado.'}
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-xs btn-success" style="font-weight:800;" ${smmAuditState.migrating || (!smmAuditState.storageReady && !smmAuditState.r2Ready) ? 'disabled' : ''} onclick="migrarAnexosLegadosParaStorageSMM()">${smmAuditState.migrating ? '⏳ Migrando para R2...' : (smmAuditState.r2Ready ? '🚀 Migrar Acervo para Cloudflare R2' : '📦 Migrar Anexos Antigos p/ Storage')}</button>
+          <button type="button" class="btn btn-xs btn-success" style="font-weight:800;" ${smmAuditState.migrating || smmAuditState.coldArchiving || (!smmAuditState.storageReady && !smmAuditState.r2Ready) ? 'disabled' : ''} onclick="migrarAnexosLegadosParaStorageSMM()">${smmAuditState.migrating ? '⏳ Migrando para R2...' : (smmAuditState.r2Ready ? '🚀 Migrar Acervo para Cloudflare R2' : '📦 Migrar Anexos Antigos p/ Storage')}</button>
           ${smmAuditState.migrating && smmAuditState.r2Ready ? `<button type="button" class="btn btn-xs btn-danger" style="font-weight:800;" onclick="pausarMigracaoR2SMM()">⏹️ Pausar</button>` : ''}
-          <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" ${smmAuditState.migrating ? 'disabled' : ''} onclick="otimizarIndiceMultiAnoSMM()">🗜️ Otimizar Índice Multi-Ano</button>
+          ${smmAuditState.r2Ready ? `<button type="button" class="btn btn-xs btn-primary" style="font-weight:800;" ${smmAuditState.coldArchiving || smmAuditState.migrating || !smmAuditState.coldEligibleCount ? 'disabled' : ''} onclick="arquivarFrioR2ParaDriveSMM(12)">${smmAuditState.coldArchiving ? '🧊 Arquivando p/ Drive...' : '🧊 Arquivar Frio → Drive 5 TB (>12m)'}</button>` : ''}
+          ${smmAuditState.coldArchiving ? `<button type="button" class="btn btn-xs btn-danger" style="font-weight:800;" onclick="pausarArquivamentoFrioSMM()">⏹️ Pausar Frio</button>` : ''}
+          <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" ${smmAuditState.migrating || smmAuditState.coldArchiving ? 'disabled' : ''} onclick="otimizarIndiceMultiAnoSMM()">🗜️ Otimizar Índice Multi-Ano</button>
           <button type="button" class="btn btn-xs btn-info" onclick="carregarDiagnosticoAuditStorage(true)">🔄 Atualizar</button>
           <button type="button" class="btn btn-xs" onclick="smmAuditState.showSqlGuide=!smmAuditState.showSqlGuide;renderizarPainelAuditStorage()">📄 Ver SQL</button>
         </div>
         ${smmAuditState.migrateLog ? `<div style="font-size:0.74rem;padding:6px 8px;border-radius:6px;background:rgba(15,23,42,0.55);border:1px solid var(--border);">${escapeHtml(smmAuditState.migrateLog)}</div>` : ''}
+        ${smmAuditState.coldLog ? `<div style="font-size:0.74rem;padding:6px 8px;border-radius:6px;background:rgba(2,132,199,0.14);border:1px solid rgba(56,189,248,0.35);">${escapeHtml(smmAuditState.coldLog)}</div>` : ''}
       </div>
 
       <div class="gov-card" style="display:flex;flex-direction:column;gap:8px;">
@@ -1829,6 +2046,10 @@ async function arquivarPlanilhaGeradaAutomaticamenteSMM(fileName, blobOrContent,
 }
 
 if (typeof window !== 'undefined') {
+  window.listarArquivosElegiveisArquivamentoFrioSMM = listarArquivosElegiveisArquivamentoFrioSMM;
+  window.pausarArquivamentoFrioSMM = pausarArquivamentoFrioSMM;
+  window.arquivarFrioR2ParaDriveSMM = arquivarFrioR2ParaDriveSMM;
+  window.executarArquivamentoFrioR2ParaDriveSMM = executarArquivamentoFrioR2ParaDriveSMM;
   window.obterConfigDriveBridgeSMM = obterConfigDriveBridgeSMM;
   window.salvarConfigDriveBridgeSMM = salvarConfigDriveBridgeSMM;
   window.testarConexaoDriveBridgeSMM = testarConexaoDriveBridgeSMM;

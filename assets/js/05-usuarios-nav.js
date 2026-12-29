@@ -1024,8 +1024,8 @@
       let refDate = String(refDateFallback || formatDateISO(new Date())).slice(0, 10);
       let hora = '';
 
-      // Padrão oficial CHM: C26122500.png (C + YYMMDDHH) ou C.2026.12.22.12 ou C2026122212 ou CS_20261222_12Z
-      const mShortC = nameNorm.match(/(?:^|[\s\\\/_\-])C(\d{2})([01]\d)([0-3]\d)(00|06|12|18)(?:[^\d]|$)/);
+      // Padrão oficial CHM: C26122500.png (C + YYMMDDHH) ou C26011200 .png ou C.2026.12.22.12 ou CS_20261222_12Z
+      const mShortC = nameNorm.match(/(?:^|[\s\\\/_\-])C(\d{2})([01]\d)([0-3]\d)(00|06|12|18)(?:\s*\.|[^\d]|$)/);
       const mDotFull = nameNorm.match(/\bC[._\-]?(20\d{2})[._\-](\d{2})[._\-](\d{2})[._\-]?(00|06|12|18)?Z?\b/);
       const mYmdH = comb.match(/\b(?:CS[_\-]?)?(20\d{2})[._\-]?(\d{2})[._\-]?(\d{2})[._\-T]?(00|06|12|18)?Z?\b/);
       const mBrH = comb.match(/\b(\d{2})[./\-](\d{2})[./\-](20\d{2})(?:[\s_\-T]*(00|06|12|18)Z?)?\b/);

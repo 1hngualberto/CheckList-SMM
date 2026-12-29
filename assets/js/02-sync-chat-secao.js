@@ -902,26 +902,36 @@
       abrirWhatsappUrl('', txt);
     }
 
-    async function carregarMidiaChatSobDemanda(docKey, elId, kind) {
+    async function carregarMidiaChatSobDemanda(docKey, elId, kind, storagePath = '', storageProvider = '') {
       if (!docKey || !cloudSyncCfg?.url || !cloudSyncCfg?.anonKey) return;
       let url = chatMediaUrlCache.get(docKey);
       if (!url) {
         try {
-          const r = await fetch(`${cloudSyncCfg.url}/rest/v1/smm_shared_docs?doc_key=eq.${encodeURIComponent(docKey)}&select=data_base64,mime_type,file_name`, {
-            headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Accept': 'application/json' })
-          });
-          if (!r.ok) return;
-          const rows = await r.json();
-          const d = rows?.[0];
-          if (!d?.data_base64) return;
-          const bin = atob(d.data_base64);
-          const u8 = new Uint8Array(bin.length);
-          for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-          const blob = new Blob([u8], { type: d.mime_type || 'application/octet-stream' });
-          url = URL.createObjectURL(blob);
-          chatMediaUrlCache.set(docKey, url);
+          if (typeof baixarArquivoStorageOuLegadoSMM === 'function') {
+            const dl = await baixarArquivoStorageOuLegadoSMM(docKey, storagePath || `chat/${docKey}`, storageProvider || '');
+            if (dl?.bytes?.length) {
+              const blob = new Blob([dl.bytes], { type: dl.mimeType || 'application/octet-stream' });
+              url = URL.createObjectURL(blob);
+              chatMediaUrlCache.set(docKey, url);
+            }
+          } else {
+            const r = await fetch(`${cloudSyncCfg.url}/rest/v1/smm_shared_docs?doc_key=eq.${encodeURIComponent(docKey)}&select=data_base64,mime_type,file_name`, {
+              headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Accept': 'application/json' })
+            });
+            if (!r.ok) return;
+            const rows = await r.json();
+            const d = rows?.[0];
+            if (!d?.data_base64) return;
+            const bin = atob(d.data_base64);
+            const u8 = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+            const blob = new Blob([u8], { type: d.mime_type || 'application/octet-stream' });
+            url = URL.createObjectURL(blob);
+            chatMediaUrlCache.set(docKey, url);
+          }
         } catch (e) { return; }
       }
+      if (!url) return;
       const host = document.getElementById(elId);
       if (!host) return;
       if (kind === 'image') {
@@ -951,13 +961,24 @@
           bytes = new Uint8Array(await file.arrayBuffer());
         }
         const docKey = `chat-att-${Date.now()}-${Math.floor(Math.random() * 9999)}`;
-        const b64 = typeof bytesParaB64 === 'function' ? bytesParaB64(bytes) : btoa(String.fromCharCode(...bytes));
-        const rDoc = await fetch(`${cloudSyncCfg.url}/rest/v1/smm_shared_docs?on_conflict=doc_key`, {
-          method: 'POST',
-          headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates,return=minimal' }),
-          body: JSON.stringify({ doc_key: docKey, room_id: cloudSyncCfg.roomId, file_name: name, mime_type: mime, data_base64: b64, uploaded_by: obterPerfilChat().name, uploaded_at: new Date().toISOString() })
-        });
-        if (!rDoc.ok) throw new Error(`HTTP ${rDoc.status}`);
+        let storagePath = '';
+        let storageProvider = '';
+        if (typeof uploadArquivoStorageOuLegadoSMM === 'function') {
+          const senderNome = (typeof obterPerfilChat === 'function' ? obterPerfilChat()?.name : '') || cloudSyncCfg?.terminal || 'SMM';
+          const upRes = await uploadArquivoStorageOuLegadoSMM('chat', docKey, bytes, name, mime, cloudSyncCfg.roomId, senderNome);
+          if (!upRes?.ok) throw new Error(upRes?.error || 'Falha no upload de mídia do chat');
+          storagePath = upRes.storagePath || '';
+          storageProvider = upRes.storageMode || '';
+        } else {
+          const b64 = typeof bytesParaB64 === 'function' ? bytesParaB64(bytes) : btoa(String.fromCharCode(...bytes));
+          const rDoc = await fetch(`${cloudSyncCfg.url}/rest/v1/smm_shared_docs?on_conflict=doc_key`, {
+            method: 'POST',
+            headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates,return=minimal' }),
+            body: JSON.stringify({ doc_key: docKey, room_id: cloudSyncCfg.roomId, file_name: name, mime_type: mime, data_base64: b64, uploaded_by: obterPerfilChat().name, uploaded_at: new Date().toISOString() })
+          });
+          if (!rDoc.ok) throw new Error(`HTTP ${rDoc.status}`);
+          storageProvider = 'legacy_db';
+        }
         const blobUrl = URL.createObjectURL(new Blob([bytes], { type: mime }));
         chatMediaUrlCache.set(docKey, blobUrl);
         const inp = document.getElementById('chatMsgInput');
@@ -965,6 +986,8 @@
         await enviarMensagemChat({
           kind: isAud ? 'audio' : (isImg ? 'image' : 'file'),
           docKey,
+          ...(storagePath ? { storagePath } : {}),
+          ...(storageProvider ? { storageProvider } : {}),
           name,
           mime,
           sizeKb: Math.max(1, Math.round(bytes.length / 1024)),
@@ -1094,17 +1117,17 @@
               attHtml = cached
                 ? `<div id="${holderId}"><img class="chat-att-img" src="${cached}" alt="${escapeHtml(m.att.name || 'Foto')}" onclick="window.open('${cached}','_blank')" /></div>`
                 : `<div id="${holderId}" style="padding:10px;background:rgba(0,0,0,0.22);border-radius:8px;font-size:0.75rem;color:#94a3b8;">⏳ Carregando imagem...</div>`;
-              if (!cached) mediaQueue.push({ docKey: m.att.docKey, elId: holderId, kind: 'image' });
+              if (!cached) mediaQueue.push({ docKey: m.att.docKey, elId: holderId, kind: 'image', storagePath: m.att.storagePath || '', storageProvider: m.att.storageProvider || '' });
             } else if (m.att.kind === 'audio') {
               const cached = chatMediaUrlCache.get(m.att.docKey);
               attHtml = cached
                 ? `<div id="${holderId}" class="chat-att-audio"><audio controls src="${cached}"></audio><div style="font-size:0.67rem;color:#94a3b8;">🎙️ Áudio${m.att.durSec ? ` (${m.att.durSec}s)` : ''}</div></div>`
                 : `<div id="${holderId}" style="padding:6px;font-size:0.75rem;color:#94a3b8;">🎙️ Carregando áudio...</div>`;
-              if (!cached) mediaQueue.push({ docKey: m.att.docKey, elId: holderId, kind: 'audio' });
+              if (!cached) mediaQueue.push({ docKey: m.att.docKey, elId: holderId, kind: 'audio', storagePath: m.att.storagePath || '', storageProvider: m.att.storageProvider || '' });
             } else {
               attHtml = `<div id="${holderId}" data-fname="${escapeHtml(m.att.name || 'documento')}" class="chat-att-doc">
                 <div style="min-width:0;overflow:hidden;"><strong style="font-size:0.78rem;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">📎 ${escapeHtml(m.att.name || 'Documento')}</strong><span style="font-size:0.68rem;color:#94a3b8;">${m.att.sizeKb || 1} KB</span></div>
-                <button type="button" class="btn btn-xs btn-info" onclick="carregarMidiaChatSobDemanda('${escapeHtml(m.att.docKey)}','${holderId}','file')">⬇ Baixar</button>
+                <button type="button" class="btn btn-xs btn-info" onclick="carregarMidiaChatSobDemanda('${escapeHtml(m.att.docKey)}','${holderId}','file','${escapeHtml(m.att.storagePath || '')}','${escapeHtml(m.att.storageProvider || '')}')">⬇ Baixar</button>
               </div>`;
             }
           }
@@ -1148,7 +1171,7 @@
 
       listEl.innerHTML = chunks.join('');
       listEl.scrollTop = listEl.scrollHeight;
-      mediaQueue.forEach(item => carregarMidiaChatSobDemanda(item.docKey, item.elId, item.kind));
+      mediaQueue.forEach(item => carregarMidiaChatSobDemanda(item.docKey, item.elId, item.kind, item.storagePath || '', item.storageProvider || ''));
     }
 
     function receberMensagemChatRealtime(msg) {
@@ -3305,11 +3328,10 @@
       let cat = categoriaSugerida && categoriaSugerida !== 'auto' ? categoriaSugerida : 'avisos';
       const ehImg = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'tif', 'tiff', 'bmp'].includes(ext);
       const ehCnpa = /\bCNPA\b|ALERTA[\s_\-]*CNPA/.test(nameNorm) || /\bCNPA\b/.test(relNorm) || /ALERTA\s+CNPA/.test(txtNorm);
-      const ehCarta = !ehCnpa && (/CARTA[\s_\-]*SINOT|^CS[\s_\-]*\d{6}|SINOTICA|^C[\._\-]?(?:19|20)\d{2}[\._\-]?[01]\d[\._\-]?[0-3]\d|^C\d{2}[01]\d[0-3]\d(?:00|06|12|18)?\b/.test(nameNorm)
-        || (ehImg && !/AVISO|METEOROMARINHA|ESCALA|DETALHE/.test(nameNorm))
+      const ehCarta = !ehCnpa && (/CARTA[\s_\-]*SINOT|^CS[\s_\-]*\d{6,8}|SINOTICA|^C[\._\-]?(?:19|20)\d{2}[\._\-]?[01]\d[\._\-]?[0-3]\d|^C\d{2}[01]\d[0-3]\d(?:00|06|12|18)(?:\s*\.|\b)/.test(nameNorm)
         || (/CARTA|SINOT/.test(relNorm) && ehImg));
       const ehShip = /\b99\d{3}\s+[1357]\d{4}\b|\bBBXX\b/.test(txtNorm) || /\bSHIP\b|\bNAVIOS\b/.test(nameNorm) || (/\bSHIP\b|\bNAVIOS?\b/.test(relNorm) && !/AVISO|METEOROMARINHA/.test(nameNorm));
-      const ehMeteoro = /PARTE\s+UM|PARTE\s+TRES|METEOROMARINHA|PREVISAO\s+DO\s+TEMPO\s+VALIDA\s+DE|PREVISAO\s+24\s+HORAS/.test(txtNorm) || /^M\d{6}(?:00|06|12|18)\./i.test(origName) || /METEOROMARINHA/.test(nameNorm) || (/METEOROMARINHA/.test(relNorm) && !/AVISO|\bSHIP\b/.test(nameNorm));
+      const ehMeteoro = /PARTE\s+UM|PARTE\s+TRES|METEOROMARINHA|PREVISAO\s+DO\s+TEMPO\s+VALIDA\s+DE|PREVISAO\s+24\s+HORAS/.test(txtNorm) || /^M\d{6}(?:00|06|12|18)\s*\./i.test(origName) || /METEOROMARINHA/.test(nameNorm) || (/METEOROMARINHA/.test(relNorm) && !/AVISO|\bSHIP\b/.test(nameNorm));
       const ehAviso = /AVISO\s+(?:DE\s+MAU\s+TEMPO|NR|N[ºO.]|\d{1,4}\/\d{2,4})|WARNING\s+NR|GALE\s+WARNING|VENTO\s+FORTE|VENTO\s+MUITO\s+FORTE|MAR\s+GROSSO|RESSACA|CANCELAMENTO|CANCELA\s+O\s+AVISO/.test(txtNorm) || (/AVISO|MAU[\s_]*TEMPO/.test(relNorm) && !/METEOROMARINHA|\bSHIP\b/.test(nameNorm));
       const ehDetalhe = /DETALHE\s+MENSAL|ESCALA\s+DE\s+SERVICO/.test(txtNorm) || (/PREVISOR/.test(txtNorm) && /ANALISTA/.test(txtNorm)) || /DETALHE|ESCALA/.test(nameNorm) || (/DETALHE|ESCALA/.test(relNorm) && !/AVISO|METEOROMARINHA|\bSHIP\b/.test(nameNorm));
       const ehDadosTab = ['csv', 'json', 'txt'].includes(ext);
@@ -3320,7 +3342,7 @@
         && /\b(?:SWVHT1?|WVDIR1?|WSPD1?|FLAG_SWVHT|FLAG_WSPD|BUOY_ID|BUOY_NAME|HSIG)\b/.test(headPnboia);
       const ehPnboia = !ehCnpa && !ehCarta && ehDadosTab && (ehPnboiaNomeOuPasta || ehPnboiaConteudo)
         && !ehShip && !ehMeteoro && !ehAviso && !ehDetalhe;
-      const catDetected = Boolean((categoriaSugerida && categoriaSugerida !== 'auto') || ehCnpa || ehCarta || ehShip || ehMeteoro || ehPnboia || ehAviso || ehDetalhe);
+      const catDetected = Boolean(ehCnpa || ehCarta || ehShip || ehMeteoro || ehPnboia || ehAviso || ehDetalhe);
 
       if (categoriaSugerida === 'auto' || !categoriaSugerida) {
         if (ehCnpa) cat = 'cnpa';
@@ -3345,8 +3367,8 @@
         const yi = parseInt(y, 10), mi = parseInt(m, 10), di = parseInt(d, 10);
         return yi >= 1957 && yi <= 2035 && mi >= 1 && mi <= 12 && di >= 1 && di <= 31;
       };
-      const mCartaC = (origName + ' ' + relPath).match(/(?:^|[\\\/_\-\s])C[\._\-]?(19\d{2}|20\d{2})[\._\-]?([01]\d)[\._\-]?([0-3]\d)(?:[^\d]|$)/i);
-      const mCartaC2 = (origName + ' ' + relPath).match(/(?:^|[\\\/_\-\s])C(\d{2})([01]\d)([0-3]\d)(00|06|12|18)(?:[^\d]|$)/i);
+      const mCartaC = (origName + ' ' + relPath).match(/(?:^|[\\\/_\-\s])C[\._\-]?(19\d{2}|20\d{2})[\._\-]?([01]\d)[\._\-]?([0-3]\d)(?:\s*\.|[^\d]|$)/i);
+      const mCartaC2 = (origName + ' ' + relPath).match(/(?:^|[\\\/_\-\s])C(\d{2})([01]\d)([0-3]\d)(00|06|12|18)(?:\s*\.|[^\d]|$)/i);
       const mIsoName = origName.match(/(?:^|[^\d])(19\d{2}|20\d{2})[\-_]?([01]\d)[\-_]?([0-3]\d)(?:[^\d]|$)/);
       const mBrName = origName.match(/(?:^|[^\d])([0-3]\d)[\-_\/]([01]\d)[\-_\/](19\d{2}|20\d{2})(?:[^\d]|$)/);
       const mDdMmYyyyName = origName.match(/(?:^|[^\d])([0-3]\d)([01]\d)(19\d{2}|20\d{2})(?:[^\d]|$)/);
@@ -3513,11 +3535,13 @@
           detectedMeta = `Aviso S/N (${dd}/${mesNum}) • ${avInfo.tipoLabel}${areasDet.length ? ` • ${areasDet.join(', ')}` : ''}`;
         }
         targetFolder = `comparacao_avisos/avisos/${ano}/${pastaMes}/`;
-        return {
+        const avBaseInfo = {
           category: cat, refDate, fileName, originalName: origName, targetFolder, sourceSubfolder, detectedMeta,
           numAviso: numAvisoPadrao, tipoAviso: avInfo.tipoLabel, areasDetectadas: areasDet, isTemplate: avInfo.isTemplate,
           dateDetected: Boolean(dateDetected), catDetected: Boolean(catDetected)
         };
+        const chkAv = avaliarPertencimentoAcervoSMM(file, textoExtraido, avBaseInfo, relPath);
+        return { ...avBaseInfo, acervoPertence: chkAv.pertence, acervoMotivo: chkAv.motivo };
       } else if (cat === 'ship') {
         fileName = `SHIP_${refDate}.${ext}`;
         targetFolder = `comparacao_avisos/navios/${ano}/${pastaMes}/`;
@@ -3551,12 +3575,170 @@
         detectedMeta = `Escala / Detalhe ${nomeMesCurto}/${ano}${verTag ? ' (' + verTag.slice(1) + ')' : ''}`;
       }
 
-      return {
+      const baseInfo = {
         category: cat, refDate, fileName, originalName: origName, targetFolder, sourceSubfolder, detectedMeta,
         numAviso: numAvisoPadrao, areasDetectadas: areasDet,
         dateDetected: Boolean(dateDetected), catDetected: Boolean(catDetected)
       };
+      const chkPert = avaliarPertencimentoAcervoSMM(file, textoExtraido, baseInfo, relPath);
+      return { ...baseInfo, acervoPertence: chkPert.pertence, acervoMotivo: chkPert.motivo };
     }
+
+    function avaliarPertencimentoAcervoSMM(file, textoExtraido, info = {}, relPath = '') {
+      const origName = String(file?.name || info?.originalName || info?.fileName || '').trim();
+      const rel = String(relPath || file?.webkitRelativePath || info?.sourceSubfolder || '').trim();
+      const extMatch = origName.match(/\.([a-z0-9]{1,8})$/i);
+      const ext = extMatch ? extMatch[1].toLowerCase() : '';
+      const nameNorm = normTxtSemAcento(origName);
+      const relNorm = normTxtSemAcento(rel);
+      const txtNorm = normTxtSemAcento(String(textoExtraido || ''));
+      const fullTxt = `${nameNorm} ${relNorm} ${txtNorm.slice(0, 8000)}`;
+
+      const EXTS_BLOQUEADAS = new Set([
+        'mp4', 'mov', 'avi', 'mkv', 'wmv', 'flv', 'webm', 'mp3', 'wav', 'ogg', 'm4a', 'aac',
+        'exe', 'msi', 'bat', 'cmd', 'ps1', 'sh', 'dll', 'lnk', 'apk', 'iso', 'dmg', 'rar', '7z', 'zip'
+      ]);
+      if (ext && EXTS_BLOQUEADAS.has(ext)) {
+        return { pertence: false, motivo: `Formato ".${ext}" fora do padrão documental do acervo SMM` };
+      }
+
+      if (info?.isTemplate === true || /(?:^|[^A-Z0-9])MODELO(?:$|[^A-Z0-9])/.test(nameNorm)) {
+        return { pertence: false, motivo: 'Modelo em branco / fraseologia de aviso (MODELO)' };
+      }
+
+      const temAssinaturaMeteo = /\b(METAREA\s*V|AVISO\s+(?:DE\s+MAU\s+TEMPO|NR|N[ºO.]|\d{1,4}\/\d{2,4})|MARINHA\s+(?:DO\s+BRASIL|INFORMA)|CHM\b|CENTRO\s+DE\s+HIDROGRAFIA|METEOROMARINHA|PARTE\s+(?:UM|DOIS|TRES)|VENTO\s+(?:FORTE|MUITO\s+FORTE)|MAR\s+GROSSO|RESSACA|NEVOEIRO|CANCELAMENTO|CANCELA\s+O\s+AVISO|GALE\s+WARNING|WARNING\s+NR|DETALHE\s+MENSAL|ESCALA\s+DE\s+SERVICO|PREVISOR|ANALISTA|SAFETYNET|SAFETYCAST|IRIDIUM|PNBOIA|REMOBS|CNPA|CARTA\s+SINOTICA|SINOTICA|SUB\s*MOURA|SGQ|FEID|IAAMT|IAMET|ITRMET|IATEND|SITREP|BBXX)\b/.test(fullTxt.replace(/_/g, ' '))
+        || /\b99\d{3}\s+[1357]\d{4}\b/.test(txtNorm)
+        || /^C\d{2}[01]\d[0-3]\d(?:00|06|12|18)(?:\s*\.|\b)/.test(nameNorm)
+        || /^C[\._\-]?(?:19|20)\d{2}[\._\-]?[01]\d[\._\-]?[0-3]\d/.test(nameNorm)
+        || /^M\d{6}(?:00|06|12|18)(?:\s*\.|\b)/.test(nameNorm);
+
+      const ehAparentementePessoal = /(?:^|[^A-Z0-9])(WHATSAPP|SCREENSHOT|PRINT\s*SCREEN|CAPTURA(?:\s+DE\s+TELA)?|BOLETO|NOTA[\s_]*FISCAL|DANFE|COMPROVANTE|CURRICULO|CV|RECEITA|CONTRATO|PIX|EXTRATO|TESTE|IMG_\d+|DSC_?\d+|PXL_\d+|DCIM|SELFIE)(?:$|[^A-Z0-9])/.test(nameNorm);
+      if (ehAparentementePessoal && !temAssinaturaMeteo) {
+        return { pertence: false, motivo: 'Arquivo aparentemente pessoal/externo sem assinatura do acervo SMM/CH-12.2' };
+      }
+
+      const cat = String(info?.category || '').toLowerCase();
+      if (cat === 'carta_sinotica') {
+        const ehCartaValida = /(?:^|[\s\\\/_\-])C\d{2}[01]\d[0-3]\d(?:00|06|12|18)(?:\s*\.|\b)/.test(nameNorm)
+          || /(?:^|[\s\\\/_\-])C[\._\-]?(?:19|20)\d{2}[\._\-]?[01]\d[\._\-]?[0-3]\d/.test(nameNorm)
+          || /(?:^|[\s\\\/_\-])CS[\s_\-]?\d{6,8}/.test(nameNorm)
+          || /CARTA[\s_\-]*SINOT|SINOTICA/.test(`${nameNorm} ${relNorm}`);
+        if (!ehCartaValida) {
+          return { pertence: false, motivo: 'Imagem sem padrão oficial de Carta Sinótica (CyyMMDDHH)' };
+        }
+        return { pertence: true, motivo: '' };
+      }
+
+      if (cat === 'avisos') {
+        const okAviso = /\b(AVISO\s+(?:DE\s+MAU\s+TEMPO|NR|N[ºO.]|\d{1,4}\/\d{2,4})|WARNING\s+NR|GALE\s+WARNING|METAREA\s*V|MARINHA\s+INFORMA|VENTO\s+(?:FORTE|MUITO\s+FORTE)|MAR\s+GROSSO|RESSACA|NEVOEIRO|CANCELAMENTO|CANCELA\s+O\s+AVISO)\b/.test(txtNorm)
+          || (/AVISO|MAU[\s_]*TEMPO/.test(`${nameNorm} ${relNorm}`) && /\b(KT|NOS|METROS|AREA|ALFA|BRAVO|CHARLIE|DELTA|ECHO|FOXTROT|GOLF|HOTEL|VALIDO|EMITIDO|MARINHA|CHM)\b/.test(txtNorm));
+        return okAviso
+          ? { pertence: true, motivo: '' }
+          : { pertence: false, motivo: 'Documento não contém termos/estrutura de Aviso de Mau Tempo da METAREA V' };
+      }
+
+      if (cat === 'meteoromarinha') {
+        const okMet = /\b(METEOROMARINHA|PARTE\s+(?:UM|DOIS|TRES)|PREVISAO\s+DO\s+TEMPO\s+VALIDA\s+DE|PREVISAO\s+24\s+HORAS)\b/.test(txtNorm)
+          || /^M\d{6}(?:00|06|12|18)(?:\s*\.|\b)/.test(nameNorm)
+          || /METEOROMARINHA/.test(`${nameNorm} ${relNorm}`);
+        return okMet
+          ? { pertence: true, motivo: '' }
+          : { pertence: false, motivo: 'Documento sem assinatura de boletim Meteoromarinha' };
+      }
+
+      if (cat === 'ship') {
+        const okShip = /\b99\d{3}\s+[1357]\d{4}\b|\bBBXX\b/.test(txtNorm)
+          || /\bSHIP\b|\bNAVIOS?\b/.test(`${nameNorm} ${relNorm}`);
+        return okShip
+          ? { pertence: true, motivo: '' }
+          : { pertence: false, motivo: 'Arquivo sem observações FM-13 SHIP ou identificador de navios' };
+      }
+
+      if (cat === 'detalhe') {
+        const okDet = /\b(DETALHE\s+MENSAL|ESCALA\s+DE\s+SERVICO)\b/.test(txtNorm)
+          || (/PREVISOR/.test(txtNorm) && /ANALISTA/.test(txtNorm))
+          || (/DETALHE|ESCALA/.test(`${nameNorm} ${relNorm}`) && (/SMM|CHM|SERVICO|NOITE|DIA|OPERADOR/.test(fullTxt) || Boolean(info?.dateDetected)));
+        return okDet
+          ? { pertence: true, motivo: '' }
+          : { pertence: false, motivo: 'Documento sem padrão de Detalhe de Serviço / Escala do SMM' };
+      }
+
+      if (cat === 'pnboia') {
+        const headPnb = txtNorm.slice(0, 3000);
+        const okPnb = /\b(?:PNBOIA|REMOBS|CH[\s_\-]?11|BMO[\s_\-]?BR|TRIAXYS|SPOTTER|ONDOGRAFO|SWVHT1?|WVDIR1?|WSPD1?|FLAG_SWVHT|FLAG_WSPD|BUOY_ID|BUOY_NAME|HSIG)\b/.test(`${nameNorm} ${relNorm} ${headPnb}`);
+        return okPnb
+          ? { pertence: true, motivo: '' }
+          : { pertence: false, motivo: 'Arquivo tabular sem metadados de Boias PNBOIA/REMObs (CH-11)' };
+      }
+
+      if (cat === 'cnpa') {
+        const okCnpa = /\bCNPA\b|ALERTA[\s_\-]*CNPA|BAIA\s+DE\s+GUANABARA/.test(fullTxt);
+        return okCnpa
+          ? { pertence: true, motivo: '' }
+          : { pertence: false, motivo: 'Arquivo sem referência a Alerta CNPA' };
+      }
+
+      if (cat === 'planilhas') {
+        const okPlan = /\b(SAFETYNET|SAFETYCAST|IRIDIUM|SUB\s*MOURA|SGQ|FEID|IAAMT|IAMET|ITRMET|IATEND|SITREP|PRESENCA|CH[\s_\-]?12\.?2|SMM|METEOROMARINHA|AVISOS|CNPA)\b/.test(fullTxt);
+        return okPlan
+          ? { pertence: true, motivo: '' }
+          : { pertence: false, motivo: 'Planilha sem identificação oficial do SMM / Sub Moura / SGQ' };
+      }
+
+      return temAssinaturaMeteo
+        ? { pertence: true, motivo: '' }
+        : { pertence: false, motivo: 'Conteúdo sem padrão reconhecido do acervo SMM / CH-12.2 (CHM)' };
+    }
+    if (typeof window !== 'undefined') window.avaliarPertencimentoAcervoSMM = avaliarPertencimentoAcervoSMM;
+    if (typeof globalThis !== 'undefined') globalThis.avaliarPertencimentoAcervoSMM = avaliarPertencimentoAcervoSMM;
+
+    async function otimizarCartaSinoticaSePesadaSMM(file, rawAb = null) {
+      const origName = String(file?.name || 'carta.png');
+      const extMatch = origName.match(/\.([a-z0-9]{2,5})$/i);
+      const extOrig = extMatch ? extMatch[1].toLowerCase() : 'png';
+      const origAb = rawAb || (file && typeof file.arrayBuffer === 'function' ? await file.arrayBuffer() : null);
+      const origBytes = origAb ? new Uint8Array(origAb) : new Uint8Array(0);
+      const origSize = Number(file?.size || origBytes.byteLength || 0);
+      const mimeOrig = String(file?.type || (extOrig === 'png' ? 'image/png' : `image/${extOrig}`));
+      if (!origBytes.byteLength || !/^image\//i.test(mimeOrig) || origSize <= 700 * 1024) {
+        return { bytes: origBytes, mime: mimeOrig, ext: extOrig, compressed: false };
+      }
+      if (typeof document === 'undefined' || typeof Image === 'undefined' || typeof FileReader === 'undefined') {
+        return { bytes: origBytes, mime: mimeOrig, ext: extOrig, compressed: false };
+      }
+      try {
+        const blobUrl = URL.createObjectURL(new Blob([origBytes], { type: mimeOrig }));
+        try {
+          const img = await new Promise((resolve, reject) => {
+            const el = new Image();
+            el.onload = () => resolve(el);
+            el.onerror = () => reject(new Error('img_decode_fail'));
+            el.src = blobUrl;
+          });
+          const maxDim = 2400;
+          const maxSide = Math.max(img.width || 1, img.height || 1);
+          const scale = maxSide > maxDim ? (maxDim / maxSide) : 1;
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round((img.width || 1) * scale));
+          canvas.height = Math.max(1, Math.round((img.height || 1) * scale));
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return { bytes: origBytes, mime: mimeOrig, ext: extOrig, compressed: false };
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const outBlob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.90));
+          if (outBlob && outBlob.size > 0 && outBlob.size <= origBytes.byteLength * 0.75) {
+            const compBytes = new Uint8Array(await outBlob.arrayBuffer());
+            return { bytes: compBytes, mime: 'image/jpeg', ext: 'jpg', compressed: true };
+          }
+        } finally {
+          try { URL.revokeObjectURL(blobUrl); } catch (_) {}
+        }
+      } catch (_) {}
+      return { bytes: origBytes, mime: mimeOrig, ext: extOrig, compressed: false };
+    }
+    if (typeof window !== 'undefined') window.otimizarCartaSinoticaSePesadaSMM = otimizarCartaSinoticaSePesadaSMM;
+    if (typeof globalThis !== 'undefined') globalThis.otimizarCartaSinoticaSePesadaSMM = otimizarCartaSinoticaSePesadaSMM;
 
     function renderizarListaUploadsServico() {
       const dt = document.getElementById('svcUpDate')?.value || state.serviceDate || formatDateISO(new Date());
@@ -3638,7 +3820,7 @@
             fromFolderImport: Boolean(opts?.fromFolderImport),
             relPath: file.webkitRelativePath || ''
           });
-          items.push({ file, texto, categorySugerida: category, info });
+          items.push({ file, texto, categorySugerida: category, info, selected: info.acervoPertence !== false });
           if (idxF % 4 === 0 && typeof smmYieldMainThread === 'function') await smmYieldMainThread();
         }
       } finally {
@@ -3646,7 +3828,8 @@
       }
       if (inputEl) inputEl.value = '';
 
-      const todosIdentificadosComSeguranca = items.length > 0 && items.every(it => it.info && it.info.dateDetected && it.info.catDetected);
+      const todosPertencemAoAcervo = items.length > 0 && items.every(it => it.info && it.info.acervoPertence === true);
+      const todosIdentificadosComSeguranca = items.length > 0 && todosPertencemAoAcervo && items.every(it => it.info && it.info.dateDetected && it.info.catDetected);
       pendingUploadBatch = { items, chamadoDeDentroDaSecao, origCategory: category, refDateBase, modoAcervo, autoSaved: todosIdentificadosComSeguranca };
       if (todosIdentificadosComSeguranca && !opts?.forceConfirmModal) {
         const subirDireto = typeof obterPrefUploadDiretoV45 === 'function' && obterPrefUploadDiretoV45();
@@ -3667,7 +3850,11 @@
         await confirmarEnvioAnexosDestino();
         return;
       }
-      if (prog) prog.textContent = '⏸️ Alguns arquivos precisaram de conferência manual de data/tipo...';
+      if (prog) {
+        prog.textContent = todosPertencemAoAcervo
+          ? '⏸️ Alguns arquivos precisaram de conferência manual de data/tipo...'
+          : '🛡️ Detectado(s) arquivo(s) que parecem não pertencer ao acervo SMM — confirme se realmente deseja subir.';
+      }
       renderizarTabelaConfirmUpload();
       document.getElementById('confirmUploadDestBackdrop').classList.add('open');
     }
@@ -3738,14 +3925,47 @@
     if (typeof globalThis !== 'undefined') globalThis.calcularHashConteudoArquivoSMM = calcularHashConteudoArquivoSMM;
     if (typeof window !== 'undefined') window.calcularHashConteudoArquivoSMM = calcularHashConteudoArquivoSMM;
 
+    function alternarSelecaoConfirmUpload(idx, checked) {
+      if (!pendingUploadBatch || !pendingUploadBatch.items[idx]) return;
+      pendingUploadBatch.items[idx].selected = Boolean(checked);
+      renderizarTabelaConfirmUpload();
+    }
+
+    function selecionarConfirmUploadPreset(mode) {
+      if (!pendingUploadBatch || !Array.isArray(pendingUploadBatch.items)) return;
+      pendingUploadBatch.items.forEach(it => {
+        if (!it) return;
+        it.selected = mode === 'all' ? true : Boolean(it.info?.acervoPertence !== false);
+      });
+      renderizarTabelaConfirmUpload();
+    }
+    if (typeof window !== 'undefined') {
+      window.alternarSelecaoConfirmUpload = alternarSelecaoConfirmUpload;
+      window.selecionarConfirmUploadPreset = selecionarConfirmUploadPreset;
+    }
+
     function renderizarTabelaConfirmUpload() {
       const tb = document.getElementById('confirmUploadDestBody');
       const cnt = document.getElementById('confirmUploadDestCount');
+      const foreignAlert = document.getElementById('confirmUploadForeignAlert');
+      const foreignMsg = document.getElementById('confirmUploadForeignMsg');
       if (!tb || !pendingUploadBatch) return;
       const items = pendingUploadBatch.items || [];
-      if (cnt) cnt.textContent = `${items.length} arquivo(s) pronto(s) para arquivamento — nada foi salvo ainda.`;
+      const foreignItems = items.filter(it => it && it.info && it.info.acervoPertence === false);
+      const selectedCount = items.filter(it => it && it.selected !== false).length;
+      if (foreignAlert) {
+        foreignAlert.style.display = foreignItems.length > 0 ? 'block' : 'none';
+      }
+      if (foreignMsg && foreignItems.length > 0) {
+        foreignMsg.innerHTML = `${foreignItems.length} arquivo(s) fora do acervo SMM veio(vieram) <b>desmarcado(s) por padrão</b>. Deseja realmente arquivar esse conteúdo ou manter somente os arquivos oficiais?`;
+      }
+      if (cnt) {
+        cnt.textContent = `${selectedCount} de ${items.length} arquivo(s) marcado(s) para arquivamento${foreignItems.length ? ` • ${foreignItems.length} fora do acervo` : ''} — nada foi salvo ainda.`;
+      }
       tb.innerHTML = items.map((it, idx) => {
         const info = it.info;
+        const ehEstranho = info.acervoPertence === false;
+        const checked = it.selected !== false;
         const y = parseInt(String(info.refDate || '').slice(0, 4), 10) || 2026;
         const m = parseInt(String(info.refDate || '').slice(5, 7), 10) || 1;
         const tri = obterTrimestreSgq(m);
@@ -3756,10 +3976,14 @@
             (ex.originalName && ex.originalName === info.originalName && ex.refDate === info.refDate)
           )
         );
-        return `<tr>
+        return `<tr style="${ehEstranho ? 'background:rgba(220,38,38,0.09);' : ''}">
+          <td style="text-align:center;vertical-align:middle;">
+            <input type="checkbox" ${checked ? 'checked' : ''} title="${ehEstranho ? 'Marque apenas se realmente desejar subir este arquivo fora do acervo' : 'Incluir no envio'}" onchange="alternarSelecaoConfirmUpload(${idx},this.checked)" />
+          </td>
           <td style="max-width:290px;">
             <div style="font-size:0.70rem;color:var(--text-muted);word-break:break-all;">Orig.: ${escapeHtml(info.originalName)}</div>
-            <div style="font-weight:800;color:var(--accent);word-break:break-all;margin-top:2px;">→ ${escapeHtml(info.fileName)}</div>
+            <div style="font-weight:800;color:${ehEstranho ? '#f87171' : 'var(--accent)'};word-break:break-all;margin-top:2px;">→ ${escapeHtml(info.fileName)}</div>
+            ${ehEstranho ? `<div style="margin-top:3px;"><span class="badge badge-danger">🚫 Fora do acervo SMM</span> <span style="font-size:0.68rem;color:#fca5a5;">${escapeHtml(info.acervoMotivo || 'Não reconhecido')}</span></div>` : ''}
             ${dup ? `<span class="badge badge-warn" style="margin-top:2px;">♻️ Já existe (idêntico descarta / alterado substitui)</span>` : ''}
           </td>
           <td>
@@ -3794,12 +4018,22 @@
         return;
       }
       const batch = pendingUploadBatch;
+      const selectedItems = (batch.items || []).filter(it => it && it.selected !== false);
       pendingUploadBatch = null;
       const btn = document.getElementById('btnConfirmUploadDest');
       if (btn) { btn.disabled = true; btn.textContent = '⏳ Salvando...'; }
       fecharModal('confirmUploadDestBackdrop');
 
-      const { items, chamadoDeDentroDaSecao, origCategory, modoAcervo, autoSaved } = batch;
+      if (!selectedItems.length) {
+        if (btn) { btn.disabled = false; btn.textContent = '✅ Confirmar e Salvar'; }
+        const progEmpty = document.getElementById('svcUpProgress');
+        if (progEmpty) progEmpty.textContent = '🛡️ Nenhum arquivo selecionado — itens fora do acervo não foram salvos.';
+        mostrarToast('🛡️ Nenhum arquivo selecionado — arquivos fora do acervo não foram salvos.');
+        return;
+      }
+
+      const { chamadoDeDentroDaSecao, origCategory, modoAcervo, autoSaved } = batch;
+      const items = selectedItems;
       const prog = document.getElementById('svcUpProgress');
       if (prog && !chamadoDeDentroDaSecao) {
         prog.classList.add('visible');
@@ -3870,8 +4104,20 @@
           const ab = (file && typeof file.arrayBuffer === 'function' && (file.size || 0) <= 15 * 1024 * 1024)
             ? await file.arrayBuffer()
             : null;
+          let abUploadFinal = ab;
+          let uploadMime = file.type || 'application/octet-stream';
+          let uploadSize = file.size || 0;
+          if (info.category === 'carta_sinotica' && abUploadFinal && typeof otimizarCartaSinoticaSePesadaSMM === 'function') {
+            const optC = await otimizarCartaSinoticaSePesadaSMM(file, abUploadFinal);
+            if (optC?.compressed && optC.bytes?.byteLength) {
+              abUploadFinal = optC.bytes.buffer.slice(optC.bytes.byteOffset, optC.bytes.byteOffset + optC.bytes.byteLength);
+              uploadMime = optC.mime || uploadMime;
+              uploadSize = optC.bytes.byteLength;
+              info.fileName = info.fileName.replace(/\.[^.]+$/, `.${optC.ext}`);
+            }
+          }
           const normTextoNovo = sanitizarTextoJsonb(texto || '', info.category === 'carta_sinotica' ? 600 : Number.MAX_SAFE_INTEGER);
-          const contentHash = calcularHashConteudoArquivoSMM(ab, normTextoNovo);
+          const contentHash = calcularHashConteudoArquivoSMM(abUploadFinal || ab, normTextoNovo);
           const ymNovo = String(info.refDate || '').slice(0, 7);
 
           const candKey = typeof chaveDedupArquivoV49 === 'function'
@@ -3933,10 +4179,10 @@
           let storageProvider = 'legacy_db';
           if (cloudSyncCfg?.url && cloudSyncCfg?.anonKey && file.size <= 15 * 1024 * 1024) {
             try {
-              const abUpload = ab || (typeof file.arrayBuffer === 'function' ? await file.arrayBuffer() : null);
+              const abUpload = abUploadFinal || ab || (typeof file.arrayBuffer === 'function' ? await file.arrayBuffer() : null);
               if (abUpload) {
                 if (typeof uploadArquivoStorageOuLegadoSMM === 'function') {
-                  const up = await uploadArquivoStorageOuLegadoSMM('secao', docKey, abUpload, info.fileName, file.type || 'application/octet-stream', SECTION_ROOM_ID, autor);
+                  const up = await uploadArquivoStorageOuLegadoSMM('secao', docKey, abUpload, info.fileName, uploadMime, SECTION_ROOM_ID, autor);
                   cloudSaved = up.ok;
                   storagePath = up.storagePath || '';
                   storageProvider = up.storageMode || (storagePath ? 'supabase_storage' : 'legacy_db');
@@ -3955,7 +4201,7 @@
                       doc_key: docKey,
                       room_id: SECTION_ROOM_ID,
                       file_name: info.fileName,
-                      mime_type: file.type || 'application/octet-stream',
+                      mime_type: uploadMime,
                       data_base64: b64,
                       uploaded_by: autor,
                       uploaded_at: new Date().toISOString()
@@ -3985,8 +4231,8 @@
             tipoAviso: info.tipoAviso || '',
             areasDetectadas: info.areasDetectadas || [],
             isTemplate: Boolean(info.isTemplate),
-            mimeType: file.type || 'application/octet-stream',
-            size: file.size || 0,
+            mimeType: uploadMime,
+            size: uploadSize,
             text: normTextoNovo,
             cloudSaved,
             uploadedBy: autor,
