@@ -787,6 +787,10 @@
     supAdminUnlockedV46 = true;
     return true;
   };
+  global.bloquearDelegacaoSupV57 = () => {
+    supAdminUnlockedV46 = false;
+    return true;
+  };
   global.estaSupDelegacaoDesbloqueadoV57 = () => Boolean(supAdminUnlockedV46);
   global.definirHashSupDiretoV57 = async (hex) => {
     const cleanHex = String(hex || '').trim().toLowerCase();

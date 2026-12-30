@@ -352,6 +352,7 @@
       <div class="smm-dsb-foot">
         <button type="button" class="smm-dsb-item" onclick="if(typeof sectionUnlocked!=='undefined'&&sectionUnlocked){abrirModalConfigSecaoV47();}else{abrirModalConfig();}" title="Configurações & Google Drive 5 TB">${icoSvg('settings')}<span class="smm-dsb-lbl">Configurações</span></button>
         <button id="dsbLockBtnV51" type="button" class="smm-dsb-item" data-sup-only="1" onclick="if(typeof sectionUnlocked!=='undefined'&&sectionUnlocked){fecharAreaSecao();}else{abrirLoginSecao();}" title="Entrar ou Sair da Área Exclusiva">${icoSvg('lock')}<span class="smm-dsb-lbl">Entrar na Seção</span></button>
+        <button id="dsbLogoutBtnV58" type="button" class="smm-dsb-item smm-dsb-logout" onclick="sairContaSupabaseAuth()" title="Encerrar conta atual, trancar travas e trocar de usuário">${icoSvg('logout')}<span class="smm-dsb-lbl">Sair da Conta</span></button>
       </div>`;
     document.body.appendChild(sb);
 
@@ -367,7 +368,9 @@
       <button type="button" class="smm-desk-more-item" onclick="fecharMenuMaisDesktopV51();abrirResumoPassagemCentral(false)"><span>📢 Resumo da Passagem</span></button>
       <button type="button" class="smm-desk-more-item" onclick="fecharMenuMaisDesktopV51();ativarOuAlternarAudio()"><span>🔊 Alertas Sonoros (Ligar/Silenciar)</span></button>
       <button type="button" class="smm-desk-more-item" onclick="fecharMenuMaisDesktopV51();if(typeof carregarDadosSecaoNuvem==='function')carregarDadosSecaoNuvem(true)"><span>🔄 Sincronizar Nuvem</span></button>
-      <button type="button" class="smm-desk-more-item" onclick="fecharMenuMaisDesktopV51();acionarInstalacaoPwaSMM()"><span>📲 Instalar Aplicativo PWA</span></button>`;
+      <button type="button" class="smm-desk-more-item" onclick="fecharMenuMaisDesktopV51();acionarInstalacaoPwaSMM()"><span>📲 Instalar Aplicativo PWA</span></button>
+      <div class="smm-desk-more-sep"></div>
+      <button id="deskMoreLogoutBtnV58" type="button" class="smm-desk-more-item is-danger" onclick="fecharMenuMaisDesktopV51();sairContaSupabaseAuth()"><span>🚪 Sair / Trocar Conta</span><small>Deslogar</small></button>`;
     document.body.appendChild(pop);
 
     document.addEventListener('click', ev => {
@@ -933,12 +936,44 @@
   function renderizarMaisMobileV51() {
     const mv = document.getElementById('smmMobMaisView');
     if (!mv) return;
+    let sess = null;
+    try { if (typeof smmAuthSession !== 'undefined' && smmAuthSession) sess = smmAuthSession; } catch (_) {}
+    if (!sess && typeof global.smmAuthSession === 'object' && global.smmAuthSession) sess = global.smmAuthSession;
+    const acctEmail = sess?.email || '';
+    const acctName = sess?.fullName || acctEmail || 'Sessão ativa';
+    const isSup = Boolean(sess?.isSupervisor || (typeof global.sectionUnlocked !== 'undefined' && global.sectionUnlocked));
+    const masterOpen = typeof global.masterAuthEstaDesbloqueadaV57 === 'function' && global.masterAuthEstaDesbloqueadaV57();
+    const perfilDesc = `${isSup ? '🛡️ Supervisor CH-12.2' : '⚓ Serviço SMM'}${masterOpen ? ' • 👑 Mestre Ativa' : ''}${acctEmail && acctName !== acctEmail ? ` • ${acctEmail}` : ''}`;
+
     mv.innerHTML = `
       <div class="smm-mob-card" style="flex-direction:row;align-items:center;justify-content:space-between;">
         <div>
           <strong style="font-size:0.94rem;">🧭 Ferramentas do Plantão &amp; Preferências</strong>
           <small style="display:block;color:var(--text-secondary);">Passagem, consultas meteorológicas, escalas e aparência do app</small>
         </div>
+      </div>
+
+      <div class="smm-mob-list-title">Conta &amp; Sessão</div>
+      <div class="smm-mob-list-group">
+        <div class="smm-mob-list-row" style="cursor:default;">
+          <div class="smm-mob-list-row-left">
+            <span>👤</span>
+            <div>
+              <strong>${escHtml(acctName)}</strong>
+              <small>${escHtml(perfilDesc)}</small>
+            </div>
+          </div>
+        </div>
+        <button id="mobMaisLogoutBtnV58" type="button" class="smm-mob-list-row smm-mob-row-danger" onclick="sairContaSupabaseAuth()">
+          <div class="smm-mob-list-row-left">
+            <span>🚪</span>
+            <div>
+              <strong>Sair / Trocar Conta</strong>
+              <small>Encerrar sessão, trancar Chave Mestra/Admin e entrar em outra conta</small>
+            </div>
+          </div>
+          <span>›</span>
+        </button>
       </div>
 
       <div class="smm-mob-list-title">Serviço &amp; Apoio ao Plantão</div>
@@ -1237,6 +1272,7 @@
   global.abrirSheetContextoMobileV51 = abrirSheetContextoMobileV51;
   global.atualizarHeroPlantaoV51 = atualizarHeroPlantaoV51;
   global.sincronizarEstadoNavV51 = sincronizarEstadoNavV51;
+  global.renderizarMaisMobileV51 = renderizarMaisMobileV51;
   global.aplicarVisibilidadePorPerfilSupabaseV559 = aplicarVisibilidadePorPerfilSupabaseV559;
 
   if (typeof document !== 'undefined') {

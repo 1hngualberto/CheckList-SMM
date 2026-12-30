@@ -776,6 +776,25 @@ function atualizarPresencaTelaAtualSMM() {
   renderizarIndicadoresPresencaSMM();
 }
 
+function encerrarPresencaOnlineSMM() {
+  try { fecharDropdownPresencaOnline(true); } catch (e) {}
+  if (smmPresenceChannel) {
+    const ch = smmPresenceChannel;
+    smmPresenceChannel = null;
+    try { ch.untrack?.(); } catch (e) {}
+    try {
+      if (typeof cloudSyncRealtimeClient !== 'undefined' && cloudSyncRealtimeClient?.removeChannel) {
+        cloudSyncRealtimeClient.removeChannel(ch);
+      } else if (typeof ch.unsubscribe === 'function') {
+        ch.unsubscribe();
+      }
+    } catch (e) {}
+  }
+  smmPresencePeers = [];
+  renderizarIndicadoresPresencaSMM();
+}
+if (typeof window !== 'undefined') window.encerrarPresencaOnlineSMM = encerrarPresencaOnlineSMM;
+
 function renderizarIndicadoresPresencaSMM() {
   const users = consolidarUsuariosOnlineSMM();
   const myLoc = obterIdentidadePresencaSMM();
@@ -861,6 +880,22 @@ function renderizarConteudoDropdownPresenca() {
     ? (renderGroup('Supervisores CH-12.2', '🛡️', supervisores) + renderGroup('Operadores / Serviço SMM', '⚓', operadores))
     : `<div style="padding:14px;text-align:center;font-size:0.78rem;color:var(--text-muted);">Nenhum usuário conectado no momento.</div>`;
 
+  const sess = typeof smmAuthSession !== 'undefined' ? smmAuthSession : null;
+  const selfUser = users.find(u => u.isSelf) || null;
+  const acctName = selfUser?.displayName || sess?.fullName || sess?.email || 'Sessão ativa';
+  const acctEmail = sess?.email || selfUser?.email || '';
+  const isSup = Boolean(sess?.isSupervisor || (typeof sectionUnlocked !== 'undefined' && sectionUnlocked));
+  const masterOpen = typeof masterAuthEstaDesbloqueadaV57 === 'function' && masterAuthEstaDesbloqueadaV57();
+  const roleBadgeHtml = isSup
+    ? '<span class="badge badge-info">🛡️ Supervisor CH-12.2</span>'
+    : '<span class="badge badge-muted">⚓ Serviço SMM</span>';
+  const masterBadgeHtml = masterOpen
+    ? '<span class="badge badge-warn">👑 Mestre Ativa</span>'
+    : '';
+  const pwdBtnHtml = isSup
+    ? '<button type="button" class="btn btn-xs btn-ghost" onclick="fecharDropdownPresencaOnline(true);if(typeof abrirModalCentralSenhasMestreV57===\'function\')abrirModalCentralSenhasMestreV57()" title="Abrir Central de Senhas &amp; Chave Mestra">🔐 Senhas</button>'
+    : '';
+
   const countLabel = users.length === 1 ? '1 usuário' : `${users.length} usuários`;
   drop.innerHTML = `
     <div class="smm-pres-head">
@@ -871,6 +906,17 @@ function renderizarConteudoDropdownPresenca() {
       <button type="button" class="btn btn-xs btn-ghost" style="padding:2px 6px;" onclick="fecharDropdownPresencaOnline(true)" aria-label="Fechar lista de usuários online">✕</button>
     </div>
     <div class="smm-pres-body">${bodyHtml}</div>
+    <div class="smm-pres-account">
+      <div class="smm-pres-account-info">
+        <div class="smm-pres-account-name">${escapeHtml(acctName)}</div>
+        ${acctEmail ? `<div class="smm-pres-account-email" title="${escapeHtml(acctEmail)}">${escapeHtml(acctEmail)}</div>` : ''}
+        <div class="smm-pres-account-badges">${roleBadgeHtml}${masterBadgeHtml}</div>
+      </div>
+      <div class="smm-pres-account-actions">
+        ${pwdBtnHtml}
+        <button id="smmPresLogoutBtnV58" type="button" class="btn btn-xs btn-danger" onclick="fecharDropdownPresencaOnline(true);sairContaSupabaseAuth()" title="Encerrar sessão atual, trancar travas e trocar de conta">🚪 Sair / Trocar Conta</button>
+      </div>
+    </div>
     <div class="smm-pres-foot">
       <span>🤝 Merge 3-Way ativo — alterações simultâneas preservadas</span>
     </div>`;

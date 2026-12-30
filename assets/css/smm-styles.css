@@ -4715,7 +4715,7 @@ textarea:focus,
   flex-direction: column;
   width: min(360px, 94vw);
   max-height: 72vh;
-  overflow-y: auto;
+  overflow: hidden;
   background: var(--bg-card);
   color: var(--text, #e2e8f0);
   border: 1px solid rgba(16, 185, 129, 0.45);
@@ -4774,6 +4774,9 @@ textarea:focus,
   display: flex;
   flex-direction: column;
   gap: 10px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .smm-pres-group-title {
@@ -4901,16 +4904,67 @@ textarea:focus,
   word-break: break-word;
 }
 
+.smm-pres-account {
+  padding: 9px 11px;
+  border-top: 1px solid var(--border, rgba(148, 163, 184, 0.18));
+  background: var(--bg-subtle, rgba(148, 163, 184, 0.10));
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex-shrink: 0;
+}
+.smm-pres-account-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.smm-pres-account-name {
+  font-size: 0.79rem;
+  font-weight: 800;
+  color: var(--text, #f1f5f9);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.smm-pres-account-email {
+  font-size: 0.69rem;
+  color: var(--text-muted, #94a3b8);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.smm-pres-account-badges {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+.smm-pres-account-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.smm-pres-account-actions .btn-danger {
+  flex: 1 1 auto;
+  justify-content: center;
+  font-weight: 800;
+}
+
 .smm-pres-foot {
   padding: 7px 11px;
   border-top: 1px solid var(--border, rgba(148, 163, 184, 0.18));
   font-size: 0.68rem;
   color: var(--text-muted, #94a3b8);
-  background: rgba(15, 23, 42, 0.32);
+  background: var(--bg-subtle, rgba(15, 23, 42, 0.32));
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 /* ============================================================================

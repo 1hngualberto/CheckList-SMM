@@ -241,6 +241,14 @@
     flex-direction: column;
     gap: 6px;
   }
+  .smm-dsb-item.smm-dsb-logout {
+    color: #fca5a5;
+  }
+  .smm-dsb-item.smm-dsb-logout:hover {
+    background: rgba(239, 68, 68, 0.18);
+    border-color: rgba(248, 113, 113, 0.35);
+    color: #fecaca;
+  }
 
   body.smm-sidebar-collapsed .smm-dsb-group {
     height: 1px;
@@ -374,6 +382,18 @@
   }
   .smm-desk-more-item:hover {
     background: var(--surface-2);
+  }
+  .smm-desk-more-sep {
+    height: 1px;
+    background: var(--border-subtle);
+    margin: 3px 4px;
+  }
+  .smm-desk-more-item.is-danger {
+    color: var(--danger);
+    font-weight: 700;
+  }
+  .smm-desk-more-item.is-danger:hover {
+    background: var(--danger-soft);
   }
 
   /* SLIDE-OVER DRAWERS DESKTOP (4 Inspetores + Chat + Auditoria SGQ) */
@@ -1060,6 +1080,16 @@
   }
   .smm-mob-list-row:last-child {
     border-bottom: none;
+  }
+  .smm-mob-list-row.smm-mob-row-danger {
+    color: var(--danger);
+  }
+  .smm-mob-list-row.smm-mob-row-danger:hover,
+  .smm-mob-list-row.smm-mob-row-danger:active {
+    background: var(--danger-soft);
+  }
+  .smm-mob-list-row.smm-mob-row-danger .smm-mob-list-row-left strong {
+    color: var(--danger);
   }
   .smm-mob-list-row-left {
     display: flex;

@@ -288,6 +288,17 @@
     const trashBadge = document.getElementById('secCfgTrashBadgeV47');
     const mainTrash = document.getElementById('secTrashCountBadge');
     if (trashBadge && mainTrash) trashBadge.textContent = mainTrash.textContent || '0';
+    const accLbl = document.getElementById('secCfgAccountLblV58');
+    if (accLbl) {
+      let sess = null;
+      try { if (typeof smmAuthSession !== 'undefined' && smmAuthSession) sess = smmAuthSession; } catch (_) {}
+      if (!sess && typeof global.smmAuthSession === 'object' && global.smmAuthSession) sess = global.smmAuthSession;
+      if (sess?.email) {
+        accLbl.textContent = `Conectado: ${sess.email} (${sess.isSupervisor ? 'Supervisor CH-12.2' : 'Serviço SMM'})`;
+      } else {
+        accLbl.textContent = '';
+      }
+    }
     if (typeof global.obterConfigDriveBridgeSMM === 'function') {
       const dcfg = global.obterConfigDriveBridgeSMM();
       const caps = (typeof window !== 'undefined' && window.smmR2GatewayCapabilitiesV55) || (typeof globalThis !== 'undefined' && globalThis.smmR2GatewayCapabilitiesV55) || null;

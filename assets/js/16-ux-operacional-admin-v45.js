@@ -74,7 +74,8 @@
     drive: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 14H4L12 3z"/><path d="M2 17h20"/><path d="M7.5 11l9 0"/></svg>',
     award: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>',
     key: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>',
-    ship: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 21c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1 .6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M19.38 20A11.6 11.6 0 0 0 21 14l-9-4-9 4c0 2.9.94 5.34 2.81 7.76"/><path d="M19 13V7a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v6"/><path d="M12 10v4"/><path d="M12 2v3"/></svg>'
+    ship: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 21c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1 .6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M19.38 20A11.6 11.6 0 0 0 21 14l-9-4-9 4c0 2.9.94 5.34 2.81 7.76"/><path d="M19 13V7a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v6"/><path d="M12 10v4"/><path d="M12 2v3"/></svg>',
+    logout: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>'
   };
 
   function smmIco(name, extraClass = '') {
@@ -350,7 +351,7 @@
     if (typeof global.mostrarToast === 'function') global.mostrarToast('🔑 Senha do Modo Administrador atualizada.', 'success');
   }
 
-  function sairModoAdminV45() {
+  function sairModoAdminV45(silencioso = false) {
     smmAdminUnlocked = false;
     try { sessionStorage.removeItem(SMM_ADMIN_SESSION_KEY); } catch (_) {}
     aplicarVisibilidadeAdminV45();
@@ -359,7 +360,7 @@
     if ((activeTab === 'tarefas' || activeTab === 'usuarios') && typeof global.trocarSubAbaSecao === 'function') {
       global.trocarSubAbaSecao('arquivos');
     }
-    if (typeof global.mostrarToast === 'function') global.mostrarToast('🔒 Modo Administrador bloqueado.', 'info');
+    if (!silencioso && typeof global.mostrarToast === 'function') global.mostrarToast('🔒 Modo Administrador bloqueado.', 'info');
     if (typeof global.sincronizarBadgesConfigSecaoV47 === 'function') global.sincronizarBadgesConfigSecaoV47();
     if (typeof global.renderizarPainelFeidComandoV55 === 'function' && document.getElementById('secCmdPanelFeid')?.classList.contains('active')) {
       global.renderizarPainelFeidComandoV55();

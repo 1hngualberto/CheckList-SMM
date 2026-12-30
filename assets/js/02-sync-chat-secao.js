@@ -1627,6 +1627,8 @@
       const password = document.getElementById('authLoginPass')?.value || '';
       const keep = Boolean(document.getElementById('authKeepLogged')?.checked);
       const errEl = document.getElementById('pinLockErr');
+      const noticeEl = document.getElementById('pinLockNotice');
+      if (noticeEl) { noticeEl.textContent = ''; noticeEl.style.display = 'none'; }
       if (!email || !password) {
         if (errEl) errEl.textContent = 'Informe o e-mail e a senha cadastrados no Supabase Auth.';
         return;
@@ -1672,9 +1674,14 @@
           try { sessionStorage.removeItem(SECTION_UNLOCKED_SESSION_KEY); } catch (e) {}
           limparCachesExclusivosNavegador(true);
         }
+        const passEl = document.getElementById('authLoginPass');
+        if (passEl) passEl.value = '';
+        if (noticeEl) { noticeEl.textContent = ''; noticeEl.style.display = 'none'; }
         atualizarBotaoSecaoUI();
         document.getElementById('pinLockOverlay')?.classList.remove('open');
         if (typeof atualizarVisibilidadeMonitorPorSessaoV50 === 'function') atualizarVisibilidadeMonitorPorSessaoV50();
+        if (typeof sincronizarEstadoNavV51 === 'function') sincronizarEstadoNavV51();
+        if (typeof renderizarMaisMobileV51 === 'function') renderizarMaisMobileV51();
         mostrarToast(isSup ? `🔐 Bem-vindo, Supervisor (${email})! Área Exclusiva liberada.` : `🔓 Acesso liberado (${email}) — Equipe de Serviço SMM!`);
         iniciarMotorCloudSync(false);
         if (isSup && typeof sincronizarRespostasPesquisaAtendimentoV53 === 'function') {
@@ -1689,6 +1696,7 @@
         }
         if (typeof atualizarPresencaTelaAtualSMM === 'function') atualizarPresencaTelaAtualSMM();
         if (typeof precarregarDiretorioUsuariosPresencaSMM === 'function') precarregarDiretorioUsuariosPresencaSMM();
+        if (typeof iniciarPresencaERealtimeCollabSMM === 'function') iniciarPresencaERealtimeCollabSMM();
       } catch (e) {
         if (errEl) errEl.textContent = 'Falha de conexão com o servidor de autenticação.';
       } finally {
@@ -1702,22 +1710,115 @@
       mostrarToast('🛡️ Acesso exige autenticação individual via Supabase Auth.');
     }
 
-    async function sairContaSupabaseAuth() {
+    async function sairContaSupabaseAuth(opts = {}) {
+      const sessAtiva = (smmAuthSession && smmAuthSession.access_token) ? smmAuthSession : null;
+      const contaDesc = sessAtiva
+        ? `${sessAtiva.fullName ? `${sessAtiva.fullName} (` : ''}${sessAtiva.email || 'conta atual'}${sessAtiva.fullName ? ')' : ''} — ${sessAtiva.isSupervisor ? 'Supervisor CH-12.2' : 'Equipe de Serviço SMM'}`
+        : 'sessão atual';
+
+      if (!opts?.skipConfirm && typeof confirm === 'function') {
+        const confirmado = confirm(
+          `Sair / Trocar Conta?\n\n` +
+          `Conta conectada: ${contaDesc}\n\n` +
+          `Isso encerrará a sessão atual, bloqueará Área da Seção, Chave Mestra, Modo Admin e Fichas dos Oficiais, e abrirá a tela de login para entrar com outra conta.`
+        );
+        if (!confirmado) return false;
+      }
+
+      if (typeof flushPushCloudSyncImediatoSMM === 'function') {
+        try { flushPushCloudSyncImediatoSMM(); } catch (e) {}
+      }
+
+      if (sessAtiva?.access_token && cloudSyncCfg?.url && cloudSyncCfg?.anonKey) {
+        const baseUrl = String(cloudSyncCfg.url).replace(/\/+$/, '');
+        const ac = typeof AbortController === 'function' ? new AbortController() : null;
+        const timer = ac ? setTimeout(() => { try { ac.abort(); } catch (e) {} }, 2500) : null;
+        try {
+          const r = await fetch(`${baseUrl}/auth/v1/logout`, {
+            method: 'POST',
+            headers: {
+              'apikey': cloudSyncCfg.anonKey,
+              'Authorization': `Bearer ${sessAtiva.access_token}`,
+              'Content-Type': 'application/json'
+            },
+            signal: ac ? ac.signal : undefined
+          });
+          if (r && typeof r.text === 'function') await r.text().catch(() => '');
+        } catch (e) {
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      }
+
       salvarSessaoSupabaseAuthLocal(null);
       sectionUnlocked = false;
       try { sessionStorage.removeItem(SECTION_UNLOCKED_SESSION_KEY); } catch (e) {}
+      try { sessionStorage.removeItem(SMM_TRANSITION_BYPASS_KEY); } catch (e) {}
+      if (typeof bloquearSessaoMestreV57 === 'function') bloquearSessaoMestreV57(true);
+      if (typeof sairModoAdminV45 === 'function') sairModoAdminV45(true);
+      if (typeof bloquearDelegacaoSupV57 === 'function') bloquearDelegacaoSupV57();
       if (typeof auditReviewerSession !== 'undefined') {
         auditReviewerSession = { ativo: false, nome: '', drafts: {} };
       }
       limparCachesExclusivosNavegador(true);
       if (typeof bloquearSenhaOficiaisSecao === 'function') bloquearSenhaOficiaisSecao(true);
       if (typeof bloquearSessaoOficiais === 'function') bloquearSessaoOficiais();
+      if (typeof encerrarPresencaOnlineSMM === 'function') encerrarPresencaOnlineSMM();
       pararMotorCloudSync();
+      try { cloudSyncRealtimeClient?.realtime?.disconnect?.(); } catch (e) {}
+      cloudSyncRealtimeClient = null;
+      if (typeof window !== 'undefined') {
+        if (window._smmPesqAutoSyncTimerV53) {
+          clearInterval(window._smmPesqAutoSyncTimerV53);
+          window._smmPesqAutoSyncTimerV53 = null;
+        }
+        window.__smmSectionCloudLoaded = false;
+      }
+
+      if (typeof fecharMenuMaisDesktopV51 === 'function') fecharMenuMaisDesktopV51();
+      if (typeof fecharDropdownPresencaOnline === 'function') fecharDropdownPresencaOnline(true);
+
+      const modalsToClose = [
+        'sectionWorkspaceBackdrop', 'configBackdrop', 'secSettingsModalV47',
+        'smmCentralSenhasBackdropV57', 'secFichaBackdrop', 'adestPersonBackdrop',
+        'secOfficerPinBackdrop', 'secUserPwdBackdrop', 'secCursosBackdrop',
+        'secCustomFieldsBackdrop', 'secCryptoSetupBackdrop', 'smmAdminModalV45',
+        'smmDelegacaoSupBackdropV46', 'smmAgendaBackdropV46', 'chatDrawerBackdrop',
+        'smmMeteoroContingenciaBackdrop', 'sectionLoginBackdrop'
+      ];
+      modalsToClose.forEach(id => {
+        if (typeof fecharModal === 'function') fecharModal(id);
+        else document.getElementById(id)?.classList.remove('open');
+      });
+      if (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function') {
+        document.querySelectorAll('.modal-backdrop.open').forEach(el => el.classList.remove('open'));
+      }
+
+      if (typeof trocarAbaPrincipal === 'function') trocarAbaPrincipal('checklist', true);
+      if (typeof definirAbaMobileV51 === 'function' && typeof window !== 'undefined' && window.innerWidth <= 768) {
+        definirAbaMobileV51('hoje', 'agora');
+      }
+
       atualizarBotaoSecaoUI();
       if (typeof atualizarVisibilidadeMonitorPorSessaoV50 === 'function') atualizarVisibilidadeMonitorPorSessaoV50();
-      ['sectionWorkspaceBackdrop', 'configBackdrop', 'secFichaBackdrop', 'adestPersonBackdrop', 'secOfficerPinBackdrop', 'secUserPwdBackdrop', 'secCursosBackdrop', 'secCustomFieldsBackdrop', 'secCryptoSetupBackdrop'].forEach(id => fecharModal(id));
+      if (typeof sincronizarEstadoNavV51 === 'function') sincronizarEstadoNavV51();
+      if (typeof renderizarMaisMobileV51 === 'function') renderizarMaisMobileV51();
+
+      const emailEl = document.getElementById('authLoginEmail');
+      const passEl = document.getElementById('authLoginPass');
+      const errEl = document.getElementById('pinLockErr');
+      const noticeEl = document.getElementById('pinLockNotice');
+      if (emailEl) emailEl.value = '';
+      if (passEl) passEl.value = '';
+      if (errEl) errEl.textContent = '';
+      if (noticeEl) {
+        noticeEl.textContent = '✅ Sessão encerrada. Informe o e-mail e a senha da nova conta.';
+        noticeEl.style.display = 'block';
+      }
       document.getElementById('pinLockOverlay')?.classList.add('open');
-      mostrarToast('🚪 Sessão encerrada e caches exclusivos limpos com segurança.');
+      setTimeout(() => document.getElementById('authLoginEmail')?.focus?.(), 80);
+      mostrarToast('🚪 Sessão encerrada com segurança (Chave Mestra, Admin e Seção bloqueados).');
+      return true;
     }
 
     function validarPinSecao() {
