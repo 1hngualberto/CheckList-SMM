@@ -530,24 +530,35 @@
       });
       if (global.state.bpmes.length !== beforeLen) changed = true;
 
-      // Promove AGUARDANDO -> EM_VIGOR (48h antes do início) tanto vinculadas quanto manuais
+      // Normaliza categoria legada 'AGUARDANDO' e atualiza sinalizador de entrada automática (-48h)
       global.state.bpmes.forEach((b) => {
-        if (b.cat !== 'AGUARDANDO') return;
-        const dtI = parsearDataHoraUtcBpme(b.inicio);
-        if (dtI && todayMs >= (dayUtcMsBpme(dtI) - 2 * 86400000)) {
+        if (b.cat === 'AGUARDANDO') {
           b.cat = b.targetCat || 'ESPECIAL';
-          b.inControl = true;
+          b.inControl = b.inControl !== false;
           changed = true;
+        }
+        const dtI = parsearDataHoraUtcBpme(b.inicio);
+        if (dtI) {
+          const waiting = todayMs < (dayUtcMsBpme(dtI) - 2 * 86400000);
+          if (b.pendingAutoStart && !waiting) {
+            b.pendingAutoStart = false;
+            b.inControl = true;
+            changed = true;
+          } else if (waiting && !b.pendingAutoStart) {
+            b.pendingAutoStart = true;
+            changed = true;
+          }
         }
       });
 
-      // Garante promoção de AGUARDANDO -> EM_VIGOR no quadro do plantão a partir do acervo
+      // Garante sincronia de entrada em vigor no quadro do plantão a partir do acervo
       acervo.items.forEach((it) => {
         if (it.status !== 'EM_VIGOR') return;
         const k = chaveCanonicaBpmeV56(it);
         const match = global.state.bpmes.find((b) => b.bpmeV56Key === k);
-        if (match && match.cat === 'AGUARDANDO') {
+        if (match && (match.cat === 'AGUARDANDO' || match.pendingAutoStart)) {
           match.cat = match.targetCat || 'ESPECIAL';
+          match.pendingAutoStart = false;
           changed = true;
         } else if (!match) {
           sincronizarAcervoComQuadroPlantaoBpmeV56([it]);
@@ -2036,13 +2047,14 @@
       if (item.canal_email === 'SIM') canalParts.push('E-MAIL');
       if (item.canal_whatsapp === 'SIM') canalParts.push('WHATSAPP');
       const canalStr = canalParts.join(' / ') || 'RECIM';
-      const catPlantao = item.status === 'AGUARDANDO' ? 'AGUARDANDO' : 'ESPECIAL';
+      const catPlantao = (existing && existing.cat && existing.cat !== 'AGUARDANDO') ? existing.cat : 'ESPECIAL';
 
       if (existing) {
         existing.bpmeV56Key = key;
         existing.sol = item.solicitante || existing.sol;
         existing.cat = catPlantao;
-        existing.targetCat = existing.targetCat || 'ESPECIAL';
+        existing.targetCat = catPlantao;
+        existing.pendingAutoStart = item.status === 'AGUARDANDO';
         existing.sigilo = item.acesso_restrito === 'SIM' ? 'RESTRITO' : (existing.sigilo || 'OSTENSIVO');
         existing.canal = canalStr;
         existing.inicio = item.inicio_previsao_utc || existing.inicio;
@@ -2054,7 +2066,8 @@
           bpmeV56Key: key,
           sol: item.solicitante || item.fileName || 'BPME',
           cat: catPlantao,
-          targetCat: 'ESPECIAL',
+          targetCat: catPlantao,
+          pendingAutoStart: item.status === 'AGUARDANDO',
           sigilo: item.acesso_restrito === 'SIM' ? 'RESTRITO' : 'OSTENSIVO',
           canal: canalStr,
           inicio: item.inicio_previsao_utc || '',

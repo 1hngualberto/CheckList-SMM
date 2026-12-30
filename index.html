@@ -28,9 +28,9 @@
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
   <script>(function(){try{var t=localStorage.getItem('smm_theme_v52');if(t!=='dark'&&t!=='light')t='light';document.documentElement.setAttribute('data-theme',t);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#18181B':'#F8FAFC');window.__smmPularVinhetaBoot=function(){try{window.__smmIntroSkippedByUser=true;document.documentElement.classList.remove('smm-boot-intro');if(typeof window.fecharVinhetaSMM==='function'){window.fecharVinhetaSMM();return;}var ov=document.getElementById('smmIntroOverlay');if(ov){ov.classList.remove('open','is-visible','is-hiding');ov.style.display='none';}}catch(_){}};var qs=new URLSearchParams(window.location.search);var ehPub=qs.has('adestramento')||qs.has('ficha')||qs.has('cadastro')||qs.has('portal')||qs.has('sitrep')||qs.has('pesquisa')||qs.get('modo')==='checklist'||qs.get('skipIntro')==='1';if(!ehPub)document.documentElement.classList.add('smm-boot-intro');}catch(_){}})();</script>
   <style>html.smm-boot-intro #smmIntroOverlay{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;flex-direction:column;overflow:hidden;background:radial-gradient(circle at 50% 44%,#0d3b46 0%,#06202a 48%,#020c14 100%);color:#f8fafc;opacity:1;}</style>
-  <link rel="stylesheet" href="assets/css/smm-tokens.css?v=58.2" />
-  <link rel="stylesheet" href="assets/css/smm-styles.css?v=58.2" />
-  <link rel="stylesheet" href="assets/css/smm-shell-v51.css?v=58.2" />
+  <link rel="stylesheet" href="assets/css/smm-tokens.css?v=58.3" />
+  <link rel="stylesheet" href="assets/css/smm-styles.css?v=58.3" />
+  <link rel="stylesheet" href="assets/css/smm-shell-v51.css?v=58.3" />
 </head>
 <body>
 
@@ -246,7 +246,6 @@
               <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
                 <div id="bpmeFilterGroup" class="pill-group" data-lock-allow="1">
                   <button class="pill-btn active" data-bfilter="vigor" data-lock-allow="1" onclick="definirFiltroBpme('vigor', this)">Em Vigor</button>
-                  <button class="pill-btn" data-bfilter="aguardando" data-lock-allow="1" onclick="definirFiltroBpme('aguardando', this)">Aguardando</button>
                   <button class="pill-btn" data-bfilter="todas" data-lock-allow="1" onclick="definirFiltroBpme('todas', this)">Todas</button>
                 </div>
                 <input id="bpmeSearchInput" class="inline-input" type="text" data-lock-allow="1" placeholder="🔍 Filtrar..." style="width:105px;" oninput="renderizarBpmeChecklist()" />
@@ -269,7 +268,6 @@
                 </thead>
                 <tbody id="bpmeChecklistBody"></tbody>
               </table>
-              <div id="bpmeWaitingMonitor" class="bpme-waiting-box"></div>
             </div>
           </div>
 
@@ -1554,10 +1552,9 @@
           <div class="field">
             <label for="bpmeCat">Categoria</label>
             <select id="bpmeCat" onchange="ajustarControlePorCategoria()">
-              <option value="ESPECIAL">PREVISÃO ESPECIAL (Em Vigor)</option>
+              <option value="ESPECIAL">PREVISÃO ESPECIAL</option>
               <option value="SAR">SAR</option>
               <option value="FIXA">FIXA MANUAL (ex.: EACF)</option>
-              <option value="AGUARDANDO">AGUARDANDO INÍCIO</option>
             </select>
           </div>
           <div class="field"><label for="bpmeSigilo">Sigilo</label><select id="bpmeSigilo"><option value="OST">OSTENSIVO (OST)</option><option value="RES">RESTRITO (RES)</option></select></div>
@@ -1569,14 +1566,6 @@
               <option value="RECIM">RECIM (Somente SIGAD)</option>
               <option value="E-MAIL">E-MAIL (Zimbra)</option>
               <option value="WHATSAPP/CH-01">WHATSAPP/CH-01</option>
-            </select>
-          </div>
-          <div id="bpmeTargetCatWrap" class="field" style="display:none;">
-            <label for="bpmeTargetCat">Categoria ao Entrar em Vigor</label>
-            <select id="bpmeTargetCat">
-              <option value="ESPECIAL">PREVISÃO ESPECIAL</option>
-              <option value="SAR">SAR</option>
-              <option value="FIXA">FIXA MANUAL</option>
             </select>
           </div>
           <div class="field"><label for="bpmeInicio">Início (ex.: 041200Z/JAN/2027 ou 20/12/2026)</label><input id="bpmeInicio" type="text" placeholder="Ex.: 041200Z/JAN/2027 ou 20122026" oninput="if(typeof tratarDigitacaoInicioBpmeSMM==='function')tratarDigitacaoInicioBpmeSMM(this)" /><div id="bpmeFutureHint" style="display:none;font-size:0.71rem;color:#fbbf24;font-weight:700;margin-top:3px;"></div></div>
@@ -4611,33 +4600,33 @@
     </div>
   </div>
 
-  <script src="assets/js/00-assets-b64.js?v=58.2"></script>
-  <script src="assets/js/01-core-operacao.js?v=58.2"></script>
-  <script src="assets/js/23-sgq-apex-encarregado-v53.js?v=58.2"></script>
-  <script src="assets/js/02-sync-chat-secao.js?v=58.2"></script>
-  <script src="assets/js/03-auditoria-sgq-comando.js?v=58.2"></script>
-  <script src="assets/js/04-secao122-sitrep.js?v=58.2"></script>
-  <script src="assets/js/05-usuarios-nav.js?v=58.2"></script>
-  <script src="assets/js/06-pwa-storage-audit.js?v=58.2"></script>
-  <script src="assets/js/07-collab-merge.js?v=58.2"></script>
-  <script src="assets/js/08-ai-gemini-preditivo.js?v=58.2"></script>
-  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=58.2"></script>
-  <script src="assets/js/11-submoura-sgq-docs.js?v=58.2"></script>
-  <script src="assets/js/12-perf-odt-v43.js?v=58.2"></script>
-  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=58.2"></script>
-  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=58.2"></script>
-  <script src="assets/js/15-comp-motor-colab-v44.js?v=58.2"></script>
-  <script src="assets/js/16-ux-operacional-admin-v45.js?v=58.2"></script>
-  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=58.2"></script>
-  <script src="assets/js/18-ux-clean-v47.js?v=58.2"></script>
-  <script src="assets/js/19-secao-explorer-ferias-v48.js?v=58.2"></script>
-  <script src="assets/js/20-comp-live-monitor-v50.js?v=58.2"></script>
-  <script src="assets/js/21-storage-perf-v50.js?v=58.2"></script>
-  <script src="assets/js/22-shell-mobile-v51.js?v=58.2"></script>
-  <script src="assets/js/24-bpme-central-v56.js?v=58.2"></script>
-  <script src="assets/js/25-meteoro-contingencia-v57.js?v=58.2"></script>
-  <script src="assets/js/27-central-senhas-mestre-v57.js?v=58.2"></script>
-  <script src="assets/js/28-atendimento-ch10-v58.js?v=58.2"></script>
-  <script src="assets/js/29-checklist-ux-v58_1.js?v=58.2"></script>
+  <script src="assets/js/00-assets-b64.js?v=58.3"></script>
+  <script src="assets/js/01-core-operacao.js?v=58.3"></script>
+  <script src="assets/js/23-sgq-apex-encarregado-v53.js?v=58.3"></script>
+  <script src="assets/js/02-sync-chat-secao.js?v=58.3"></script>
+  <script src="assets/js/03-auditoria-sgq-comando.js?v=58.3"></script>
+  <script src="assets/js/04-secao122-sitrep.js?v=58.3"></script>
+  <script src="assets/js/05-usuarios-nav.js?v=58.3"></script>
+  <script src="assets/js/06-pwa-storage-audit.js?v=58.3"></script>
+  <script src="assets/js/07-collab-merge.js?v=58.3"></script>
+  <script src="assets/js/08-ai-gemini-preditivo.js?v=58.3"></script>
+  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=58.3"></script>
+  <script src="assets/js/11-submoura-sgq-docs.js?v=58.3"></script>
+  <script src="assets/js/12-perf-odt-v43.js?v=58.3"></script>
+  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=58.3"></script>
+  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=58.3"></script>
+  <script src="assets/js/15-comp-motor-colab-v44.js?v=58.3"></script>
+  <script src="assets/js/16-ux-operacional-admin-v45.js?v=58.3"></script>
+  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=58.3"></script>
+  <script src="assets/js/18-ux-clean-v47.js?v=58.3"></script>
+  <script src="assets/js/19-secao-explorer-ferias-v48.js?v=58.3"></script>
+  <script src="assets/js/20-comp-live-monitor-v50.js?v=58.3"></script>
+  <script src="assets/js/21-storage-perf-v50.js?v=58.3"></script>
+  <script src="assets/js/22-shell-mobile-v51.js?v=58.3"></script>
+  <script src="assets/js/24-bpme-central-v56.js?v=58.3"></script>
+  <script src="assets/js/25-meteoro-contingencia-v57.js?v=58.3"></script>
+  <script src="assets/js/27-central-senhas-mestre-v57.js?v=58.3"></script>
+  <script src="assets/js/28-atendimento-ch10-v58.js?v=58.3"></script>
+  <script src="assets/js/29-checklist-ux-v58_1.js?v=58.3"></script>
 </body>
 </html>

@@ -4415,10 +4415,39 @@
       return new Date(dayMs - 2 * 86400000);
     }
 
+    function obterCategoriaRealBpmeSMM(b) {
+      if (!b) return 'ESPECIAL';
+      return b.cat === 'AGUARDANDO' ? (b.targetCat || 'ESPECIAL') : (b.cat || 'ESPECIAL');
+    }
+
+    function obterDataRefUtcMsBpmeSMM(refIso = '') {
+      const iso = String(refIso || '').trim().slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+        const [y, m, d] = iso.split('-').map(Number);
+        if (y && m && d) return Date.UTC(y, m - 1, d);
+      }
+      const now = new Date();
+      return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+    }
+
+    function bpmeEstaAguardandoInicioSMM(b, refIso = '') {
+      if (!b) return false;
+      const envioDt = obterInicioEnvioBpmeDate(b.inicio);
+      if (envioDt) return obterDataRefUtcMsBpmeSMM(refIso) < envioDt.getTime();
+      return b.cat === 'AGUARDANDO';
+    }
+
+    if (typeof window !== 'undefined') {
+      window.obterCategoriaRealBpmeSMM = obterCategoriaRealBpmeSMM;
+      window.bpmeEstaAguardandoInicioSMM = bpmeEstaAguardandoInicioSMM;
+    }
+
     function promoverBpmeParaVigor(id, automatico = false) {
       const b = state.bpmes.find(x => x.id === id);
-      if (!b || b.cat !== 'AGUARDANDO') return;
-      b.cat = b.targetCat || 'ESPECIAL';
+      if (!b) return;
+      if (b.cat !== 'AGUARDANDO' && !b.pendingAutoStart) return;
+      b.cat = obterCategoriaRealBpmeSMM(b);
+      b.pendingAutoStart = false;
       b.inControl = true;
       b.promotedAt = new Date().toISOString();
       registrarLog(`BPME ${b.sol} ${automatico ? 'ENTROU EM VIGOR AUTOMATICAMENTE (início envio 48h antes de ' + (b.inicio || '-') + ')' : 'ativada manualmente'} (categoria: ${b.cat}).`);
@@ -4429,14 +4458,32 @@
     }
 
     function verificarBpmeAguardando() {
-      const now = new Date();
-      const todayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-      const vencidas = (state.bpmes || []).filter(b => {
-        if (b.cat !== 'AGUARDANDO') return false;
+      let migrated = false;
+      (state.bpmes || []).forEach(b => {
+        if (!b || b.cat !== 'AGUARDANDO') return;
         const envioDt = obterInicioEnvioBpmeDate(b.inicio);
-        return envioDt && todayUtc >= envioDt.getTime();
+        if (!envioDt) return;
+        b.cat = obterCategoriaRealBpmeSMM(b);
+        b.targetCat = b.cat;
+        if (b.inControl === undefined) b.inControl = true;
+        if (bpmeEstaAguardandoInicioSMM(b)) {
+          b.pendingAutoStart = true;
+        } else {
+          b.pendingAutoStart = true; // será promovida imediatamente abaixo com log e toast
+        }
+        migrated = true;
       });
-      vencidas.forEach(b => promoverBpmeParaVigor(b.id, true));
+      const prontas = (state.bpmes || []).filter(b => {
+        if (!b) return false;
+        if (b.cat !== 'AGUARDANDO' && !b.pendingAutoStart) return false;
+        const envioDt = obterInicioEnvioBpmeDate(b.inicio);
+        return Boolean(envioDt && !bpmeEstaAguardandoInicioSMM(b));
+      });
+      if (prontas.length) {
+        prontas.forEach(b => promoverBpmeParaVigor(b.id, true));
+      } else if (migrated) {
+        salvarEstado();
+      }
     }
 
     function obterDiasSemanaBpmeSMM(b) {
@@ -4462,7 +4509,7 @@
     }
 
     function bpmeAtivaNoDiaSMM(b, dateIsoOverride = '') {
-      if (!b || b.cat === 'AGUARDANDO') return false;
+      if (!b || bpmeEstaAguardandoInicioSMM(b, dateIsoOverride)) return false;
       const dias = obterDiasSemanaBpmeSMM(b);
       if (!dias || !dias.length || dias.length >= 7) return true;
       return dias.includes(obterDiaSemanaReferenciaBpmeSMM(dateIsoOverride));
@@ -4590,48 +4637,20 @@
 
     function verificarDataFuturaBpmeModal() {
       const iniEl = document.getElementById('bpmeInicio');
-      const catEl = document.getElementById('bpmeCat');
-      const targetEl = document.getElementById('bpmeTargetCat');
       const hintEl = document.getElementById('bpmeFutureHint');
-      if (!iniEl || !catEl) return false;
+      if (!iniEl) return false;
       const raw = String(iniEl.value || '').trim();
-      const dt = extrairDataInicioBpmeParaComparacao(raw);
-      let isFuture = false;
-      if (dt) {
-        const hasHora = /\d{4}Z|\d{1,2}:\d{2}/i.test(raw);
-        if (hasHora) {
-          isFuture = dt.getTime() > (Date.now() + 60000);
-        } else {
-          const dtIso = formatDateISO(dt);
-          const hojeIso = formatDateISO(new Date());
-          isFuture = Boolean(dtIso && hojeIso && dtIso > hojeIso);
-        }
-      }
-      if (isFuture) {
-        if (catEl.value !== 'AGUARDANDO') {
-          if (targetEl && (catEl.value === 'ESPECIAL' || catEl.value === 'SAR' || catEl.value === 'FIXA')) {
-            targetEl.value = catEl.value;
-          }
-          catEl.dataset.prevNonAg = catEl.value;
-          catEl.value = 'AGUARDANDO';
-          catEl.dataset.autoScheduled = '1';
-          ajustarControlePorCategoria();
-        }
+      const envioDt = obterInicioEnvioBpmeDate(raw);
+      const isFuture = Boolean(envioDt && obterDataRefUtcMsBpmeSMM() < envioDt.getTime());
+      if (isFuture && envioDt) {
+        const entraStr = `${String(envioDt.getUTCDate()).padStart(2, '0')}/${String(envioDt.getUTCMonth() + 1).padStart(2, '0')}/${envioDt.getUTCFullYear()}`;
         if (hintEl) {
           hintEl.style.display = 'block';
-          hintEl.textContent = `📅 Data futura (${raw}) detectada — categoria definida automaticamente para PROGRAMADA (Aguardando Início).`;
+          hintEl.textContent = `📅 Entrada automática em ${entraStr} (48h antes de ${raw}) — ficará oculta de "Em Vigor" até chegar o dia e editável em "Todas".`;
         }
-      } else {
-        if (catEl.dataset.autoScheduled === '1') {
-          const prev = catEl.dataset.prevNonAg || targetEl?.value || 'ESPECIAL';
-          catEl.value = prev;
-          delete catEl.dataset.autoScheduled;
-          ajustarControlePorCategoria();
-        }
-        if (hintEl) {
-          hintEl.style.display = 'none';
-          hintEl.textContent = '';
-        }
+      } else if (hintEl) {
+        hintEl.style.display = 'none';
+        hintEl.textContent = '';
       }
       return isFuture;
     }
@@ -4643,16 +4662,15 @@
 
     function abrirModalBpme(id, defaultCat = null) {
       const b = id ? state.bpmes.find(x => x.id === id) : null;
-      const catInicial = b ? b.cat : (defaultCat || 'ESPECIAL');
-      const apInicial = b ? (b.addPortal || (b.cat === 'FIXA' ? '-' : 'SIM')) : (catInicial === 'FIXA' ? '-' : 'SIM');
-      document.getElementById('bpmeModalTitle').textContent = b ? `✏️ Editar BPME — ${b.sol}` : (defaultCat === 'AGUARDANDO' ? '⏳ Programar BPME (Entrará em Vigor)' : '➕ Nova BPME / Previsão Especial');
+      const catInicial = b ? obterCategoriaRealBpmeSMM(b) : ((defaultCat && defaultCat !== 'AGUARDANDO') ? defaultCat : 'ESPECIAL');
+      const apInicial = b ? (b.addPortal || (catInicial === 'FIXA' ? '-' : 'SIM')) : (catInicial === 'FIXA' ? '-' : 'SIM');
+      document.getElementById('bpmeModalTitle').textContent = b ? `✏️ Editar BPME — ${b.sol}` : '➕ Nova BPME / Previsão Especial';
       document.getElementById('bpmeEditId').value = b ? b.id : '';
       document.getElementById('bpmeSol').value = b ? b.sol : '';
       const catEl = document.getElementById('bpmeCat');
       catEl.value = catInicial;
       delete catEl.dataset.autoScheduled;
       delete catEl.dataset.prevNonAg;
-      document.getElementById('bpmeTargetCat').value = b?.targetCat || 'ESPECIAL';
       document.getElementById('bpmeSigilo').value = b ? b.sigilo : 'OST';
       document.getElementById('bpmeCanal').value = b ? b.canal : 'RECIM/EMAIL';
       const iniEl = document.getElementById('bpmeInicio');
@@ -4662,7 +4680,7 @@
       terEl.value = b ? b.termino : 'ASD';
       terEl.dataset.prevLen = String(terEl.value.length);
       document.getElementById('bpmeObs').value = b ? b.obs : '';
-      document.getElementById('bpmeInControl').checked = b ? !!b.inControl : (defaultCat !== 'AGUARDANDO');
+      document.getElementById('bpmeInControl').checked = b ? !!b.inControl : true;
       const diasCfg = obterDiasSemanaBpmeSMM(b);
       document.querySelectorAll('input[name="bpmeWday"]').forEach(chk => {
         const d = Number(chk.value);
@@ -4676,11 +4694,7 @@
     }
     function ajustarControlePorCategoria() {
       const cat = document.getElementById('bpmeCat').value;
-      const isAg = cat === 'AGUARDANDO';
-      const wrap = document.getElementById('bpmeTargetCatWrap');
-      if (wrap) wrap.style.display = isAg ? 'flex' : 'none';
       if (!document.getElementById('bpmeEditId').value) {
-        document.getElementById('bpmeInControl').checked = !isAg;
         if (cat === 'FIXA') {
           selecionarAddPortalBpme('-');
         } else if ((document.getElementById('bpmeAddPortal')?.value || '-') === '-') {
@@ -4689,30 +4703,41 @@
       }
     }
     function salvarBpmeModal() {
-      verificarDataFuturaBpmeModal();
       const id = document.getElementById('bpmeEditId').value, sol = document.getElementById('bpmeSol').value.trim().toUpperCase();
       if (!sol) { mostrarToast('⚠️ Informe o nome da PME / Navio.'); return; }
-      const cat = document.getElementById('bpmeCat').value;
+      const catRaw = document.getElementById('bpmeCat').value;
+      const cat = catRaw === 'AGUARDANDO' ? 'ESPECIAL' : (catRaw || 'ESPECIAL');
       const addPortal = document.getElementById('bpmeAddPortal')?.value || (cat === 'FIXA' ? '-' : 'SIM');
       const wdayChecks = Array.from(document.querySelectorAll('input[name="bpmeWday"]'));
       const selDias = wdayChecks.filter(c => c.checked).map(c => Number(c.value)).filter(n => Number.isInteger(n) && n >= 0 && n <= 6).sort((a, b) => a - b);
       const hasCustomWdays = wdayChecks.length === 7 && selDias.length > 0 && selDias.length < 7;
+      const inicio = document.getElementById('bpmeInicio').value.trim();
+      const aguardando = bpmeEstaAguardandoInicioSMM({ cat, inicio });
       const dados = {
         sol, cat,
-        targetCat: cat === 'AGUARDANDO' ? (document.getElementById('bpmeTargetCat').value || 'ESPECIAL') : cat,
+        targetCat: cat,
         sigilo: document.getElementById('bpmeSigilo').value,
-        canal: document.getElementById('bpmeCanal').value, inicio: document.getElementById('bpmeInicio').value.trim(),
+        canal: document.getElementById('bpmeCanal').value, inicio,
         termino: document.getElementById('bpmeTermino').value.trim() || 'ASD', obs: document.getElementById('bpmeObs').value.trim(),
         addPortal,
         inControl: document.getElementById('bpmeInControl').checked,
+        pendingAutoStart: aguardando,
         daysOfWeek: hasCustomWdays ? selDias : null,
         allDaysExplicit: !hasCustomWdays
       };
       if (id) { const i = state.bpmes.findIndex(x => x.id === id); if (i >= 0) state.bpmes[i] = { ...state.bpmes[i], ...dados }; }
       else state.bpmes.push({ id: 'b_' + Date.now(), ...dados, emailTimeZ: '', recimTimeZ: '', secomDateTime: '' });
-      registrarLog(`BPME salva: ${sol} (${cat}) • Portal BPME: ${addPortal}`); salvarEstado(); fecharModal('bpmeBackdrop');
+      const envioDt = aguardando ? obterInicioEnvioBpmeDate(inicio) : null;
+      const entraStr = envioDt
+        ? `${String(envioDt.getUTCDate()).padStart(2, '0')}/${String(envioDt.getUTCMonth() + 1).padStart(2, '0')}/${envioDt.getUTCFullYear()}`
+        : inicio;
+      registrarLog(`BPME salva: ${sol} (${cat}) • Portal BPME: ${addPortal}${aguardando ? ` • Entrada automática em ${entraStr}` : ''}`);
+      salvarEstado(); fecharModal('bpmeBackdrop');
       verificarBpmeAguardando();
-      renderizarTudo(); mostrarToast(`🚢 BPME "${sol}" salva!`);
+      renderizarTudo();
+      mostrarToast(aguardando
+        ? `📅 BPME "${sol}" lançada! Entrará em vigor automaticamente em ${entraStr} (48h antes de ${inicio}).`
+        : `🚢 BPME "${sol}" salva em Em Vigor!`);
     }
     function excluirBpme(id) {
       const b = state.bpmes.find(x => x.id === id);
@@ -4823,10 +4848,11 @@
       if (venc.length) { ab.classList.add('visible'); ab.innerHTML = `⚠️ <strong>${venc.length} vencida(s):</strong> ${venc.map(v => escapeHtml(v.sol)).join(', ')}`; }
       else ab.classList.remove('visible');
 
+      if (currentBpmeFilter === 'aguardando') currentBpmeFilter = 'vigor';
+
       const filtradas = state.bpmes.filter(b => {
         if (currentBpmeFilter === 'vigor' && !bpmeAtivaNoDiaSMM(b)) return false;
-        if (currentBpmeFilter === 'aguardando' && b.cat !== 'AGUARDANDO') return false;
-        if (q && !`${b.sol} ${b.canal} ${b.obs} ${b.cat} ${formatarBadgeDiasBpmeSMM(b)}`.toLowerCase().includes(q)) return false;
+        if (q && !`${b.sol} ${b.canal} ${b.obs} ${obterCategoriaRealBpmeSMM(b)} ${formatarBadgeDiasBpmeSMM(b)}`.toLowerCase().includes(q)) return false;
         return true;
       });
 
@@ -4837,32 +4863,41 @@
 
       tbody.innerHTML = filtradas.map(b => {
         const bIdJs = escJsAttrSMM(b.id);
-        const vs = avaliarValidadeBpme(b.termino), usaE = canalUsaEmailOuSite(b.canal), usaR = canalUsaRecim(b.canal);
-        const trCls = b.cat === 'AGUARDANDO' ? 'row-waiting' : vs === 'expired' ? 'row-expired' : vs === 'ending' ? 'row-ending' : bpmeEstaConcluida(b) ? 'row-sent' : '';
-        const catB = b.cat === 'SAR' ? `<span class="badge badge-danger">SAR</span>` : b.cat === 'AGUARDANDO' ? `<span class="badge badge-purple">AG.</span>` : b.cat === 'FIXA' ? `<span class="badge badge-info">FIXA</span>` : `<span class="badge badge-warn">ESP</span>`;
-        const emailCell = !usaE ? '—' : b.emailTimeZ ? `<span class="sent-chip">✓ ${escapeHtml(b.emailTimeZ)} <button class="undo-x" onclick="limparEnvioBpme('${bIdJs}','emailTimeZ')">×</button></span>` : `<button class="chk-send-btn" onclick="registrarEnvioBpme('${bIdJs}','emailTimeZ')">📧 Enviar</button>`;
-        const recimCell = !usaR ? '—' : b.recimTimeZ ? `<span class="sent-chip">✓ ${escapeHtml(b.recimTimeZ)} <button class="undo-x" onclick="limparEnvioBpme('${bIdJs}','recimTimeZ')">×</button></span>` : `<button class="chk-send-btn is-recim" onclick="registrarEnvioBpme('${bIdJs}','recimTimeZ')">📡 RECIM</button>`;
-        const waitS = usaR && b.recimTimeZ && !b.secomDateTime.trim();
-        const secomCell = !usaR ? '—' : `<input class="secom-input ${waitS ? 'waiting-secom' : ''}" maxlength="17" value="${escapeHtml(b.secomDateTime)}" placeholder="${waitS ? placeholderReciboSecom() : 'O/I/P/R DDHHMMZ'}" title="Somente prefixo O (Oscar), I (Índia), P (Papa) ou R (Romeu) + data-hora (ex.: ${placeholderReciboSecom()})" oninput="atualizarCampoBpme('${bIdJs}','secomDateTime',this.value,this)" onblur="validarBlurReciboSecom(this)" />`;
+        const isWaiting = bpmeEstaAguardandoInicioSMM(b);
+        const catReal = obterCategoriaRealBpmeSMM(b);
+        const vs = isWaiting ? 'ok' : avaliarValidadeBpme(b.termino), usaE = canalUsaEmailOuSite(b.canal), usaR = canalUsaRecim(b.canal);
+        const trCls = isWaiting ? 'row-waiting' : vs === 'expired' ? 'row-expired' : vs === 'ending' ? 'row-ending' : bpmeEstaConcluida(b) ? 'row-sent' : '';
+        const catB = catReal === 'SAR' ? `<span class="badge badge-danger">SAR</span>` : catReal === 'FIXA' ? `<span class="badge badge-info">FIXA</span>` : `<span class="badge badge-warn">ESP</span>`;
+        const envioDtWait = isWaiting ? obterInicioEnvioBpmeDate(b.inicio) : null;
+        const entraDDMM = envioDtWait
+          ? `${String(envioDtWait.getUTCDate()).padStart(2, '0')}/${String(envioDtWait.getUTCMonth() + 1).padStart(2, '0')}`
+          : '';
+        const waitBadge = isWaiting
+          ? ` <span class="badge badge-purple" title="Início da previsão: ${escapeHtml(b.inicio || '—')} — entra em vigor automaticamente 48h antes (${escapeHtml(entraDDMM || '—')})">⏳ Entra em ${escapeHtml(entraDDMM || '—')}</span>`
+          : '';
+        const emailCell = (isWaiting || !usaE) ? '—' : b.emailTimeZ ? `<span class="sent-chip">✓ ${escapeHtml(b.emailTimeZ)} <button class="undo-x" onclick="limparEnvioBpme('${bIdJs}','emailTimeZ')">×</button></span>` : `<button class="chk-send-btn" onclick="registrarEnvioBpme('${bIdJs}','emailTimeZ')">📧 Enviar</button>`;
+        const recimCell = (isWaiting || !usaR) ? '—' : b.recimTimeZ ? `<span class="sent-chip">✓ ${escapeHtml(b.recimTimeZ)} <button class="undo-x" onclick="limparEnvioBpme('${bIdJs}','recimTimeZ')">×</button></span>` : `<button class="chk-send-btn is-recim" onclick="registrarEnvioBpme('${bIdJs}','recimTimeZ')">📡 RECIM</button>`;
+        const waitS = !isWaiting && usaR && b.recimTimeZ && !b.secomDateTime.trim();
+        const secomCell = (isWaiting || !usaR) ? '—' : `<input class="secom-input ${waitS ? 'waiting-secom' : ''}" maxlength="17" value="${escapeHtml(b.secomDateTime)}" placeholder="${waitS ? placeholderReciboSecom() : 'O/I/P/R DDHHMMZ'}" title="Somente prefixo O (Oscar), I (Índia), P (Papa) ou R (Romeu) + data-hora (ex.: ${placeholderReciboSecom()})" oninput="atualizarCampoBpme('${bIdJs}','secomDateTime',this.value,this)" onblur="validarBlurReciboSecom(this)" />`;
 
-        const apVal = b.addPortal || (b.cat === 'FIXA' ? '-' : 'SIM');
+        const apVal = b.addPortal || (catReal === 'FIXA' ? '-' : 'SIM');
         const portalPill = apVal === 'SIM'
           ? `<button type="button" class="bpme-portal-pill is-yes" onclick="alternarPortalBpme('${bIdJs}')" title="ADD AO PORTAL BPME: SIM (Passagem de Serviço) — clique para marcar como NÃO">🌐 Portal ✓</button>`
           : apVal === 'NÃO'
             ? `<button type="button" class="bpme-portal-pill is-no" onclick="alternarPortalBpme('${bIdJs}')" title="ADD AO PORTAL BPME: NÃO — clique para incluir no Portal BPME (SIM)">🌐 + Portal</button>`
             : '';
 
-        const ult24Badge = (b.cat !== 'AGUARDANDO' && vs === 'ending')
+        const ult24Badge = (!isWaiting && vs === 'ending')
           ? ` <span class="badge badge-danger" style="margin-left:3px;" title="Encerra amanhã (${escapeHtml(b.termino)}): enviar previsão SOMENTE para 24h">⚠️ ÚLTIMO ENVIO (SÓ 24h)</span>`
           : '';
         const diasLbl = formatarBadgeDiasBpmeSMM(b);
-        const ativaHoje = b.cat === 'AGUARDANDO' ? true : bpmeAtivaNoDiaSMM(b);
+        const ativaHoje = isWaiting ? false : bpmeAtivaNoDiaSMM(b);
         const diasBadge = diasLbl
-          ? ` <span class="badge ${ativaHoje ? 'badge-purple' : 'badge-muted'}" title="Envio programado: ${escapeHtml(diasLbl)}">🗓️ ${escapeHtml(diasLbl)}${!ativaHoje ? ' (fora do dia)' : ''}</span>`
+          ? ` <span class="badge ${(!isWaiting && ativaHoje) ? 'badge-purple' : 'badge-muted'}" title="Envio programado: ${escapeHtml(diasLbl)}">🗓️ ${escapeHtml(diasLbl)}${(!isWaiting && !ativaHoje) ? ' (fora do dia)' : ''}</span>`
           : '';
 
         return `<tr class="${trCls}" title="${escapeHtml(b.obs || '')}">
-          <td><span class="bpme-name">${escapeHtml(b.sol)}</span> ${catB}${portalPill}${diasBadge}${ult24Badge}</td>
+          <td><span class="bpme-name">${escapeHtml(b.sol)}</span> ${catB}${portalPill}${waitBadge}${diasBadge}${ult24Badge}</td>
           <td class="bpme-canal" title="${escapeHtml(b.canal)}">${escapeHtml(b.canal)}</td>
           <td class="mono" style="font-weight:700;">${escapeHtml(b.termino)}</td>
           <td style="text-align:center;">${emailCell}</td>
@@ -4871,51 +4906,6 @@
           <td style="text-align:center;white-space:nowrap;"><button class="btn btn-xs btn-ghost" onclick="abrirModalBpme('${bIdJs}')">✏️</button><button class="btn btn-xs btn-ghost" onclick="excluirBpme('${bIdJs}')">🗑️</button></td>
         </tr>`;
       }).join('');
-
-      // Bloco fixo dedicado: monitorar BPMEs que entrarão em vigor (sempre visível!)
-      const waitBox = document.getElementById('bpmeWaitingMonitor');
-      if (waitBox) {
-        const aguard = state.bpmes.filter(b => b.cat === 'AGUARDANDO');
-        const head = `<div class="bpme-waiting-head">
-          <div style="display:flex;align-items:center;gap:6px;">
-            <strong>⏳ No Aguardo — Entrarão em Vigor</strong>
-            <span class="badge ${aguard.length ? 'badge-purple' : 'badge-muted'}">${aguard.length}</span>
-          </div>
-          <button class="btn btn-xs btn-purple" onclick="abrirModalBpme(null, 'AGUARDANDO')">+ Programar</button>
-        </div>`;
-        if (!aguard.length) {
-          waitBox.innerHTML = head + `<div style="font-size:0.72rem;color:var(--text-muted);">Nenhuma BPME programada no aguardo — clique em <b>+ Programar</b> para monitorar futuras ativações automáticas.</div>`;
-        } else {
-          waitBox.innerHTML = head + aguard.map(a => {
-            const envioDt = obterInicioEnvioBpmeDate(a.inicio);
-            const cnt = formatarContagemRegressivaBpme(envioDt);
-            const envioStr = envioDt
-              ? `${String(envioDt.getUTCDate()).padStart(2, '0')}/${String(envioDt.getUTCMonth() + 1).padStart(2, '0')}/${envioDt.getUTCFullYear()}`
-              : '—';
-            const apVal = a.addPortal || 'SIM';
-            const portalPill = apVal === 'SIM'
-              ? `<button type="button" class="bpme-portal-pill is-yes" onclick="alternarPortalBpme('${a.id}')" title="ADD AO PORTAL BPME: SIM (Passagem de Serviço) — clique para marcar como NÃO">🌐 Portal ✓</button>`
-              : apVal === 'NÃO'
-                ? `<button type="button" class="bpme-portal-pill is-no" onclick="alternarPortalBpme('${a.id}')" title="ADD AO PORTAL BPME: NÃO — clique para incluir no Portal BPME (SIM)">🌐 + Portal</button>`
-                : '';
-            return `<div class="bpme-waiting-item">
-              <div class="bw-info">
-                <strong style="color:var(--text);">${escapeHtml(a.sol)}</strong>
-                <span class="badge badge-info">${escapeHtml(a.targetCat || 'ESPECIAL')}</span>${portalPill}
-                <span class="mono" style="color:var(--text-muted);">Início Prev.: <b>${escapeHtml(a.inicio || '—')}</b></span>
-                <span class="mono" style="color:var(--accent);">Envio (-48h): <b>${escapeHtml(envioStr)}</b></span>
-                <span class="mono" style="color:var(--text-muted);">Térm.: ${escapeHtml(a.termino || 'ASD')}</span>
-                <span class="badge badge-warn">⏱️ ${escapeHtml(cnt)}</span>
-              </div>
-              <div class="bw-actions">
-                <button class="btn btn-xs btn-success" onclick="promoverBpmeParaVigor('${a.id}', false)" title="Ativar agora e mover para Em Vigor">🚀 Ativar</button>
-                <button class="btn btn-xs btn-ghost" onclick="abrirModalBpme('${a.id}')" title="Editar">✏️</button>
-                <button class="btn btn-xs btn-ghost" onclick="excluirBpme('${a.id}')" title="Excluir">🗑️</button>
-              </div>
-            </div>`;
-          }).join('');
-        }
-      }
     }
 
     /* -------------------------------------------------------------------------
@@ -6329,10 +6319,10 @@
     function gerarHtmlFolhaPassagemA4() {
       const p = state.passagem, f = state.flags;
       const refPassIso = p?.dateStart || state.serviceDate || state.txDate;
-      const fixas = state.bpmes.filter(b => b.cat === 'FIXA' && bpmeAtivaNoDiaSMM(b, refPassIso));
-      const especiais = state.bpmes.filter(b => b.cat === 'ESPECIAL' && bpmeAtivaNoDiaSMM(b, refPassIso));
-      const sars = state.bpmes.filter(b => b.cat === 'SAR' && bpmeAtivaNoDiaSMM(b, refPassIso));
-      const bpmeAg = state.bpmes.filter(b => b.cat === 'AGUARDANDO');
+      const fixas = state.bpmes.filter(b => obterCategoriaRealBpmeSMM(b) === 'FIXA' && bpmeAtivaNoDiaSMM(b, refPassIso));
+      const especiais = state.bpmes.filter(b => obterCategoriaRealBpmeSMM(b) === 'ESPECIAL' && bpmeAtivaNoDiaSMM(b, refPassIso));
+      const sars = state.bpmes.filter(b => obterCategoriaRealBpmeSMM(b) === 'SAR' && bpmeAtivaNoDiaSMM(b, refPassIso));
+      const bpmeAg = state.bpmes.filter(b => bpmeEstaAguardandoInicioSMM(b, refPassIso));
       const cnpas = state.events.filter(e => e.type === 'alerta_cnpa');
       const notas = state.events.filter(e => e.type === 'nota_imprensa');
       const s08t = findCis(CIS_TEMPO, f.h0800.tempo), s08d = findCis(CIS_VENTO_DIR, f.h0800.dir), s08i = findCis(CIS_VENTO_INT, f.h0800.int);
@@ -6562,7 +6552,7 @@
         `SafetyNET / Iridium: ${m.safety1930 || '-'} | ${m.safety0730 || '-'}`,
         '',
         '--- BPMEs EM VIGOR ---',
-        ...(snap.bpmes || []).filter(b => b.cat !== 'AGUARDANDO').map(b =>
+        ...(snap.bpmes || []).filter(b => bpmeAtivaNoDiaSMM(b, snap.serviceDate || snap.txDate)).map(b =>
           `- ${b.sol} [${b.sigilo || 'OST'} | ${b.canal}] | E-mail: ${b.emailTimeZ || '-'} | RECIM: ${b.recimTimeZ || '-'} | Recibo: ${b.secomDateTime || '-'}`
         ),
         '',
@@ -8298,7 +8288,7 @@
       const av = getAvariasParaBriefing();
       const prevCnpas = (state.prevCnpaToCompare || []).filter(c => !c.compared);
       const bpmeVigor = state.bpmes.filter(b => bpmeAtivaNoDiaSMM(b));
-      const bpmeAguard = state.bpmes.filter(b => b.cat === 'AGUARDANDO');
+      const bpmeAguard = state.bpmes.filter(b => bpmeEstaAguardandoInicioSMM(b));
       const bpmeVenc = bpmeVigor.filter(b => ['expired', 'ending'].includes(avaliarValidadeBpme(b.termino)));
       const bpmeSecomPend = bpmeVigor.filter(b => canalUsaRecim(b.canal) && b.recimTimeZ && !b.secomDateTime.trim());
       const bpmeNaoEnv = bpmeVigor.filter(b => !bpmeEstaConcluida(b));

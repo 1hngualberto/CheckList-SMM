@@ -5312,7 +5312,8 @@
       const hojeIso = formatDateISO(new Date());
 
       (state.bpmes || []).forEach(b => {
-        if (b.cat === 'AGUARDANDO') {
+        const emEspera = typeof bpmeEstaAguardandoInicioSMM === 'function' ? bpmeEstaAguardandoInicioSMM(b) : (b.cat === 'AGUARDANDO');
+        if (emEspera) {
           const envioDt = typeof obterInicioEnvioBpmeDate === 'function' ? obterInicioEnvioBpmeDate(b.inicio) : null;
           if (envioDt) {
             const diffH = (envioDt.getTime() - now) / 3600000;
