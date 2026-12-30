@@ -28,9 +28,9 @@
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
   <script>(function(){try{var t=localStorage.getItem('smm_theme_v52');if(t!=='dark'&&t!=='light')t='light';document.documentElement.setAttribute('data-theme',t);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#18181B':'#F8FAFC');window.__smmPularVinhetaBoot=function(){try{window.__smmIntroSkippedByUser=true;document.documentElement.classList.remove('smm-boot-intro');if(typeof window.fecharVinhetaSMM==='function'){window.fecharVinhetaSMM();return;}var ov=document.getElementById('smmIntroOverlay');if(ov){ov.classList.remove('open','is-visible','is-hiding');ov.style.display='none';}}catch(_){}};var qs=new URLSearchParams(window.location.search);var ehPub=qs.has('adestramento')||qs.has('ficha')||qs.has('cadastro')||qs.has('portal')||qs.has('sitrep')||qs.has('pesquisa')||qs.get('modo')==='checklist'||qs.get('skipIntro')==='1';if(!ehPub)document.documentElement.classList.add('smm-boot-intro');}catch(_){}})();</script>
   <style>html.smm-boot-intro #smmIntroOverlay{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;flex-direction:column;overflow:hidden;background:radial-gradient(circle at 50% 44%,#0d3b46 0%,#06202a 48%,#020c14 100%);color:#f8fafc;opacity:1;}</style>
-  <link rel="stylesheet" href="assets/css/smm-tokens.css?v=57.5" />
-  <link rel="stylesheet" href="assets/css/smm-styles.css?v=57.5" />
-  <link rel="stylesheet" href="assets/css/smm-shell-v51.css?v=57.5" />
+  <link rel="stylesheet" href="assets/css/smm-tokens.css?v=58.0" />
+  <link rel="stylesheet" href="assets/css/smm-styles.css?v=58.0" />
+  <link rel="stylesheet" href="assets/css/smm-shell-v51.css?v=58.0" />
 </head>
 <body>
 
@@ -2672,6 +2672,7 @@
             <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
               <button id="secGrafModeAvisos" class="pill-btn active" onclick="trocarModoGraficosSgq('AVISOS')">⚠️ Avisos de Mau Tempo (IAAMT)</button>
               <button id="secGrafModeMeteoro" class="pill-btn" onclick="trocarModoGraficosSgq('METEOROMARINHA')">🌊 Meteoromarinha (SGQ 24H/48H)</button>
+              <button id="secGrafModeAtendimento" class="pill-btn" onclick="trocarModoGraficosSgq('ATENDIMENTO')">📦 Atendimento (ITREC &amp; IGSC)</button>
               <select id="secGrafYearFilter" class="inline-input" style="display:none;" onchange="selecionarAnoGraficosSgq(this.value)">
                 <option value="ALL">Todos os ciclos</option>
               </select>
@@ -2700,7 +2701,7 @@
             </div>
             <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
               <span class="badge badge-muted" title="Os gráficos são exibidos em 3D estilizado na tela e convertidos automaticamente para plano 2D ao copiar ou exportar para Word/HTML">✨ Tela: 3D • Cópia/Word: Plano 2D</span>
-              <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="abrirApresentacaoSgqNoComando()" title="Abrir a geração das 6 Fichas Oficiais Apresentação dos Indicadores de Desempenho - ID (PDF A4 / .ODT)">📄 Fichas Oficiais SGQ (ID)</button>
+              <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="abrirApresentacaoSgqNoComando()" title="Abrir a geração das 8 Fichas Oficiais Apresentação dos Indicadores de Desempenho - ID (PDF A4 / .ODT)">📄 Fichas Oficiais SGQ (ID)</button>
               <button type="button" class="btn btn-xs btn-success" onclick="abrirModalPlanilhasSubMoura()" title="Abrir e exportar as planilhas SafetyNET e SafetyCast-Iridium">📊 Planilhas do Sub</button>
               <button class="btn btn-xs btn-success" onclick="exportarTabelasSgqXLS()">📊 Exportar Tabelas SGQ (.XLS)</button>
               <button class="btn btn-xs btn-info" onclick="exportarRelatorioGraficoHTML()">🌐 Exportar Relatório Gráfico (.HTML)</button>
@@ -2848,11 +2849,29 @@
                     <button type="button" class="btn btn-xs btn-ghost" onclick="alternarDrawerAtendimentoV49()">✕</button>
                   </div>
                   <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-                    <input id="secCliRequester" class="inline-input" style="width:190px;" type="text" placeholder="Solicitante / Protocolo" />
+                    <input id="secCliRequester" class="inline-input" style="width:170px;" type="text" placeholder="Solicitante / Protocolo" />
+                    <input id="secCliEmail" class="inline-input" style="width:175px;" type="email" placeholder="E-mail do solicitante" />
+                    <select id="secCliCategoria" class="inline-input" style="width:175px;" title="Categoria oficial CH-10">
+                      <option value="Informações SMM">Informações SMM</option>
+                      <option value="Cartas Sinóticas">Cartas Sinóticas</option>
+                      <option value="Dados BNDO">Dados BNDO</option>
+                      <option value="Produtos Numéricos (CH-13)">Produtos Numéricos (CH-13)</option>
+                      <option value="Cartografia e Seg. Nav (CH-30)">Cartografia e Seg. Nav (CH-30)</option>
+                      <option value="Oceanografia (CH-11)">Oceanografia (CH-11)</option>
+                      <option value="Diversos">Diversos</option>
+                    </select>
+                    <input id="secCliAssunto" class="inline-input" style="flex:1;min-width:155px;" type="text" placeholder="Assunto da solicitação" />
+                    <input id="secCliResponsavel" class="inline-input" style="width:135px;" type="text" placeholder="Responsável" />
+                  </div>
+                  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px;">
+                    <label style="font-size:0.71rem;color:var(--text-muted);display:inline-flex;align-items:center;gap:4px;">Contato Inicial:
+                      <input id="secCliContatoInicial" class="inline-input" type="date" style="width:128px;" title="Data do primeiro contato de resposta (calcula ITREC)" />
+                    </label>
                     <select id="secCliPrazoStatus" class="inline-input" style="width:115px;" title="Prazo de resposta ao cliente"><option value="NO_PRAZO" selected>✅ No Prazo</option><option value="ATRASADO">⏳ Atrasado</option></select>
                     <input id="secCliTempoHoras" class="inline-input mono" style="width:74px;" type="number" min="0" step="0.5" placeholder="Horas" title="Tempo de resposta (h)" />
-                    <select id="secCliAvaliacao" class="inline-input" style="width:94px;" title="Avaliação do cliente (1 a 5 estrelas)"><option value="">⭐ Nota</option><option value="5">5 ★</option><option value="4">4 ★</option><option value="3">3 ★</option><option value="2">2 ★</option><option value="1">1 ★</option></select>
-                    <input id="secCliAvaliacaoObs" class="inline-input" style="flex:1;min-width:170px;" type="text" placeholder="Feedback do cliente (opcional)" />
+                    <select id="secCliQuestEnviado" class="inline-input" style="width:118px;" title="Questionário enviado ao cliente?"><option value="NÃO">Quest.: NÃO</option><option value="SIM">Quest.: SIM</option></select>
+                    <select id="secCliAvaliacao" class="inline-input" style="width:94px;" title="Avaliação legada (1 a 5 estrelas)"><option value="">⭐ Nota</option><option value="5">5 ★</option><option value="4">4 ★</option><option value="3">3 ★</option><option value="2">2 ★</option><option value="1">1 ★</option></select>
+                    <input id="secCliAvaliacaoObs" class="inline-input" style="flex:1;min-width:160px;" type="text" placeholder="Feedback do cliente (opcional)" />
                   </div>
                   <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px;">
                     <div id="secCliDrawerProdGroup" style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
@@ -3069,7 +3088,7 @@
             <button type="button" class="sec-inner-tab" data-cpanel="aprovacoes" onclick="trocarSubPainelComando('aprovacoes')">✅ Aprovação Encarregado(a) <span id="secCmdPendAprBadge" class="badge badge-muted" style="display:none;">0</span></button>
             <button type="button" class="sec-inner-tab" data-cpanel="produtividade" onclick="trocarSubPainelComando('produtividade')">📈 Produtividade</button>
             <button type="button" class="sec-inner-tab" data-cpanel="licoes" onclick="trocarSubPainelComando('licoes')">🧠 Lições Aprendidas <span id="secCmdLicoesBadge" class="badge badge-muted" style="display:none;">0</span></button>
-            <button type="button" class="sec-inner-tab" data-cpanel="feid" onclick="trocarSubPainelComando('feid')">📜 FEID &amp; Parâmetros <span id="secCmdFeidBadge" class="badge badge-info">5 FEIDs</span></button>
+            <button type="button" class="sec-inner-tab" data-cpanel="feid" onclick="trocarSubPainelComando('feid')">📜 FEID &amp; Parâmetros <span id="secCmdFeidBadge" class="badge badge-info">6 FEIDs</span></button>
             <button type="button" class="sec-inner-tab" data-cpanel="apresentacao" onclick="trocarSubPainelComando('apresentacao')">📽️ Apresentação Trimestral <span id="secCmdApresBadge" class="badge badge-warn">Lembrete</span></button>
           </div>
           <div id="secCmdPanelExecutivo" class="sec-inner-panel active">
@@ -4368,7 +4387,7 @@
     </div>
   </div>
 
-  <!-- MODAL v55.1: 7 FICHAS OFICIAIS SGQ (ID) & PLANILHAS DO SUB -->
+  <!-- MODAL v55.1: 8 FICHAS OFICIAIS SGQ (ID) & PLANILHAS DO SUB -->
   <div id="sgqFichasIdModalV55" class="modal-backdrop" style="z-index:10045;" role="dialog" aria-modal="true" onclick="if(event.target===this)fecharModal('sgqFichasIdModalV55')">
     <div class="std-modal" style="max-width:1280px;width:96vw;max-height:93vh;display:flex;flex-direction:column;">
       <div class="std-modal-head">
@@ -4583,31 +4602,32 @@
     </div>
   </div>
 
-  <script src="assets/js/00-assets-b64.js?v=57.5"></script>
-  <script src="assets/js/01-core-operacao.js?v=57.5"></script>
-  <script src="assets/js/23-sgq-apex-encarregado-v53.js?v=57.5"></script>
-  <script src="assets/js/02-sync-chat-secao.js?v=57.5"></script>
-  <script src="assets/js/03-auditoria-sgq-comando.js?v=57.5"></script>
-  <script src="assets/js/04-secao122-sitrep.js?v=57.5"></script>
-  <script src="assets/js/05-usuarios-nav.js?v=57.5"></script>
-  <script src="assets/js/06-pwa-storage-audit.js?v=57.5"></script>
-  <script src="assets/js/07-collab-merge.js?v=57.5"></script>
-  <script src="assets/js/08-ai-gemini-preditivo.js?v=57.5"></script>
-  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=57.5"></script>
-  <script src="assets/js/11-submoura-sgq-docs.js?v=57.5"></script>
-  <script src="assets/js/12-perf-odt-v43.js?v=57.5"></script>
-  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=57.5"></script>
-  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=57.5"></script>
-  <script src="assets/js/15-comp-motor-colab-v44.js?v=57.5"></script>
-  <script src="assets/js/16-ux-operacional-admin-v45.js?v=57.5"></script>
-  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=57.5"></script>
-  <script src="assets/js/18-ux-clean-v47.js?v=57.5"></script>
-  <script src="assets/js/19-secao-explorer-ferias-v48.js?v=57.5"></script>
-  <script src="assets/js/20-comp-live-monitor-v50.js?v=57.5"></script>
-  <script src="assets/js/21-storage-perf-v50.js?v=57.5"></script>
-  <script src="assets/js/22-shell-mobile-v51.js?v=57.5"></script>
-  <script src="assets/js/24-bpme-central-v56.js?v=57.5"></script>
-  <script src="assets/js/25-meteoro-contingencia-v57.js?v=57.5"></script>
-  <script src="assets/js/27-central-senhas-mestre-v57.js?v=57.5"></script>
+  <script src="assets/js/00-assets-b64.js?v=58.0"></script>
+  <script src="assets/js/01-core-operacao.js?v=58.0"></script>
+  <script src="assets/js/23-sgq-apex-encarregado-v53.js?v=58.0"></script>
+  <script src="assets/js/02-sync-chat-secao.js?v=58.0"></script>
+  <script src="assets/js/03-auditoria-sgq-comando.js?v=58.0"></script>
+  <script src="assets/js/04-secao122-sitrep.js?v=58.0"></script>
+  <script src="assets/js/05-usuarios-nav.js?v=58.0"></script>
+  <script src="assets/js/06-pwa-storage-audit.js?v=58.0"></script>
+  <script src="assets/js/07-collab-merge.js?v=58.0"></script>
+  <script src="assets/js/08-ai-gemini-preditivo.js?v=58.0"></script>
+  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=58.0"></script>
+  <script src="assets/js/11-submoura-sgq-docs.js?v=58.0"></script>
+  <script src="assets/js/12-perf-odt-v43.js?v=58.0"></script>
+  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=58.0"></script>
+  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=58.0"></script>
+  <script src="assets/js/15-comp-motor-colab-v44.js?v=58.0"></script>
+  <script src="assets/js/16-ux-operacional-admin-v45.js?v=58.0"></script>
+  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=58.0"></script>
+  <script src="assets/js/18-ux-clean-v47.js?v=58.0"></script>
+  <script src="assets/js/19-secao-explorer-ferias-v48.js?v=58.0"></script>
+  <script src="assets/js/20-comp-live-monitor-v50.js?v=58.0"></script>
+  <script src="assets/js/21-storage-perf-v50.js?v=58.0"></script>
+  <script src="assets/js/22-shell-mobile-v51.js?v=58.0"></script>
+  <script src="assets/js/24-bpme-central-v56.js?v=58.0"></script>
+  <script src="assets/js/25-meteoro-contingencia-v57.js?v=58.0"></script>
+  <script src="assets/js/27-central-senhas-mestre-v57.js?v=58.0"></script>
+  <script src="assets/js/28-atendimento-ch10-v58.js?v=58.0"></script>
 </body>
 </html>

@@ -34,21 +34,23 @@
   const PESQ_CFG_LS_KEY = 'smm_ch122_survey_cfg_v53';
   const DEFAULT_SURVEY_CFG_V53 = {
     slug: 'avaliacao-ch122',
-    linkLabel: 'Pesquisa de Satisfação — Atendimento CH-12.2',
-    title: 'Pesquisa de Satisfação — Seção CH-12.2',
-    subtitle: 'Avalie a qualidade e o prazo dos produtos meteorológicos fornecidos pelo Serviço Meteorológico Marinho (CHM).',
+    linkLabel: 'Pesquisa de Satisfação — Atendimento CH-10 / CH-12.2',
+    title: 'Questionário de Satisfação do Cliente — CHM',
+    subtitle: 'Prezado Cliente, com o objetivo de verificar seu grau de satisfação, solicitamos responder os quesitos abaixo, selecionando o conceito pertinente à solicitação atendida.',
     thankYouTitle: 'Avaliação registrada com sucesso!',
-    thankYouMsg: 'A Seção de Previsão CH-12.2 (CHM) agradece sua contribuição para a melhoria contínua do SMM.',
-    accentColor: '#0284c7',
+    thankYouMsg: 'O Centro de Hidrografia da Marinha (CH-10 / CH-12.2) agradece sua contribuição para a melhoria contínua dos serviços prestados.',
+    accentColor: '#008000',
     askRequesterOnGeneral: true,
-    askProductsOnGeneral: true,
-    askPeriodOnGeneral: true,
-    indexQuestionId: 'q_geral',
+    requireRequesterOnGeneral: false,
+    askProductsOnGeneral: false,
+    askPeriodOnGeneral: false,
+    indexQuestionId: 'q4',
     questions: [
-      { id: 'q_geral', label: 'Como você avalia o atendimento prestado pela Seção CH-12.2?', type: 'stars', required: true, countsForIndex: true, options: [] },
-      { id: 'q_prazo', label: 'O atendimento ocorreu dentro do prazo esperado?', type: 'simnao', required: true, countsForIndex: false, options: [] },
-      { id: 'q_qualidade', label: 'Como você avalia a clareza e qualidade técnica dos produtos enviados?', type: 'escala', required: false, countsForIndex: false, options: [] },
-      { id: 'q_obs', label: 'Comentário, elogio ou sugestão de melhoria (opcional)', type: 'texto', required: false, countsForIndex: false, options: [] }
+      { id: 'q1', label: '1) Tempo de resposta à solicitação', type: 'conceito3', required: true, countsForIndex: false, options: [] },
+      { id: 'q2', label: '2) Clareza e objetividade das informações', type: 'conceito3', required: true, countsForIndex: false, options: [] },
+      { id: 'q3', label: '3) Adequação às minhas necessidades', type: 'conceito3', required: true, countsForIndex: false, options: [] },
+      { id: 'q4', label: '4) Satisfação geral com o produto', type: 'conceito3', required: true, countsForIndex: true, options: [] },
+      { id: 'q5', label: '5) Sugestões, críticas ou comentários (opcional)', type: 'texto', required: false, countsForIndex: false, options: [] }
     ]
   };
   let _pesqBuilderDraftQuestionsV53 = null;
@@ -354,7 +356,7 @@
   }
 
   // v55.6 P1-D: Lazy-load de ApexCharts (527 KB fora do boot inicial; mantém SVG 2D imediato até carregar)
-  const SMM_APEX_SRC_V55 = 'assets/js/vendor/apexcharts.min.js?v=57.5';
+  const SMM_APEX_SRC_V55 = 'assets/js/vendor/apexcharts.min.js?v=58.0';
   let _apexLoadPromiseV55 = null;
 
   function garantirApexChartsCarregadoV55() {
@@ -718,25 +720,33 @@
     return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0, 0);
   }
 
-  /** Calcula dias úteis (seg-sex) decorridos entre a solicitação e o envio. */
-  function calcularDiasUteisEntreDatasV53(isoStart, isoEnd) {
+  /** Calcula dias úteis (seg-sex) decorridos entre a solicitação e o contato/envio, excluindo Feriados e LIC. */
+  function calcularDiasUteisEntreDatasV53(isoStart, isoEnd, feriadosOverride = null) {
+    if (typeof global.calcularDiasUteisComFeriadosV58 === 'function') {
+      return global.calcularDiasUteisComFeriadosV58(isoStart, isoEnd, feriadosOverride);
+    }
     const d1 = parseIsoDateLocal(isoStart);
     const d2 = parseIsoDateLocal(isoEnd || isoStart);
     if (!d1 || !d2) return 0;
     if (d2.getTime() <= d1.getTime()) return 0;
+    const sec = getSecData();
+    const holSet = new Set(Array.isArray(feriadosOverride) ? feriadosOverride.map(x => (typeof x === 'string' ? x : x?.date)).filter(Boolean) : (Array.isArray(sec?.atendFeriadosLic) ? sec.atendFeriadosLic.map(x => x?.date).filter(Boolean) : []));
     let count = 0;
     const cur = new Date(d1.getTime());
     while (cur.getTime() < d2.getTime()) {
       cur.setDate(cur.getDate() + 1);
       const wd = cur.getDay();
-      if (wd !== 0 && wd !== 6) count++;
+      if (wd !== 0 && wd !== 6) {
+        const y = cur.getFullYear(), m = String(cur.getMonth() + 1).padStart(2, '0'), d = String(cur.getDate()).padStart(2, '0');
+        if (!holSet.has(`${y}-${m}-${d}`)) count++;
+      }
     }
     return count;
   }
 
   function obterSlaDiasUteisAtendV53() {
     if (typeof global.obterCriteriosFeidAtivosSMM === 'function') {
-      const c = global.obterCriteriosFeidAtivosSMM('IATEND');
+      const c = global.obterCriteriosFeidAtivosSMM('ITREC');
       if (Number.isFinite(Number(c?.slaDiasUteis)) && Number(c.slaDiasUteis) >= 1) {
         return Math.round(Number(c.slaDiasUteis));
       }
@@ -751,12 +761,13 @@
     if (!sec) return 2;
     const n = Math.max(1, Math.min(30, Math.round(Number(diasRaw) || 2)));
     sec.atendSlaDiasUteis = n;
-    if (sec.feidCatalogV55?.active?.IATEND?.params) {
-      sec.feidCatalogV55.active.IATEND.params.slaDiasUteis = n;
+    if (sec.feidCatalogV55?.active?.ITREC?.params) {
+      sec.feidCatalogV55.active.ITREC.params.slaDiasUteis = n;
     }
+    if (typeof global.recalcularPrazosAtendimentosV58 === 'function') global.recalcularPrazosAtendimentosV58(sec);
     if (typeof global.salvarDadosSecaoNuvem === 'function') await global.salvarDadosSecaoNuvem();
     if (typeof global.renderizarEstatisticasAtendimento === 'function') global.renderizarEstatisticasAtendimento();
-    toast(`⏱️ Prazo padrão SGQ atualizado para ${n} dia(s) útil(eis).`);
+    toast(`⏱️ Prazo oficial ITREC atualizado para ${n} dia(s) útil(eis).`);
     return n;
   }
 
@@ -783,20 +794,20 @@
 
   function normalizarConfigPesquisaV53(raw) {
     const r = (raw && typeof raw === 'object') ? raw : {};
-    const validTypes = new Set(['stars', 'escala', 'simnao', 'opcoes', 'texto']);
+    const validTypes = new Set(['conceito3', 'stars', 'escala', 'simnao', 'opcoes', 'texto']);
     const qsSrc = Array.isArray(r.questions) && r.questions.length ? r.questions : DEFAULT_SURVEY_CFG_V53.questions;
     const questions = qsSrc.map((q, idx) => ({
       id: String(q?.id || `q_${idx + 1}`).replace(/[^a-zA-Z0-9_-]/g, '_'),
       label: String(q?.label || `Pergunta ${idx + 1}`).trim(),
-      type: validTypes.has(q?.type) ? q.type : 'stars',
+      type: validTypes.has(q?.type) ? q.type : 'conceito3',
       required: q?.required !== false && q?.type !== 'texto' ? Boolean(q?.required) : Boolean(q?.required),
       countsForIndex: Boolean(q?.countsForIndex),
       options: Array.isArray(q?.options) ? q.options.map(o => String(o || '').trim()).filter(Boolean) : []
     }));
     let idxQId = String(r.indexQuestionId || '').trim();
     if (!questions.some(q => q.id === idxQId)) {
-      const flagged = questions.find(q => q.countsForIndex) || questions.find(q => q.type === 'stars' || q.type === 'escala') || questions[0];
-      idxQId = flagged ? flagged.id : 'q_geral';
+      const flagged = questions.find(q => q.countsForIndex) || questions.find(q => q.type === 'conceito3' || q.type === 'stars' || q.type === 'escala') || questions[0];
+      idxQId = flagged ? flagged.id : 'q4';
     }
     questions.forEach(q => { q.countsForIndex = (q.id === idxQId); });
     return {
@@ -808,8 +819,9 @@
       thankYouMsg: String(r.thankYouMsg || DEFAULT_SURVEY_CFG_V53.thankYouMsg).trim(),
       accentColor: /^#[0-9a-fA-F]{6}$/.test(String(r.accentColor || '')) ? String(r.accentColor) : DEFAULT_SURVEY_CFG_V53.accentColor,
       askRequesterOnGeneral: r.askRequesterOnGeneral !== false,
-      askProductsOnGeneral: r.askProductsOnGeneral !== false,
-      askPeriodOnGeneral: r.askPeriodOnGeneral !== false,
+      requireRequesterOnGeneral: Boolean(r.requireRequesterOnGeneral),
+      askProductsOnGeneral: Boolean(r.askProductsOnGeneral),
+      askPeriodOnGeneral: Boolean(r.askPeriodOnGeneral),
       indexQuestionId: idxQId,
       questions,
       updatedAt: r.updatedAt || ''
@@ -1032,7 +1044,7 @@
     const cfg = cfgOpt ? normalizarConfigPesquisaV53(cfgOpt) : obterConfigPesquisaV53();
     const q = (cfg.questions || []).find(x => x.id === cfg.indexQuestionId)
       || (cfg.questions || []).find(x => x.countsForIndex)
-      || (cfg.questions || []).find(x => x.type === 'stars' || x.type === 'escala');
+      || (cfg.questions || []).find(x => x.type === 'conceito3' || x.type === 'stars' || x.type === 'escala');
     if (!q) return null;
     const raw = answers?.[q.id];
     if (raw === undefined || raw === null || raw === '') return null;
@@ -1040,7 +1052,7 @@
       const n = Number(raw);
       return Number.isFinite(n) && n >= 1 && n <= 5 ? Math.round(n) : null;
     }
-    if (q.type === 'escala') {
+    if (q.type === 'conceito3' || q.type === 'escala') {
       const s = String(raw).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
       if (s.includes('otimo') || s.includes('excelente') || s === '5') return 5;
       if (s.includes('bom') || s === '4') return 4;
@@ -1054,6 +1066,36 @@
     }
     const num = Number(raw);
     return Number.isFinite(num) && num >= 1 && num <= 5 ? Math.round(num) : null;
+  }
+
+  function _extrairIgscRatingsDeRespostasV58(answers = {}, cfgOpt = null) {
+    const normConc = (raw) => {
+      if (typeof global.normalizarConceitoIgscV58 === 'function') return global.normalizarConceitoIgscV58(raw);
+      const s = String(raw || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      if (s.includes('otimo') || s.includes('bom')) return 'Ótimo';
+      if (s.includes('regular')) return 'Regular';
+      if (s.includes('ruim')) return 'Ruim';
+      return '';
+    };
+    const cfg = cfgOpt ? normalizarConfigPesquisaV53(cfgOpt) : obterConfigPesquisaV53();
+    const out = {};
+    let idx = 1;
+    (cfg.questions || []).forEach(q => {
+      if (q.type === 'texto') return;
+      const val = normConc(answers?.[q.id]);
+      if (val && idx <= 4) {
+        const key = ['q1', 'q2', 'q3', 'q4'].includes(q.id) ? q.id : `q${idx}`;
+        out[key] = val;
+        idx++;
+      }
+    });
+    if (!Object.keys(out).length && answers && typeof answers === 'object') {
+      ['q1', 'q2', 'q3', 'q4'].forEach(k => {
+        const val = normConc(answers[k]);
+        if (val) out[k] = val;
+      });
+    }
+    return out;
   }
 
   function copiarLinkGeralPesquisaV53() {
@@ -1094,7 +1136,8 @@
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
           <span class="badge badge-muted mono">#${idx + 1}</span>
           <input class="inline-input pq-label" type="text" style="flex:1;min-width:220px;" value="${esc(q.label)}" placeholder="Texto da pergunta..." />
-          <select class="inline-input pq-type" style="width:155px;" onchange="_sincronizarDraftPerguntasDoModalV53();renderizarListaPerguntasBuilderV53()">
+          <select class="inline-input pq-type" style="width:178px;" onchange="_sincronizarDraftPerguntasDoModalV53();renderizarListaPerguntasBuilderV53()">
+            <option value="conceito3" ${q.type === 'conceito3' ? 'selected' : ''}>🟢 Ótimo / Regular / Ruim (CH-10)</option>
             <option value="stars" ${q.type === 'stars' ? 'selected' : ''}>⭐ Estrelas (1–5)</option>
             <option value="escala" ${q.type === 'escala' ? 'selected' : ''}>📊 Ótimo/Bom/Regular/Ruim</option>
             <option value="simnao" ${q.type === 'simnao' ? 'selected' : ''}>✅ Sim / Não</option>
@@ -1281,9 +1324,9 @@
     setV('pesqCfgSubInV53', DEFAULT_SURVEY_CFG_V53.subtitle);
     setV('pesqCfgThankTitleInV53', DEFAULT_SURVEY_CFG_V53.thankYouTitle);
     setV('pesqCfgThankMsgInV53', DEFAULT_SURVEY_CFG_V53.thankYouMsg);
-    setC('pesqCfgAskReqChkV53', true);
-    setC('pesqCfgAskProdChkV53', true);
-    setC('pesqCfgAskPerChkV53', true);
+    setC('pesqCfgAskReqChkV53', DEFAULT_SURVEY_CFG_V53.askRequesterOnGeneral);
+    setC('pesqCfgAskProdChkV53', DEFAULT_SURVEY_CFG_V53.askProductsOnGeneral);
+    setC('pesqCfgAskPerChkV53', DEFAULT_SURVEY_CFG_V53.askPeriodOnGeneral);
     renderizarListaPerguntasBuilderV53();
     atualizarPreviaUrlBuilderV53();
     toast('↺ Formulário restaurado ao padrão (clique em Salvar & Publicar Link para aplicar).');
@@ -1358,6 +1401,8 @@
           if (Number.isFinite(nota)) it.avaliacaoCliente = Math.min(5, Math.max(1, Math.round(nota)));
           if (st.comment) it.avaliacaoObs = String(st.comment).trim();
           if (st.answers) it.surveyAnswers = st.answers;
+          const igscR = st.igscRatings || _extrairIgscRatingsDeRespostasV58(st.answers || {}, cfg);
+          if (igscR && Object.keys(igscR).length) it.igscRatings = igscR;
           it.surveyPrazoPercebido = st.prazoOk || null;
           it.surveyRespondedAt = st.respondedAt;
           it.surveyStatus = 'RESPONDIDA';
@@ -1433,6 +1478,7 @@
         }
         const notaRaw = Number.isFinite(Number(full.rating)) ? Number(full.rating) : extrairNotaIndiceRespostaPesquisaV53(full.answers || {}, cfg);
         const nota = Number.isFinite(notaRaw) ? Math.min(5, Math.max(1, Math.round(notaRaw))) : null;
+        const igscRatingsFull = full.igscRatings || _extrairIgscRatingsDeRespostasV58(full.answers || {}, cfg);
         const reqNorm = normKey(full.requester);
         const match = reqNorm
           ? list.find(x => {
@@ -1447,6 +1493,7 @@
           if (nota !== null) match.avaliacaoCliente = nota;
           if (full.comment) match.avaliacaoObs = String(full.comment).trim();
           if (full.answers) match.surveyAnswers = full.answers;
+          if (igscRatingsFull && Object.keys(igscRatingsFull).length) match.igscRatings = igscRatingsFull;
           match.surveyPrazoPercebido = full.prazoOk || null;
           match.surveyRespondedAt = full.respondedAt || new Date().toISOString();
           match.surveyRespId = rid;
@@ -1467,7 +1514,7 @@
             businessDays: 0,
             slaLimitDays: obterSlaDiasUteisAtendV53(),
             at: full.respondedAt || new Date().toISOString(),
-            requester: String(full.requester || 'Cliente via Link Pesquisa').trim(),
+            requester: String(full.requester || 'Cliente (Pesquisa Anônima)').trim(),
             period: perStr,
             periodFrom: reqFrom,
             periodTo: reqTo,
@@ -1482,6 +1529,7 @@
             tempoRespostaHoras: null,
             avaliacaoCliente: nota,
             avaliacaoObs: String(full.comment || '').trim(),
+            igscRatings: igscRatingsFull,
             surveyAnswers: full.answers || {},
             surveyPrazoPercebido: full.prazoOk || null,
             surveyRespondedAt: full.respondedAt || new Date().toISOString(),
@@ -1562,7 +1610,7 @@
     (cfg.questions || []).forEach(q => {
       if (q.type === 'stars') answers[q.id] = 5;
       else if (q.type === 'simnao') answers[q.id] = 'SIM';
-      else if (q.type === 'escala') answers[q.id] = 'Ótimo';
+      else if (q.type === 'conceito3' || q.type === 'escala') answers[q.id] = 'Ótimo';
       else answers[q.id] = '';
     });
     let genRequester = '';
@@ -1593,7 +1641,7 @@
             <div><strong>Solicitação:</strong> ${esc(env.requestDate || '—')} • <strong>Envio:</strong> ${esc(env.sentDate || '—')}${env.period ? ` • <strong>Período:</strong> ${esc(env.period)}` : ''}</div>
           </div>`
         : `<div style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px;">
-            ${cfg.askRequesterOnGeneral ? `<div class="field"><label for="pesqGenReqInV53">Nome / OM / Organização Solicitante *</label><input id="pesqGenReqInV53" class="adest-pub-input" type="text" value="${esc(genRequester)}" placeholder="Ex.: Capitania dos Portos / Navio..." /></div>` : ''}
+            ${cfg.askRequesterOnGeneral ? `<div class="field"><label for="pesqGenReqInV53">Cliente (opcional)${cfg.requireRequesterOnGeneral ? ' *' : ''}</label><input id="pesqGenReqInV53" class="adest-pub-input" type="text" value="${esc(genRequester)}" placeholder="Nome / OM / Organização (opcional)..." /></div>` : ''}
             ${cfg.askProductsOnGeneral ? `<div><div class="smm-pesq-qtitle" style="font-size:0.83rem;margin-bottom:6px;">Produto(s) Recebido(s)</div><div style="display:flex;gap:6px;flex-wrap:wrap;">
               ${PROD_OPTS.map(([k, lbl]) => `<button type="button" data-pgen-prod="${k}" class="smm-pesq-choice ${genProds.has(k) ? 'is-active' : ''}" style="min-height:38px;padding:6px 11px;font-size:0.82rem;${genProds.has(k) ? `border-color:${esc(cfg.accentColor)};` : ''}">${lbl}</button>`).join('')}
             </div></div>` : ''}
@@ -1625,8 +1673,8 @@
             </div>
           </div>`;
         }
-        if (q.type === 'escala' || q.type === 'opcoes') {
-          const opts = q.type === 'escala' ? ['Ótimo', 'Bom', 'Regular', 'Ruim'] : (q.options?.length ? q.options : ['Ótimo', 'Bom', 'Regular']);
+        if (q.type === 'conceito3' || q.type === 'escala' || q.type === 'opcoes') {
+          const opts = q.type === 'conceito3' ? ['Ótimo', 'Regular', 'Ruim'] : (q.type === 'escala' ? ['Ótimo', 'Bom', 'Regular', 'Ruim'] : (q.options?.length ? q.options : ['Ótimo', 'Regular', 'Ruim']));
           const val = String(answers[q.id] || '');
           return `<div style="margin-bottom:14px;">
             <div class="smm-pesq-qtitle">${num}. ${esc(q.label)}${reqMark}</div>
@@ -1684,7 +1732,7 @@
         const btnSend = host.querySelector('#btnEnviarPesquisaPubV53');
         if (btnSend && btnSend.disabled) return;
         captureInputs();
-        if (!isIndividual && cfg.askRequesterOnGeneral && !String(genRequester || '').trim()) {
+        if (!isIndividual && cfg.askRequesterOnGeneral && cfg.requireRequesterOnGeneral && !String(genRequester || '').trim()) {
           toast('⚠️ Informe seu Nome / OM / Organização antes de enviar.');
           document.getElementById('pesqGenReqInV53')?.focus();
           return;
@@ -1695,6 +1743,7 @@
           return;
         }
         const rating = extrairNotaIndiceRespostaPesquisaV53(answers, cfg) || 5;
+        const igscRatings = _extrairIgscRatingsDeRespostasV58(answers, cfg);
         const prazoQ = (cfg.questions || []).find(q => q.id === 'q_prazo' || q.type === 'simnao');
         const prazoOk = prazoQ && answers[prazoQ.id] ? String(answers[prazoQ.id]) : 'SIM';
         const txtQ = (cfg.questions || []).find(q => q.type === 'texto');
@@ -1711,6 +1760,7 @@
             const payload = {
               ...env,
               rating,
+              igscRatings,
               prazoOk,
               comment: obs,
               answers,
@@ -1739,12 +1789,13 @@
             kind: 'PESQUISA_RESPOSTA_GERAL',
             respId,
             linkSlug: linkSlug || cfg.slug,
-            requester: String(genRequester || 'Cliente SMM').trim(),
+            requester: String(genRequester || 'Cliente (Pesquisa Pública)').trim(),
             products: Array.from(genProds),
             period: perStr,
             periodFrom: genPeriodFrom,
             periodTo: genPeriodTo,
             rating,
+            igscRatings,
             prazoOk,
             comment: obs,
             answers,
@@ -1784,45 +1835,49 @@
   }
 
   function resumoTrimestralAtendimentoV53(list, slaDias) {
-    const atendCfg = typeof global.obterCriteriosFeidAtivosSMM === 'function' ? global.obterCriteriosFeidAtivosSMM('IATEND') : {};
-    const notaMin = Number.isFinite(Number(atendCfg?.notaMinSatisfacao))
-      ? Math.max(1, Math.min(5, Math.round(Number(atendCfg.notaMinSatisfacao))))
-      : 4;
     const map = {};
-    TRI_LABELS.forEach(t => { map[t] = { tri: t, total: 0, noPrazo: 0, atrasado: 0, somaNotas: 0, qtdNotas: 0, satisfeitos: 0, notaMinSatisfacao: notaMin }; });
+    TRI_LABELS.forEach(t => { map[t] = { tri: t, total: 0, noPrazo: 0, atrasado: 0, mesmoDia: 0, ate2Dias: 0, maior2Dias: 0, somaNotas: 0, qtdNotas: 0, satisfeitos: 0 }; });
     (list || []).forEach(x => {
       const refDt = x.requestDate || x.date || '';
+      const contatoDt = x.initialContactDate || x.sentDate || x.date || '';
       const mm = Number(String(refDt).slice(5, 7));
       const tri = (typeof global.obterTrimestreMesNumero === 'function')
         ? global.obterTrimestreMesNumero(mm || 1)
         : (mm === 12 || mm <= 2 ? '1º TRI' : mm <= 5 ? '2º TRI' : mm <= 8 ? '3º TRI' : '4º TRI');
       const b = map[tri] || map['1º TRI'];
       b.total++;
-      const cls = x.prazoStatus || classificarPrazoAtendimentoV53(refDt, x.sentDate || x.date, slaDias).status;
-      if (cls === 'ATRASADO') b.atrasado++;
-      else b.noPrazo++;
-      const nota = Number(x.avaliacaoCliente);
-      if (Number.isFinite(nota) && nota >= 1 && nota <= 5) {
-        b.somaNotas += nota;
-        b.qtdNotas++;
-        if (nota >= notaMin) b.satisfeitos++;
+      const du = calcularDiasUteisEntreDatasV53(refDt, contatoDt);
+      const cls = x.prazoStatus || (du <= slaDias ? 'NO_PRAZO' : 'ATRASADO');
+      if (cls === 'ATRASADO') {
+        b.atrasado++;
+        b.maior2Dias++;
+      } else {
+        b.noPrazo++;
+        if (du === 0) b.mesmoDia++;
+        else b.ate2Dias++;
+      }
+      if (typeof global.extrairContagemIgscItemV58 === 'function') {
+        const c = global.extrairContagemIgscItemV58(x);
+        if (c.total > 0) {
+          b.qtdNotas += c.total;
+          b.satisfeitos += (c.otimo + c.regular);
+        }
       }
     });
     return map;
   }
 
-  function abrirPreviaFichaOficialAtendimentoV53(cicloAno = 'ALL', triFiltro = 'ALL') {
+  function abrirPreviaFichaOficialAtendimentoV53(cicloAno = 'ALL', triFiltro = 'ALL', indKey = 'ITREC') {
     if (typeof global.abrirPreviaFichaIdOficialSMM === 'function') {
       const cur = obterCicloETriAtualSGQV53();
       const anoNum = (cicloAno && cicloAno !== 'ALL' && Number.isFinite(Number(cicloAno))) ? Number(cicloAno) : cur.cicloAtual;
       const parsedTri = triFiltro && triFiltro !== 'ALL' ? Number(String(triFiltro).replace(/\D/g, '')) : 0;
       const triNum = (parsedTri >= 1 && parsedTri <= 4) ? parsedTri : (cur.triAtualNum || 1);
-      return global.abrirPreviaFichaIdOficialSMM('IATEND', anoNum, triNum);
+      const targetInd = indKey === 'IGSC' ? 'IGSC' : 'ITREC';
+      return global.abrirPreviaFichaIdOficialSMM(targetInd, anoNum, triNum);
     }
     const sec = getSecData();
     const sla = obterSlaDiasUteisAtendV53();
-    const atendCfg = typeof global.obterCriteriosFeidAtivosSMM === 'function' ? global.obterCriteriosFeidAtivosSMM('IATEND') : {};
-    const notaMin = Number.isFinite(Number(atendCfg?.notaMinSatisfacao)) ? Math.max(1, Math.min(5, Math.round(Number(atendCfg.notaMinSatisfacao)))) : 4;
     const all = Array.isArray(sec?.clientStats) ? sec.clientStats : [];
     const list = all.filter(x => {
       const d = x.requestDate || x.date || '';
@@ -1837,30 +1892,31 @@
     const resumo = resumoTrimestralAtendimentoV53(list, sla);
     const cols = triFiltro !== 'ALL' ? [triFiltro] : trisVis;
     const feidRefsAt = typeof global.obterRefsFeidSMM === 'function' ? global.obterRefsFeidSMM() : {};
-    const feidCfg = typeof global.obterMetasFeidSMM === 'function' ? global.obterMetasFeidSMM() : { feidRef: 'FEID 12-03/2024', IATEND: 95 };
-    const refAtStr = feidRefsAt.IATEND || feidCfg.feidRef;
-    const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Ficha Oficial SGQ — Atendimento ao Cliente</title>
+    const feidCfg = typeof global.obterMetasFeidSMM === 'function' ? global.obterMetasFeidSMM() : { feidRef: 'FEID 10-02/2016', ITREC: 98, IGSC: 90 };
+    const refAtStr = feidRefsAt.ITREC || 'FEID 10-02/2016';
+    const metaItrecPct = feidCfg.ITREC ?? 98;
+    const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Ficha Oficial SGQ — Atendimento ao Cliente (ITREC)</title>
       <style>body{font-family:Calibri,Arial,sans-serif;padding:28px;color:#0f172a;background:#fff;max-width:940px;margin:0 auto;}
       h1{font-size:17px;text-align:center;margin:0 0 4px;} .sub{text-align:center;font-size:12px;color:#475569;margin-bottom:14px;}
       table{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:16px;}
       th,td{border:1px solid #94a3b8;padding:7px 9px;text-align:center;} th{background:#1b365d;color:#fff;} td:first-child{text-align:left;font-weight:700;}
       @media print{button{display:none!important;}}</style></head><body>
       <div style="text-align:right;margin-bottom:8px;"><button onclick="window.print()">🖨️ Imprimir / Salvar PDF</button></div>
-      <h1>MARINHA DO BRASIL — CENTRO DE HIDROGRAFIA DA MARINHA (CH-12.2)</h1>
-      <div class="sub">QUADRO OFICIAL SGQ — ATENDIMENTO AO CLIENTE (PRAZO META: ≤ ${sla} DIAS ÚTEIS • META ${esc(refAtStr)}: ≥ ${feidCfg.IATEND}% • CICLO ${esc(cicloAno === 'ALL' ? 'CONSOLIDADO' : cicloAno)})</div>
+      <h1>MARINHA DO BRASIL — CENTRO DE HIDROGRAFIA DA MARINHA (CH-10 / CH-12.2)</h1>
+      <div class="sub">QUADRO OFICIAL SGQ — ATENDIMENTO AO CLIENTE (ITREC ≤ ${sla} DIAS ÚTEIS • META ${esc(refAtStr)}: ≥ ${metaItrecPct}% • CICLO ${esc(cicloAno === 'ALL' ? 'CONSOLIDADO' : cicloAno)})</div>
       <table><thead><tr><th>INDICADOR / MÉTRICA</th>${cols.map(t => `<th>${esc(TRI_FULL_DESC[t] || t)}</th>`).join('')}</tr></thead><tbody>
         <tr><td>Solicitações Recebidas</td>${cols.map(t => `<td>${resumo[t]?.total ?? 0}</td>`).join('')}</tr>
         <tr><td>Atendidas no Prazo (≤ ${sla} d.u.)</td>${cols.map(t => `<td>${resumo[t]?.noPrazo ?? 0}</td>`).join('')}</tr>
         <tr><td>Fora do Prazo (&gt; ${sla} d.u.)</td>${cols.map(t => `<td>${resumo[t]?.atrasado ?? 0}</td>`).join('')}</tr>
-        <tr><td>Índice de Atendimento no Prazo (%)</td>${cols.map(t => {
+        <tr><td>ITREC (% No Prazo)</td>${cols.map(t => {
           const b = resumo[t];
           return `<td>${b && b.total ? ((b.noPrazo / b.total) * 100).toFixed(1) + '%' : '—'}</td>`;
         }).join('')}</tr>
-        <tr><td>Índice de Satisfação Média (1–5 ★)</td>${cols.map(t => {
+        <tr><td>IGSC — Respostas (Ótimo / Regular)</td>${cols.map(t => {
           const b = resumo[t];
-          return `<td>${b && b.qtdNotas ? (b.somaNotas / b.qtdNotas).toFixed(2) + ' ★ (' + b.qtdNotas + ')' : '—'}</td>`;
+          return `<td>${b && b.qtdNotas ? b.satisfeitos + ' / ' + b.qtdNotas : '—'}</td>`;
         }).join('')}</tr>
-        <tr><td>% Satisfeitos (≥ ${notaMin} ★)</td>${cols.map(t => {
+        <tr><td>IGSC (% Satisfeitos)</td>${cols.map(t => {
           const b = resumo[t];
           return `<td>${b && b.qtdNotas ? ((b.satisfeitos / b.qtdNotas) * 100).toFixed(1) + '%' : '—'}</td>`;
         }).join('')}</tr>
@@ -2311,7 +2367,7 @@
   }
 
   // --------------------------------------------------------------------------
-  // 8. CENTRAL COMPLETA DAS 5 FEIDS OFICIAIS NO PAINEL DO COMANDO (v55.0)
+  // 8. CENTRAL COMPLETA DAS 6 FEIDS OFICIAIS NO PAINEL DO COMANDO (v58.0)
   // --------------------------------------------------------------------------
   let _feidCmdSelectedKeyV55 = 'IAAMT';
   let _feidPublishActionCtxV55 = { mode: 'publish', historyId: '' };
@@ -2327,7 +2383,8 @@
     { key: 'IAMET24', badge: '24H', title: 'IAMET 24H — Meteoromarinha', icon: '🌊' },
     { key: 'IAMET48', badge: '48H', title: 'IAMET 48H — Meteoromarinha', icon: '🌊' },
     { key: 'ITRMET', badge: 'Transm.', title: 'ITRMET — INMARSAT/IRIDIUM/RECIM', icon: '📡' },
-    { key: 'IATEND', badge: 'Atend.', title: 'IATEND — Atendimento ao Cliente', icon: '📦' }
+    { key: 'ITREC', badge: 'Atend.', title: 'ITREC — Tempo de Resposta (FEID 10-02/2016)', icon: '⏱️' },
+    { key: 'IGSC', badge: 'Satisf.', title: 'IGSC — Satisfação do Cliente (FEID 10-01/2021)', icon: '⭐' }
   ];
 
   function usuarioPodeEditarFeidV55() {
@@ -2481,9 +2538,12 @@
       const iaTx = gChk('feidInItrIncluiAtrasadoV55');
       if (iaTx !== undefined) p.incluirAtrasadoNoIndice = iaTx;
     }
-    if (fk === 'IATEND') {
+    if (fk === 'ITREC') {
       setNum('feidInSlaDuV55', 'slaDiasUteis', 1, 30, 0);
-      setNum('feidInNotaMinV55', 'notaMinSatisfacao', 1, 5, 0);
+    }
+    if (fk === 'IGSC') {
+      const incReg = gChk('feidInIgscIncluiRegularV55');
+      if (incReg !== undefined) p.incluirRegularNoIndice = incReg;
     }
 
     const txtFields = [
@@ -2570,7 +2630,7 @@
     setMir('tolTrm', Number(p.toleranciaTransmissaoMin ?? 0));
     setMir('tolTrmTxt', p.incluirAtrasadoNoIndice ? 'Fora da janela (conta no índice)' : 'Fora da janela (penaliza índice)');
     setMir('sla', Number(p.slaDiasUteis ?? 2));
-    setMir('notaMin', Number(p.notaMinSatisfacao ?? 4));
+    setMir('igscFormula', p.incluirRegularNoIndice !== false ? '"Ótimo" e "Regular"' : '"Ótimo"');
 
     const fMir = document.getElementById('feidEdFormulaMirrorV55');
     if (fMir && typeof global.montarFormulaQuantificacaoFeidV55 === 'function') {
@@ -2964,22 +3024,38 @@
             </tr>
           </tbody>
         </table>`;
-    } else {
+    } else if (fk === 'ITREC') {
       critEditHtml = `
         <table class="feid-crit-table">
-          <thead><tr><th style="width:28%;"></th><th>No Prazo / Satisfeito</th><th>Fora do Padrão</th><th>Peso / Referência</th></tr></thead>
+          <thead><tr><th style="width:28%;"></th><th>Dentro do Prazo (ITREC)</th><th>Fora do Prazo</th><th>Meta / Referência</th></tr></thead>
           <tbody>
             <tr>
-              <td class="feid-crit-var">Prazo de Atendimento (SLA)</td>
-              <td>≤ <input id="feidInSlaDuV55" type="number" class="feid-ed-num-sm" min="1" max="30" step="1" value="${p.slaDiasUteis ?? 2}" ${evtTxt} /> dia(s) útil(eis)</td>
+              <td class="feid-crit-var">Tempo de resposta (e-mails)<br>Contato Inicial − Entrada</td>
+              <td>≤ <input id="feidInSlaDuV55" type="number" class="feid-ed-num-sm" min="1" max="30" step="1" value="${p.slaDiasUteis ?? 2}" ${evtTxt} /> dia(s) útil(eis)<br><small>(excl. Feriados e LIC)</small></td>
               <td>&gt; <span data-feid-mirror="sla">${p.slaDiasUteis ?? 2}</span> dia(s) útil(eis)</td>
-              <td>Meta ≥ <span data-feid-mirror="metaPct">${fmtNum(p.metaPct ?? 95)}</span>%</td>
+              <td>Meta ≥ <span data-feid-mirror="metaPct">${fmtNum(p.metaPct ?? 98)}</span>%</td>
+            </tr>
+          </tbody>
+        </table>`;
+    } else {
+      critEditHtml = `
+        <div class="feid-ed-inline-bar" style="margin-bottom:6px;">
+          <label><input id="feidInIgscIncluiRegularV55" type="checkbox" ${p.incluirRegularNoIndice !== false ? 'checked' : ''} ${evtChk} /> Incluir &quot;Regular&quot; no numerador do IGSC (&quot;Ótimo&quot; + &quot;Regular&quot;)</label>
+        </div>
+        <table class="feid-crit-table">
+          <thead><tr><th style="width:28%;"></th><th>Contabilizado no IGSC</th><th>Negativo (Ruim)</th><th>Meta / Referência</th></tr></thead>
+          <tbody>
+            <tr>
+              <td class="feid-crit-var">Conceitos do Questionário<br>(Anexo E — CH-10)</td>
+              <td><span data-feid-mirror="igscFormula">${p.incluirRegularNoIndice !== false ? '"Ótimo" e "Regular"' : '"Ótimo"'}</span></td>
+              <td>&quot;Ruim&quot;</td>
+              <td>Meta ≥ <span data-feid-mirror="metaPct">${fmtNum(p.metaPct ?? 90)}</span>% • Anual (dez.)</td>
             </tr>
             <tr>
-              <td class="feid-crit-var">Pesquisa de Satisfação</td>
-              <td>Nota ≥ <input id="feidInNotaMinV55" type="number" class="feid-ed-num-sm" min="1" max="5" step="1" value="${p.notaMinSatisfacao ?? 4}" ${evtTxt} /> ★</td>
-              <td>Nota &lt; <span data-feid-mirror="notaMin">${p.notaMinSatisfacao ?? 4}</span> ★</td>
-              <td>Escala 1 a 5 ★</td>
+              <td class="feid-crit-var">Quesitos Avaliados<br>(Questões 1 a 4 + 5 opcional)</td>
+              <td>1) Tempo resp. • 2) Clareza<br>3) Adequação • 4) Satisfação</td>
+              <td>5) Sugestões/críticas<br>(texto livre opcional)</td>
+              <td>Questionário em .ODT ou Link Público</td>
             </tr>
           </tbody>
         </table>`;
@@ -3584,14 +3660,14 @@
 
   const PRES_CHARTS_V55 = [
     { id: 'none', label: '— Nenhum gráfico —' },
-    { id: 'semaforo_metas', label: '🚦 Semáforo Geral (7 Indicadores vs Meta)' },
+    { id: 'semaforo_metas', label: '🚦 Semáforo Geral (8 Indicadores vs Meta)' },
     { id: 'iaamt_evolucao', label: '⚠️ IAAMT — Evolução Trimestral (4 Trim.)' },
     { id: 'iaamt_areas', label: '🗺️ IAAMT — Desempenho por Área METAREA V' },
     { id: 'iaamt_fenomenos', label: '🌪️ IAAMT — Distribuição por Fenômeno' },
     { id: 'iamet_evolucao', label: '🌊 IAMET 24H vs 48H — Evolução (4 Trim.)' },
     { id: 'iamet_params', label: '🧭 IAMET — Parâmetros (Vdd/Vff/Ond/Vis/WW)' },
     { id: 'itrmet_canais', label: '📡 ITRMET — Canais INMARSAT / IRIDIUM / RECIM' },
-    { id: 'atend_trimestre', label: '📦 IATEND — Atendimento ao Cliente & Satisfação' },
+    { id: 'atend_trimestre', label: '📦 ITREC & IGSC — Atendimento ao Cliente CH-10' },
     { id: 'cnpa_trimestre', label: '🚨 Alertas CNPA — Baía de Guanabara' }
   ];
 
@@ -3681,10 +3757,10 @@
     const monthSet = new Set(months);
     const metas = typeof global.obterMetasFeidSMM === 'function'
       ? global.obterMetasFeidSMM()
-      : { IAAMT: 85, IAMET24: 95, IAMET48: 95, ITRMET: 95, IATEND: 95 };
+      : { IAAMT: 85, IAMET24: 95, IAMET48: 95, ITRMET: 95, ITREC: 98, IGSC: 90 };
     const refs = typeof global.obterRefsFeidSMM === 'function'
       ? global.obterRefsFeidSMM()
-      : { IAAMT: 'FEID 12-01/2024', IAMET24: 'FEID 12-01/2009', IAMET48: 'FEID 12-10/2010', ITRMET: 'FEID 12-02/2024', IATEND: 'FEID 12-03/2024' };
+      : { IAAMT: 'FEID 12-01/2024', IAMET24: 'FEID 12-01/2009', IAMET48: 'FEID 12-10/2010', ITRMET: 'FEID 12-02/2024', ITREC: 'FEID 10-02/2016', IGSC: 'FEID 10-01/2021' };
 
     const sec = getSecData() || {};
     const runs = Array.isArray(sec.runs) ? sec.runs : [];
@@ -3855,7 +3931,8 @@
     const pInm = _obterPontoHistoricoEstritoV55('ITRMET_INMARSAT', cy, tr);
     const pIri = _obterPontoHistoricoEstritoV55('ITRMET_IRIDIUM', cy, tr);
     const pRec = _obterPontoHistoricoEstritoV55('ITRMET_RECIM', cy, tr);
-    const pAtd = _obterPontoHistoricoEstritoV55('IATEND', cy, tr);
+    const pItrec = _obterPontoHistoricoEstritoV55('ITREC', cy, tr);
+    const pIgsc = _obterPontoHistoricoEstritoV55('IGSC', cy, 4);
 
     const iaamtVal = pIaamt.val ?? avCalc.indicePct;
     const iamet24Val = pIamet24.val ?? mm24Stats.pct;
@@ -3864,11 +3941,11 @@
     const itrIriVal = pIri.val ?? (typeof global.calcularItrmetTrimestreSMM === 'function' ? global.calcularItrmetTrimestreSMM('IRIDIUM', cy, tr)?.pctNormal : null);
     const itrRecVal = pRec.val ?? (typeof global.calcularItrmetTrimestreSMM === 'function' ? global.calcularItrmetTrimestreSMM('RECIM', cy, tr)?.pctNormal : null);
 
-    // Atendimento estrito ao trimestre
-    const atendSum = typeof global.calcularAtendimentoTrimestreSMM === 'function'
-      ? global.calcularAtendimentoTrimestreSMM(cy, tr)
-      : { total: 0, noPrazo: 0, pctPrazo: null, avaliados: 0, satisfeitos: 0, satPct: null, mediaNota: null };
-    const iatendVal = pAtd.val ?? atendSum?.pctPrazo ?? null;
+    // Atendimento CH-10 (ITREC trimestral & IGSC anual)
+    const itrecSt = typeof global.calcularItrecTrimestreCH10V58 === 'function' ? global.calcularItrecTrimestreCH10V58(cy, tr) : null;
+    const igscSt = typeof global.calcularIgscAnualCH10V58 === 'function' ? global.calcularIgscAnualCH10V58(cy) : null;
+    const itrecVal = pItrec.val ?? itrecSt?.itrecPct ?? null;
+    const igscVal = pIgsc.val ?? igscSt?.okPct ?? null;
 
     // 5) Alertas CNPA estritos ao trimestre
     let cnpaItemsAll = [];
@@ -3911,7 +3988,8 @@
       { key: 'ITRMET_INMARSAT', label: 'ITRMET (INMARSAT)', valor: itrInmVal, meta: metas.ITRMET, ref: refs.ITRMET },
       { key: 'ITRMET_IRIDIUM', label: 'ITRMET (IRIDIUM)', valor: itrIriVal, meta: metas.ITRMET, ref: refs.ITRMET },
       { key: 'ITRMET_RECIM', label: 'ITRMET (RECIM)', valor: itrRecVal, meta: metas.ITRMET, ref: refs.ITRMET },
-      { key: 'IATEND', label: 'IATEND (Atend.)', valor: iatendVal, meta: metas.IATEND, ref: refs.IATEND }
+      { key: 'ITREC', label: 'ITREC (Tempo Resp.)', valor: itrecVal, meta: metas.ITREC, ref: refs.ITREC },
+      { key: 'IGSC', label: `IGSC (Satisfação ${cy})`, valor: igscVal, meta: metas.IGSC, ref: refs.IGSC }
     ];
 
     return {
@@ -3947,12 +4025,14 @@
         meta: metas.ITRMET
       },
       atendimento: {
-        pctPrazo: iatendVal,
-        total: atendSum?.total || 0,
-        noPrazo: atendSum?.noPrazo || 0,
-        satPct: atendSum?.satPct ?? null,
-        mediaNota: atendSum?.mediaNota ?? null,
-        avaliados: atendSum?.avaliados || 0,
+        pctPrazo: itrecVal,
+        itrecPct: itrecVal,
+        igscPct: igscVal,
+        total: itrecSt?.total || 0,
+        noPrazo: itrecSt?.noPrazo || 0,
+        satPct: igscVal,
+        avaliados: igscSt?.totalResp || 0,
+        questionarios: igscSt?.questionarios || 0,
         slaDiasUteis: typeof global.obterSlaDiasUteisAtendV53 === 'function' ? global.obterSlaDiasUteisAtendV53() : 2
       },
       cnpa: {
@@ -4161,13 +4241,13 @@
     if (chartKey === 'atend_trimestre') {
       const at = s.atendimento || {};
       return _svgBarraHorizontalV55({
-        title: `Atendimento ao Cliente — ${s.triLabel || ''}`,
-        subtitle: `${at.total || 0} solicitações • SLA ≤ ${at.slaDiasUteis || 2} d.u. • Nota média: ${at.mediaNota != null ? at.mediaNota + ' ★' : '—'}`,
+        title: `Atendimento ao Cliente CH-10 — ${s.triLabel || ''}`,
+        subtitle: `${at.total || 0} e-mail(s) • SLA ITREC ≤ ${at.slaDiasUteis || 2} d.u. (≥ ${s.metas?.ITREC || 98}%) • IGSC Anual (≥ ${s.metas?.IGSC || 90}%)`,
         rows: [
-          { label: `No Prazo (≤ ${at.slaDiasUteis || 2} d.u.)`, valor: at.pctPrazo, meta: s.metas?.IATEND || 95 },
-          { label: 'Satisfeitos (Pesquisa)', valor: at.satPct, meta: 85 }
+          { label: `ITREC (≤ ${at.slaDiasUteis || 2} d.u.)`, valor: at.itrecPct ?? at.pctPrazo, meta: s.metas?.ITREC || 98 },
+          { label: `IGSC (Satisfação ${s.ciclo || ''})`, valor: at.igscPct ?? at.satPct, meta: s.metas?.IGSC || 90 }
         ],
-        metaLine: s.metas?.IATEND || 95,
+        metaLine: null,
         pal
       });
     }
@@ -4215,7 +4295,7 @@
         bullets: [
           `Período avaliado: ${snap.months.join(' • ')}`,
           `Apresentação: ${apresentador}`,
-          `Indicadores monitorados: IAAMT, IAMET 24H/48H, ITRMET, IATEND e Alertas CNPA`,
+          `Indicadores monitorados: IAAMT, IAMET 24H/48H, ITRMET, ITREC, IGSC e Alertas CNPA`,
           `Referências FEID vigentes aplicadas automaticamente`
         ].join('\n'),
         bullets2: '',
@@ -4327,21 +4407,21 @@
       {
         id: 'sl_atend',
         layout: 'chart_bullets',
-        title: 'Atendimento ao Cliente & Pesquisa de Satisfação — IATEND',
-        subtitle: `SLA oficial ≤ ${snap.atendimento.slaDiasUteis} dia(s) útil(eis) • Meta ≥ ${snap.metas.IATEND}%`,
+        title: 'Atendimento ao Cliente CH-10 — ITREC & IGSC',
+        subtitle: `FEID 10-02/2016 (ITREC ≤ ${snap.atendimento.slaDiasUteis} d.u. • Meta ≥ ${snap.metas.ITREC}%) • FEID 10-01/2021 (IGSC Meta ≥ ${snap.metas.IGSC}%)`,
         bullets: [
-          `Solicitações atendidas no trimestre: ${snap.atendimento.total} (${snap.atendimento.noPrazo} dentro do prazo)`,
-          `Percentual no prazo (IATEND): ${fmt(snap.atendimento.pctPrazo)}`,
-          `Índice de satisfação (Pesquisa Pública): ${fmt(snap.atendimento.satPct)} (${snap.atendimento.avaliados} resposta(s))`,
-          `Nota média geral: ${snap.atendimento.mediaNota != null ? snap.atendimento.mediaNota + ' / 5,0 ★' : 'Sem avaliações no trimestre'}`
+          `E-mails respondidos no trimestre: ${snap.atendimento.total} (${snap.atendimento.noPrazo} até ${snap.atendimento.slaDiasUteis} dias úteis)`,
+          `ITREC apurado no trimestre: ${fmt(snap.atendimento.itrecPct)}`,
+          `IGSC anual (${snap.ciclo}): ${fmt(snap.atendimento.igscPct)} (${snap.atendimento.avaliados} respostas avaliadas)`,
+          `Cálculo com exclusão automática de fins de semana, Feriados e LIC`
         ].join('\n'),
         bullets2: '',
-        callout: 'Fornecimento de Avisos, Meteoromarinha e Cartas Sinóticas a OMs, Capitanias e solicitantes.',
+        callout: 'Política de Relacionamento com o Cliente (CH-10): resposta ágil e monitoramento contínuo de satisfação.',
         chartKey: 'atend_trimestre',
         chartKey2: 'none',
         imageDataUrl: '',
         imageCaption: '',
-        speakerNotes: 'Destacar a agilidade no envio de pacotes .ZIP e o retorno obtido nas pesquisas de satisfação.',
+        speakerNotes: 'Destacar o cumprimento do prazo de 2 dias úteis (ITREC) e os índices anuais de satisfação (IGSC).',
         hidden: false
       },
       {

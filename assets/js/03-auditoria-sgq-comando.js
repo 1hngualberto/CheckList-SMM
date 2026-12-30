@@ -1087,10 +1087,10 @@
 
       const feidMeta = typeof obterMetasFeidSMM === 'function'
         ? obterMetasFeidSMM()
-        : { feidRef: 'FEID 12-01/2024', IAAMT: 85, IAMET24: 95, IAMET48: 95, ITRMET: 95, IATEND: 95 };
+        : { feidRef: 'FEID 12-01/2024', IAAMT: 85, IAMET24: 95, IAMET48: 95, ITRMET: 95, ITREC: 98, IGSC: 90 };
       const feidRefs = typeof obterRefsFeidSMM === 'function'
         ? obterRefsFeidSMM()
-        : { IAAMT: feidMeta.feidRef, IAMET24: 'FEID 12-01/2009', IAMET48: 'FEID 12-10/2010', ITRMET: 'FEID 12-02/2024', IATEND: 'FEID 12-03/2024' };
+        : { IAAMT: feidMeta.feidRef, IAMET24: 'FEID 12-01/2009', IAMET48: 'FEID 12-10/2010', ITRMET: 'FEID 12-02/2024', ITREC: 'FEID 10-02/2016', IGSC: 'FEID 10-01/2021' };
       const cAvSig = typeof obterCriteriosFeidAtivosSMM === 'function' ? obterCriteriosFeidAtivosSMM('IAAMT') : {};
       const wCSig = Number.isFinite(Number(cAvSig.pesoCorreto)) ? Number(cAvSig.pesoCorreto) : 1.0;
       const wASig = Number.isFinite(Number(cAvSig.pesoAceitavel)) ? Number(cAvSig.pesoAceitavel) : 0.7;
@@ -1136,7 +1136,7 @@
         return {
           sigla: 'FEID',
           titulo: 'FEID — Ficha de Especificação de Indicador de Desempenho',
-          texto: `Documentos normativos oficiais (${feidRefs.IAAMT}, ${feidRefs.IAMET24}, ${feidRefs.IAMET48}, ${feidRefs.ITRMET}, ${feidRefs.IATEND}) editáveis no Painel do Comando.`
+          texto: `Documentos normativos oficiais (${feidRefs.IAAMT}, ${feidRefs.IAMET24}, ${feidRefs.IAMET48}, ${feidRefs.ITRMET}, ${feidRefs.ITREC}, ${feidRefs.IGSC}) editáveis no Painel do Comando.`
         };
       }
       return null;
@@ -2167,6 +2167,7 @@
       secGrafModo = modo;
       document.getElementById('secGrafModeAvisos')?.classList.toggle('active', modo === 'AVISOS');
       document.getElementById('secGrafModeMeteoro')?.classList.toggle('active', modo === 'METEOROMARINHA');
+      document.getElementById('secGrafModeAtendimento')?.classList.toggle('active', modo === 'ATENDIMENTO');
       renderizarGraficosSgq();
     }
 
@@ -2457,6 +2458,17 @@
           renderizarGraficosSgq._seedLoading = false;
           if (document.getElementById('secSubGraficos')?.classList.contains('active')) renderizarGraficosSgq();
         }).catch(() => { renderizarGraficosSgq._seedLoading = false; });
+      }
+
+      const isAtendMode = secGrafModo === 'ATENDIMENTO';
+      if (triSel) triSel.style.display = isAtendMode ? 'none' : '';
+      if (mSel) mSel.style.display = isAtendMode ? 'none' : '';
+      if (isAtendMode) {
+        if (tabsEl) tabsEl.innerHTML = '';
+        if (typeof renderizarPainelGraficosAtendimentoCH10SMM === 'function') {
+          renderizarPainelGraficosAtendimentoCH10SMM('secGraficosContainer', { context: 'SGQ_GRAFICOS' });
+        }
+        return;
       }
 
       sectionData.manualSgq = normalizarManualSgqObj(sectionData.manualSgq);
@@ -3737,12 +3749,13 @@
         const dataBytes = entry.bytes instanceof Uint8Array ? entry.bytes : enc.encode(String(entry.bytes || ''));
         const crc = crc32Uint8(dataBytes);
         const { dosTime, dosDate } = dataParaDosZip(entry.date);
+        const zipFlags = nameBytes.some(b => b >= 0x80) ? 0x0800 : 0x0000;
 
         const lh = new Uint8Array(30 + nameBytes.length);
         const lv = new DataView(lh.buffer);
         lv.setUint32(0, 0x04034b50, true);
         lv.setUint16(4, 20, true);
-        lv.setUint16(6, 0x0800, true);
+        lv.setUint16(6, zipFlags, true);
         lv.setUint16(8, 0, true);
         lv.setUint16(10, dosTime, true);
         lv.setUint16(12, dosDate, true);
@@ -3758,7 +3771,7 @@
         cv.setUint32(0, 0x02014b50, true);
         cv.setUint16(4, 20, true);
         cv.setUint16(6, 20, true);
-        cv.setUint16(8, 0x0800, true);
+        cv.setUint16(8, zipFlags, true);
         cv.setUint16(10, 0, true);
         cv.setUint16(12, dosTime, true);
         cv.setUint16(14, dosDate, true);
@@ -4197,6 +4210,12 @@
         const pToFmt = /^\d{4}-\d{2}-\d{2}$/.test(dtTo) ? formatDateBR(dtTo) : dtTo;
         registrarEstatisticaAtendimento({
           requester: solRaw || 'Solicitante não informado',
+          email: (document.getElementById('secCliEmail')?.value || '').trim(),
+          category: document.getElementById('secCliCategoria')?.value || '',
+          subject: (document.getElementById('secCliAssunto')?.value || '').trim(),
+          responsible: (document.getElementById('secCliResponsavel')?.value || '').trim(),
+          initialContactDate: (document.getElementById('secCliContatoInicial')?.value || '').trim(),
+          surveySent: document.getElementById('secCliQuestEnviado')?.value || 'NÃO',
           period: `${pFromFmt} a ${pToFmt}`,
           periodFrom: /^\d{4}-\d{2}-\d{2}$/.test(dtFrom) ? dtFrom : '',
           periodTo: /^\d{4}-\d{2}-\d{2}$/.test(dtTo) ? dtTo : '',
@@ -4395,7 +4414,7 @@
 
       const feidCmd = typeof obterMetasFeidSMM === 'function'
         ? obterMetasFeidSMM()
-        : { feidRef: 'FEID 12-01/2024', IAAMT: 85, IAMET24: 95, IAMET48: 95, ITRMET: 95, IATEND: 95 };
+        : { feidRef: 'FEID 12-01/2024', IAAMT: 85, IAMET24: 95, IAMET48: 95, ITRMET: 95, ITREC: 98, IGSC: 90 };
       const metaAv = feidCmd.IAAMT;
       const metaMm24 = feidCmd.IAMET24;
       const metaMm48 = feidCmd.IAMET48;

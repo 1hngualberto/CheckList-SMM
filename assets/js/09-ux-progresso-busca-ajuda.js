@@ -1362,11 +1362,11 @@ var SMM_CAPABILITIES_CATALOG = [
     scope: 'supervisor',
     cat: 'Operação & SGQ (CH-12.2)',
     icon: '📜',
-    title: 'Central de FEIDs & Parâmetros (5 FEIDs — IAAMT, IAMET 24h/48h, ITRMET, IATEND)',
+    title: 'Central de FEIDs & Parâmetros (6 FEIDs — IAAMT, IAMET 24h/48h, ITRMET, ITREC, IGSC)',
     breadcrumb: 'Área Exclusiva CH-12.2 ▸ 🎖️ Painel Comando ▸ 📜 FEID & Parâmetros',
-    keywords: 'feid parametros meta iaamt iamet 24h 48h itrmet iatend editar imprimir odt reformular criterios',
-    howItWorks: 'Permite editar, pré-visualizar em A4 (2 páginas), baixar em .ODT e publicar revisões das 5 FEIDs oficiais (IAAMT, IAMET 24H, IAMET 48H, ITRMET e IATEND), propagando automaticamente os novos critérios para futuras comparações, gráficos e fichas.',
-    steps: ['Abra 🎖️ Painel Comando na Área Exclusiva.', 'Clique na aba interna 📜 FEID & Parâmetros (5 FEIDs).', 'Selecione a FEID desejada para editar, imprimir A4, baixar .ODT ou publicar nova revisão.'],
+    keywords: 'feid parametros meta iaamt iamet 24h 48h itrmet itrec igsc editar imprimir odt reformular criterios',
+    howItWorks: 'Permite editar, pré-visualizar em A4 (2 páginas), baixar em .ODT e publicar revisões das 6 FEIDs oficiais (IAAMT, IAMET 24H, IAMET 48H, ITRMET, ITREC e IGSC), propagando automaticamente os novos critérios para futuras comparações, gráficos e fichas.',
+    steps: ['Abra 🎖️ Painel Comando na Área Exclusiva.', 'Clique na aba interna 📜 FEID & Parâmetros (6 FEIDs).', 'Selecione a FEID desejada para editar, imprimir A4, baixar .ODT ou publicar nova revisão.'],
     run: () => smmIrAbaSecao('comando', 'trocarSubPainelComando', 'feid')
   },
   {

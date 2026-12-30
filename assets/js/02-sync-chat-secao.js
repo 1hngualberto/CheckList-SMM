@@ -3817,7 +3817,7 @@
         return { pertence: false, motivo: 'Modelo em branco / fraseologia de aviso (MODELO)' };
       }
 
-      const temAssinaturaMeteo = /\b(METAREA\s*V|AVISO\s+(?:DE\s+MAU\s+TEMPO|NR|N[ºO.]|\d{1,4}\/\d{2,4})|MARINHA\s+(?:DO\s+BRASIL|INFORMA)|CHM\b|CENTRO\s+DE\s+HIDROGRAFIA|METEOROMARINHA|PARTE\s+(?:UM|DOIS|TRES)|VENTO\s+(?:FORTE|MUITO\s+FORTE)|MAR\s+GROSSO|RESSACA|NEVOEIRO|CANCELAMENTO|CANCELA\s+O\s+AVISO|GALE\s+WARNING|WARNING\s+NR|DETALHE\s+MENSAL|ESCALA\s+DE\s+SERVICO|PREVISOR|ANALISTA|SAFETYNET|SAFETYCAST|IRIDIUM|PNBOIA|REMOBS|CNPA|CARTA\s+SINOTICA|SINOTICA|SUB\s*MOURA|SGQ|FEID|IAAMT|IAMET|ITRMET|IATEND|SITREP|BBXX)\b/.test(fullTxt.replace(/_/g, ' '))
+      const temAssinaturaMeteo = /\b(METAREA\s*V|AVISO\s+(?:DE\s+MAU\s+TEMPO|NR|N[ºO.]|\d{1,4}\/\d{2,4})|MARINHA\s+(?:DO\s+BRASIL|INFORMA)|CHM\b|CENTRO\s+DE\s+HIDROGRAFIA|METEOROMARINHA|PARTE\s+(?:UM|DOIS|TRES)|VENTO\s+(?:FORTE|MUITO\s+FORTE)|MAR\s+GROSSO|RESSACA|NEVOEIRO|CANCELAMENTO|CANCELA\s+O\s+AVISO|GALE\s+WARNING|WARNING\s+NR|DETALHE\s+MENSAL|ESCALA\s+DE\s+SERVICO|PREVISOR|ANALISTA|SAFETYNET|SAFETYCAST|IRIDIUM|PNBOIA|REMOBS|CNPA|CARTA\s+SINOTICA|SINOTICA|SUB\s*MOURA|SGQ|FEID|IAAMT|IAMET|ITRMET|ITREC|IGSC|IATEND|SITREP|BBXX)\b/.test(fullTxt.replace(/_/g, ' '))
         || /\b99\d{3}\s+[1357]\d{4}\b/.test(txtNorm)
         || /^C\d{2}[01]\d[0-3]\d(?:00|06|12|18)(?:\s*\.|\b)/.test(nameNorm)
         || /^C[\._\-]?(?:19|20)\d{2}[\._\-]?[01]\d[\._\-]?[0-3]\d/.test(nameNorm)
@@ -3890,7 +3890,7 @@
       }
 
       if (cat === 'planilhas') {
-        const okPlan = /\b(SAFETYNET|SAFETYCAST|IRIDIUM|SUB\s*MOURA|SGQ|FEID|IAAMT|IAMET|ITRMET|IATEND|SITREP|PRESENCA|CH[\s_\-]?12\.?2|SMM|METEOROMARINHA|AVISOS|CNPA)\b/.test(fullTxt);
+        const okPlan = /\b(SAFETYNET|SAFETYCAST|IRIDIUM|SUB\s*MOURA|SGQ|FEID|IAAMT|IAMET|ITRMET|ITREC|IGSC|IATEND|SITREP|PRESENCA|CH[\s_\-]?12\.?2|SMM|METEOROMARINHA|AVISOS|CNPA)\b/.test(fullTxt);
         return okPlan
           ? { pertence: true, motivo: '' }
           : { pertence: false, motivo: 'Planilha sem identificação oficial do SMM / Sub Moura / SGQ' };

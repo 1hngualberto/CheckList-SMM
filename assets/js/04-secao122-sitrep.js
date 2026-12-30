@@ -3398,25 +3398,39 @@ function baixarJson(){
     function registrarEstatisticaAtendimento(rec) {
       if (!Array.isArray(sectionData.clientStats)) sectionData.clientStats = [];
       const reqDt = rec.requestDate || rec.date || formatDateISO(new Date());
-      const sntDt = rec.sentDate || rec.date || formatDateISO(new Date());
+      const contatoDt = rec.initialContactDate || rec.sentDate || rec.date || reqDt;
+      const sntDt = rec.sentDate || rec.initialContactDate || rec.date || reqDt;
       const slaRes = typeof classificarPrazoAtendimentoV53 === 'function'
-        ? classificarPrazoAtendimentoV53(reqDt, sntDt)
+        ? classificarPrazoAtendimentoV53(reqDt, contatoDt)
         : { sla: 2, diasUteis: 0, status: 'NO_PRAZO' };
+      const duAtend = typeof calcularDiasUteisEntreDatasV53 === 'function'
+        ? calcularDiasUteisEntreDatasV53(reqDt, sntDt)
+        : slaRes.diasUteis;
       const notaRaw = rec.avaliacaoCliente === '' || rec.avaliacaoCliente === undefined || rec.avaliacaoCliente === null
         ? null
         : Math.min(5, Math.max(1, Number(rec.avaliacaoCliente)));
       const horasRaw = rec.tempoRespostaHoras === '' || rec.tempoRespostaHoras === undefined || rec.tempoRespostaHoras === null
         ? null
         : Math.max(0, Number(rec.tempoRespostaHoras));
+      const cat = typeof inferirCategoriaAtendimentoCh10V58 === 'function'
+        ? inferirCategoriaAtendimentoCh10V58({ category: rec.category, types: rec.types })
+        : (rec.category || 'Informações SMM');
+      const questEnv = String(rec.surveySent || (rec.surveyToken ? 'SIM' : 'NÃO')).toUpperCase() === 'SIM' ? 'SIM' : 'NÃO';
       sectionData.clientStats.unshift({
         id: 'att_' + Date.now() + '_' + Math.floor(Math.random() * 999),
         date: sntDt,
         requestDate: reqDt,
+        initialContactDate: contatoDt,
         sentDate: sntDt,
         businessDays: slaRes.diasUteis,
+        serviceBusinessDays: duAtend,
         slaLimitDays: slaRes.sla,
         at: new Date().toISOString(),
         requester: String(rec.requester || 'Solicitante não informado').trim(),
+        email: String(rec.email || '').trim(),
+        category: cat,
+        subject: String(rec.subject || '').trim(),
+        responsible: String(rec.responsible || '').trim(),
         period: rec.period || '',
         periodFrom: rec.periodFrom || '',
         periodTo: rec.periodTo || '',
@@ -3430,9 +3444,11 @@ function baixarJson(){
         prazoStatus: rec.prazoStatus || slaRes.status,
         tempoRespostaHoras: Number.isFinite(horasRaw) ? horasRaw : null,
         avaliacaoCliente: Number.isFinite(notaRaw) ? notaRaw : null,
+        igscRatings: rec.igscRatings && typeof rec.igscRatings === 'object' ? rec.igscRatings : null,
         avaliacaoObs: String(rec.avaliacaoObs || '').trim(),
+        surveySent: questEnv,
         surveyToken: rec.surveyToken || '',
-        surveyStatus: rec.surveyStatus || 'NAO_ENVIADA'
+        surveyStatus: rec.surveyStatus || (questEnv === 'SIM' ? 'AGUARDANDO' : 'NAO_ENVIADA')
       });
       atualizarBadgeStatsAtendimento();
       if (secCliInnerTab === 'stats') {
@@ -3449,16 +3465,30 @@ function baixarJson(){
       const it = list.find(x => x.id === attId);
       if (!it) return;
       if (field === 'prazoStatus') it.prazoStatus = value || 'NO_PRAZO';
-      else if (field === 'requestDate' || field === 'sentDate') {
+      else if (field === 'category') it.category = String(value || 'Diversos').trim();
+      else if (field === 'email' || field === 'subject' || field === 'responsible') it[field] = String(value || '').trim();
+      else if (field === 'surveySent') it.surveySent = String(value || '').toUpperCase() === 'SIM' ? 'SIM' : 'NÃO';
+      else if (field.startsWith('igsc_q')) {
+        const qk = field.replace('igsc_', '');
+        if (!it.igscRatings || typeof it.igscRatings !== 'object') it.igscRatings = {};
+        if (!value) delete it.igscRatings[qk];
+        else it.igscRatings[qk] = value;
+      } else if (field === 'requestDate' || field === 'initialContactDate' || field === 'sentDate') {
         it[field] = String(value || '').slice(0, 10) || it.date;
         if (field === 'sentDate') it.date = it.sentDate;
+        const reqDt = it.requestDate || it.date;
+        const contatoDt = it.initialContactDate || it.sentDate || it.date;
+        const sntDt = it.sentDate || it.initialContactDate || it.date;
         const slaRes = typeof classificarPrazoAtendimentoV53 === 'function'
-          ? classificarPrazoAtendimentoV53(it.requestDate || it.date, it.sentDate || it.date)
+          ? classificarPrazoAtendimentoV53(reqDt, contatoDt)
           : null;
         if (slaRes) {
           it.businessDays = slaRes.diasUteis;
           it.slaLimitDays = slaRes.sla;
           it.prazoStatus = slaRes.status;
+        }
+        if (typeof calcularDiasUteisEntreDatasV53 === 'function') {
+          it.serviceBusinessDays = calcularDiasUteisEntreDatasV53(reqDt, sntDt);
         }
       } else if (field === 'tempoRespostaHoras') {
         const n = Number(value);
@@ -3488,7 +3518,13 @@ function baixarJson(){
       const req = (document.getElementById('attManReq')?.value || '').trim();
       if (!req) { mostrarToast('⚠️ Informe o Solicitante / OM / Protocolo.'); return; }
       const reqDate = document.getElementById('attManDate')?.value || formatDateISO(new Date());
-      const sentDate = document.getElementById('attManSentDate')?.value || reqDate;
+      const contatoInicial = document.getElementById('attManContatoInicial')?.value || document.getElementById('attManSentDate')?.value || reqDate;
+      const sentDate = document.getElementById('attManSentDate')?.value || contatoInicial;
+      const email = (document.getElementById('attManEmail')?.value || '').trim();
+      const category = document.getElementById('attManCat')?.value || 'Informações SMM';
+      const subject = (document.getElementById('attManAssunto')?.value || '').trim();
+      const responsible = (document.getElementById('attManResp')?.value || '').trim();
+      const surveySent = document.getElementById('attManQuestEnv')?.value || 'NÃO';
       const grp = document.getElementById('attManProdGroup');
       const selProds = grp
         ? Array.from(grp.querySelectorAll('[data-att-man-prod].is-active')).map(b => b.getAttribute('data-att-man-prod')).filter(Boolean)
@@ -3501,9 +3537,9 @@ function baixarJson(){
       const period = (periodFrom || periodTo)
         ? `${periodFrom ? formatDateBR(periodFrom) : '...'} a ${periodTo ? formatDateBR(periodTo) : '...'}`
         : '';
-      const notes = (document.getElementById('attManNotes')?.value || '').trim();
+      const notes = (document.getElementById('attManAvalObs')?.value || '').trim();
       const slaAuto = typeof classificarPrazoAtendimentoV53 === 'function'
-        ? classificarPrazoAtendimentoV53(reqDate, sentDate).status
+        ? classificarPrazoAtendimentoV53(reqDate, contatoInicial).status
         : 'NO_PRAZO';
       const prazoSel = document.getElementById('attManPrazo')?.value || 'AUTO';
       const prazoStatus = prazoSel === 'AUTO' ? slaAuto : prazoSel;
@@ -3515,7 +3551,13 @@ function baixarJson(){
       registrarEstatisticaAtendimento({
         date: sentDate,
         requestDate: reqDate,
+        initialContactDate: contatoInicial,
         sentDate,
+        email,
+        category,
+        subject,
+        responsible,
+        surveySent,
         period,
         periodFrom,
         periodTo,
@@ -3531,7 +3573,7 @@ function baixarJson(){
         avaliacaoCliente,
         avaliacaoObs
       });
-      mostrarToast('✅ Atendimento registrado com Produto(s), Período, Prazo & Avaliação!');
+      mostrarToast('✅ Atendimento CH-10 registrado (ITREC recalculado automaticamente)!');
     }
 
     function excluirEstatisticaAtendimento(attId) {
@@ -3644,12 +3686,12 @@ function baixarJson(){
       const pctNoPrazo = list.length ? ((noPrazoCnt / list.length) * 100).toFixed(1) : '—';
       const horasArr = list.map(x => Number(x.tempoRespostaHoras)).filter(n => Number.isFinite(n) && n >= 0);
       const mediaHoras = horasArr.length ? (horasArr.reduce((a, b) => a + b, 0) / horasArr.length).toFixed(1) + 'h' : '—';
-      const notaMinSat = (typeof obterCriteriosFeidAtivosSMM === 'function' && Number.isFinite(Number(obterCriteriosFeidAtivosSMM('IATEND')?.notaMinSatisfacao)))
-        ? Math.max(1, Math.min(5, Math.round(Number(obterCriteriosFeidAtivosSMM('IATEND').notaMinSatisfacao))))
-        : 4;
-      const avalArr = list.map(x => Number(x.avaliacaoCliente)).filter(n => Number.isFinite(n) && n >= 1 && n <= 5);
-      const mediaAval = avalArr.length ? (avalArr.reduce((a, b) => a + b, 0) / avalArr.length).toFixed(1) + ' ★' : '—';
-      const pctSatisfeitos = avalArr.length ? ((avalArr.filter(n => n >= notaMinSat).length / avalArr.length) * 100).toFixed(1) + '%' : '—';
+      const anoIgscAlvo = fYr !== 'ALL' ? Number(fYr) : Number(cicloAtualNum);
+      const igscSummary = typeof calcularIgscAnualCH10V58 === 'function' ? calcularIgscAnualCH10V58(anoIgscAlvo) : null;
+      const itrecAnualSummary = typeof calcularItrecAnualCH10V58 === 'function' ? calcularItrecAnualCH10V58(anoIgscAlvo) : null;
+      const ch10Cats = (typeof SMM_ATEND_CATEGORIAS_CH10 !== 'undefined' && Array.isArray(SMM_ATEND_CATEGORIAS_CH10))
+        ? SMM_ATEND_CATEGORIAS_CH10
+        : ['Informações SMM', 'Cartas Sinóticas', 'Dados BNDO', 'Produtos Numéricos (CH-13)', 'Cartografia e Seg. Nav (CH-30)', 'Oceanografia (CH-11)', 'Diversos'];
       const typeNames = { avisos: 'Avisos Mau Tempo', meteoromarinha: 'Meteoromarinha', carta_sinotica: 'Cartas Sinóticas', cnpa: 'Alertas CNPA', ship: 'Mensagens SHIP', detalhe: 'Detalhes Svc', outro: 'Outros' };
       const atendProdNames = { avisos: 'Avisos Mau Tempo', meteoromarinha: 'Meteoromarinha', carta_sinotica: 'Cartas Sinóticas', outro: 'Outros' };
       const prodCounts = {};
@@ -3660,7 +3702,6 @@ function baixarJson(){
       const mLabels = ['DEZ','JAN','FEV','MAR','ABR','MAI','JUN','JUL','AGO','SET','OUT','NOV'];
       const attByMonth = months.map(m => list.filter(x => String(x.requestDate || x.date || '').slice(5, 7) === m).length);
       const filesByMonth = months.map(m => list.filter(x => String(x.requestDate || x.date || '').slice(5, 7) === m).reduce((s, x) => s + (Number(x.filesCount) || 0), 0));
-      const prodKeys = Object.keys(typeNames).filter(k => (prodCounts[k] || 0) > 0);
       const resumoTriMap = typeof resumoTrimestralAtendimentoV53 === 'function' ? resumoTrimestralAtendimentoV53(listByYear, slaDias) : null;
 
       const chMes = renderSvgGroupedBarChart({
@@ -3672,12 +3713,6 @@ function baixarJson(){
         ],
         height: 245, full: true
       });
-      const chProd = prodKeys.length ? renderSvgGroupedBarChart({
-        title: `ARQUIVOS FORNECIDOS POR PRODUTO (${fYr === 'ALL' ? 'CONSOLIDADO' : 'CICLO ' + fYr})`,
-        categories: prodKeys.map(k => typeNames[k]),
-        series: [{ name: 'Arquivos', color: '#2E75B6', values: prodKeys.map(k => prodCounts[k]) }],
-        height: 230
-      }) : '';
 
       const rows = list.length ? list.map(x => {
         const prodEntries = Object.entries(x.types || {});
@@ -3686,72 +3721,100 @@ function baixarJson(){
           : '—';
         const perHtml = x.period ? `<div style="font-size:0.68rem;color:var(--accent);margin-top:2px;">📅 ${escapeHtml(x.period)}</div>` : '';
         const reqDt = x.requestDate || x.date || '';
-        const sntDt = x.sentDate || x.date || '';
-        const du = typeof calcularDiasUteisEntreDatasV53 === 'function' ? calcularDiasUteisEntreDatasV53(reqDt, sntDt) : (x.businessDays ?? 0);
+        const contatoDt = x.initialContactDate || x.sentDate || x.date || '';
+        const sntDt = x.sentDate || x.initialContactDate || x.date || '';
+        const du = typeof calcularDiasUteisEntreDatasV53 === 'function' ? calcularDiasUteisEntreDatasV53(reqDt, contatoDt) : (x.businessDays ?? 0);
+        const duAt = typeof calcularDiasUteisEntreDatasV53 === 'function' ? calcularDiasUteisEntreDatasV53(reqDt, sntDt) : (x.serviceBusinessDays ?? du);
+        const catAtual = typeof inferirCategoriaAtendimentoCh10V58 === 'function' ? inferirCategoriaAtendimentoCh10V58(x) : (x.category || 'Informações SMM');
+        const questSent = String(x.surveySent || (x.surveyToken ? 'SIM' : 'NÃO')).toUpperCase() === 'SIM' ? 'SIM' : 'NÃO';
+        const igscR = (x.igscRatings && typeof x.igscRatings === 'object') ? x.igscRatings : {};
         const stBadgePesq = x.surveyStatus === 'RESPONDIDA'
           ? '<span class="badge badge-success" style="font-size:0.65rem;">⭐ Respondida</span>'
           : (x.surveyStatus === 'AGUARDANDO' ? '<span class="badge badge-warn" style="font-size:0.65rem;">⏳ Aguardando cliente</span>' : '');
         return `<tr>
           <td style="text-align:center;"><input type="checkbox" class="att-row-chk" value="${x.id}" aria-label="Selecionar atendimento de ${escapeHtml(x.requester)}" /></td>
           <td>
-            <div style="display:flex;flex-direction:column;gap:3px;font-size:0.71rem;">
-              <label>Sol.: <input type="date" class="inline-input mono" style="width:118px;font-size:0.70rem;" value="${escapeHtml(reqDt)}" onchange="atualizarAvaliacaoAtendimentoV46('${x.id}','requestDate',this.value)" /></label>
-              <label>Env.: <input type="date" class="inline-input mono" style="width:118px;font-size:0.70rem;" value="${escapeHtml(sntDt)}" onchange="atualizarAvaliacaoAtendimentoV46('${x.id}','sentDate',this.value)" /></label>
+            <div style="display:flex;flex-direction:column;gap:3px;font-size:0.70rem;">
+              <label>Ent.: <input type="date" class="inline-input mono" style="width:116px;font-size:0.69rem;" value="${escapeHtml(reqDt)}" onchange="atualizarAvaliacaoAtendimentoV46('${x.id}','requestDate',this.value)" /></label>
+              <label>Ini.: <input type="date" class="inline-input mono" style="width:116px;font-size:0.69rem;" value="${escapeHtml(contatoDt)}" onchange="atualizarAvaliacaoAtendimentoV46('${x.id}','initialContactDate',this.value)" /></label>
+              <label>Fin.: <input type="date" class="inline-input mono" style="width:116px;font-size:0.69rem;" value="${escapeHtml(sntDt)}" onchange="atualizarAvaliacaoAtendimentoV46('${x.id}','sentDate',this.value)" /></label>
             </div>
           </td>
-          <td><strong>${escapeHtml(x.requester)}</strong>${perHtml}${x.notes ? `<div style="font-size:0.69rem;color:var(--text-muted);">${escapeHtml(x.notes)}</div>` : ''}</td>
-          <td><span class="badge ${x.mode === 'ZIP' ? 'badge-success' : 'badge-info'}">${escapeHtml(x.mode)}</span></td>
-          <td style="font-size:0.73rem;">${prodBadges}</td>
-          <td class="mono" style="font-weight:800;">${x.filesCount}</td>
           <td>
-            <select class="inline-input" style="width:105px;font-size:0.72rem;" onchange="atualizarAvaliacaoAtendimentoV46('${x.id}','prazoStatus',this.value)">
+            <strong>${escapeHtml(x.requester)}</strong>
+            <input class="inline-input" style="width:170px;font-size:0.69rem;margin-top:3px;display:block;" type="email" value="${escapeHtml(x.email || '')}" placeholder="E-mail..." onchange="atualizarAvaliacaoAtendimentoV46('${x.id}','email',this.value)" />
+            ${perHtml}
+          </td>
+          <td>
+            <select class="inline-input" style="width:155px;font-size:0.70rem;" onchange="atualizarAvaliacaoAtendimentoV46('${x.id}','category',this.value)">
+              ${ch10Cats.map(c => `<option value="${escapeHtml(c)}" ${catAtual === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+            </select>
+            <input class="inline-input" style="width:155px;font-size:0.69rem;margin-top:3px;display:block;" type="text" value="${escapeHtml(x.subject || '')}" placeholder="Assunto..." onchange="atualizarAvaliacaoAtendimentoV46('${x.id}','subject',this.value)" />
+            <input class="inline-input" style="width:155px;font-size:0.69rem;margin-top:3px;display:block;" type="text" value="${escapeHtml(x.responsible || '')}" placeholder="Responsável..." onchange="atualizarAvaliacaoAtendimentoV46('${x.id}','responsible',this.value)" />
+          </td>
+          <td style="font-size:0.72rem;"><span class="badge ${x.mode === 'ZIP' ? 'badge-success' : 'badge-info'}" style="margin-bottom:3px;display:inline-block;">${escapeHtml(x.mode)}</span><br>${prodBadges}<div style="font-size:0.68rem;color:var(--text-muted);margin-top:2px;">Qtd: <b>${x.filesCount}</b></div></td>
+          <td>
+            <select class="inline-input" style="width:105px;font-size:0.71rem;" onchange="atualizarAvaliacaoAtendimentoV46('${x.id}','prazoStatus',this.value)">
               <option value="NO_PRAZO" ${(x.prazoStatus || 'NO_PRAZO') === 'NO_PRAZO' ? 'selected' : ''}>✅ No Prazo</option>
               <option value="ATRASADO" ${x.prazoStatus === 'ATRASADO' ? 'selected' : ''}>⏳ Atrasado</option>
             </select>
+            <div style="display:flex;gap:4px;align-items:center;margin-top:3px;flex-wrap:wrap;">
+              <span class="badge badge-info mono" style="font-size:0.65rem;" title="Tempo de Resposta (ITREC)">Resp: ${du} d.u.</span>
+              <span class="badge badge-muted mono" style="font-size:0.65rem;" title="Tempo de Atendimento Final">At: ${duAt} d.u.</span>
+            </div>
             <div style="display:flex;gap:4px;align-items:center;margin-top:3px;">
-              <span class="badge badge-muted mono" style="font-size:0.66rem;" title="Calculado em dias úteis">${du} d.u.</span>
-              <input class="inline-input mono" style="width:54px;font-size:0.71rem;" type="number" min="0" step="0.5" value="${x.tempoRespostaHoras ?? ''}" placeholder="h" title="Tempo de resposta em horas" onchange="atualizarAvaliacaoAtendimentoV46('${x.id}','tempoRespostaHoras',this.value)" />
+              <select class="inline-input" style="width:82px;font-size:0.69rem;" title="Questionário enviado?" onchange="atualizarAvaliacaoAtendimentoV46('${x.id}','surveySent',this.value)">
+                <option value="NÃO" ${questSent !== 'SIM' ? 'selected' : ''}>Quest: NÃO</option>
+                <option value="SIM" ${questSent === 'SIM' ? 'selected' : ''}>Quest: SIM</option>
+              </select>
+              <input class="inline-input mono" style="width:48px;font-size:0.69rem;" type="number" min="0" step="0.5" value="${x.tempoRespostaHoras ?? ''}" placeholder="h" title="Horas" onchange="atualizarAvaliacaoAtendimentoV46('${x.id}','tempoRespostaHoras',this.value)" />
             </div>
           </td>
           <td>
+            <div style="display:flex;gap:3px;flex-wrap:wrap;margin-bottom:3px;">
+              ${[1, 2, 3, 4].map(qn => `<select class="inline-input" style="width:68px;font-size:0.67rem;" title="Quesito ${qn} IGSC" onchange="atualizarAvaliacaoAtendimentoV46('${x.id}','igsc_q${qn}',this.value)"><option value="">Q${qn}: —</option><option value="Ótimo" ${igscR['q' + qn] === 'Ótimo' ? 'selected' : ''}>Q${qn}: Ót</option><option value="Regular" ${igscR['q' + qn] === 'Regular' ? 'selected' : ''}>Q${qn}: Reg</option><option value="Ruim" ${igscR['q' + qn] === 'Ruim' ? 'selected' : ''}>Q${qn}: Ruim</option></select>`).join('')}
+            </div>
             <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
-              <select class="inline-input" style="width:82px;font-size:0.72rem;" onchange="atualizarAvaliacaoAtendimentoV46('${x.id}','avaliacaoCliente',this.value)">
-                <option value="">S/ Nota</option>
-                ${[5, 4, 3, 2, 1].map(n => `<option value="${n}" ${Number(x.avaliacaoCliente) === n ? 'selected' : ''}>${n} ★</option>`).join('')}
-              </select>
               <button type="button" class="btn btn-xs btn-info" onclick="gerarLinkPesquisaAtendimentoV53('${x.id}')" title="Gerar e copiar link público de pesquisa de satisfação para o cliente">🔗 Pesquisa</button>
               ${stBadgePesq}
             </div>
-            <input class="inline-input" style="width:165px;font-size:0.71rem;margin-top:3px;" type="text" value="${escapeHtml(x.avaliacaoObs || '')}" placeholder="Obs. cliente..." onchange="atualizarAvaliacaoAtendimentoV46('${x.id}','avaliacaoObs',this.value)" />
+            <input class="inline-input" style="width:170px;font-size:0.70rem;margin-top:3px;" type="text" value="${escapeHtml(x.avaliacaoObs || '')}" placeholder="Obs. / Comentário..." onchange="atualizarAvaliacaoAtendimentoV46('${x.id}','avaliacaoObs',this.value)" />
           </td>
-          <td><button type="button" class="btn btn-xs btn-danger" onclick="excluirEstatisticaAtendimento('${x.id}')" title="Excluir atendimento">🗑️ Excluir</button></td>
+          <td><button type="button" class="btn btn-xs btn-danger" onclick="excluirEstatisticaAtendimento('${x.id}')" title="Excluir atendimento">🗑️</button></td>
         </tr>`;
-      }).join('') : `<tr><td colspan="9"><div class="empty-state" style="padding:20px;">Nenhum atendimento contabilizado ainda. Todo pacote <b>.ZIP</b> gerado na aba de Busca é registrado automaticamente aqui (ou lance atendimentos manuais acima).</div></td></tr>`;
+      }).join('') : `<tr><td colspan="8"><div class="empty-state" style="padding:20px;">Nenhum atendimento vivo registrado ainda para o filtro atual. Os gráficos oficiais abaixo já exibem o histórico consolidado CH-10 (2023–2026); todo novo pacote <b>.ZIP</b> ou lançamento manual entra automaticamente na apuração.</div></td></tr>`;
 
       const triTableHtml = resumoTriMap ? `
         <div class="sgq-section-card" style="padding:10px 12px;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:6px;">
-            <strong style="font-size:0.82rem;color:var(--accent);">📋 Quadro Trimestral SGQ — Atendimento ao Cliente (Meta: ≤ ${slaDias} dias úteis)</strong>
-            <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="abrirPreviaFichaOficialAtendimentoV53('${escapeHtml(fYr)}','${escapeHtml(fTri)}')">📄 Ficha Oficial (Prévia A4)</button>
+            <strong style="font-size:0.82rem;color:var(--accent);">📋 Quadro Trimestral SGQ — ITREC (≤ ${slaDias} d.u. • Meta ≥ 98%) &amp; IGSC (Meta ≥ 90%)</strong>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="abrirPreviaFichaOficialAtendimentoV53('${escapeHtml(fYr)}','${escapeHtml(fTri)}','ITREC')">📄 Ficha ITREC (A4)</button>
+              <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="abrirPreviaFichaOficialAtendimentoV53('${escapeHtml(fYr)}','${escapeHtml(fTri)}','IGSC')">📄 Ficha IGSC (A4)</button>
+            </div>
           </div>
           <div class="excel-doc-wrap">
             <table class="excel-doc-table" style="width:100%;">
               <thead><tr><th>INDICADOR / TRIMESTRE</th>${trisAvail.map(t => `<th>${escapeHtml(t)}</th>`).join('')}</tr></thead>
               <tbody>
-                <tr><td style="text-align:left;font-weight:700;">Solicitações Recebidas</td>${trisAvail.map(t => `<td>${resumoTriMap[t]?.total ?? 0}</td>`).join('')}</tr>
-                <tr><td style="text-align:left;font-weight:700;">Atendidas no Prazo (≤ ${slaDias} d.u.)</td>${trisAvail.map(t => `<td>${resumoTriMap[t]?.noPrazo ?? 0}</td>`).join('')}</tr>
-                <tr><td style="text-align:left;font-weight:700;">% No Prazo</td>${trisAvail.map(t => { const b = resumoTriMap[t]; return `<td><b>${b && b.total ? ((b.noPrazo / b.total) * 100).toFixed(1) + '%' : '—'}</b></td>`; }).join('')}</tr>
-                <tr><td style="text-align:left;font-weight:700;">Satisfação Média (1–5 ★)</td>${trisAvail.map(t => { const b = resumoTriMap[t]; return `<td>${b && b.qtdNotas ? (b.somaNotas / b.qtdNotas).toFixed(2) + ' ★ (' + b.qtdNotas + ')' : '—'}</td>`; }).join('')}</tr>
-                <tr><td style="text-align:left;font-weight:700;">% Satisfeitos (≥ ${notaMinSat} ★)</td>${trisAvail.map(t => { const b = resumoTriMap[t]; return `<td><b>${b && b.qtdNotas ? ((b.satisfeitos / b.qtdNotas) * 100).toFixed(1) + '%' : '—'}</b></td>`; }).join('')}</tr>
+                <tr><td style="text-align:left;font-weight:700;">Total de e-mails respondidos</td>${trisAvail.map(t => `<td>${resumoTriMap[t]?.total ?? 0}</td>`).join('')}</tr>
+                <tr><td style="text-align:left;font-weight:700;">Mesmo dia (0 d.u.)</td>${trisAvail.map(t => `<td>${resumoTriMap[t]?.mesmoDia ?? 0}</td>`).join('')}</tr>
+                <tr><td style="text-align:left;font-weight:700;">Entre 1 e ${slaDias} d.u.</td>${trisAvail.map(t => `<td>${resumoTriMap[t]?.ate2Dias ?? 0}</td>`).join('')}</tr>
+                <tr><td style="text-align:left;font-weight:700;">Maior que ${slaDias} d.u.</td>${trisAvail.map(t => `<td>${resumoTriMap[t]?.maior2Dias ?? 0}</td>`).join('')}</tr>
+                <tr><td style="text-align:left;font-weight:700;">ITREC (% No Prazo)</td>${trisAvail.map(t => { const b = resumoTriMap[t]; return `<td><b>${b && b.total ? ((b.noPrazo / b.total) * 100).toFixed(1) + '%' : '—'}</b></td>`; }).join('')}</tr>
+                <tr><td style="text-align:left;font-weight:700;">IGSC (% Ótimo + Regular)</td>${trisAvail.map(t => { const b = resumoTriMap[t]; return `<td><b>${b && b.qtdNotas ? ((b.satisfeitos / b.qtdNotas) * 100).toFixed(1) + '%' : '—'}</b></td>`; }).join('')}</tr>
               </tbody>
             </table>
           </div>
         </div>` : '';
 
+      const itrecKpiPct = list.length ? pctNoPrazo + '%' : (itrecAnualSummary?.itrecPct != null ? String(itrecAnualSummary.itrecPct).replace('.', ',') + '%' : '—');
+      const igscKpiPct = igscSummary?.okPct != null ? String(igscSummary.okPct).replace('.', ',') + '%' : '—';
+
       box.innerHTML = `
         <div class="adest-toolbar">
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-            <strong style="color:var(--accent);font-size:0.86rem;">📊 Estatísticas da Central de Atendimento — Seção CH-12.2</strong>
+            <strong style="color:var(--accent);font-size:0.86rem;">📊 Estatísticas da Central de Atendimento — Padrão CH-10 (ITREC &amp; IGSC)</strong>
             <select id="attStatYear" class="inline-input" style="width:128px;" onchange="renderizarEstatisticasAtendimento()">
               <option value="ALL" ${fYr === 'ALL' ? 'selected' : ''}>Todos ciclos</option>
               ${yrs.map(y => `<option value="${y}" ${fYr === y ? 'selected' : ''}>Ciclo ${y}</option>`).join('')}
@@ -3760,28 +3823,30 @@ function baixarJson(){
               <option value="ALL" ${fTri === 'ALL' ? 'selected' : ''}>Todos trimestres</option>
               ${trisAvail.map(t => `<option value="${escapeHtml(t)}" ${fTri === t ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('')}
             </select>
-            <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.74rem;">Prazo (d.u.):
-              <input type="number" class="inline-input mono" style="width:52px;" min="1" max="30" value="${slaDias}" onchange="definirSlaDiasUteisAtendV53(this.value)" title="Prazo máximo em dias úteis para considerar No Prazo" />
+            <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.74rem;">Prazo ITREC (d.u.):
+              <input type="number" class="inline-input mono" style="width:52px;" min="1" max="30" value="${slaDias}" onchange="definirSlaDiasUteisAtendV53(this.value)" title="Prazo máximo em dias úteis para ITREC (padrão 2 d.u.)" />
             </label>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-xs" onclick="abrirModalConfigPesquisaV53()" title="Personalizar link, nome e perguntas da Pesquisa de Satisfação">⚙️ Configurar Pesquisa</button>
+            <button type="button" class="btn btn-xs btn-info" onclick="baixarQuestionarioSatisfacaoOdtSMM(${anoIgscAlvo})" title="Baixar Questionário de Satisfação oficial CHM em .ODT (Word/LibreOffice)">📝 Questionário (.ODT)</button>
+            <button type="button" class="btn btn-xs" onclick="abrirModalFeriadosLicAtendimentoV58()" title="Editar feriados e LIC excluídos do cálculo de dias úteis do ITREC">📅 Feriados e LIC</button>
+            <button type="button" class="btn btn-xs btn-success" onclick="abrirModalRegistrarIgscManualV58()" title="Registrar resposta recebida do Questionário de Satisfação (.ODT)">⭐ + Quest. IGSC</button>
+            <button type="button" class="btn btn-xs" onclick="abrirModalConfigPesquisaV53()" title="Personalizar link, nome e perguntas da Pesquisa de Satisfação">⚙️ Pesquisa</button>
             <button type="button" class="btn btn-xs btn-info" onclick="copiarLinkGeralPesquisaV53()" title="Copiar link geral personalizado para enviar por e-mail">🔗 Link Pesquisa</button>
-            <button type="button" class="btn btn-xs btn-info" onclick="sincronizarRespostasPesquisaAtendimentoV53(false)" title="Buscar respostas enviadas pelos clientes no link público">🔄 Sincronizar Pesquisas</button>
-            <button type="button" class="btn btn-xs btn-primary" onclick="exportarEstatisticasAtendimentoHTML()">🌐 Relatório HTML / A4</button>
-            <button type="button" class="btn btn-xs btn-success" onclick="exportarEstatisticasAtendimentoXlsx()">📊 Planilha .XLSX</button>
+            <button type="button" class="btn btn-xs btn-info" onclick="sincronizarRespostasPesquisaAtendimentoV53(false)" title="Buscar respostas enviadas pelos clientes no link público">🔄 Sincronizar</button>
+            <button type="button" class="btn btn-xs btn-primary" onclick="exportarEstatisticasAtendimentoHTML()">🌐 HTML / A4</button>
+            <button type="button" class="btn btn-xs btn-success" onclick="exportarEstatisticasAtendimentoXlsx()">📊 .XLSX</button>
           </div>
         </div>
         <div class="adest-kpi-strip">
-          <div class="adest-kpi" style="border-top-color:#0284c7;"><span class="adest-kpi-lbl">📦 Atendimentos</span><span class="adest-kpi-val" style="color:#38bdf8;">${totAtt}</span><span class="adest-kpi-sub">Solicitações atendidas</span></div>
-          <div class="adest-kpi" style="border-top-color:#10b981;"><span class="adest-kpi-lbl">📄 Arquivos Entregues</span><span class="adest-kpi-val" style="color:#10b981;">${totFiles}</span><span class="adest-kpi-sub">Produtos meteorológicos</span></div>
-          <div class="adest-kpi" style="border-top-color:#a855f7;"><span class="adest-kpi-lbl">🏛️ Solicitantes</span><span class="adest-kpi-val" style="color:#c084fc;">${uniqueReq}</span><span class="adest-kpi-sub">OMs / Clientes distintos</span></div>
-          <div class="adest-kpi" style="border-top-color:#22c55e;"><span class="adest-kpi-lbl">⏱️ No Prazo (≤ ${slaDias} d.u.)</span><span class="adest-kpi-val" style="color:#4ade80;">${pctNoPrazo === '—' ? '—' : pctNoPrazo + '%'}</span><span class="adest-kpi-sub">Média: ${escapeHtml(mediaHoras)}</span></div>
-          <div class="adest-kpi" style="border-top-color:#f59e0b;"><span class="adest-kpi-lbl">⭐ Satisfação Média</span><span class="adest-kpi-val" style="color:#fbbf24;">${escapeHtml(mediaAval)}</span><span class="adest-kpi-sub">${avalArr.length} aval. • ${escapeHtml(pctSatisfeitos)} ≥${notaMinSat}★</span></div>
+          <div class="adest-kpi" style="border-top-color:#0284c7;"><span class="adest-kpi-lbl">📦 Atendimentos Vivos</span><span class="adest-kpi-val" style="color:#38bdf8;">${totAtt}</span><span class="adest-kpi-sub">${totFiles} arquivo(s) • ${uniqueReq} solicitante(s)</span></div>
+          <div class="adest-kpi" style="border-top-color:#22c55e;"><span class="adest-kpi-lbl">⏱️ ITREC (≤ ${slaDias} d.u.)</span><span class="adest-kpi-val" style="color:#4ade80;">${escapeHtml(itrecKpiPct)}</span><span class="adest-kpi-sub">Meta FEID 10-02/2016 ≥ 98% • Média: ${escapeHtml(mediaHoras)}</span></div>
+          <div class="adest-kpi" style="border-top-color:#f59e0b;"><span class="adest-kpi-lbl">⭐ IGSC (${anoIgscAlvo})</span><span class="adest-kpi-val" style="color:#fbbf24;">${escapeHtml(igscKpiPct)}</span><span class="adest-kpi-sub">Meta FEID 10-01/2021 ≥ 90% (${igscSummary?.totalResp || 0} resp.)</span></div>
+          <div class="adest-kpi" style="border-top-color:#a855f7;"><span class="adest-kpi-lbl">🗓️ Feriados e LIC</span><span class="adest-kpi-val" style="color:#c084fc;">${typeof obterFeriadosLicAtendimentoV58 === 'function' ? obterFeriadosLicAtendimentoV58().length : 16}</span><span class="adest-kpi-sub">Datas não úteis configuradas</span></div>
         </div>
         ${triTableHtml}
         <div style="flex-shrink:0;background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:9px 11px;">
-          <strong style="font-size:0.76rem;display:block;margin-bottom:6px;">➕ Registrar Atendimento Manual (Múltiplos Produtos + Período Solicitado + Prazo automático em d.u.)</strong>
+          <strong style="font-size:0.76rem;display:block;margin-bottom:6px;">➕ Registrar Atendimento Manual — Planilha RC CH-10 (ITREC automático com Feriados e LIC)</strong>
           <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
             <span style="font-size:0.73rem;font-weight:700;color:var(--text-muted);">Produtos solicitados:</span>
             <div id="attManProdGroup" style="display:flex;gap:5px;flex-wrap:wrap;">
@@ -3789,18 +3854,25 @@ function baixarJson(){
             </div>
             <input type="hidden" id="attManProd" value="meteoromarinha" />
           </div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px;align-items:end;">
-            <div class="field"><label>Solicitação</label><input id="attManDate" type="date" value="${formatDateISO(new Date())}" /></div>
-            <div class="field"><label>Envio</label><input id="attManSentDate" type="date" value="${formatDateISO(new Date())}" /></div>
-            <div class="field"><label>Período De</label><input id="attManPeriodFrom" type="date" /></div>
-            <div class="field"><label>Período Até</label><input id="attManPeriodTo" type="date" /></div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:8px;align-items:end;">
+            <div class="field"><label>Data de Entrada</label><input id="attManDate" type="date" value="${formatDateISO(new Date())}" /></div>
+            <div class="field"><label>Contato Inicial (ITREC)</label><input id="attManContatoInicial" type="date" value="${formatDateISO(new Date())}" /></div>
+            <div class="field"><label>Resposta Final</label><input id="attManSentDate" type="date" value="${formatDateISO(new Date())}" /></div>
             <div class="field"><label>Solicitante / OM *</label><input id="attManReq" type="text" placeholder="Ex.: Capitania dos Portos..." /></div>
+            <div class="field"><label>E-mail</label><input id="attManEmail" type="email" placeholder="contato@..." /></div>
+            <div class="field"><label>Categoria (CH-10)</label><select id="attManCat">${ch10Cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}</select></div>
+            <div class="field"><label>Assunto</label><input id="attManAssunto" type="text" placeholder="Dados / Carta / Meteoromarinha..." /></div>
+            <div class="field"><label>Responsável</label><input id="attManResp" type="text" placeholder="Militar responsável..." /></div>
+            <div class="field"><label>Quest. Enviado?</label><select id="attManQuestEnv"><option value="NÃO">NÃO</option><option value="SIM">SIM</option></select></div>
             <div class="field"><label>Qtd</label><input id="attManQtd" class="mono" type="number" min="1" value="1" /></div>
             <div class="field"><label>Prazo</label><select id="attManPrazo"><option value="AUTO">Auto (${slaDias} d.u.)</option><option value="NO_PRAZO">No Prazo</option><option value="ATRASADO">Atrasado</option></select></div>
             <div class="field"><label>Horas</label><input id="attManHoras" class="mono" type="number" min="0" step="0.5" placeholder="2" /></div>
-            <div class="field"><label>Nota (1-5)</label><select id="attManAval"><option value="">—</option><option value="5">5 ★</option><option value="4">4 ★</option><option value="3">3 ★</option><option value="2">2 ★</option><option value="1">1 ★</option></select></div>
-            <div class="field"><label>Obs. / Feedback</label><input id="attManAvalObs" type="text" placeholder="Retorno do cliente..." /></div>
+            <div class="field"><label>Obs. / Comentário</label><input id="attManAvalObs" type="text" placeholder="Observações..." /></div>
             <div class="field"><label>&nbsp;</label><button type="button" class="btn btn-xs btn-success" style="font-weight:800;height:32px;width:100%;" onclick="adicionarAtendimentoManual()">➕ Salvar</button></div>
+          </div>
+          <div style="display:grid;grid-template-columns:140px 140px;gap:8px;margin-top:6px;">
+            <div class="field"><label>Período De</label><input id="attManPeriodFrom" type="date" /></div>
+            <div class="field"><label>Período Até</label><input id="attManPeriodTo" type="date" /></div>
           </div>
         </div>
         <div style="flex-shrink:0;border:1px solid var(--border);border-radius:8px;overflow:hidden;">
@@ -3813,13 +3885,19 @@ function baixarJson(){
           </div>
           <div id="secCliRecordsTableBodyWrapV53" style="display:${(typeof localStorage !== 'undefined' && localStorage.getItem('smm_att_records_collapsed_v53') === '1') ? 'none' : 'block'};overflow-x:auto;">
             <table class="data-table">
-              <thead><tr><th style="width:32px;text-align:center;"><input type="checkbox" id="attSelAllChk" onchange="selecionarTodosAtendimentosV53(this.checked)" title="Selecionar todos visíveis" /></th><th>Solicitação / Envio</th><th>Solicitante / Período</th><th>Canal</th><th>Produtos Fornecidos</th><th>Qtd</th><th>Prazo (d.u.) / Horas</th><th>Avaliação &amp; Pesquisa</th><th>Ação</th></tr></thead>
+              <thead><tr><th style="width:32px;text-align:center;"><input type="checkbox" id="attSelAllChk" onchange="selecionarTodosAtendimentosV53(this.checked)" title="Selecionar todos visíveis" /></th><th>Entrada / Contato Ini. / Final</th><th>Solicitante / E-mail</th><th>Categoria / Assunto / Resp.</th><th>Produtos / Qtd</th><th>ITREC (d.u.) / Quest.</th><th>IGSC (4 Quesitos) / Obs.</th><th>Ação</th></tr></thead>
               <tbody>${rows}</tbody>
             </table>
           </div>
         </div>
-        ${chMes}
-        ${chProd}`;
+        <div id="secCliCh10GraficosHostV58" style="display:flex;flex-direction:column;gap:12px;"></div>
+        ${chMes}`;
+      if (typeof renderizarPainelGraficosAtendimentoCH10SMM === 'function') {
+        renderizarPainelGraficosAtendimentoCH10SMM('secCliCh10GraficosHostV58', {
+          context: 'ATENDIMENTO_STATS',
+          ciclo: fYr !== 'ALL' ? Number(fYr) : undefined
+        });
+      }
       if (typeof hidratarGraficosApexSgqV53 === 'function') {
         if (typeof requestAnimationFrame === 'function') {
           if (window._smmAttApexRaf) cancelAnimationFrame(window._smmAttApexRaf);
@@ -3835,34 +3913,34 @@ function baixarJson(){
 
     function exportarEstatisticasAtendimentoHTML() {
       const list = sectionData.clientStats || [];
-      const rows = list.map(x => `<tr><td>${escapeHtml(formatDateBR(x.requestDate || x.date))}</td><td>${escapeHtml(formatDateBR(x.sentDate || x.date))}</td><td>${escapeHtml(x.requester)}</td><td>${escapeHtml(x.period || '—')}</td><td>${escapeHtml(x.mode)}</td><td>${escapeHtml(Object.entries(x.types || {}).map(([k, v]) => `${k}: ${v}`).join(', '))}</td><td>${x.filesCount}</td><td>${escapeHtml((x.businessDays ?? 0) + ' d.u. (' + (x.prazoStatus || 'NO_PRAZO') + ')')}</td><td>${escapeHtml(x.avaliacaoCliente ? `${x.avaliacaoCliente} ★` : '—')}</td><td>${escapeHtml(x.notes || '')}</td></tr>`).join('');
-      const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Estatísticas Central de Atendimento CH-12.2</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#0f172a;}table{width:100%;border-collapse:collapse;font-size:12px;}th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left;}th{background:#1b365d;color:#fff;}</style></head><body><h2>Relatório Estatístico — Central de Atendimento ao Cliente (Seção CH-12.2)</h2><p>Emitido em ${new Date().toLocaleString('pt-BR')} • Total: <b>${list.length} atendimento(s)</b> • <b>${list.reduce((s, x) => s + (x.filesCount || 0), 0)} arquivo(s)</b>.</p><table><thead><tr><th>Solicitação</th><th>Envio</th><th>Solicitante / OM</th><th>Período Solicitado</th><th>Canal</th><th>Produtos</th><th>Qtd</th><th>Prazo (d.u.)</th><th>Satisfação</th><th>Observação</th></tr></thead><tbody>${rows}</tbody></table></body></html>`;
-      baixarArquivo(`Relatorio_Atendimento_CH122_${formatDateISO(new Date())}.html`, html, 'text/html;charset=utf-8');
+      const rows = list.map(x => `<tr><td>${escapeHtml(formatDateBR(x.requestDate || x.date))}</td><td>${escapeHtml(formatDateBR(x.initialContactDate || x.sentDate || x.date))}</td><td>${escapeHtml(formatDateBR(x.sentDate || x.date))}</td><td>${escapeHtml(x.requester)}</td><td>${escapeHtml(x.email || '—')}</td><td>${escapeHtml(x.category || 'Diversos')}</td><td>${escapeHtml(x.subject || '—')}</td><td>${escapeHtml(x.responsible || '—')}</td><td>${escapeHtml((x.businessDays ?? 0) + ' d.u. (' + (x.prazoStatus || 'NO_PRAZO') + ')')}</td><td>${escapeHtml(String(x.serviceBusinessDays ?? x.businessDays ?? 0) + ' d.u.')}</td><td>${escapeHtml(x.surveySent || 'NÃO')}</td><td>${escapeHtml(x.notes || '')}</td></tr>`).join('');
+      const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Controle RC CH-10 — Atendimento ao Cliente</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#0f172a;}table{width:100%;border-collapse:collapse;font-size:11.5px;}th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left;}th{background:#004586;color:#fff;}</style></head><body><h2>Controle de Relacionamento com o Cliente — CH-10 (ITREC &amp; IGSC)</h2><p>Emitido em ${new Date().toLocaleString('pt-BR')} • Total: <b>${list.length} atendimento(s)</b>.</p><table><thead><tr><th>Entrada</th><th>Contato Inicial</th><th>Resposta Final</th><th>Solicitante</th><th>E-mail</th><th>Categoria</th><th>Assunto</th><th>Responsável</th><th>Tempo Resp. (ITREC)</th><th>Tempo Atend.</th><th>Quest. Enviado?</th><th>Obs.</th></tr></thead><tbody>${rows}</tbody></table></body></html>`;
+      baixarArquivo(`Relatorio_Atendimento_CH10_${formatDateISO(new Date())}.html`, html, 'text/html;charset=utf-8');
       mostrarToast('🌐 Relatório HTML da Central de Atendimento baixado!');
     }
 
     function exportarEstatisticasAtendimentoXlsx() {
       const list = sectionData.clientStats || [];
       const rows = [
-        ['Data Solicitação', 'Data Envio', 'Solicitante / OM', 'Período Solicitado', 'Canal', 'Produtos Fornecidos', 'Qtd Arquivos', 'Prazo (d.u.)', 'Status Prazo', 'Satisfação (★)', 'Tamanho (KB)', 'Arquivo ZIP', 'Observação'],
+        ['DATA DE ENTRADA', 'SOLICITANTE', 'E-MAIL', 'CATEGORIA', 'ASSUNTO', 'RESPONSÁVEL', 'CONTATO INICIAL', 'TEMPO DE RESPOSTA (d.u.)', 'RESPOSTA FINAL', 'TEMPO DE ATENDIMENTO (d.u.)', 'QUESTIONÁRIO ENVIADO?', 'STATUS ITREC', 'OBS'],
         ...list.map(x => [
           formatDateBR(x.requestDate || x.date),
-          formatDateBR(x.sentDate || x.date),
           x.requester,
-          x.period || '',
-          x.mode,
-          Object.entries(x.types || {}).map(([k, v]) => `${k}: ${v}`).join('; '),
-          Number(x.filesCount) || 0,
+          x.email || '',
+          x.category || 'Diversos',
+          x.subject || '',
+          x.responsible || '',
+          formatDateBR(x.initialContactDate || x.sentDate || x.date),
           Number(x.businessDays ?? 0),
+          formatDateBR(x.sentDate || x.date),
+          Number(x.serviceBusinessDays ?? x.businessDays ?? 0),
+          x.surveySent || 'NÃO',
           x.prazoStatus || 'NO_PRAZO',
-          x.avaliacaoCliente ? Number(x.avaliacaoCliente) : '',
-          Number(x.sizeKb) || 0,
-          x.zipName || '',
-          x.notes || ''
+          x.avaliacaoObs || x.notes || ''
         ])
       ];
-      baixarPlanilhaXlsxNativo(`Estatisticas_Atendimento_CH122_${formatDateISO(new Date())}.xlsx`, [{ name: 'Atendimentos CH-12.2', rows }]);
-      mostrarToast('📊 Planilha .XLSX da Central de Atendimento baixada!');
+      baixarPlanilhaXlsxNativo(`Controle_RC_CH10_${formatDateISO(new Date())}.xlsx`, [{ name: 'Atendimentos CH-10', rows }]);
+      mostrarToast('📊 Planilha .XLSX no padrão Controle RC CH-10 baixada!');
     }
 
     // --- 26.4 EDITOR DE RÓTULOS DOS GRÁFICOS SGQ ---
