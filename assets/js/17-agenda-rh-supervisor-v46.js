@@ -233,10 +233,42 @@
     atualizarBadgeAgendaV46();
   }
 
+  function obterHojeLocalIsoV58(refDate = new Date()) {
+    const d = (refDate instanceof Date && !isNaN(refDate.getTime())) ? refDate : new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function normalizarDataAgendaIsoV58(raw) {
+    const s = String(raw ?? '').trim();
+    if (!s) return '';
+    let y = 0, m = 0, d = 0;
+    let mIso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (mIso) {
+      y = Number(mIso[1]); m = Number(mIso[2]); d = Number(mIso[3]);
+    } else {
+      const mBr = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+      if (mBr) {
+        d = Number(mBr[1]); m = Number(mBr[2]); y = Number(mBr[3]);
+        if (y < 100) y += 2000;
+      } else if (/^\d{8}$/.test(s)) {
+        d = Number(s.slice(0, 2)); m = Number(s.slice(2, 4)); y = Number(s.slice(4, 8));
+      } else {
+        return '';
+      }
+    }
+    if (!Number.isInteger(y) || y < 1900 || y > 2150 || m < 1 || m > 12 || d < 1 || d > 31) return '';
+    const dt = new Date(y, m - 1, d, 12, 0, 0, 0);
+    if (isNaN(dt.getTime()) || dt.getFullYear() !== y || (dt.getMonth() + 1) !== m || dt.getDate() !== d) return '';
+    return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  }
+
   function gerarEventosAutomaticosSistemaV46() {
     const out = [];
     const ad = getAdestDataV46();
-    const todayIso = new Date().toISOString().slice(0, 10);
+    const todayIso = obterHojeLocalIsoV58();
     if (ad && Array.isArray(ad.people)) {
       ad.people.filter(p => p.isSectionMember).forEach(p => {
         const prof = p.secProfile || {};
@@ -486,14 +518,33 @@
   }
 
   function salvarCompromissoAgendaV46() {
-    const title = (document.getElementById('agEvTitle')?.value || '').trim();
-    const date = (document.getElementById('agEvDate')?.value || '').trim();
-    const time = (document.getElementById('agEvTime')?.value || '09:00').trim();
+    const titleEl = document.getElementById('agEvTitle') || document.getElementById('smmAgendaTitle');
+    const dateEl = document.getElementById('agEvDate') || document.getElementById('smmAgendaDate');
+    const timeEl = document.getElementById('agEvTime') || document.getElementById('smmAgendaTime');
+    const notesEl = document.getElementById('agEvNotes') || document.getElementById('smmAgendaNotes');
+
+    const title = String(titleEl?.value || '').trim();
+    const rawDate = String(dateEl?.value || '').trim();
+    const date = normalizarDataAgendaIsoV58(rawDate);
+    let time = String(timeEl?.value || '09:00').trim();
+    if (typeof global.formatarValorHorarioAutoSMM === 'function') {
+      const fmtT = global.formatarValorHorarioAutoSMM(time, { isDeleting: true });
+      if (/^\d{2}:\d{2}$/.test(fmtT)) time = fmtT;
+    }
+    if (!/^\d{2}:\d{2}$/.test(time)) time = '09:00';
     const category = document.getElementById('agEvCat')?.value || 'PESSOAL';
     const leadMinutes = Number(document.getElementById('agEvLead')?.value || 15);
-    const notes = (document.getElementById('agEvNotes')?.value || '').trim();
-    if (!title || !date) {
-      toastV46('⚠️ Informe título e data do compromisso.', 'warn');
+    const notes = String(notesEl?.value || '').trim();
+    if (!title) {
+      toastV46('⚠️ Informe o título do compromisso.', 'warn');
+      try { titleEl?.focus(); } catch (_) {}
+      return;
+    }
+    if (!date) {
+      toastV46(dateEl?.validity?.badInput
+        ? '⚠️ Complete a data inteira (dia, mês e ano) antes de salvar.'
+        : '⚠️ Informe uma data válida para o compromisso.', 'warn');
+      try { dateEl?.focus(); } catch (_) {}
       return;
     }
     const arr = carregarAgendaLocalV46();
@@ -508,8 +559,8 @@
       notes
     });
     salvarAgendaEventosV46(arr);
-    if (document.getElementById('agEvTitle')) document.getElementById('agEvTitle').value = '';
-    if (document.getElementById('agEvNotes')) document.getElementById('agEvNotes').value = '';
+    if (titleEl) titleEl.value = '';
+    if (notesEl) notesEl.value = '';
     renderizarAgendaV46();
     toastV46('✅ Compromisso salvo na Agenda com alerta ativado!', 'success');
   }
@@ -551,7 +602,8 @@
 
   function atualizarBadgeAgendaV46() {
     const due = obterCompromissosEmAlertaV46(new Date());
-    const allToday = listarCompromissosUnificadosV46().filter(x => x.date === new Date().toISOString().slice(0, 10));
+    const todayIso = obterHojeLocalIsoV58();
+    const allToday = listarCompromissosUnificadosV46().filter(x => x.date === todayIso);
     const bSec = document.getElementById('secAgendaBadgeV47');
     if (bSec) {
       const cnt = due.length || allToday.length;
@@ -581,7 +633,7 @@
     if (!body) return;
     const all = listarCompromissosUnificadosV46();
     const gId = localStorage.getItem(SMM_G_CLIENT_ID_KEY) || getSecDataV46()?.googleClientId || '';
-    const todayIso = new Date().toISOString().slice(0, 10);
+    const todayIso = obterHojeLocalIsoV58();
 
     body.innerHTML = `
       <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:10px;align-items:start;">
@@ -590,7 +642,7 @@
           <div style="display:grid;grid-template-columns:2fr 1fr 110px;gap:6px;">
             <div class="field"><label>Título *</label><input id="agEvTitle" type="text" placeholder="Ex.: Reunião CH-12, Enviar mapa, Inspeção..." /></div>
             <div class="field"><label>Data *</label><input id="agEvDate" type="date" value="${todayIso}" /></div>
-            <div class="field"><label>Hora</label><input id="agEvTime" type="time" value="09:00" /></div>
+            <div class="field"><label>Hora</label><input id="agEvTime" class="mono" type="text" data-smm-time="hhmm" inputmode="numeric" maxlength="5" value="09:00" placeholder="09:00" /></div>
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr 1.6fr auto;gap:6px;align-items:end;">
             <div class="field"><label>Categoria</label><select id="agEvCat"><option value="PESSOAL">Pessoal / Serviço</option><option value="SECAO">Seção CH-12.2</option><option value="CARREIRA">Carreira / IS</option><option value="REUNIAO">Reunião</option></select></div>
@@ -1000,7 +1052,7 @@
     if (p.status === 'ADESTRAMENTO') {
       alerts.push({ level: 'info', text: '🎓 Você possui Ficha de Capacitação em andamento para concluir.' });
     }
-    const todayIso = new Date().toISOString().slice(0, 10);
+    const todayIso = obterHojeLocalIsoV58();
     listarCompromissosUnificadosV46().filter(ev => ev.date === todayIso).forEach(ev => {
       alerts.push({ level: 'info', text: `📅 Compromisso hoje ${ev.time || ''}: ${ev.title}` });
     });
@@ -1042,6 +1094,8 @@
   global.salvarGoogleClientIdV46 = salvarGoogleClientIdV46;
   global.conectarGoogleAgendaOAuthV46 = conectarGoogleAgendaOAuthV46;
   global.salvarCompromissoAgendaV46 = salvarCompromissoAgendaV46;
+  global.normalizarDataAgendaIsoV58 = normalizarDataAgendaIsoV58;
+  global.obterHojeLocalIsoV58 = obterHojeLocalIsoV58;
   global.excluirCompromissoAgendaV46 = excluirCompromissoAgendaV46;
   global.obterCompromissosEmAlertaV46 = obterCompromissosEmAlertaV46;
   global.dispensarAlertaAgendaV46 = dispensarAlertaAgendaV46;

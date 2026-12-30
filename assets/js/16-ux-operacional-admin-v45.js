@@ -1119,6 +1119,23 @@
   }
 
   let fsTurnoAtivoV47 = (typeof Date !== 'undefined' && new Date().getHours() >= 7 && new Date().getHours() < 19) ? 'diurno' : 'noturno';
+  const SMM_FS_THEME_KEY = 'smm_checklist_fs_theme_v58';
+
+  function obterTemaChecklistFsV58() {
+    try {
+      const saved = localStorage.getItem(SMM_FS_THEME_KEY);
+      if (saved === 'dark' || saved === 'light') return saved;
+    } catch (_) {}
+    return 'light';
+  }
+
+  function alternarTemaChecklistFsV58() {
+    const next = obterTemaChecklistFsV58() === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem(SMM_FS_THEME_KEY, next); } catch (_) {}
+    const host = document.getElementById('smmChecklistFullscreenHost');
+    if (host) host.classList.toggle('is-fs-dark', next === 'dark');
+    renderizarFullscreenChecklistV45();
+  }
 
   function selecionarTurnoChecklistV47(turno) {
     fsTurnoAtivoV47 = turno === 'noturno' ? 'noturno' : 'diurno';
@@ -1330,6 +1347,10 @@
     if (!host || !host.classList.contains('active') || !st) return;
 
     if (typeof global.garantirPortDualDataSMM === 'function') global.garantirPortDualDataSMM();
+    const fsTheme = obterTemaChecklistFsV58();
+    host.classList.toggle('is-fs-dark', fsTheme === 'dark');
+    const isLocked = Boolean(st?.checklistLocked);
+    const undoLen = typeof global.obterTamanhoPilhaUndoChecklistSMM === 'function' ? global.obterTamanhoPilhaUndoChecklistSMM() : 0;
 
     const scheduled = getSmmScheduledTasksV45();
     const stMap = st.taskStates || {};
@@ -1365,8 +1386,8 @@
 
     const shiftToggleHtml = `
       <div class="smm-shift-switch-bar">
-        <button type="button" class="smm-shift-btn ${fsTurnoAtivoV47 === 'diurno' ? 'is-active' : ''}" onclick="selecionarTurnoChecklistV47('diurno')">☀️ Diurno — Meteoromarinha 12h</button>
-        <button type="button" class="smm-shift-btn ${fsTurnoAtivoV47 === 'noturno' ? 'is-active' : ''}" onclick="selecionarTurnoChecklistV47('noturno')">🌙 Noturno — Meteoromarinha 00h</button>
+        <button type="button" class="smm-shift-btn ${fsTurnoAtivoV47 === 'diurno' ? 'is-active' : ''}" data-lock-allow="1" onclick="selecionarTurnoChecklistV47('diurno')">☀️ Diurno — Meteoromarinha 12h</button>
+        <button type="button" class="smm-shift-btn ${fsTurnoAtivoV47 === 'noturno' ? 'is-active' : ''}" data-lock-allow="1" onclick="selecionarTurnoChecklistV47('noturno')">🌙 Noturno — Meteoromarinha 00h</button>
       </div>`;
 
     const evalDelayFn = typeof global.avaliarAtrasoCampoTx === 'function' ? global.avaliarAtrasoCampoTx : null;
@@ -1390,7 +1411,7 @@
           <div class="smm-fs-tx-box" style="grid-column:span 1;">
             <label>PORT ${isP18 ? '18Z' : (is12z ? '12Z' : '00Z')} — Envio SMM (Z)</label>
             <div style="display:flex;gap:4px;">
-              <input type="text" class="mono ${evSmm.late ? 'is-late' : ''}" style="flex:1;" value="${esc(portSendZ)}" placeholder="${is12z ? '15:37' : (isP18 ? '19:12' : '03:29')}" oninput="atualizarTxMetaCampoV46('${portKey}SendZ',this.value)" />
+              <input type="text" class="mono ${evSmm.late ? 'is-late' : ''}" style="flex:1;" data-smm-time="hhmm" inputmode="numeric" maxlength="5" value="${esc(portSendZ)}" placeholder="${is12z ? '15:37' : (isP18 ? '19:12' : '03:29')}" oninput="atualizarTxMetaCampoV46('${portKey}SendZ',this.value)" />
               <button type="button" class="btn btn-xs btn-info" onclick="carimbarHoraCampoChecklistV48('port','${portKey}','sendZ')" title="Carimbar hora Zulu atual (SMM)">⏱️</button>
             </div>
           </div>
@@ -1412,7 +1433,7 @@
           </div>
           <div class="smm-fs-tx-box">
             <label>SafetyNET — INS (Z) / TRM</label>
-            <div style="display:flex;gap:4px;"><input type="text" class="mono" style="flex:1;min-width:52px;" value="${esc(sd.snHora || '')}" placeholder="19:25" oninput="atualizarCampoSafetyV46('${slot}','snHora',this.value)" /><input type="text" class="mono" style="width:52px;text-align:center;" value="${esc(sd.snTrm || '')}" placeholder="${slot === '1930' ? '19:30' : '07:30'}" title="TRM Inmarsat (Z)" oninput="atualizarCampoSafetyV46('${slot}','snTrm',this.value)" /><button type="button" class="btn btn-xs btn-info" onclick="carimbarHoraCampoChecklistV48('safety','${slot}','snHora')" title="Carimbar hora Zulu atual">⏱️</button></div>
+            <div style="display:flex;gap:4px;"><input type="text" class="mono" style="flex:1;min-width:52px;" data-smm-time="hhmm" inputmode="numeric" maxlength="5" value="${esc(sd.snHora || '')}" placeholder="19:25" oninput="atualizarCampoSafetyV46('${slot}','snHora',this.value)" /><input type="text" class="mono" style="width:52px;text-align:center;" data-smm-time="hhmm" inputmode="numeric" maxlength="5" value="${esc(sd.snTrm || '')}" placeholder="${slot === '1930' ? '19:30' : '07:30'}" title="TRM Inmarsat (Z)" oninput="atualizarCampoSafetyV46('${slot}','snTrm',this.value)" /><button type="button" class="btn btn-xs btn-info" onclick="carimbarHoraCampoChecklistV48('safety','${slot}','snHora')" title="Carimbar hora Zulu atual">⏱️</button></div>
           </div>
           <div class="smm-fs-tx-box">
             <label>SafetyCAST — Reference ID</label>
@@ -1420,7 +1441,7 @@
           </div>
           <div class="smm-fs-tx-box">
             <label>SafetyCAST — INS (Z) / TRM</label>
-            <div style="display:flex;gap:4px;"><input type="text" class="mono" style="flex:1;min-width:52px;" value="${esc(sd.irHora || '')}" placeholder="19:25" oninput="atualizarCampoSafetyV46('${slot}','irHora',this.value)" /><input type="text" class="mono" style="width:52px;text-align:center;" value="${esc(sd.irTrm || '')}" placeholder="${slot === '1930' ? '19:30' : '07:30'}" title="TRM Iridium (Z)" oninput="atualizarCampoSafetyV46('${slot}','irTrm',this.value)" /><button type="button" class="btn btn-xs btn-info" onclick="carimbarHoraCampoChecklistV48('safety','${slot}','irHora')" title="Carimbar hora Zulu atual">⏱️</button></div>
+            <div style="display:flex;gap:4px;"><input type="text" class="mono" style="flex:1;min-width:52px;" data-smm-time="hhmm" inputmode="numeric" maxlength="5" value="${esc(sd.irHora || '')}" placeholder="19:25" oninput="atualizarCampoSafetyV46('${slot}','irHora',this.value)" /><input type="text" class="mono" style="width:52px;text-align:center;" data-smm-time="hhmm" inputmode="numeric" maxlength="5" value="${esc(sd.irTrm || '')}" placeholder="${slot === '1930' ? '19:30' : '07:30'}" title="TRM Iridium (Z)" oninput="atualizarCampoSafetyV46('${slot}','irTrm',this.value)" /><button type="button" class="btn btn-xs btn-info" onclick="carimbarHoraCampoChecklistV48('safety','${slot}','irHora')" title="Carimbar hora Zulu atual">⏱️</button></div>
           </div>
           <div class="smm-fs-tx-box">
             <label>SafetyCAST — Tamanho (KB)</label>
@@ -1461,7 +1482,7 @@
             <div class="smm-fs-tx-box" style="grid-column:span 1;">
               <label>PORT 18Z — Envio SMM (Z)</label>
               <div style="display:flex;gap:4px;">
-                <input type="text" class="mono ${ev18Smm.late ? 'is-late' : ''}" style="flex:1;" value="${esc(p18SendZ)}" placeholder="19:12" oninput="atualizarTxMetaCampoV46('met18SendZ',this.value)" />
+                <input type="text" class="mono ${ev18Smm.late ? 'is-late' : ''}" style="flex:1;" data-smm-time="hhmm" inputmode="numeric" maxlength="5" value="${esc(p18SendZ)}" placeholder="19:12" oninput="atualizarTxMetaCampoV46('met18SendZ',this.value)" />
                 <button type="button" class="btn btn-xs btn-info" onclick="carimbarHoraCampoChecklistV48('port','met18','sendZ')" title="Carimbar hora Zulu atual (SMM)">⏱️</button>
               </div>
             </div>
@@ -1481,7 +1502,9 @@
         </div>`;
     }
 
-    const allActiveBpmes = (Array.isArray(st.bpmes) ? st.bpmes : []).filter(b => b && b.cat !== 'AGUARDANDO');
+    const allActiveBpmes = (Array.isArray(st.bpmes) ? st.bpmes : []).filter(b =>
+      typeof global.bpmeAtivaNoDiaSMM === 'function' ? global.bpmeAtivaNoDiaSMM(b) : (b && b.cat !== 'AGUARDANDO')
+    );
     const isNightShift = fsTurnoAtivoV47 === 'noturno';
     const visibleBpmes = isNightShift
       ? allActiveBpmes.filter(b => extrairCanaisBpmeV47(b).some(c => !c.done))
@@ -1508,24 +1531,24 @@
           </div>`;
         }).join('')}
         </div>`
-      : `<div style="font-size:12px;color:${isNightShift && allActiveBpmes.length ? '#6ee7b7' : '#94a3b8'};font-weight:700;">${isNightShift && allActiveBpmes.length ? `✅ Sem BPMEs pendentes para o turno noturno (todas as ${allActiveBpmes.length} BPMEs da manhã já foram enviadas).` : 'Nenhuma BPME em vigor no momento.'}</div>`;
+      : `<div class="${isNightShift && allActiveBpmes.length ? 'smm-fs-ok-msg' : 'smm-fs-muted'}">${isNightShift && allActiveBpmes.length ? `✅ Sem BPMEs pendentes para o turno noturno (todas as ${allActiveBpmes.length} BPMEs do dia já foram enviadas).` : 'Nenhuma BPME em vigor hoje.'}</div>`;
 
     const floatStyle = dockLayout.zone === 'floating'
       ? `style="position:fixed;left:${dockLayout.x}px;top:${dockLayout.y}px;width:${dockLayout.w}px;z-index:10090;"`
       : '';
     const bpmeDockHtml = `<div id="smmFsBpmeDock" class="smm-fs-card smm-bpme-dock is-${esc(dockLayout.zone)}" ${floatStyle}>
-      <div class="smm-bpme-dock-head" onpointerdown="iniciarArrasteBpmeDockV51(event)" title="Segure e arraste para encaixar em outra zona da tela ou deixar flutuante">
+      <div class="smm-bpme-dock-head" data-lock-allow="1" onpointerdown="iniciarArrasteBpmeDockV51(event)" title="Segure e arraste para encaixar em outra zona da tela ou deixar flutuante">
         <div class="smm-bpme-dock-title">
           <span class="smm-drag-grip">⠿</span>
           <strong>🚨 BPMEs em Vigor</strong>
           <span class="badge badge-info">${visibleBpmes.length}${isNightShift ? ' pend.' : ' ativa(s)'}</span>
           <small class="smm-dock-hint">Arraste p/ reposicionar</small>
         </div>
-        <div class="smm-bpme-dock-ctrls">
-          <button type="button" class="btn btn-xs ${dockLayout.zone === 'dock-top' ? 'btn-primary' : 'btn-ghost'}" onclick="definirBpmeDockZoneV51('dock-top')" title="Fixar da margem esquerda à direita (Topo)">⬌ Topo</button>
-          <button type="button" class="btn btn-xs ${dockLayout.zone === 'dock-bottom' ? 'btn-primary' : 'btn-ghost'}" onclick="definirBpmeDockZoneV51('dock-bottom')" title="Fixar da margem esquerda à direita (Base)">⬌ Base</button>
-          <button type="button" class="btn btn-xs ${dockLayout.zone === 'dock-col-right' ? 'btn-primary' : 'btn-ghost'}" onclick="definirBpmeDockZoneV51('dock-col-right')" title="Encaixar na coluna livre à direita">◧ Coluna</button>
-          <button type="button" class="btn btn-xs ${dockLayout.zone === 'floating' ? 'btn-primary' : 'btn-ghost'}" onclick="definirBpmeDockZoneV51('floating')" title="Bloco flutuante redimensionável">❐ Flutuante</button>
+        <div class="smm-bpme-dock-ctrls" data-lock-allow="1">
+          <button type="button" class="btn btn-xs ${dockLayout.zone === 'dock-top' ? 'btn-primary' : 'btn-ghost'}" data-lock-allow="1" onclick="definirBpmeDockZoneV51('dock-top')" title="Fixar da margem esquerda à direita (Topo)">⬌ Topo</button>
+          <button type="button" class="btn btn-xs ${dockLayout.zone === 'dock-bottom' ? 'btn-primary' : 'btn-ghost'}" data-lock-allow="1" onclick="definirBpmeDockZoneV51('dock-bottom')" title="Fixar da margem esquerda à direita (Base)">⬌ Base</button>
+          <button type="button" class="btn btn-xs ${dockLayout.zone === 'dock-col-right' ? 'btn-primary' : 'btn-ghost'}" data-lock-allow="1" onclick="definirBpmeDockZoneV51('dock-col-right')" title="Encaixar na coluna livre à direita">◧ Coluna</button>
+          <button type="button" class="btn btn-xs ${dockLayout.zone === 'floating' ? 'btn-primary' : 'btn-ghost'}" data-lock-allow="1" onclick="definirBpmeDockZoneV51('floating')" title="Bloco flutuante redimensionável">❐ Flutuante</button>
         </div>
       </div>
       ${bpmeInnerHtml}
@@ -1576,8 +1599,12 @@
     </div>`;
     const colRightContent = `<div class="smm-fs-list">
       ${dockLayout.zone === 'dock-col-right' ? bpmeDockHtml : ''}
-      ${optHtml}${evHtml}${(!optHtml && !evHtml && dockLayout.zone !== 'dock-col-right') ? '<div class="smm-fs-card"><div style="font-size:12px;color:#94a3b8;">Ative Avisos, Nota à Imprensa ou Alerta CNPA acima quando houver emissão no turno.</div></div>' : ''}
+      ${optHtml}${evHtml}${(!optHtml && !evHtml && dockLayout.zone !== 'dock-col-right') ? '<div class="smm-fs-card"><div class="smm-fs-muted">Ative Avisos, Nota à Imprensa ou Alerta CNPA acima quando houver emissão no turno.</div></div>' : ''}
     </div>`;
+
+    const lockBannerFs = isLocked
+      ? `<div class="smm-lock-banner" style="margin-bottom:0;"><span>🔒 Checklist travado — qualquer tentativa de clique ou edição abrirá confirmação para destravar.</span><button type="button" class="btn btn-xs btn-warn" data-lock-allow="1" onclick="alternarTravaChecklistSMM()">🔓 Destravar</button></div>`
+      : '';
 
     host.innerHTML = `
       <div class="smm-fs-top">
@@ -1586,14 +1613,18 @@
           <small>Sincronização instantânea ativa com o sistema principal (BPMEs da margem esquerda à direita, arrastável).</small>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <button type="button" class="btn btn-sm" data-undo-btn="1" onclick="desfazerFaseChecklistSMM()" ${undoLen ? '' : 'disabled'} title="Desfazer última ação (até 10 fases)">↩️ Voltar (${undoLen}/10)</button>
+          <button type="button" class="btn btn-sm ${isLocked ? 'btn-warn is-locked' : 'btn-ghost'}" data-lock-toggle="1" data-lock-allow="1" onclick="alternarTravaChecklistSMM()" title="Travar ou destravar alterações do checklist">${isLocked ? '🔒 Travado' : '🔒 Travar'}</button>
+          <button type="button" class="btn btn-sm btn-ghost" data-fs-theme-toggle="1" data-lock-allow="1" onclick="alternarTemaChecklistFsV58()" title="Alternar entre tom Claro (padrão) e Escuro (turno noturno)">${fsTheme === 'dark' ? '☀️ Claro' : '🌑 Escuro'}</button>
           <button type="button" class="btn btn-sm ${cards.avisos ? 'btn-primary' : 'btn-ghost'}" onclick="alternarCardMontavelV45('avisos')">${cards.avisos ? '✓' : '+'} Avisos</button>
           <button type="button" class="btn btn-sm ${cards.notaImprensa ? 'btn-primary' : 'btn-ghost'}" onclick="alternarCardMontavelV45('notaImprensa')">${cards.notaImprensa ? '✓' : '+'} Nota à Imprensa</button>
           <button type="button" class="btn btn-sm ${cards.alertaCnpa ? 'btn-primary' : 'btn-ghost'}" onclick="alternarCardMontavelV45('alertaCnpa')">${cards.alertaCnpa ? '✓' : '+'} Alerta CNPA</button>
-          <button type="button" class="btn btn-sm ${st.settings?.audioEnabled === false ? 'btn-ghost' : 'btn-success'}" onclick="alternarSomChecklistFsV48()" title="Ativar ou silenciar o som ao clicar no envio">${st.settings?.audioEnabled === false ? '🔇 Som Mudo' : '🔊 Som Ativo'}</button>
-          <button type="button" class="btn btn-sm btn-info" onclick="baixarChecklistHtmlSeparadoV45()">⬇️ Baixar HTML Completo</button>
-          <button type="button" class="btn btn-sm btn-warn" onclick="fecharChecklistTelaCheiaV45()">↩️ Retornar</button>
+          <button type="button" class="btn btn-sm ${st.settings?.audioEnabled === false ? 'btn-ghost' : 'btn-success'}" data-lock-allow="1" onclick="alternarSomChecklistFsV48()" title="Ativar ou silenciar o som ao clicar no envio">${st.settings?.audioEnabled === false ? '🔇 Som Mudo' : '🔊 Som Ativo'}</button>
+          <button type="button" class="btn btn-sm btn-info" data-lock-allow="1" onclick="baixarChecklistHtmlSeparadoV45()">⬇️ Baixar HTML Completo</button>
+          <button type="button" class="btn btn-sm btn-warn" data-lock-allow="1" onclick="fecharChecklistTelaCheiaV45()">↩️ Retornar</button>
         </div>
       </div>
+      ${lockBannerFs}
       ${dockLayout.zone === 'dock-top' ? bpmeDockHtml : ''}
       <div class="smm-fs-grid">
         ${colLeftContent}
@@ -1697,6 +1728,12 @@
                 });
               }
             });
+          }
+          if (typeof ev.data.locked === 'boolean') {
+            st.checklistLocked = ev.data.locked;
+            st.checklistLockMeta = ev.data.locked
+              ? { lockedAt: new Date().toISOString(), lockedBy: 'Checklist Avulso' }
+              : { lockedAt: '', lockedBy: '' };
           }
           if (typeof global.renderizarTudo === 'function') global.renderizarTudo();
           if (typeof global.salvarEstado === 'function') global.salvarEstado();
@@ -1891,7 +1928,7 @@
         <div style="display:grid;grid-template-columns:130px 1fr 1.1fr auto;gap:6px;align-items:end;padding:9px 10px;border:1px solid var(--success-border);background:var(--success-soft);border-radius:8px;">
           <div>
             <label style="display:flex;align-items:center;gap:4px;font-size:0.70rem;margin-bottom:3px;cursor:pointer;"><input id="chkCustNoTime" type="checkbox" onchange="const t=document.getElementById('chkCustTime');if(t){t.disabled=this.checked;t.style.opacity=this.checked?'0.45':'1';if(this.checked)t.value='';}" /> Sem horário (Livre)</label>
-            <input id="chkCustTime" class="mono" type="time" value="14:00" style="width:100%;" />
+            <input id="chkCustTime" class="mono" type="text" data-smm-time="hhmm" inputmode="numeric" maxlength="5" placeholder="14:00" value="14:00" style="width:100%;" />
           </div>
           <div class="field"><label for="chkCustTitle">Nova Tarefa do Checklist *</label><input id="chkCustTitle" type="text" placeholder="Ex.: Conferir boia Cabo Frio" /></div>
           <div class="field"><label for="chkCustDesc">Descrição / Orientação (opc.)</label><input id="chkCustDesc" type="text" placeholder="Reflete no Checklist e no HTML completo" /></div>
@@ -2181,23 +2218,78 @@
       'const INIT = ' + jsonPayload + ';',
       "const KEY = 'smm_standalone_checklist_v47';",
       "const DOCK_KEY = 'smm_standalone_bpme_dock_v51';",
+      "const THEME_KEY = 'smm_standalone_theme_v58';",
       "const BC = typeof BroadcastChannel === 'function' ? new BroadcastChannel('smm_checklist_sync_v45') : null;",
       'let state = JSON.parse(localStorage.getItem(KEY) || \'null\') || INIT;',
+      'if (typeof state.locked !== "boolean") state.locked = Boolean(INIT.locked);',
       'let dockLayout = JSON.parse(localStorage.getItem(DOCK_KEY) || \'null\') || { zone: "dock-top", x: 32, y: 120, w: 540 };',
+      'let fsTheme = localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light";',
       "if (!state.shift) state.shift = (new Date().getHours() >= 7 && new Date().getHours() < 19) ? 'diurno' : 'noturno';",
-      "function beepClick(){ try{ if(state.muted) return; const C = window.AudioContext || window.webkitAudioContext; if(!C) return; const ctx = window.__smmAc || (window.__smmAc = new C()); const o = ctx.createOscillator(); const g = ctx.createGain(); o.type='sine'; o.frequency.value=880; g.gain.setValueAtTime(0.08, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime+0.09); o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime+0.09); }catch(e){} }",
-      'function saveAndSync(){',
-      '  localStorage.setItem(KEY, JSON.stringify(state));',
-      '  const schedMap = {};',
-      "  (state.scheduled || []).forEach(x => { if(x.done) schedMap[x.id] = 'done'; });",
-      '  const optDone = {};',
-      '  Object.keys(state.optDefs || {}).forEach(k => (state.optDefs[k] || []).forEach(it => { if(it.done) optDone[it.id] = true; }));',
-      "  if(BC) BC.postMessage({ ts: Date.now(), source: 'standalone-html', scheduled: schedMap, mmRounds: state.mmRounds, port18: state.port18 || null, bpmes: state.bpmes, optDone, cards: state.cards, delayReasons: state.delayReasons || {} });",
-      '  render();',
+      'const MAX_UNDO = 10; let undoStack = [];',
+      'function applyStandaloneTheme(){ document.body.classList.toggle("dark", fsTheme === "dark"); }',
+      'function toggleTheme(){ fsTheme = fsTheme === "dark" ? "light" : "dark"; localStorage.setItem(THEME_KEY, fsTheme); applyStandaloneTheme(); render(); }',
+      'function pushUndo(fieldKey){',
+      '  const now = Date.now(); const snap = JSON.stringify(state);',
+      '  const top = undoStack.length ? undoStack[undoStack.length - 1] : null;',
+      '  if (top && fieldKey && top.fieldKey === fieldKey && (now - top.ts) < 2500) { top.ts = now; return; }',
+      '  undoStack.push({ snap, ts: now, fieldKey: fieldKey || "" });',
+      '  while (undoStack.length > MAX_UNDO) undoStack.shift();',
       '}',
-      'function setPort18Field(field, val){ if(!state.port18) state.port18={sendZ:"",radioDhg:""}; state.port18[field]=val; saveAndSync(); }',
-      'function stampPort18Send(){ if(!state.port18) state.port18={sendZ:"",radioDhg:""}; state.port18.sendZ=nowZ(); beepClick(); saveAndSync(); if(isPortLate("met18", state.port18.sendZ)) promptDelay("met18",false); }',
-      'function stampPort18Radio(){ if(!state.port18) state.port18={sendZ:"",radioDhg:""}; state.port18.radioDhg=nowDhg(); beepClick(); saveAndSync(); if(isPortLate("met18", state.port18.radioDhg)) promptDelay("met18",true); }',
+      'function guardLock(acao){',
+      '  if (!state.locked) return true;',
+      '  if (confirm("O checklist está travado" + (acao ? (" (" + acao + ")") : "") + ".\\n\\nDeseja destravar para fazer alterações?")) {',
+      '    state.locked = false; saveAndSync(); return true;',
+      '  }',
+      '  return false;',
+      '}',
+      'function toggleLock(){',
+      '  if (state.locked) { guardLock("liberar alterações"); return; }',
+      '  state.locked = true; saveAndSync();',
+      '}',
+      'function undoStep(){',
+      '  if (!guardLock("desfazer alteração")) return;',
+      '  if (!undoStack.length) return;',
+      '  const item = undoStack.pop();',
+      '  try { state = JSON.parse(item.snap); } catch(e) { return; }',
+      '  saveAndSync();',
+      '}',
+      'function fmtTimeVal(raw, isDel){',
+      '  const s = String(raw || ""); if (!s.trim()) return "";',
+      '  const digs = s.replace(/\\D/g, ""); let v = "";',
+      '  for (let i = 0; i < digs.length && v.length < 4; i++) {',
+      '    const d = digs[i], n = Number(d), p = v.length;',
+      '    if (p === 0) { if (n <= 2) v += d; }',
+      '    else if (p === 1) { if (v[0] === "2" ? n <= 3 : true) v += d; }',
+      '    else if (p === 2) { if (n <= 5) v += d; }',
+      '    else v += d;',
+      '  }',
+      '  if (v.length <= 1) return v;',
+      '  if (v.length === 2) return isDel ? v : (v + ":");',
+      '  return v.slice(0, 2) + ":" + v.slice(2, 4);',
+      '}',
+      'function fmtTimeInput(el, ev){',
+      '  if (!el) return; const raw = String(el.value || ""); const prevLen = Number(el.dataset.prevLen || 0);',
+      '  const inType = String((ev && ev.inputType) || "");',
+      '  const isDel = inType.startsWith("delete") || (prevLen > 0 && raw.length < prevLen);',
+      '  const f = fmtTimeVal(raw, isDel);',
+      '  if (f !== raw) el.value = f;',
+      '  el.dataset.prevLen = String(el.value.length);',
+      '}',
+      "function beepClick(){ try{ if(state.muted) return; const C = window.AudioContext || window.webkitAudioContext; if(!C) return; const ctx = window.__smmAc || (window.__smmAc = new C()); const o = ctx.createOscillator(); const g = ctx.createGain(); o.type='sine'; o.frequency.value=880; g.gain.setValueAtTime(0.08, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime+0.09); o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime+0.09); }catch(e){} }",
+      'function saveAndSync(skipSync, skipRender){',
+      '  localStorage.setItem(KEY, JSON.stringify(state));',
+      '  if (!skipSync) {',
+      '    const schedMap = {};',
+      "    (state.scheduled || []).forEach(x => { if(x.done) schedMap[x.id] = 'done'; });",
+      '    const optDone = {};',
+      '    Object.keys(state.optDefs || {}).forEach(k => (state.optDefs[k] || []).forEach(it => { if(it.done) optDone[it.id] = true; }));',
+      "    if(BC) BC.postMessage({ ts: Date.now(), source: 'standalone-html', locked: !!state.locked, scheduled: schedMap, mmRounds: state.mmRounds, port18: state.port18 || null, bpmes: state.bpmes, optDone, cards: state.cards, delayReasons: state.delayReasons || {} });",
+      '  }',
+      '  if (!skipRender) render();',
+      '}',
+      'function setPort18Field(field, val, skipRender){ if(!guardLock("editar PORT 18")) return render(); pushUndo("p18_" + field); if(!state.port18) state.port18={sendZ:"",radioDhg:""}; state.port18[field]=val; saveAndSync(false, skipRender); }',
+      'function stampPort18Send(){ if(!guardLock("carimbar PORT 18")) return; pushUndo(); if(!state.port18) state.port18={sendZ:"",radioDhg:""}; state.port18.sendZ=nowZ(); beepClick(); saveAndSync(); if(isPortLate("met18", state.port18.sendZ)) promptDelay("met18",false); }',
+      'function stampPort18Radio(){ if(!guardLock("carimbar Rádio PORT 18")) return; pushUndo(); if(!state.port18) state.port18={sendZ:"",radioDhg:""}; state.port18.radioDhg=nowDhg(); beepClick(); saveAndSync(); if(isPortLate("met18", state.port18.radioDhg)) promptDelay("met18",true); }',
       'function setDockZone(z, coords){ dockLayout = { ...dockLayout, zone: z || "dock-top", ...(coords||{}) }; localStorage.setItem(DOCK_KEY, JSON.stringify(dockLayout)); render(); }',
       'function startDockDrag(ev){ if(ev.button && ev.button!==0) return; if(ev.target && ev.target.closest("button,input,select")) return; const dock=document.getElementById("bpmeDock"); const ov=document.getElementById("dropZonesOv"); if(!dock||!ov) return; ev.preventDefault(); const sr=dock.getBoundingClientRect(); const ox=ev.clientX-sr.left, oy=ev.clientY-sr.top; ov.classList.add("on"); dock.style.position="fixed"; dock.style.zIndex="999"; dock.style.width=Math.min(sr.width, window.innerWidth-24)+"px"; dock.style.left=sr.left+"px"; dock.style.top=sr.top+"px"; let hz=null; const onM=m=>{ dock.style.left=Math.max(6,Math.min(window.innerWidth-150,m.clientX-ox))+"px"; dock.style.top=Math.max(6,Math.min(window.innerHeight-80,m.clientY-oy))+"px"; hz=null; ov.querySelectorAll(".dz").forEach(z=>{ const r=z.getBoundingClientRect(); const h=m.clientX>=r.left&&m.clientX<=r.right&&m.clientY>=r.top&&m.clientY<=r.bottom; z.classList.toggle("on",h); if(h) hz=z.getAttribute("data-z"); }); }; const onU=()=>{ document.removeEventListener("pointermove",onM,true); document.removeEventListener("pointerup",onU,true); ov.classList.remove("on"); if(hz) setDockZone(hz); else { const fr=dock.getBoundingClientRect(); setDockZone("floating",{x:Math.round(fr.left),y:Math.round(fr.top),w:Math.round(fr.width)}); } }; document.addEventListener("pointermove",onM,true); document.addEventListener("pointerup",onU,true); }',
       'function toggleMute(){ state.muted = !state.muted; saveAndSync(); }',
@@ -2205,18 +2297,18 @@
       'function nowDhg(){ const d = new Date(); const ms=["JAN","FEV","MAR","ABR","MAI","JUN","JUL","AGO","SET","OUT","NOV","DEZ"]; return "O"+String(d.getUTCDate()).padStart(2,"0")+String(d.getUTCHours()).padStart(2,"0")+String(d.getUTCMinutes()).padStart(2,"0")+"Z/"+ms[d.getUTCMonth()]+"/"+d.getUTCFullYear(); }',
       'function parseMinsZ(v){ const s=String(v||"").toUpperCase(); const d=s.match(/(?:[OIPR])?\\d{2}([01]\\d|2[0-3])([0-5]\\d)Z/); if(d) return parseInt(d[1],10)*60+parseInt(d[2],10); const m=s.match(/\\b([01]?\\d|2[0-3]):([0-5]\\d)\\b/); return m ? parseInt(m[1],10)*60+parseInt(m[2],10) : null; }',
       'function isPortLate(portKey, val){ const mins=parseMinsZ(val); if(mins===null) return false; const lim=portKey==="met12"?1050:(portKey==="met18"?1410:330); const diff=(mins-lim+1440)%1440; return diff>=1 && diff<=600; }',
-      'function promptDelay(portKey, isRad){ const mot=prompt("Atraso detectado em "+portKey.toUpperCase()+(isRad?" (Rádio)":" (SMM)")+". Informe o motivo para constar na Passagem:"); if(mot&&mot.trim()){ if(!state.delayReasons) state.delayReasons={}; state.delayReasons[isRad?(portKey+"_radio"):portKey]={hora:nowZ(),motivo:mot.trim()}; saveAndSync(); } }',
-      'function stampPortSend(rIdx){ const r=state.mmRounds?.[rIdx]; if(!r) return; r.portSendZ=nowZ(); beepClick(); saveAndSync(); if(isPortLate(r.portKey, r.portSendZ)) promptDelay(r.portKey,false); }',
-      'function stampPortRadio(rIdx){ const r=state.mmRounds?.[rIdx]; if(!r) return; r.portRadioDhg=nowDhg(); beepClick(); saveAndSync(); if(isPortLate(r.portKey, r.portRadioDhg)) promptDelay(r.portKey,true); }',
-      'function setPortField(rIdx, field, val){ const r=state.mmRounds?.[rIdx]; if(!r) return; r[field]=val; saveAndSync(); }',
-      'function stampSafety(rIdx, field){ if(state.mmRounds?.[rIdx]){ if(!state.mmRounds[rIdx].safety) state.mmRounds[rIdx].safety = {}; state.mmRounds[rIdx].safety[field] = nowZ(); beepClick(); saveAndSync(); } }',
+      'function promptDelay(portKey, isRad){ const mot=prompt("Atraso detectado em "+portKey.toUpperCase()+(isRad?" (Rádio)":" (SMM)")+". Informe o motivo para constar na Passagem:"); if(mot&&mot.trim()){ pushUndo(); if(!state.delayReasons) state.delayReasons={}; state.delayReasons[isRad?(portKey+"_radio"):portKey]={hora:nowZ(),motivo:mot.trim()}; saveAndSync(); } }',
+      'function stampPortSend(rIdx){ if(!guardLock("carimbar PORT")) return; const r=state.mmRounds?.[rIdx]; if(!r) return; pushUndo(); r.portSendZ=nowZ(); beepClick(); saveAndSync(); if(isPortLate(r.portKey, r.portSendZ)) promptDelay(r.portKey,false); }',
+      'function stampPortRadio(rIdx){ if(!guardLock("carimbar Rádio PORT")) return; const r=state.mmRounds?.[rIdx]; if(!r) return; pushUndo(); r.portRadioDhg=nowDhg(); beepClick(); saveAndSync(); if(isPortLate(r.portKey, r.portRadioDhg)) promptDelay(r.portKey,true); }',
+      'function setPortField(rIdx, field, val, skipRender){ if(!guardLock("editar PORT")) return render(); const r=state.mmRounds?.[rIdx]; if(!r) return; pushUndo("port_" + rIdx + "_" + field); r[field]=val; saveAndSync(false, skipRender); }',
+      'function stampSafety(rIdx, field){ if(!guardLock("carimbar Safety")) return; if(state.mmRounds?.[rIdx]){ pushUndo(); if(!state.mmRounds[rIdx].safety) state.mmRounds[rIdx].safety = {}; state.mmRounds[rIdx].safety[field] = nowZ(); beepClick(); saveAndSync(); } }',
       'function setShift(sh){ state.shift = sh === "noturno" ? "noturno" : "diurno"; saveAndSync(); }',
-      'function toggleTask(id){ const t = (state.scheduled || []).find(x => x.id === id); if(t){ t.done = !t.done; beepClick(); saveAndSync(); } }',
-      'function toggleMmStep(rIdx, sIdx){ const s = state.mmRounds?.[rIdx]?.steps?.[sIdx]; if(s){ s.done = !s.done; beepClick(); saveAndSync(); } }',
-      'function setSafetyVal(rIdx, field, val){ if(state.mmRounds?.[rIdx]){ if(!state.mmRounds[rIdx].safety) state.mmRounds[rIdx].safety = {}; state.mmRounds[rIdx].safety[field] = val; saveAndSync(); } }',
-      'function toggleBpmeCh(bIdx, chIdx){ const ch = state.bpmes?.[bIdx]?.channels?.[chIdx]; if(ch){ ch.done = !ch.done; beepClick(); saveAndSync(); } }',
-      'function toggleOptStep(groupKey, idx){ const it = state.optDefs?.[groupKey]?.[idx]; if(it){ it.done = !it.done; beepClick(); saveAndSync(); } }',
-      'function toggleCard(k){ state.cards[k] = !state.cards[k]; saveAndSync(); }',
+      'function toggleTask(id){ if(!guardLock("marcar/desmarcar faina")) return; const t = (state.scheduled || []).find(x => x.id === id); if(t){ pushUndo(); t.done = !t.done; beepClick(); saveAndSync(); } }',
+      'function toggleMmStep(rIdx, sIdx){ if(!guardLock("marcar/desmarcar etapa")) return; const s = state.mmRounds?.[rIdx]?.steps?.[sIdx]; if(s){ pushUndo(); s.done = !s.done; beepClick(); saveAndSync(); } }',
+      'function setSafetyVal(rIdx, field, val, skipRender){ if(!guardLock("editar Safety")) return render(); if(state.mmRounds?.[rIdx]){ pushUndo("sf_" + rIdx + "_" + field); if(!state.mmRounds[rIdx].safety) state.mmRounds[rIdx].safety = {}; state.mmRounds[rIdx].safety[field] = val; saveAndSync(false, skipRender); } }',
+      'function toggleBpmeCh(bIdx, chIdx){ if(!guardLock("marcar canal BPME")) return; const ch = state.bpmes?.[bIdx]?.channels?.[chIdx]; if(ch){ pushUndo(); ch.done = !ch.done; beepClick(); saveAndSync(); } }',
+      'function toggleOptStep(groupKey, idx){ if(!guardLock("marcar item opcional")) return; const it = state.optDefs?.[groupKey]?.[idx]; if(it){ pushUndo(); it.done = !it.done; beepClick(); saveAndSync(); } }',
+      'function toggleCard(k){ if(!guardLock("alterar bloco")) return; pushUndo(); state.cards[k] = !state.cards[k]; saveAndSync(); }',
       'function esc(v){ return String(v||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }',
       'function buildBpmeDockHtml(){',
       '  const bpIndexed = (state.bpmes || []).map((b, bi) => ({ b, bi }));',
@@ -2226,11 +2318,17 @@
       '  const body = bpFiltered.length ? (\'<div class="bpme-grid \'+bpCls+\'">\' + bpFiltered.map(({ b, bi }) => {',
       '    const btns = (b.channels || []).map((ch, ci) => \'<button class="btn-push btn-bpme \'+(ch.done?"is-checked":"")+\'" onclick="toggleBpmeCh(\'+bi+\',\'+ci+\')">\'+(ch.done?"✓ ":"")+esc(ch.label)+\'</button>\').join("");',
       '    return \'<div class="bpme-cell"><div class="bpme-nm">\'+esc(b.name)+\'</div><div class="bpme-row">\'+btns+\'</div></div>\';',
-      '  }).join("") + \'</div>\') : \'<div style="color:#94a3b8;font-size:12px;">Sem BPMEs pendentes neste turno.</div>\';',
+      '  }).join("") + \'</div>\') : \'<div class="muted-msg" style="font-size:12px;">Sem BPMEs pendentes neste turno.</div>\';',
       '  const fst = dockLayout.zone === "floating" ? (\' style="position:fixed;left:\'+dockLayout.x+\'px;top:\'+dockLayout.y+\'px;width:\'+dockLayout.w+\'px;z-index:950;"\') : "";',
-      '  return \'<div id="bpmeDock" class="card bpme-dock is-\'+esc(dockLayout.zone)+\'"\'+fst+\'><div class="dock-head" onpointerdown="startDockDrag(event)"><span>⠿ 🚨 BPMEs em Vigor (\'+bpFiltered.length+\') <small style="color:#94a3b8;font-weight:400;">arraste p/ encaixar</small></span><div class="dock-ctrls"><button class="d-btn \'+(dockLayout.zone==="dock-top"?"on":"")+\'" onclick="setDockZone(\\\'dock-top\\\')">⬌ Topo</button><button class="d-btn \'+(dockLayout.zone==="dock-bottom"?"on":"")+\'" onclick="setDockZone(\\\'dock-bottom\\\')">⬌ Base</button><button class="d-btn \'+(dockLayout.zone==="dock-col-right"?"on":"")+\'" onclick="setDockZone(\\\'dock-col-right\\\')">◧ Coluna</button><button class="d-btn \'+(dockLayout.zone==="floating"?"on":"")+\'" onclick="setDockZone(\\\'floating\\\')">❐ Flutuante</button></div></div>\'+body+\'</div>\';',
+      '  return \'<div id="bpmeDock" class="card bpme-dock is-\'+esc(dockLayout.zone)+\'"\'+fst+\'><div class="dock-head" onpointerdown="startDockDrag(event)"><span>⠿ 🚨 BPMEs em Vigor (\'+bpFiltered.length+\') <small class="muted-msg" style="font-weight:400;">arraste p/ encaixar</small></span><div class="dock-ctrls"><button class="d-btn \'+(dockLayout.zone==="dock-top"?"on":"")+\'" onclick="setDockZone(\\\'dock-top\\\')">⬌ Topo</button><button class="d-btn \'+(dockLayout.zone==="dock-bottom"?"on":"")+\'" onclick="setDockZone(\\\'dock-bottom\\\')">⬌ Base</button><button class="d-btn \'+(dockLayout.zone==="dock-col-right"?"on":"")+\'" onclick="setDockZone(\\\'dock-col-right\\\')">◧ Coluna</button><button class="d-btn \'+(dockLayout.zone==="floating"?"on":"")+\'" onclick="setDockZone(\\\'floating\\\')">❐ Flutuante</button></div></div>\'+body+\'</div>\';',
       '}',
       'function render(){',
+      '  applyStandaloneTheme();',
+      '  document.body.classList.toggle("locked", !!state.locked);',
+      '  const lockBar = document.getElementById("lockBanner"); if(lockBar){ lockBar.style.display = state.locked ? "flex" : "none"; }',
+      '  const bt = document.getElementById("btnTheme"); if(bt){ bt.textContent = fsTheme === "dark" ? "☀️ Claro" : "🌑 Escuro"; }',
+      '  const bl = document.getElementById("btnLock"); if(bl){ bl.textContent = state.locked ? "🔒 Travado" : "🔒 Travar"; bl.classList.toggle("on-warn", !!state.locked); }',
+      '  const bu = document.getElementById("btnUndo"); if(bu){ bu.textContent = "↩️ Voltar (" + undoStack.length + "/" + MAX_UNDO + ")"; bu.disabled = undoStack.length === 0; }',
       '  const mb = document.getElementById("btnMute"); if(mb){ mb.textContent = state.muted ? "🔇 Silenciado" : "🔊 Som Ativo"; mb.classList.toggle("on", !state.muted); }',
       '  document.getElementById("tAvisos").classList.toggle("on", !!state.cards.avisos);',
       '  document.getElementById("tNota").classList.toggle("on", !!state.cards.notaImprensa);',
@@ -2243,7 +2341,7 @@
       '  const mmFiltered = (state.mmRounds || []).map((r, ri) => ({ r, ri })).filter(item => { const nm = String(item.r.name || item.r.id || "").toLowerCase(); return state.shift === "diurno" ? (nm.includes("12z") || nm.includes("18") || !nm.includes("00z")) : (nm.includes("00z") || (!nm.includes("12z") && !nm.includes("18"))); });',
       '  const mmHtml = mmFiltered.map(({ r, ri }) => {',
       '    const sd = r.safety || {}; const lS = isPortLate(r.portKey, r.portSendZ); const lR = isPortLate(r.portKey, r.portRadioDhg);',
-      '    const tx = \'<div class="tx-grid"><div class="tx-box"><label>PORT Envio SMM (Z)</label><div style="display:flex;gap:4px;"><input class="\'+(lS?"late":"")+\'" style="flex:1;" value="\'+esc(r.portSendZ||"")+\'" placeholder="15:37" onchange="setPortField(\'+ri+\',\\\'portSendZ\\\',this.value)"><button class="btn-stamp" onclick="stampPortSend(\'+ri+\')" title="Carimbar Envio SMM (Z)">⏱️</button></div></div><div class="tx-box"><label>DHG Envio Rádio (RECIM)</label><div style="display:flex;gap:4px;"><input class="\'+(lR?"late":"")+\'" style="flex:1;" value="\'+esc(r.portRadioDhg||"")+\'" placeholder="O201545Z/DEZ/2026" onchange="setPortField(\'+ri+\',\\\'portRadioDhg\\\',this.value)"><button class="btn-stamp" onclick="stampPortRadio(\'+ri+\')" title="Carimbar DHG Rádio">⏱️DHG</button></div></div>\' + (r.isPort18 ? \'<div style="grid-column:1/-1;font-size:12px;color:#fbbf24;">PORT 18: somente Envio SMM e DHG Envio Rádio</div>\' : \'<div class="tx-box"><label>SafetyNET — Reference Number</label><input value="\'+esc(sd.snId)+\'" placeholder="Ex: 1320241" onchange="setSafetyVal(\'+ri+\',\\\'snId\\\',this.value)"></div><div class="tx-box"><label>SafetyNET — EGC ID</label><input value="\'+esc(sd.snEgc)+\'" placeholder="EGC ID" onchange="setSafetyVal(\'+ri+\',\\\'snEgc\\\',this.value)"></div><div class="tx-box"><label>SafetyNET — INS / TRM (Z)</label><div style="display:flex;gap:4px;"><input style="flex:1;min-width:48px;" value="\'+esc(sd.snHora)+\'" placeholder="19:25" onchange="setSafetyVal(\'+ri+\',\\\'snHora\\\',this.value)"><input style="width:52px;text-align:center;" value="\'+esc(sd.snTrm||"")+\'" placeholder="TRM" onchange="setSafetyVal(\'+ri+\',\\\'snTrm\\\',this.value)"><button class="btn-stamp" onclick="stampSafety(\'+ri+\',\\\'snHora\\\')">⏱️</button></div></div><div class="tx-box"><label>SafetyCAST — Reference ID</label><input value="\'+esc(sd.irId)+\'" placeholder="ID Iridium" onchange="setSafetyVal(\'+ri+\',\\\'irId\\\',this.value)"></div><div class="tx-box"><label>SafetyCAST — INS / TRM (Z)</label><div style="display:flex;gap:4px;"><input style="flex:1;min-width:48px;" value="\'+esc(sd.irHora)+\'" placeholder="19:25" onchange="setSafetyVal(\'+ri+\',\\\'irHora\\\',this.value)"><input style="width:52px;text-align:center;" value="\'+esc(sd.irTrm||"")+\'" placeholder="TRM" onchange="setSafetyVal(\'+ri+\',\\\'irTrm\\\',this.value)"><button class="btn-stamp" onclick="stampSafety(\'+ri+\',\\\'irHora\\\')">⏱️</button></div></div><div class="tx-box"><label>SafetyCAST — Tamanho (KB)</label><input value="\'+esc(sd.irKb)+\'" placeholder="2,568" onchange="setSafetyVal(\'+ri+\',\\\'irKb\\\',this.value)"></div>\') + \'</div>\';',
+      '    const tx = \'<div class="tx-grid"><div class="tx-box"><label>PORT Envio SMM (Z)</label><div style="display:flex;gap:4px;"><input inputmode="numeric" maxlength="5" class="\'+(lS?"late":"")+\'" style="flex:1;" value="\'+esc(r.portSendZ||"")+\'" placeholder="15:37" oninput="fmtTimeInput(this,event);setPortField(\'+ri+\',\\\'portSendZ\\\',this.value,true)" onchange="setPortField(\'+ri+\',\\\'portSendZ\\\',this.value)"><button class="btn-stamp" onclick="stampPortSend(\'+ri+\')" title="Carimbar Envio SMM (Z)">⏱️</button></div></div><div class="tx-box"><label>DHG Envio Rádio (RECIM)</label><div style="display:flex;gap:4px;"><input class="\'+(lR?"late":"")+\'" style="flex:1;" value="\'+esc(r.portRadioDhg||"")+\'" placeholder="O201545Z/DEZ/2026" onchange="setPortField(\'+ri+\',\\\'portRadioDhg\\\',this.value)"><button class="btn-stamp" onclick="stampPortRadio(\'+ri+\')" title="Carimbar DHG Rádio">⏱️DHG</button></div></div>\' + (r.isPort18 ? \'<div class="note-warn" style="grid-column:1/-1;font-size:12px;">PORT 18: somente Envio SMM e DHG Envio Rádio</div>\' : \'<div class="tx-box"><label>SafetyNET — Reference Number</label><input value="\'+esc(sd.snId)+\'" placeholder="Ex: 1320241" onchange="setSafetyVal(\'+ri+\',\\\'snId\\\',this.value)"></div><div class="tx-box"><label>SafetyNET — EGC ID</label><input value="\'+esc(sd.snEgc)+\'" placeholder="EGC ID" onchange="setSafetyVal(\'+ri+\',\\\'snEgc\\\',this.value)"></div><div class="tx-box"><label>SafetyNET — INS / TRM (Z)</label><div style="display:flex;gap:4px;"><input inputmode="numeric" maxlength="5" style="flex:1;min-width:48px;" value="\'+esc(sd.snHora)+\'" placeholder="19:25" oninput="fmtTimeInput(this,event);setSafetyVal(\'+ri+\',\\\'snHora\\\',this.value,true)" onchange="setSafetyVal(\'+ri+\',\\\'snHora\\\',this.value)"><input inputmode="numeric" maxlength="5" style="width:52px;text-align:center;" value="\'+esc(sd.snTrm||"")+\'" placeholder="TRM" oninput="fmtTimeInput(this,event);setSafetyVal(\'+ri+\',\\\'snTrm\\\',this.value,true)" onchange="setSafetyVal(\'+ri+\',\\\'snTrm\\\',this.value)"><button class="btn-stamp" onclick="stampSafety(\'+ri+\',\\\'snHora\\\')">⏱️</button></div></div><div class="tx-box"><label>SafetyCAST — Reference ID</label><input value="\'+esc(sd.irId)+\'" placeholder="ID Iridium" onchange="setSafetyVal(\'+ri+\',\\\'irId\\\',this.value)"></div><div class="tx-box"><label>SafetyCAST — INS / TRM (Z)</label><div style="display:flex;gap:4px;"><input inputmode="numeric" maxlength="5" style="flex:1;min-width:48px;" value="\'+esc(sd.irHora)+\'" placeholder="19:25" oninput="fmtTimeInput(this,event);setSafetyVal(\'+ri+\',\\\'irHora\\\',this.value,true)" onchange="setSafetyVal(\'+ri+\',\\\'irHora\\\',this.value)"><input inputmode="numeric" maxlength="5" style="width:52px;text-align:center;" value="\'+esc(sd.irTrm||"")+\'" placeholder="TRM" oninput="fmtTimeInput(this,event);setSafetyVal(\'+ri+\',\\\'irTrm\\\',this.value,true)" onchange="setSafetyVal(\'+ri+\',\\\'irTrm\\\',this.value)"><button class="btn-stamp" onclick="stampSafety(\'+ri+\',\\\'irHora\\\')">⏱️</button></div></div><div class="tx-box"><label>SafetyCAST — Tamanho (KB)</label><input value="\'+esc(sd.irKb)+\'" placeholder="2,568" onchange="setSafetyVal(\'+ri+\',\\\'irKb\\\',this.value)"></div>\') + \'</div>\';',
       '    const rows = (r.steps || []).map((s, si) => \'<div class="row \'+(s.done?"is-row-done":"")+\'"><div class="ttl">\'+esc(s.label)+\'</div><button class="btn-push \'+(s.done?"is-checked":"")+\'" onclick="toggleMmStep(\'+ri+\',\'+si+\')">\'+(s.done?"✓ FEITO":"MARCAR")+\'</button></div>\').join("");',
       '    return \'<div class="card"><div class="card-h"><span>\'+esc(r.name)+\'</span><span>\'+(r.steps||[]).filter(s=>s.done).length+\'/\'+(r.steps||[]).length+\'</span></div>\'+tx+rows+\'</div>\';',
       '  }).join("");',
@@ -2254,12 +2352,15 @@
       '    const r12Idx = (state.mmRounds || []).findIndex(r => r && (r.id === "mm_12z" || /12z/i.test(String(r.name || r.id || ""))));',
       '    const p18StepIdx = r12Idx >= 0 ? (state.mmRounds[r12Idx].steps || []).findIndex(s => s.id === "port18_sigad") : -1;',
       '    const p18Done = (r12Idx >= 0 && p18StepIdx >= 0) ? !!state.mmRounds[r12Idx].steps[p18StepIdx].done : false;',
-      '    port18Html = \'<div class="card"><div class="card-h"><span>📡 PORT 18 — Manhã / Diurno (até 23:30Z)</span><span>\'+(p18Done?"✓ Enviado":"Pendente")+\'</span></div><div class="tx-grid"><div class="tx-box"><label>PORT 18Z Envio SMM (Z)</label><div style="display:flex;gap:4px;"><input class="\'+(l18S?"late":"")+\'" style="flex:1;" value="\'+esc(p18.sendZ||"")+\'" placeholder="19:12" onchange="setPort18Field(\\\'sendZ\\\',this.value)"><button class="btn-stamp" onclick="stampPort18Send()" title="Carimbar Envio SMM (Z)">⏱️</button></div></div><div class="tx-box"><label>DHG Envio Rádio (RECIM)</label><div style="display:flex;gap:4px;"><input class="\'+(l18R?"late":"")+\'" style="flex:1;" value="\'+esc(p18.radioDhg||"")+\'" placeholder="O201916Z/DEZ/2026" onchange="setPort18Field(\\\'radioDhg\\\',this.value)"><button class="btn-stamp" onclick="stampPort18Radio()" title="Carimbar DHG Rádio">⏱️DHG</button></div></div><div style="grid-column:1/-1;font-size:12px;color:#fbbf24;">PORT 18: somente Envio SMM e DHG Envio Rádio</div></div>\' + (r12Idx >= 0 && p18StepIdx >= 0 ? \'<div class="row \'+(p18Done?"is-row-done":"")+\'"><div class="ttl">PORT 18 via SIGAD (Envio SMM + DHG Rádio)</div><button class="btn-push \'+(p18Done?"is-checked":"")+\'" onclick="toggleMmStep(\'+r12Idx+\',\'+p18StepIdx+\')">\'+(p18Done?"✓ FEITO":"MARCAR")+\'</button></div>\' : "") + \'</div>\';',
+      '    port18Html = \'<div class="card"><div class="card-h"><span>📡 PORT 18 — Manhã / Diurno (até 23:30Z)</span><span>\'+(p18Done?"✓ Enviado":"Pendente")+\'</span></div><div class="tx-grid"><div class="tx-box"><label>PORT 18Z Envio SMM (Z)</label><div style="display:flex;gap:4px;"><input inputmode="numeric" maxlength="5" class="\'+(l18S?"late":"")+\'" style="flex:1;" value="\'+esc(p18.sendZ||"")+\'" placeholder="19:12" oninput="fmtTimeInput(this,event);setPort18Field(\\\'sendZ\\\',this.value,true)" onchange="setPort18Field(\\\'sendZ\\\',this.value)"><button class="btn-stamp" onclick="stampPort18Send()" title="Carimbar Envio SMM (Z)">⏱️</button></div></div><div class="tx-box"><label>DHG Envio Rádio (RECIM)</label><div style="display:flex;gap:4px;"><input class="\'+(l18R?"late":"")+\'" style="flex:1;" value="\'+esc(p18.radioDhg||"")+\'" placeholder="O201916Z/DEZ/2026" onchange="setPort18Field(\\\'radioDhg\\\',this.value)"><button class="btn-stamp" onclick="stampPort18Radio()" title="Carimbar DHG Rádio">⏱️DHG</button></div></div><div class="note-warn" style="grid-column:1/-1;font-size:12px;">PORT 18: somente Envio SMM e DHG Envio Rádio</div></div>\' + (r12Idx >= 0 && p18StepIdx >= 0 ? \'<div class="row \'+(p18Done?"is-row-done":"")+\'"><div class="ttl">PORT 18 via SIGAD (Envio SMM + DHG Rádio)</div><button class="btn-push \'+(p18Done?"is-checked":"")+\'" onclick="toggleMmStep(\'+r12Idx+\',\'+p18StepIdx+\')">\'+(p18Done?"✓ FEITO":"MARCAR")+\'</button></div>\' : "") + \'</div>\';',
       '  }',
       '  document.getElementById("colMm").innerHTML = shBar + mmHtml + port18Html;',
       '  const optMap = [{k:"avisos",t:"⚠️ Avisos de Mau Tempo"},{k:"notaImprensa",t:"📰 Nota à Imprensa"},{k:"alertaCnpa",t:"🚨 Alerta CNPA"}];',
-      '  document.getElementById("colOpt").innerHTML = (dockLayout.zone==="dock-col-right" ? dockHtml : "") + (optMap.filter(g => state.cards[g.k]).map(g => { const arr = state.optDefs?.[g.k] || []; return \'<div class="card"><div class="card-h"><span>\'+g.t+\'</span><div style="display:flex;gap:8px;align-items:center;"><span>\'+arr.filter(x=>x.done).length+\'/\'+arr.length+\'</span><button class="btn-retirar" onclick="toggleCard(\\\'\'+g.k+\'\\\')">✕ Retirar</button></div></div>\'+arr.map((it, idx) => \'<div class="row \'+(it.done?"is-row-done":"")+\'"><div class="ttl">\'+(idx+1)+\'. \'+esc(it.label)+\'</div><button class="btn-push \'+(it.done?"is-checked":"")+\'" onclick="toggleOptStep(\\\'\'+g.k+\'\\\',\'+idx+\')">\'+(it.done?"✓ FEITO":"MARCAR")+\'</button></div>\').join("")+\'</div>\'; }).join("") || (dockLayout.zone==="dock-col-right" ? "" : "<div style=\'font-size:13px;color:#94a3b8;padding:12px;\'>Ative Avisos, Nota à Imprensa ou Alerta CNPA acima quando houver emissão.</div>"));',
+      '  document.getElementById("colOpt").innerHTML = (dockLayout.zone==="dock-col-right" ? dockHtml : "") + (optMap.filter(g => state.cards[g.k]).map(g => { const arr = state.optDefs?.[g.k] || []; return \'<div class="card"><div class="card-h"><span>\'+g.t+\'</span><div style="display:flex;gap:8px;align-items:center;"><span>\'+arr.filter(x=>x.done).length+\'/\'+arr.length+\'</span><button class="btn-retirar" onclick="toggleCard(\\\'\'+g.k+\'\\\')">✕ Retirar</button></div></div>\'+arr.map((it, idx) => \'<div class="row \'+(it.done?"is-row-done":"")+\'"><div class="ttl">\'+(idx+1)+\'. \'+esc(it.label)+\'</div><button class="btn-push \'+(it.done?"is-checked":"")+\'" onclick="toggleOptStep(\\\'\'+g.k+\'\\\',\'+idx+\')">\'+(it.done?"✓ FEITO":"MARCAR")+\'</button></div>\').join("")+\'</div>\'; }).join("") || (dockLayout.zone==="dock-col-right" ? "" : "<div class=\'muted-msg\' style=\'font-size:13px;padding:12px;\'>Ative Avisos, Nota à Imprensa ou Alerta CNPA acima quando houver emissão.</div>"));',
       '}',
+      'document.addEventListener("beforeinput", function(ev){ if(!state.locked) return; const el = ev.target; if(el && el.tagName === "INPUT") { ev.preventDefault(); guardLock("editar campo"); } }, true);',
+      'document.addEventListener("keydown", function(ev){ if((ev.ctrlKey||ev.metaKey)&&!ev.altKey&&!ev.shiftKey&&String(ev.key||"").toLowerCase()==="z"){ if(undoStack.length||state.locked){ ev.preventDefault(); undoStep(); } } }, false);',
+      'if (BC) { BC.onmessage = function(ev){ if(ev && ev.data && ev.data.source==="portal" && typeof ev.data.locked==="boolean" && ev.data.locked!==state.locked){ state.locked=ev.data.locked; saveAndSync(true); } }; }',
       'render();'
     ].join('\n');
   }
@@ -2303,7 +2404,9 @@
         }))
       };
     });
-    const bpmes = (Array.isArray(st?.bpmes) ? st.bpmes : []).filter(b => b && b.cat !== 'AGUARDANDO').map(b => ({
+    const bpmes = (Array.isArray(st?.bpmes) ? st.bpmes : []).filter(b =>
+      typeof global.bpmeAtivaNoDiaSMM === 'function' ? global.bpmeAtivaNoDiaSMM(b) : (b && b.cat !== 'AGUARDANDO')
+    ).map(b => ({
       id: b.id,
       name: (b.number ? `BPME Nº ${b.number}` + (b.sol || b.name ? ' — ' : '') : '') + (b.sol || b.name || (b.number ? '' : 'BPME Ativa')),
       cat: b.cat || '',
@@ -2323,47 +2426,53 @@
       sendZ: (st?.txMeta && st.txMeta.met18SendZ) || '',
       radioDhg: (st?.txMeta && st.txMeta.met18RadioDhg) || ''
     };
-    const jsonPayload = JSON.stringify({ shift: fsTurnoAtivoV47, scheduled, mmRounds, port18, bpmes, cards, optDefs }).replace(/<\/script>/gi, '<\\/script>');
+    const jsonPayload = JSON.stringify({ shift: fsTurnoAtivoV47, locked: Boolean(st?.checklistLocked), scheduled, mmRounds, port18, bpmes, cards, optDefs }).replace(/<\/script>/gi, '<\\/script>');
     const jsCode = montarScriptChecklistStandaloneV46(jsonPayload);
     const html = [
       '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />',
       '<title>Checklist Completo SMM — Tela Cheia</title><style>',
+      ':root{--bg:#F4F6F9;--card:#FFFFFF;--sub:#F8FAFC;--bd:#CBD5E1;--bd2:#E2E8F0;--txt:#1E293B;--mut:#475569;--acc:#0369A1;--done-bg:#ECFDF5;--done-bd:#10B981;--done-txt:#065F46;--inp-bg:#FFFFFF;--inp-bd:#94A3B8;--inp-txt:#0F172A;--pill-bg:#EFF6FF;--pill-txt:#0369A1;--pill-bd:#0284C7;--warn-tx:#B45309;--warn-bg:rgba(217,119,6,0.12);--warn-bd:rgba(217,119,6,0.4);}',
+      'body.dark{--bg:#07111f;--card:#0f1f36;--sub:#0c1b2e;--bd:#1e3a5f;--bd2:#24456b;--txt:#e2e8f0;--mut:#94a3b8;--acc:#7dd3fc;--done-bg:rgba(16,185,129,0.22);--done-bd:#10b981;--done-txt:#a7f3d0;--inp-bg:#07111f;--inp-bd:#334155;--inp-txt:#f8fafc;--pill-bg:#0b223a;--pill-txt:#bae6fd;--pill-bd:#38bdf8;--warn-tx:#fbbf24;--warn-bg:rgba(245,158,11,0.14);--warn-bd:rgba(245,158,11,0.45);}',
       '*{box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;}',
-      'body{margin:0;background:#07111f;color:#e2e8f0;padding:12px 14px;min-height:100vh;display:flex;flex-direction:column;gap:10px;}',
-      '.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;background:#0f1f36;border:1px solid #1e3a5f;border-radius:12px;}',
-      '.top h1{margin:0;font-size:17px;color:#7dd3fc;}',
+      'body{margin:0;background:var(--bg);color:var(--txt);padding:12px 14px;min-height:100vh;display:flex;flex-direction:column;gap:10px;}',
+      'body.locked .col,body.locked .card{border-color:var(--warn-bd);}',
+      '.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;background:var(--card);border:1px solid var(--bd);border-radius:12px;}',
+      '.top h1{margin:0;font-size:17px;color:var(--acc);}',
+      '.top small,.muted-msg{color:var(--mut);}',
+      '.note-warn{color:var(--warn-tx);font-weight:700;}',
+      '.lock-banner{display:none;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:7px 12px;border-radius:9px;background:var(--warn-bg);border:1px solid var(--warn-bd);color:var(--warn-tx);font-size:12.5px;font-weight:700;}',
       '.cols{display:grid;grid-template-columns:repeat(3,minmax(300px,1fr));gap:12px;flex:1;align-items:start;}',
       '@media(max-width:1100px){.cols{grid-template-columns:1fr;}}',
-      '.col{background:#0b1829;border:1px solid #1e3a5f;border-radius:12px;padding:11px;display:flex;flex-direction:column;gap:8px;}',
-      '.col h2{margin:0 0 4px;font-size:14px;text-transform:uppercase;color:#38bdf8;letter-spacing:.04em;}',
-      '.card{background:#0f2036;border:1px solid #24456b;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:7px;}',
-      '.card-h{font-size:14px;font-weight:800;color:#bae6fd;display:flex;justify-content:space-between;align-items:center;gap:8px;}',
-      '.bpme-dock.is-dock-top,.bpme-dock.is-dock-bottom{width:100%;margin:0;} .bpme-dock.is-floating{resize:both;overflow:auto;box-shadow:0 18px 48px rgba(0,0,0,.65);border-color:#38bdf8;}',
-      '.dock-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-bottom:6px;border-bottom:1px solid rgba(56,189,248,.22);cursor:grab;user-select:none;}',
-      '.dock-ctrls{display:flex;gap:4px;flex-wrap:wrap;} .d-btn{padding:3px 7px;border-radius:6px;border:1px solid rgba(148,163,184,.3);background:#0c1b2e;color:#cbd5e1;font-size:11px;font-weight:700;cursor:pointer;} .d-btn.on{background:#0284c7;border-color:#38bdf8;color:#fff;}',
-      '.drop-ov{display:none;position:fixed;inset:12px;z-index:900;pointer-events:none;grid-template-columns:1fr 1fr;gap:12px;padding:14px;background:rgba(7,17,31,.62);border-radius:14px;} .drop-ov.on{display:grid;}',
-      '.dz{border:2px dashed #38bdf8;border-radius:12px;background:rgba(2,132,199,.12);display:flex;align-items:center;justify-content:center;font-weight:800;color:#bae6fd;font-size:14px;} .dz.on{background:rgba(16,185,129,.25);border-color:#34d399;color:#ecfdf5;}',
-      '.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:10px;background:#0c1b2e;border:1.5px solid #1e3a5f;transition:background .15s,border-color .15s;}',
-      '.row.is-row-done{background:rgba(16,185,129,0.22);border-color:#10b981;} .row.is-row-done .ttl{color:#a7f3d0;font-weight:700;text-decoration:none;}',
-      '.tm{font-family:monospace;font-weight:800;font-size:14px;color:#38bdf8;min-width:48px;} .ttl{font-size:14.5px;flex:1;line-height:1.3;}',
-      '.btn-push{min-width:108px;padding:8px 13px;border-radius:8px;border:1.5px solid #38bdf8;background:#102a49;color:#e0f2fe;font-weight:800;font-size:12.5px;cursor:pointer;flex-shrink:0;}',
-      '.btn-push.is-checked{background:#059669;border-color:#34d399;color:#fff;}',
-      '.btn-retirar{padding:4px 9px;border-radius:7px;border:1px solid rgba(248,113,113,0.55);background:rgba(127,29,29,0.45);color:#fecaca;font-size:11.5px;font-weight:800;cursor:pointer;}',
+      '.col{background:var(--sub);border:1px solid var(--bd);border-radius:12px;padding:11px;display:flex;flex-direction:column;gap:8px;}',
+      '.col h2{margin:0 0 4px;font-size:14px;text-transform:uppercase;color:var(--acc);letter-spacing:.04em;}',
+      '.card{background:var(--card);border:1px solid var(--bd2);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:7px;}',
+      '.card-h{font-size:14px;font-weight:800;color:var(--acc);display:flex;justify-content:space-between;align-items:center;gap:8px;}',
+      '.bpme-dock.is-dock-top,.bpme-dock.is-dock-bottom{width:100%;margin:0;} .bpme-dock.is-floating{resize:both;overflow:auto;box-shadow:0 18px 48px rgba(15,23,42,.25);border-color:var(--pill-bd);}',
+      '.dock-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-bottom:6px;border-bottom:1px solid var(--bd2);cursor:grab;user-select:none;}',
+      '.dock-ctrls{display:flex;gap:4px;flex-wrap:wrap;} .d-btn{padding:3px 7px;border-radius:6px;border:1px solid var(--bd);background:var(--sub);color:var(--txt);font-size:11px;font-weight:700;cursor:pointer;} .d-btn.on{background:#0284c7;border-color:#0284c7;color:#fff;}',
+      '.drop-ov{display:none;position:fixed;inset:12px;z-index:900;pointer-events:none;grid-template-columns:1fr 1fr;gap:12px;padding:14px;background:rgba(15,23,42,.55);border-radius:14px;} .drop-ov.on{display:grid;}',
+      '.dz{border:2px dashed #38bdf8;border-radius:12px;background:rgba(2,132,199,.18);display:flex;align-items:center;justify-content:center;font-weight:800;color:#ffffff;font-size:14px;} .dz.on{background:rgba(16,185,129,.35);border-color:#34d399;color:#ecfdf5;}',
+      '.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:10px;background:var(--sub);border:1.5px solid var(--bd);transition:background .15s,border-color .15s;}',
+      '.row.is-row-done{background:var(--done-bg);border-color:var(--done-bd);} .row.is-row-done .ttl{color:var(--done-txt);font-weight:700;text-decoration:none;}',
+      '.tm{font-family:monospace;font-weight:800;font-size:14px;color:var(--acc);min-width:48px;} .ttl{font-size:14.5px;flex:1;line-height:1.3;}',
+      '.btn-push{min-width:108px;padding:8px 13px;border-radius:8px;border:1.5px solid var(--pill-bd);background:var(--pill-bg);color:var(--pill-txt);font-weight:800;font-size:12.5px;cursor:pointer;flex-shrink:0;}',
+      '.btn-push.is-checked{background:#059669;border-color:#10b981;color:#fff;}',
+      '.btn-retirar{padding:4px 9px;border-radius:7px;border:1px solid rgba(220,38,38,0.45);background:rgba(220,38,38,0.12);color:#dc2626;font-size:11.5px;font-weight:800;cursor:pointer;}',
       '.shift-bar{display:grid;grid-template-columns:1fr 1fr;gap:8px;}',
-      '.shift-btn{padding:9px 10px;border-radius:9px;border:1.5px solid #24456b;background:#0c1b2e;color:#cbd5e1;font-weight:800;font-size:13px;cursor:pointer;}',
-      '.shift-btn.on{background:#0284c7;border-color:#38bdf8;color:#fff;}',
-      '.pill{padding:7px 12px;border-radius:999px;border:1px solid #38bdf8;background:#0b223a;color:#bae6fd;font-weight:700;cursor:pointer;font-size:12.5px;} .pill.on{background:#0284c7;color:#fff;}',
+      '.shift-btn{padding:9px 10px;border-radius:9px;border:1.5px solid var(--bd);background:var(--card);color:var(--txt);font-weight:800;font-size:13px;cursor:pointer;}',
+      '.shift-btn.on{background:#0284c7;border-color:#0284c7;color:#fff;}',
+      '.pill{padding:7px 12px;border-radius:999px;border:1px solid var(--pill-bd);background:var(--pill-bg);color:var(--pill-txt);font-weight:700;cursor:pointer;font-size:12.5px;} .pill.on{background:#0284c7;color:#fff;border-color:#0284c7;} .pill.on-warn{background:#d97706;color:#fff;border-color:#d97706;} .pill:disabled{opacity:.45;cursor:not-allowed;}',
       '.tx-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:4px;}',
-      '.tx-box{display:flex;flex-direction:column;gap:2px;} .tx-box label{font-size:10.5px;color:#94a3b8;font-weight:700;text-transform:uppercase;}',
-      '.tx-box input{background:#07111f;border:1px solid #334155;border-radius:6px;color:#f8fafc;padding:6px 8px;font-size:13px;font-family:monospace;} .tx-box input.late{border-color:#ef4444;background:rgba(239,68,68,.16);}',
-      '.btn-stamp{padding:4px 7px;border-radius:6px;border:1px solid #38bdf8;background:#0c2a44;color:#e0f2fe;font-size:12px;cursor:pointer;font-weight:800;}',
+      '.tx-box{display:flex;flex-direction:column;gap:2px;} .tx-box label{font-size:10.5px;color:var(--mut);font-weight:700;text-transform:uppercase;}',
+      '.tx-box input{background:var(--inp-bg);border:1px solid var(--inp-bd);border-radius:6px;color:var(--inp-txt);padding:6px 8px;font-size:13px;font-family:monospace;} .tx-box input.late{border-color:#dc2626;background:rgba(220,38,38,.12);}',
+      '.btn-stamp{padding:4px 7px;border-radius:6px;border:1px solid var(--pill-bd);background:var(--pill-bg);color:var(--pill-txt);font-size:12px;cursor:pointer;font-weight:800;}',
       '.bpme-grid.horiz{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:6px;}',
       '.bpme-grid.col-dock{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:5px;}',
       '.bpme-grid.dense{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:4px;}',
       '.bpme-grid.ultra{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:3px;}',
-      '.bpme-cell{background:#091729;border:1px solid #1e3a5f;border-radius:7px;padding:6px;display:flex;flex-direction:column;gap:4px;}',
+      '.bpme-cell{background:var(--sub);border:1px solid var(--bd);border-radius:7px;padding:6px;display:flex;flex-direction:column;gap:4px;}',
       '.bpme-grid.ultra .bpme-cell{padding:4px;gap:3px;}',
-      '.bpme-nm{font-size:11px;font-weight:800;color:#bae6fd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
+      '.bpme-nm{font-size:11px;font-weight:800;color:var(--acc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
       '.bpme-grid.ultra .bpme-nm{font-size:10px;}',
       '.bpme-row{display:flex;flex-wrap:wrap;gap:4px;}',
       '.btn-bpme{min-width:0;padding:4px 6px;font-size:10.5px;flex:1;}',
@@ -2372,12 +2481,16 @@
       '<div class="top"><div><h1>Checklist Completo &amp; Montável SMM (Sincronizado ao Vivo)</h1>',
       '<small id="statusTxt">Parte Fixa + Meteoromarinha + PORT/Rádio/Safety + BPMEs Full-Width Arrastáveis + Avisos/CNPA</small></div>',
       '<div style="display:flex;gap:8px;flex-wrap:wrap;">',
+      '<button class="pill" id="btnUndo" onclick="undoStep()">↩️ Voltar (0/10)</button>',
+      '<button class="pill" id="btnLock" onclick="toggleLock()">🔒 Travar</button>',
+      '<button class="pill" id="btnTheme" onclick="toggleTheme()">🌑 Escuro</button>',
       '<button class="pill" id="btnMute" onclick="toggleMute()">🔊 Som Ativo</button>',
       '<button class="pill" id="tAvisos" onclick="toggleCard(\'avisos\')">+ Avisos</button>',
       '<button class="pill" id="tNota" onclick="toggleCard(\'notaImprensa\')">+ Nota Imprensa</button>',
       '<button class="pill" id="tCnpa" onclick="toggleCard(\'alertaCnpa\')">+ Alerta CNPA</button>',
       (portalOrigin ? '<a class="pill" href="' + portalOrigin + '" style="text-decoration:none;">Abrir Link Online</a>' : ''),
       '</div></div>',
+      '<div id="lockBanner" class="lock-banner"><span>🔒 Checklist travado — qualquer tentativa de edição exibirá confirmação para destravar.</span><button class="pill on-warn" onclick="toggleLock()">🔓 Destravar</button></div>',
       '<div id="dockTopHost"></div>',
       '<div class="cols"><div class="col"><h2>⏰ Parte Fixa do Serviço</h2><div id="colFixa" style="display:flex;flex-direction:column;gap:6px;"></div></div>',
       '<div class="col"><h2>🌊 Meteoromarinha (PORT &amp; Safety)</h2><div id="colMm" style="display:flex;flex-direction:column;gap:8px;"></div></div>',
@@ -2416,6 +2529,7 @@
     for (let i = 0; i < inputs.length; i++) {
       const inp = inputs[i];
       if (!inp || inp.disabled || inp.readOnly) continue;
+      if (inp.getAttribute('data-smm-time')) continue;
       const t = String(inp.type || 'text').toLowerCase();
       if (['hidden', 'checkbox', 'radio', 'file', 'button', 'submit', 'date', 'time', 'color', 'range'].includes(t)) continue;
       const key = `${inp.id || ''} ${inp.name || ''} ${inp.getAttribute('data-mask') || ''}`;
@@ -2622,6 +2736,8 @@
   global.iniciarArrasteBpmeDockV51 = iniciarArrasteBpmeDockV51;
   global.carimbarHoraCampoChecklistV48 = carimbarHoraCampoChecklistV48;
   global.alternarSomChecklistFsV48 = alternarSomChecklistFsV48;
+  global.obterTemaChecklistFsV58 = obterTemaChecklistFsV58;
+  global.alternarTemaChecklistFsV58 = alternarTemaChecklistFsV58;
   global.selecionarTurnoChecklistV47 = selecionarTurnoChecklistV47;
   global.extrairCanaisBpmeV47 = extrairCanaisBpmeV47;
   global.alternarEnvioBpmeChecklistV47 = alternarEnvioBpmeChecklistV47;

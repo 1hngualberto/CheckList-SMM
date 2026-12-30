@@ -49,7 +49,7 @@ function garantirSubMouraSeedCarregadoSMM() {
   const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
   _smmSubMouraSeedPromise = new Promise(resolve => {
     const s = document.createElement('script');
-    s.src = 'assets/js/10-submoura-seed-2026.js?v=58.0';
+    s.src = 'assets/js/10-submoura-seed-2026.js?v=58.1';
     s.async = true;
     s.onload = () => {
       smmPerfStats.subMouraSeedLoaded = typeof SMM_SUBMOURA_TX_SEED === 'object';
@@ -121,7 +121,7 @@ async function limparCacheTemporarioPerfSMM() {
   try {
     if (typeof caches !== 'undefined' && caches.keys) {
       const ks = await caches.keys();
-      await Promise.all(ks.filter(k => k !== 'smm-ch122-shell-v58.0').map(k => caches.delete(k)));
+      await Promise.all(ks.filter(k => k !== 'smm-ch122-shell-v58.1').map(k => caches.delete(k)));
     }
   } catch (e) {}
   renderizarPainelPerfConfigSMM();
@@ -584,12 +584,13 @@ function gerarBlobOdtTransmissoesNativoSMM(emBranco = false, dateOverrideIso = '
   if (typeof gerarBlobZip !== 'function') throw new Error('gerarBlobZip indisponível');
   const enc = new TextEncoder();
   const now = new Date();
-  const lista = (typeof state !== 'undefined' && Array.isArray(state?.bpmes))
-    ? state.bpmes.filter(b => b && b.inControl) : [];
-  const m = (typeof state !== 'undefined' && state?.txMeta) ? state.txMeta : {};
   const txDateIso = (dateOverrideIso && /^\d{4}-\d{2}-\d{2}$/.test(dateOverrideIso))
     ? dateOverrideIso
     : ((typeof state !== 'undefined' && state?.txDate) ? state.txDate : '');
+  const lista = (typeof state !== 'undefined' && Array.isArray(state?.bpmes))
+    ? state.bpmes.filter(b => b && b.inControl && (typeof bpmeAtivaNoDiaSMM === 'function' ? bpmeAtivaNoDiaSMM(b, txDateIso) : true))
+    : [];
+  const m = (typeof state !== 'undefined' && state?.txMeta) ? state.txMeta : {};
   const dtBr = typeof formatDateBR === 'function' ? formatDateBR(txDateIso) : txDateIso;
   const usaEmail = typeof canalUsaEmailOuSite === 'function' ? canalUsaEmailOuSite : c => /e-mail|site/i.test(String(c || ''));
   const usaRecim = typeof canalUsaRecim === 'function' ? canalUsaRecim : c => /recim/i.test(String(c || ''));

@@ -28,9 +28,9 @@
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
   <script>(function(){try{var t=localStorage.getItem('smm_theme_v52');if(t!=='dark'&&t!=='light')t='light';document.documentElement.setAttribute('data-theme',t);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#18181B':'#F8FAFC');window.__smmPularVinhetaBoot=function(){try{window.__smmIntroSkippedByUser=true;document.documentElement.classList.remove('smm-boot-intro');if(typeof window.fecharVinhetaSMM==='function'){window.fecharVinhetaSMM();return;}var ov=document.getElementById('smmIntroOverlay');if(ov){ov.classList.remove('open','is-visible','is-hiding');ov.style.display='none';}}catch(_){}};var qs=new URLSearchParams(window.location.search);var ehPub=qs.has('adestramento')||qs.has('ficha')||qs.has('cadastro')||qs.has('portal')||qs.has('sitrep')||qs.has('pesquisa')||qs.get('modo')==='checklist'||qs.get('skipIntro')==='1';if(!ehPub)document.documentElement.classList.add('smm-boot-intro');}catch(_){}})();</script>
   <style>html.smm-boot-intro #smmIntroOverlay{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;flex-direction:column;overflow:hidden;background:radial-gradient(circle at 50% 44%,#0d3b46 0%,#06202a 48%,#020c14 100%);color:#f8fafc;opacity:1;}</style>
-  <link rel="stylesheet" href="assets/css/smm-tokens.css?v=58.0" />
-  <link rel="stylesheet" href="assets/css/smm-styles.css?v=58.0" />
-  <link rel="stylesheet" href="assets/css/smm-shell-v51.css?v=58.0" />
+  <link rel="stylesheet" href="assets/css/smm-tokens.css?v=58.1" />
+  <link rel="stylesheet" href="assets/css/smm-styles.css?v=58.1" />
+  <link rel="stylesheet" href="assets/css/smm-shell-v51.css?v=58.1" />
 </head>
 <body>
 
@@ -192,17 +192,20 @@
                 </div>
               </div>
               <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
-                <div class="pill-group">
-                  <button class="pill-btn active" data-filter="all" onclick="definirFiltro('all', this)">Todas</button>
-                  <button class="pill-btn" data-filter="pending" onclick="definirFiltro('pending', this)">Pend.</button>
-                  <button class="pill-btn" data-filter="done" onclick="definirFiltro('done', this)">Feitas</button>
+                <div class="pill-group" data-lock-allow="1">
+                  <button class="pill-btn active" data-filter="all" data-lock-allow="1" onclick="definirFiltro('all', this)">Todas</button>
+                  <button class="pill-btn" data-filter="pending" data-lock-allow="1" onclick="definirFiltro('pending', this)">Pend.</button>
+                  <button class="pill-btn" data-filter="done" data-lock-allow="1" onclick="definirFiltro('done', this)">Feitas</button>
                 </div>
-                <button class="btn btn-xs btn-info" data-smm-icon="maximize" onclick="abrirChecklistTelaCheiaV45()" title="Abrir Checklist em Tela Cheia sem rolagem">Tela Cheia</button>
-                <button class="btn btn-xs" data-smm-icon="download" onclick="baixarChecklistHtmlSeparadoV45()" title="Baixar arquivo .HTML avulso sincronizado do Checklist Montável">HTML Avulso</button>
+                <button id="btnUndoChecklistMain" type="button" class="btn btn-xs" data-undo-btn="1" onclick="desfazerFaseChecklistSMM()" disabled title="Voltar última alteração do checklist (até 10 fases)">↩️ Voltar (0/10)</button>
+                <button id="btnLockChecklistMain" type="button" class="btn btn-xs btn-ghost" data-lock-toggle="1" data-lock-allow="1" onclick="alternarTravaChecklistSMM()" title="Travar checklist preenchido contra alterações acidentais">🔒 Travar</button>
+                <button class="btn btn-xs btn-info" data-smm-icon="maximize" data-lock-allow="1" onclick="abrirChecklistTelaCheiaV45()" title="Abrir Checklist em Tela Cheia sem rolagem">Tela Cheia</button>
+                <button class="btn btn-xs" data-smm-icon="download" data-lock-allow="1" onclick="baixarChecklistHtmlSeparadoV45()" title="Baixar arquivo .HTML avulso sincronizado do Checklist Montável">HTML Avulso</button>
                 <button class="btn btn-xs btn-primary" onclick="abrirModalNovaFaina()">+ Faina</button>
               </div>
             </div>
             <div class="panel-body">
+              <div id="chkLockStatusBanner" class="smm-lock-banner" style="display:none;"></div>
               <div id="cnpaPrevBanner" class="cnpa-prev-banner"></div>
               <div id="avariaCheckBanner" class="avaria-banner-mini"></div>
               <div id="validityAlertBanner" class="validity-alert-banner"></div>
@@ -215,12 +218,12 @@
                 <div class="mm-integrated-head">
                   <h3>🌊 Meteoromarinha Diário <span class="badge badge-muted" title="Cada marcação preenche automaticamente Transmissões e Passagem">⚡ Sinc. Transmissões</span></h3>
                   <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
-                    <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="abrirModalContingenciaMeteoroSMM()" title="Abrir Central de Contingência do Meteoromarinha (quando o portal travar)">🛟 Contingência <span id="badgeChkMmContingencia" class="badge badge-success" style="display:none;margin-left:2px;"></span></button>
+                    <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" data-lock-allow="1" onclick="abrirModalContingenciaMeteoroSMM()" title="Abrir Central de Contingência do Meteoromarinha (quando o portal travar)">🛟 Contingência <span id="badgeChkMmContingencia" class="badge badge-success" style="display:none;margin-left:2px;"></span></button>
                     <button id="btnMmReady" class="btn btn-xs btn-primary" onclick="marcarProntoRevisorAtivo()">▶ Pronto Revisor</button>
                     <button class="btn btn-xs" onclick="abrirModalRodadaExtraMM()">+ Extra</button>
                   </div>
                 </div>
-                <div id="mmTabs" class="mm-tabs-mini"></div>
+                <div id="mmTabs" class="mm-tabs-mini" data-lock-allow="1"></div>
                 <div id="mmContent"></div>
               </div>
             </div>
@@ -241,12 +244,12 @@
                 <span id="bpmeSecomBadge" class="badge badge-muted">0 SECOM</span>
               </div>
               <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
-                <div id="bpmeFilterGroup" class="pill-group">
-                  <button class="pill-btn active" data-bfilter="vigor" onclick="definirFiltroBpme('vigor', this)">Em Vigor</button>
-                  <button class="pill-btn" data-bfilter="aguardando" onclick="definirFiltroBpme('aguardando', this)">Aguardando</button>
-                  <button class="pill-btn" data-bfilter="todas" onclick="definirFiltroBpme('todas', this)">Todas</button>
+                <div id="bpmeFilterGroup" class="pill-group" data-lock-allow="1">
+                  <button class="pill-btn active" data-bfilter="vigor" data-lock-allow="1" onclick="definirFiltroBpme('vigor', this)">Em Vigor</button>
+                  <button class="pill-btn" data-bfilter="aguardando" data-lock-allow="1" onclick="definirFiltroBpme('aguardando', this)">Aguardando</button>
+                  <button class="pill-btn" data-bfilter="todas" data-lock-allow="1" onclick="definirFiltroBpme('todas', this)">Todas</button>
                 </div>
-                <input id="bpmeSearchInput" class="inline-input" type="text" placeholder="🔍 Filtrar..." style="width:105px;" oninput="renderizarBpmeChecklist()" />
+                <input id="bpmeSearchInput" class="inline-input" type="text" data-lock-allow="1" placeholder="🔍 Filtrar..." style="width:105px;" oninput="renderizarBpmeChecklist()" />
                 <button class="btn btn-xs btn-primary" onclick="abrirModalBpme(null)">➕ Nova BPME</button>
               </div>
             </div>
@@ -278,9 +281,9 @@
                 <span id="eventsCountBadge" class="badge badge-muted">0 hoje</span>
               </div>
               <div style="display:flex;gap:4px;">
-                <button id="btnCommonAttachDayV47" data-drop-cat="avisos" data-drop-sec="0" class="btn btn-xs btn-info" onclick="abrirModalUploadServico()" title="Clique ou arraste arquivos aqui para anexar Meteoromarinha, Avisos de Mau Tempo, Mensagens SHIP e Detalhe de Serviço">📎 Anexos <span id="serviceAttachBadge" class="badge badge-muted" style="margin-left:2px;display:none;">0</span></button>
-                <button class="btn btn-xs btn-purple" onclick="abrirModalAcervoCnpa(null,'planilha')" title="Abrir Planilha Visual e Acervo de Alertas CNPA com comparação METAR SBRJ + Boias SiMCosta">📊 Planilha CNPA <span id="cnpaArchiveBtnBadge" class="badge badge-info" style="margin-left:2px;display:none;">0</span></button>
-                <button class="btn btn-xs" onclick="abrirModalRelatorio()">📄 Log/.TXT</button>
+                <button id="btnCommonAttachDayV47" data-drop-cat="avisos" data-drop-sec="0" class="btn btn-xs btn-info" data-lock-allow="1" onclick="abrirModalUploadServico()" title="Clique ou arraste arquivos aqui para anexar Meteoromarinha, Avisos de Mau Tempo, Mensagens SHIP e Detalhe de Serviço">📎 Anexos <span id="serviceAttachBadge" class="badge badge-muted" style="margin-left:2px;display:none;">0</span></button>
+                <button class="btn btn-xs btn-purple" data-lock-allow="1" onclick="abrirModalAcervoCnpa(null,'planilha')" title="Abrir Planilha Visual e Acervo de Alertas CNPA com comparação METAR SBRJ + Boias SiMCosta">📊 Planilha CNPA <span id="cnpaArchiveBtnBadge" class="badge badge-info" style="margin-left:2px;display:none;">0</span></button>
+                <button class="btn btn-xs" data-lock-allow="1" onclick="abrirModalRelatorio()">📄 Log/.TXT</button>
               </div>
             </div>
             <div class="panel-body">
@@ -318,16 +321,19 @@
             </div>
             <div style="display:flex; flex-wrap:wrap; gap:5px; align-items:center;">
               <input id="txDateInput" class="inline-input" type="date" style="width:136px;" onchange="atualizarDataTransmissoes(this.value)" />
-              <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="abrirModalContingenciaMeteoroSMM()" title="Abrir Central de Contingência do Meteoromarinha (gerar PORT, SafetyNET, Iridium, Datamete, Riorádio, Mike, SisGeoDef e Site)">🛟 Contingência MM</button>
-              <button id="btnTxAttachCompV47" data-drop-cat="auto" data-drop-sec="0" class="btn btn-xs btn-purple" onclick="abrirModalUploadServico()" title="Clique ou arraste arquivos do dia aqui (Meteoromarinha, Avisos, SHIP, Detalhe) para comparação pela Seção">📎 Anexos Comparação</button>
-              <button class="btn btn-xs btn-warn" style="font-weight:800;" onclick="abrirModalPlanilhasSubMoura()" title="Visualizar, conferir e baixar automaticamente as Planilhas do Sub (SafetyNET e SafetyCast-Iridium) em .ODS e .XLSX">📊 Planilhas do Sub (.ODS/.XLSX)</button>
-              <button class="btn btn-xs btn-success" onclick="baixarDocTransmissoes(false)" title="Baixar Controle de Transmissões preenchido em .ODT nativo (LibreOffice Writer)">📝 Preenchido</button>
-              <button class="btn btn-xs btn-info" onclick="abrirModalDataOdtRadioV47()" title="Escolher data e baixar modelo para a Rádio em .ODT nativo (LibreOffice Writer)">📝 Rádio</button>
-              <button class="btn btn-xs btn-primary" onclick="imprimirTransmissoes(false)" title="Imprimir ou Salvar Controle de Transmissões em PDF A4">🖨️ PDF A4</button>
+              <button id="btnUndoChecklistTx" type="button" class="btn btn-xs" data-undo-btn="1" onclick="desfazerFaseChecklistSMM()" disabled title="Voltar última alteração do checklist (até 10 fases)">↩️ Voltar (0/10)</button>
+              <button id="btnLockChecklistTx" type="button" class="btn btn-xs btn-ghost" data-lock-toggle="1" data-lock-allow="1" onclick="alternarTravaChecklistSMM()" title="Travar checklist preenchido contra alterações acidentais">🔒 Travar</button>
+              <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" data-lock-allow="1" onclick="abrirModalContingenciaMeteoroSMM()" title="Abrir Central de Contingência do Meteoromarinha (gerar PORT, SafetyNET, Iridium, Datamete, Riorádio, Mike, SisGeoDef e Site)">🛟 Contingência MM</button>
+              <button id="btnTxAttachCompV47" data-drop-cat="auto" data-drop-sec="0" class="btn btn-xs btn-purple" data-lock-allow="1" onclick="abrirModalUploadServico()" title="Clique ou arraste arquivos do dia aqui (Meteoromarinha, Avisos, SHIP, Detalhe) para comparação pela Seção">📎 Anexos Comparação</button>
+              <button class="btn btn-xs btn-warn" style="font-weight:800;" data-lock-allow="1" onclick="abrirModalPlanilhasSubMoura()" title="Visualizar, conferir e baixar automaticamente as Planilhas do Sub (SafetyNET e SafetyCast-Iridium) em .ODS e .XLSX">📊 Planilhas do Sub (.ODS/.XLSX)</button>
+              <button class="btn btn-xs btn-success" data-lock-allow="1" onclick="baixarDocTransmissoes(false)" title="Baixar Controle de Transmissões preenchido em .ODT nativo (LibreOffice Writer)">📝 Preenchido</button>
+              <button class="btn btn-xs btn-info" data-lock-allow="1" onclick="abrirModalDataOdtRadioV47()" title="Escolher data e baixar modelo para a Rádio em .ODT nativo (LibreOffice Writer)">📝 Rádio</button>
+              <button class="btn btn-xs btn-primary" data-lock-allow="1" onclick="imprimirTransmissoes(false)" title="Imprimir ou Salvar Controle de Transmissões em PDF A4">🖨️ PDF A4</button>
               <button class="btn btn-xs btn-danger" onclick="zerarHorariosTransmissoes()">🔄 Zerar</button>
             </div>
           </div>
           <div class="panel-body" style="padding:10px 12px;overflow:visible;">
+            <div id="txLockStatusBanner" class="smm-lock-banner" style="display:none;"></div>
             <div class="tx-port-row1">
               <div id="txBoxMet12" class="tx-port-box">
                 <div class="tx-port-box-head">
@@ -342,7 +348,7 @@
                   <div class="tx-port-sub">
                     <span class="tx-port-sub-lbl">Envio SMM → Rádio (Z)</span>
                     <div class="tx-port-sub-row">
-                      <input id="txMetaMet12Send" class="tx-port-input mono" type="text" placeholder="Ex.: 15:37" oninput="atualizarPortDualSMM('met12','sendZ',this.value)" />
+                      <input id="txMetaMet12Send" class="tx-port-input mono" type="text" data-smm-time="hhmm" inputmode="numeric" maxlength="5" placeholder="Ex.: 15:37" oninput="atualizarPortDualSMM('met12','sendZ',this.value)" />
                       <button type="button" class="btn btn-xs btn-info" onclick="carimbarHoraPort('met12','12')" title="Carimbar hora atual (SMM)">⏱️ Z</button>
                     </div>
                   </div>
@@ -369,7 +375,7 @@
                   <div class="tx-port-sub">
                     <span class="tx-port-sub-lbl">Envio SMM → Rádio (Z)</span>
                     <div class="tx-port-sub-row">
-                      <input id="txMetaMet18Send" class="tx-port-input mono" type="text" placeholder="Ex.: 19:12" oninput="atualizarPortDualSMM('met18','sendZ',this.value)" />
+                      <input id="txMetaMet18Send" class="tx-port-input mono" type="text" data-smm-time="hhmm" inputmode="numeric" maxlength="5" placeholder="Ex.: 19:12" oninput="atualizarPortDualSMM('met18','sendZ',this.value)" />
                       <button type="button" class="btn btn-xs btn-info" onclick="carimbarHoraPort('met18','18')" title="Carimbar hora atual (SMM)">⏱️ Z</button>
                     </div>
                   </div>
@@ -396,7 +402,7 @@
                   <div class="tx-port-sub">
                     <span class="tx-port-sub-lbl">Envio SMM → Rádio (Z)</span>
                     <div class="tx-port-sub-row">
-                      <input id="txMetaMet00Send" class="tx-port-input mono" type="text" placeholder="Ex.: 03:29" oninput="atualizarPortDualSMM('met00','sendZ',this.value)" />
+                      <input id="txMetaMet00Send" class="tx-port-input mono" type="text" data-smm-time="hhmm" inputmode="numeric" maxlength="5" placeholder="Ex.: 03:29" oninput="atualizarPortDualSMM('met00','sendZ',this.value)" />
                       <button type="button" class="btn btn-xs btn-info" onclick="carimbarHoraPort('met00','00')" title="Carimbar hora atual (SMM)">⏱️ Z</button>
                     </div>
                   </div>
@@ -422,16 +428,16 @@
                   <div class="sf-row">
                     <span class="sf-tag">19:30 SN</span>
                     <button class="btn btn-xs btn-info" onclick="carimbarSafetyIridium('1930','sn')" title="Registrar hora Zulu atual de inserção do SafetyNET">⏱️ Z</button>
-                    <input id="txSn1930Hora" class="sf-in sf-in-time" type="text" placeholder="INS Z" title="Hora INS Sistema (Z)" oninput="atualizarCampoSafety('1930','snHora',this.value)" />
-                    <input id="txSn1930Trm" class="sf-in sf-in-time" type="text" placeholder="19:30" title="Hora TRM Inmarsat (Z) — padrão 19:30" oninput="atualizarCampoSafety('1930','snTrm',this.value)" />
+                    <input id="txSn1930Hora" class="sf-in sf-in-time" type="text" data-smm-time="hhmm" inputmode="numeric" maxlength="5" placeholder="INS Z" title="Hora INS Sistema (Z)" oninput="atualizarCampoSafety('1930','snHora',this.value)" />
+                    <input id="txSn1930Trm" class="sf-in sf-in-time" type="text" data-smm-time="hhmm" inputmode="numeric" maxlength="5" placeholder="19:30" title="Hora TRM Inmarsat (Z) — padrão 19:30" oninput="atualizarCampoSafety('1930','snTrm',this.value)" />
                     <input id="txSn1930Id" class="sf-in sf-in-id" type="text" placeholder="Reference Number (1320241)" title="SafetyNET — Reference Number" oninput="atualizarCampoSafety('1930','snId',this.value)" />
                     <input id="txSn1930Egc" class="sf-in sf-in-egc" type="text" placeholder="EGC ID" title="SafetyNET — EGC ID" oninput="atualizarCampoSafety('1930','snEgc',this.value)" />
                   </div>
                   <div class="sf-row">
                     <span class="sf-tag is-ir">IRIDIUM</span>
                     <button class="btn btn-xs btn-purple" onclick="carimbarSafetyIridium('1930','ir')" title="Registrar hora Zulu atual de inserção do Iridium">⏱️ Z</button>
-                    <input id="txIr1930Hora" class="sf-in sf-in-time" type="text" placeholder="INS Z" title="Hora INS Sistema Iridium (Z)" oninput="atualizarCampoSafety('1930','irHora',this.value)" />
-                    <input id="txIr1930Trm" class="sf-in sf-in-time" type="text" placeholder="19:30" title="Hora TRM Iridium (Z) — padrão 19:30" oninput="atualizarCampoSafety('1930','irTrm',this.value)" />
+                    <input id="txIr1930Hora" class="sf-in sf-in-time" type="text" data-smm-time="hhmm" inputmode="numeric" maxlength="5" placeholder="INS Z" title="Hora INS Sistema Iridium (Z)" oninput="atualizarCampoSafety('1930','irHora',this.value)" />
+                    <input id="txIr1930Trm" class="sf-in sf-in-time" type="text" data-smm-time="hhmm" inputmode="numeric" maxlength="5" placeholder="19:30" title="Hora TRM Iridium (Z) — padrão 19:30" oninput="atualizarCampoSafety('1930','irTrm',this.value)" />
                     <input id="txIr1930Id" class="sf-in sf-in-id" type="text" placeholder="Reference (6b05b30d_M...)" oninput="atualizarCampoSafety('1930','irId',this.value)" />
                     <span class="sf-kb-wrap"><input id="txIr1930Kb" type="text" placeholder="2,568" oninput="atualizarCampoSafety('1930','irKb',this.value)" /><span class="sf-kb-unit">KB</span></span>
                   </div>
@@ -448,16 +454,16 @@
                   <div class="sf-row">
                     <span class="sf-tag">07:30 SN</span>
                     <button class="btn btn-xs btn-info" onclick="carimbarSafetyIridium('0730','sn')" title="Registrar hora Zulu atual de inserção do SafetyNET">⏱️ Z</button>
-                    <input id="txSn0730Hora" class="sf-in sf-in-time" type="text" placeholder="INS Z" title="Hora INS Sistema (Z)" oninput="atualizarCampoSafety('0730','snHora',this.value)" />
-                    <input id="txSn0730Trm" class="sf-in sf-in-time" type="text" placeholder="07:30" title="Hora TRM Inmarsat (Z) — padrão 07:30" oninput="atualizarCampoSafety('0730','snTrm',this.value)" />
+                    <input id="txSn0730Hora" class="sf-in sf-in-time" type="text" data-smm-time="hhmm" inputmode="numeric" maxlength="5" placeholder="INS Z" title="Hora INS Sistema (Z)" oninput="atualizarCampoSafety('0730','snHora',this.value)" />
+                    <input id="txSn0730Trm" class="sf-in sf-in-time" type="text" data-smm-time="hhmm" inputmode="numeric" maxlength="5" placeholder="07:30" title="Hora TRM Inmarsat (Z) — padrão 07:30" oninput="atualizarCampoSafety('0730','snTrm',this.value)" />
                     <input id="txSn0730Id" class="sf-in sf-in-id" type="text" placeholder="Reference Number (1320358)" title="SafetyNET — Reference Number" oninput="atualizarCampoSafety('0730','snId',this.value)" />
                     <input id="txSn0730Egc" class="sf-in sf-in-egc" type="text" placeholder="EGC ID" title="SafetyNET — EGC ID" oninput="atualizarCampoSafety('0730','snEgc',this.value)" />
                   </div>
                   <div class="sf-row">
                     <span class="sf-tag is-ir">IRIDIUM</span>
                     <button class="btn btn-xs btn-purple" onclick="carimbarSafetyIridium('0730','ir')" title="Registrar hora Zulu atual de inserção do Iridium">⏱️ Z</button>
-                    <input id="txIr0730Hora" class="sf-in sf-in-time" type="text" placeholder="INS Z" title="Hora INS Sistema Iridium (Z)" oninput="atualizarCampoSafety('0730','irHora',this.value)" />
-                    <input id="txIr0730Trm" class="sf-in sf-in-time" type="text" placeholder="07:30" title="Hora TRM Iridium (Z) — padrão 07:30" oninput="atualizarCampoSafety('0730','irTrm',this.value)" />
+                    <input id="txIr0730Hora" class="sf-in sf-in-time" type="text" data-smm-time="hhmm" inputmode="numeric" maxlength="5" placeholder="INS Z" title="Hora INS Sistema Iridium (Z)" oninput="atualizarCampoSafety('0730','irHora',this.value)" />
+                    <input id="txIr0730Trm" class="sf-in sf-in-time" type="text" data-smm-time="hhmm" inputmode="numeric" maxlength="5" placeholder="07:30" title="Hora TRM Iridium (Z) — padrão 07:30" oninput="atualizarCampoSafety('0730','irTrm',this.value)" />
                     <input id="txIr0730Id" class="sf-in sf-in-id" type="text" placeholder="Reference (6b0659ff_8d3d)" oninput="atualizarCampoSafety('0730','irId',this.value)" />
                     <span class="sf-kb-wrap"><input id="txIr0730Kb" type="text" placeholder="2,548" oninput="atualizarCampoSafety('0730','irKb',this.value)" /><span class="sf-kb-unit">KB</span></span>
                   </div>
@@ -1601,6 +1607,19 @@
           </div>
           <div class="bpme-portal-hint">Define automaticamente a coluna <strong>ADD AO PORTAL BPME</strong> no relatório da Passagem de Serviço.</div>
         </div>
+        <div class="bpme-wday-box">
+          <div style="font-size:0.78rem;font-weight:800;color:var(--accent);">🗓️ Dias da semana em que esta BPME aparece (padrão: todos os dias)</div>
+          <div class="bpme-wday-grid" role="group" aria-label="Dias da semana de envio da BPME">
+            <label class="bpme-wday-chip"><input type="checkbox" name="bpmeWday" value="0" checked /><span>Dom</span></label>
+            <label class="bpme-wday-chip"><input type="checkbox" name="bpmeWday" value="1" checked /><span>Seg</span></label>
+            <label class="bpme-wday-chip"><input type="checkbox" name="bpmeWday" value="2" checked /><span>Ter</span></label>
+            <label class="bpme-wday-chip"><input type="checkbox" name="bpmeWday" value="3" checked /><span>Qua</span></label>
+            <label class="bpme-wday-chip"><input type="checkbox" name="bpmeWday" value="4" checked /><span>Qui</span></label>
+            <label class="bpme-wday-chip"><input type="checkbox" name="bpmeWday" value="5" checked /><span>Sex</span></label>
+            <label class="bpme-wday-chip"><input type="checkbox" name="bpmeWday" value="6" checked /><span>Sáb</span></label>
+          </div>
+          <div style="font-size:0.70rem;color:var(--text-muted);margin-top:4px;">Ex.: para <strong>CPFBRA</strong>, deixe apenas <strong>Qui</strong> marcado (fora das quintas ela fica oculta no dia e acessível em <em>Todas</em>).</div>
+        </div>
         <label style="display:flex;align-items:center;gap:8px;font-size:0.85rem;cursor:pointer;">
           <input id="bpmeInControl" type="checkbox" checked style="width:16px;height:16px;accent-color:var(--accent);" />
           <span>Incluir no <strong>Controle de Transmissões</strong></span>
@@ -2133,7 +2152,7 @@
         <div style="background:var(--bg-subtle);border:1px solid var(--accent-border);border-radius:8px;padding:8px 10px;margin-bottom:10px;">
           <div style="font-size:0.75rem;font-weight:800;color:var(--accent);margin-bottom:5px;">✏️ Esqueceu de clicar na hora? Corrija para a hora real do envio (Z):</div>
           <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-            <input id="delayRealHoraInput" class="inline-input mono" type="text" placeholder="Ex.: 19:22" style="width:105px;text-align:center;font-weight:800;" onkeydown="if(event.key==='Enter')corrigirHoraRealSemAtraso()" />
+            <input id="delayRealHoraInput" class="inline-input mono" type="text" data-smm-time="hhmm" inputmode="numeric" maxlength="5" placeholder="Ex.: 19:22" style="width:105px;text-align:center;font-weight:800;" onkeydown="if(event.key==='Enter')corrigirHoraRealSemAtraso()" />
             <button type="button" class="btn btn-xs btn-success" style="font-weight:800;" onclick="corrigirHoraRealSemAtraso()">✅ Salvar Hora Real</button>
             <span style="font-size:0.71rem;color:var(--text-muted);">Se estiver dentro do prazo limite acima, o alerta de atraso é removido automaticamente.</span>
           </div>
@@ -3880,29 +3899,14 @@
     </div>
   </div>
 
-  <!-- MODAL: AGENDA DE COMPROMISSOS & GOOGLE AGENDA (v46.0) -->
+  <!-- MODAL: AGENDA DE COMPROMISSOS & GOOGLE AGENDA (v46.0 / v58.1) -->
   <div id="smmAgendaModal" class="modal-backdrop" style="z-index:9940;" role="dialog" aria-modal="true" onclick="if(event.target===this)fecharModal('smmAgendaModal')">
     <div class="std-modal" style="max-width:860px;width:96vw;max-height:92vh;display:flex;flex-direction:column;">
       <div class="std-modal-head">
         <h3>📅 Agenda de Compromissos &amp; Alertas (SMM + Google Agenda)</h3>
         <button type="button" class="btn btn-xs" onclick="fecharModal('smmAgendaModal')">✕</button>
       </div>
-      <div class="std-modal-body" style="overflow:auto;display:flex;flex-direction:column;gap:12px;">
-        <div style="display:grid;grid-template-columns:135px 95px 1.3fr 1.2fr auto;gap:7px;align-items:end;background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:9px;">
-          <div class="field"><label>Data *</label><input id="smmAgendaDate" type="date" /></div>
-          <div class="field"><label>Hora</label><input id="smmAgendaTime" type="time" value="09:00" /></div>
-          <div class="field"><label>Compromisso *</label><input id="smmAgendaTitle" type="text" placeholder="Ex.: Reunião SGQ / Vistoria" /></div>
-          <div class="field"><label>Observação (opc.)</label><input id="smmAgendaNotes" type="text" placeholder="Local / pauta" /></div>
-          <button type="button" class="btn btn-sm btn-success" onclick="salvarCompromissoAgendaV46()">➕ Salvar</button>
-        </div>
-        <div style="display:flex;gap:8px;align-items:end;flex-wrap:wrap;background:rgba(14,165,233,0.08);border:1px solid rgba(56,189,248,0.3);border-radius:8px;padding:9px;">
-          <div class="field" style="flex:1;min-width:220px;"><label>Google OAuth Client ID (opcional, p/ sincronizar online)</label><input id="smmAgendaGoogleClientId" type="text" placeholder="12345-abc.apps.googleusercontent.com" onchange="salvarGoogleClientIdV46(this.value)" /></div>
-          <button type="button" class="btn btn-xs btn-primary" onclick="conectarGoogleAgendaOAuthV46()">☁️ Sincronizar Google Agenda</button>
-          <button type="button" class="btn btn-xs btn-info" onclick="document.getElementById('smmAgendaIcsInput').click()">📥 Importar .ICS</button>
-          <input id="smmAgendaIcsInput" type="file" accept=".ics,text/calendar" style="display:none" onchange="importarArquivoIcsAgendaV46(this)" />
-        </div>
-        <div id="smmAgendaList" style="display:flex;flex-direction:column;gap:8px;"></div>
-      </div>
+      <div id="smmAgendaModalBody" class="std-modal-body" style="overflow:auto;display:flex;flex-direction:column;gap:12px;"></div>
     </div>
   </div>
 
@@ -4602,32 +4606,33 @@
     </div>
   </div>
 
-  <script src="assets/js/00-assets-b64.js?v=58.0"></script>
-  <script src="assets/js/01-core-operacao.js?v=58.0"></script>
-  <script src="assets/js/23-sgq-apex-encarregado-v53.js?v=58.0"></script>
-  <script src="assets/js/02-sync-chat-secao.js?v=58.0"></script>
-  <script src="assets/js/03-auditoria-sgq-comando.js?v=58.0"></script>
-  <script src="assets/js/04-secao122-sitrep.js?v=58.0"></script>
-  <script src="assets/js/05-usuarios-nav.js?v=58.0"></script>
-  <script src="assets/js/06-pwa-storage-audit.js?v=58.0"></script>
-  <script src="assets/js/07-collab-merge.js?v=58.0"></script>
-  <script src="assets/js/08-ai-gemini-preditivo.js?v=58.0"></script>
-  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=58.0"></script>
-  <script src="assets/js/11-submoura-sgq-docs.js?v=58.0"></script>
-  <script src="assets/js/12-perf-odt-v43.js?v=58.0"></script>
-  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=58.0"></script>
-  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=58.0"></script>
-  <script src="assets/js/15-comp-motor-colab-v44.js?v=58.0"></script>
-  <script src="assets/js/16-ux-operacional-admin-v45.js?v=58.0"></script>
-  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=58.0"></script>
-  <script src="assets/js/18-ux-clean-v47.js?v=58.0"></script>
-  <script src="assets/js/19-secao-explorer-ferias-v48.js?v=58.0"></script>
-  <script src="assets/js/20-comp-live-monitor-v50.js?v=58.0"></script>
-  <script src="assets/js/21-storage-perf-v50.js?v=58.0"></script>
-  <script src="assets/js/22-shell-mobile-v51.js?v=58.0"></script>
-  <script src="assets/js/24-bpme-central-v56.js?v=58.0"></script>
-  <script src="assets/js/25-meteoro-contingencia-v57.js?v=58.0"></script>
-  <script src="assets/js/27-central-senhas-mestre-v57.js?v=58.0"></script>
-  <script src="assets/js/28-atendimento-ch10-v58.js?v=58.0"></script>
+  <script src="assets/js/00-assets-b64.js?v=58.1"></script>
+  <script src="assets/js/01-core-operacao.js?v=58.1"></script>
+  <script src="assets/js/23-sgq-apex-encarregado-v53.js?v=58.1"></script>
+  <script src="assets/js/02-sync-chat-secao.js?v=58.1"></script>
+  <script src="assets/js/03-auditoria-sgq-comando.js?v=58.1"></script>
+  <script src="assets/js/04-secao122-sitrep.js?v=58.1"></script>
+  <script src="assets/js/05-usuarios-nav.js?v=58.1"></script>
+  <script src="assets/js/06-pwa-storage-audit.js?v=58.1"></script>
+  <script src="assets/js/07-collab-merge.js?v=58.1"></script>
+  <script src="assets/js/08-ai-gemini-preditivo.js?v=58.1"></script>
+  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=58.1"></script>
+  <script src="assets/js/11-submoura-sgq-docs.js?v=58.1"></script>
+  <script src="assets/js/12-perf-odt-v43.js?v=58.1"></script>
+  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=58.1"></script>
+  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=58.1"></script>
+  <script src="assets/js/15-comp-motor-colab-v44.js?v=58.1"></script>
+  <script src="assets/js/16-ux-operacional-admin-v45.js?v=58.1"></script>
+  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=58.1"></script>
+  <script src="assets/js/18-ux-clean-v47.js?v=58.1"></script>
+  <script src="assets/js/19-secao-explorer-ferias-v48.js?v=58.1"></script>
+  <script src="assets/js/20-comp-live-monitor-v50.js?v=58.1"></script>
+  <script src="assets/js/21-storage-perf-v50.js?v=58.1"></script>
+  <script src="assets/js/22-shell-mobile-v51.js?v=58.1"></script>
+  <script src="assets/js/24-bpme-central-v56.js?v=58.1"></script>
+  <script src="assets/js/25-meteoro-contingencia-v57.js?v=58.1"></script>
+  <script src="assets/js/27-central-senhas-mestre-v57.js?v=58.1"></script>
+  <script src="assets/js/28-atendimento-ch10-v58.js?v=58.1"></script>
+  <script src="assets/js/29-checklist-ux-v58_1.js?v=58.1"></script>
 </body>
 </html>

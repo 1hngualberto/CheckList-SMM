@@ -198,7 +198,9 @@
         cloudSyncLastUpdatedAt = row.updated_at || new Date().toISOString();
         cloudSyncLastAppliedSig = rowSig !== '|' ? rowSig : `${cloudSyncLastUpdatedAt}|${row.updated_by || 'remoto'}`;
         cloudSyncLastActor = String(row.updated_by || '').split('|')[1] || 'outro dispositivo';
+        if (typeof sincronizarBaselineUndoSMM === 'function') sincronizarBaselineUndoSMM();
         renderizarTudo();
+        if (typeof atualizarUiTravaChecklistSMM === 'function') atualizarUiTravaChecklistSMM();
         if (typeof sincronizarUiContingenciaMeteoroRemotaSMM === 'function') sincronizarUiContingenciaMeteoroRemotaSMM();
         if (typeof renderizarFullscreenChecklistV45 === 'function' && document.getElementById('smmChecklistFullscreenHost')?.classList.contains('active')) {
           renderizarFullscreenChecklistV45();

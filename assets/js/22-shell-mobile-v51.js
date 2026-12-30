@@ -420,7 +420,7 @@
       }
     }
 
-    const bpmes = (Array.isArray(st?.bpmes) ? st.bpmes : []).filter(b => b && b.cat !== 'AGUARDANDO');
+    const bpmes = (Array.isArray(st?.bpmes) ? st.bpmes : []).filter(b => typeof global.bpmeAtivaNoDiaSMM === 'function' ? global.bpmeAtivaNoDiaSMM(b) : (b && b.cat !== 'AGUARDANDO'));
     const bpmeDone = typeof global.bpmeEstaConcluida === 'function' ? bpmes.filter(global.bpmeEstaConcluida).length : 0;
     const bpmePend = Math.max(0, bpmes.length - bpmeDone);
 

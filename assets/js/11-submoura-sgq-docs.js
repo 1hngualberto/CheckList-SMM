@@ -1292,15 +1292,15 @@ function renderizarLotesAvisosTransmissoes(opts = {}) {
         </div>
         <div class="tx-av-lote-row">
           <span style="font-size:0.64rem;font-weight:800;color:var(--accent);min-width:24px;">SN</span>
-          <input class="sf-in" style="width:58px;text-align:center;" type="text" value="${esc(l.snHora)}" placeholder="INS Z" oninput="atualizarLoteAvisoTxSubMoura(${idx},'snHora',this.value)" onchange="notificarAtualizacaoLotesAvisosSMM()" />
-          <input class="sf-in" style="width:58px;text-align:center;" type="text" value="${esc(l.snTrm)}" placeholder="TRM Z" oninput="atualizarLoteAvisoTxSubMoura(${idx},'snTrm',this.value)" onchange="notificarAtualizacaoLotesAvisosSMM()" />
+          <input class="sf-in" style="width:58px;text-align:center;" type="text" data-smm-time="hhmm" inputmode="numeric" maxlength="5" value="${esc(l.snHora)}" placeholder="INS Z" oninput="atualizarLoteAvisoTxSubMoura(${idx},'snHora',this.value)" onchange="notificarAtualizacaoLotesAvisosSMM()" />
+          <input class="sf-in" style="width:58px;text-align:center;" type="text" data-smm-time="hhmm" inputmode="numeric" maxlength="5" value="${esc(l.snTrm)}" placeholder="TRM Z" oninput="atualizarLoteAvisoTxSubMoura(${idx},'snTrm',this.value)" onchange="notificarAtualizacaoLotesAvisosSMM()" />
           <input class="sf-in" style="flex:1 1 80px;" type="text" value="${esc(l.snId)}" placeholder="Ref SN" oninput="atualizarLoteAvisoTxSubMoura(${idx},'snId',this.value)" onchange="notificarAtualizacaoLotesAvisosSMM()" />
           <input class="sf-in" style="width:62px;text-align:center;" type="text" value="${esc(l.snEgc)}" placeholder="EGC" oninput="atualizarLoteAvisoTxSubMoura(${idx},'snEgc',this.value)" onchange="notificarAtualizacaoLotesAvisosSMM()" />
         </div>
         <div class="tx-av-lote-row">
           <span style="font-size:0.64rem;font-weight:800;color:#c084fc;min-width:24px;">IR</span>
-          <input class="sf-in" style="width:58px;text-align:center;" type="text" value="${esc(l.irHora)}" placeholder="INS Z" oninput="atualizarLoteAvisoTxSubMoura(${idx},'irHora',this.value)" onchange="notificarAtualizacaoLotesAvisosSMM()" />
-          <input class="sf-in" style="width:58px;text-align:center;" type="text" value="${esc(l.irTrm)}" placeholder="TRM Z" oninput="atualizarLoteAvisoTxSubMoura(${idx},'irTrm',this.value)" onchange="notificarAtualizacaoLotesAvisosSMM()" />
+          <input class="sf-in" style="width:58px;text-align:center;" type="text" data-smm-time="hhmm" inputmode="numeric" maxlength="5" value="${esc(l.irHora)}" placeholder="INS Z" oninput="atualizarLoteAvisoTxSubMoura(${idx},'irHora',this.value)" onchange="notificarAtualizacaoLotesAvisosSMM()" />
+          <input class="sf-in" style="width:58px;text-align:center;" type="text" data-smm-time="hhmm" inputmode="numeric" maxlength="5" value="${esc(l.irTrm)}" placeholder="TRM Z" oninput="atualizarLoteAvisoTxSubMoura(${idx},'irTrm',this.value)" onchange="notificarAtualizacaoLotesAvisosSMM()" />
           <input class="sf-in" style="flex:1 1 80px;" type="text" value="${esc(l.irId)}" placeholder="Ref Iridium" oninput="atualizarLoteAvisoTxSubMoura(${idx},'irId',this.value)" onchange="notificarAtualizacaoLotesAvisosSMM()" />
           <input class="sf-in" style="width:62px;text-align:right;" type="text" value="${esc(l.irKb)}" placeholder="KB" oninput="atualizarLoteAvisoTxSubMoura(${idx},'irKb',this.value)" onchange="notificarAtualizacaoLotesAvisosSMM()" />
         </div>
@@ -2250,15 +2250,15 @@ function renderizarModalPlanilhasSubMoura(scrollToToday = false) {
           <button type="button" class="btn btn-xs" onclick="subMouraEditingDayIso='';renderizarModalPlanilhasSubMoura()">Cancelar</button>
         </div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px;">
-          <div class="field"><label>07:25 INS Z</label><input id="smEdit07Ins" class="inline-input mono" value="${esc(d07[0] || '')}" placeholder="02:30" /></div>
-          <div class="field"><label>07:30 TRM Z</label><input id="smEdit07Trm" class="inline-input mono" value="${esc(d07[1] || '')}" placeholder="07:30" /></div>
+          <div class="field"><label>07:25 INS Z</label><input id="smEdit07Ins" class="inline-input mono" data-smm-time="hhmm" inputmode="numeric" maxlength="5" value="${esc(d07[0] || '')}" placeholder="02:30" /></div>
+          <div class="field"><label>07:30 TRM Z</label><input id="smEdit07Trm" class="inline-input mono" data-smm-time="hhmm" inputmode="numeric" maxlength="5" value="${esc(d07[1] || '')}" placeholder="07:30" /></div>
           <div class="field"><label>07:30 Ref #</label><input id="smEdit07Ref" class="inline-input mono" value="${esc(d07[2] || '')}" /></div>
           <div class="field"><label>${isIr ? '07:30 KB' : '07:30 EGC'}</label><input id="smEdit07Ex" class="inline-input mono" value="${esc(d07[3] || '')}" /></div>
           <div class="field"><label>Motivo 07:30 (A/X)</label><input id="smEdit07Reason" class="inline-input" value="${esc(r07)}" placeholder="Motivo do atraso ou não envio..." /></div>
         </div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px;">
-          <div class="field"><label>19:25 INS Z</label><input id="smEdit19Ins" class="inline-input mono" value="${esc(d19[0] || '')}" placeholder="16:20" /></div>
-          <div class="field"><label>19:30 TRM Z</label><input id="smEdit19Trm" class="inline-input mono" value="${esc(d19[1] || '')}" placeholder="19:30" /></div>
+          <div class="field"><label>19:25 INS Z</label><input id="smEdit19Ins" class="inline-input mono" data-smm-time="hhmm" inputmode="numeric" maxlength="5" value="${esc(d19[0] || '')}" placeholder="16:20" /></div>
+          <div class="field"><label>19:30 TRM Z</label><input id="smEdit19Trm" class="inline-input mono" data-smm-time="hhmm" inputmode="numeric" maxlength="5" value="${esc(d19[1] || '')}" placeholder="19:30" /></div>
           <div class="field"><label>19:30 Ref #</label><input id="smEdit19Ref" class="inline-input mono" value="${esc(d19[2] || '')}" /></div>
           <div class="field"><label>${isIr ? '19:30 KB' : '19:30 EGC'}</label><input id="smEdit19Ex" class="inline-input mono" value="${esc(d19[3] || '')}" /></div>
           <div class="field"><label>Motivo 19:30 (A/X)</label><input id="smEdit19Reason" class="inline-input" value="${esc(r19)}" placeholder="Motivo do atraso ou não envio..." /></div>
