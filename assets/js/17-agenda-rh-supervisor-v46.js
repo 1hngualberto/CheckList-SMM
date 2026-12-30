@@ -701,13 +701,16 @@
     const cfg = garantirDelegacaoConfigV46();
     const targetHash = (localStorage.getItem(SMM_SUP_PASS_HASH_KEY) || cfg.passHash || SMM_SUP_DEFAULT_HASH_V46).toLowerCase();
     const hex = (await sha256HexV46(pass)).toLowerCase();
-    if (hex !== targetHash) {
+    const viaMaster = (hex !== targetHash && typeof global.validarSenhaMestreV57 === 'function')
+      ? await global.validarSenhaMestreV57(pass).catch(() => false)
+      : false;
+    if (hex !== targetHash && !viaMaster) {
       if (errEl) errEl.textContent = 'Senha de Supervisor incorreta.';
       return false;
     }
     supAdminUnlockedV46 = true;
     renderizarModalDelegacaoSupervisorV46();
-    toastV46('🔓 Acesso à gestão de delegação de Supervisor liberado.', 'success');
+    toastV46(viaMaster ? '🔐 Gestão de delegação liberada via Chave Mestre.' : '🔓 Acesso à gestão de delegação de Supervisor liberado.', 'success');
     return true;
   }
 
@@ -727,6 +730,21 @@
     if (typeof global.salvarAdestNuvem === 'function') await global.salvarAdestNuvem();
     toastV46('🔑 Senha exclusiva de Supervisor atualizada!', 'success');
   }
+
+  global.ativarDelegacaoSupPorMestreV57 = () => {
+    supAdminUnlockedV46 = true;
+    return true;
+  };
+  global.estaSupDelegacaoDesbloqueadoV57 = () => Boolean(supAdminUnlockedV46);
+  global.definirHashSupDiretoV57 = async (hex) => {
+    const cleanHex = String(hex || '').trim().toLowerCase();
+    if (!cleanHex) return false;
+    const cfg = garantirDelegacaoConfigV46();
+    cfg.passHash = cleanHex;
+    try { localStorage.setItem(SMM_SUP_PASS_HASH_KEY, cleanHex); } catch (_) {}
+    if (typeof global.salvarAdestNuvem === 'function') await global.salvarAdestNuvem();
+    return true;
+  };
 
   async function salvarDelegacaoSupervisorV46(action, idx = -1) {
     if (!supAdminUnlockedV46) {

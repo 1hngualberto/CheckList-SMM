@@ -2283,7 +2283,7 @@ function baixarJson(){
       // Transmissões & Atrasos
       txDateInput: 'Data de referência do turno (serviço de 24h) exibida no Controle de Transmissões.',
       txMetaMet12: 'Horário e recibo SIGAD/Zimbra do boletim Meteoromarinha das 12Z (ex.: 12 – 15:37 O201545Z/DEZ/2026).',
-      txMetaMet18: 'Horário e recibo do boletim Meteoromarinha das 18Z.',
+      txMetaMet18: 'Horário de Envio SMM e DHG Envio Rádio do PORT 18 (até 23:30Z).',
       txMetaMet00: 'Horário e recibo do boletim Meteoromarinha das 00Z.',
       txSn1930Hora: 'Hora Zulu (HH:MM) da transmissão do Meteoromarinha/Avisos das 19:30Z via SafetyNET (Inmarsat-C).',
       txSn1930Id: 'Número de protocolo / ID retornado pelo terminal SafetyNET no envio das 19:30Z.',
@@ -3071,40 +3071,66 @@ function baixarJson(){
 
     let _smmMeteoAutoCloseTimer = null;
     let _smmMeteoCountdownTimer = null;
+    let _smmMeteoAutoFrozen = false;
+    let _smmMeteoRemainingMs = 0;
+    let _smmMeteoOpenedAtMs = 0;
 
     function cancelarAutoFechamentoAlertaMeteoSMM() {
       if (_smmMeteoAutoCloseTimer) { clearTimeout(_smmMeteoAutoCloseTimer); _smmMeteoAutoCloseTimer = null; }
       if (_smmMeteoCountdownTimer) { clearInterval(_smmMeteoCountdownTimer); _smmMeteoCountdownTimer = null; }
+      _smmMeteoAutoFrozen = false;
+      _smmMeteoRemainingMs = 0;
+      _smmMeteoOpenedAtMs = 0;
+      const card = document.getElementById('meteoDangerCard');
+      if (card) card.classList.remove('is-frozen');
       const bar = document.getElementById('meteoDangerAutoBar');
       if (bar) {
-        bar.classList.remove('is-running');
+        bar.classList.remove('is-running', 'is-frozen');
         bar.style.animationDuration = '';
+        bar.style.animationPlayState = '';
       }
     }
 
-    function abrirAlertaMeteoComAutoFechamentoSMM(duracaoMs = 6000) {
+    function iniciarContagemAlertaMeteoSMM(duracaoMs = 6000, resetBar = true) {
       const ms = Math.max(1000, Number(duracaoMs || 6000));
-      cancelarAutoFechamentoAlertaMeteoSMM();
+      if (_smmMeteoAutoCloseTimer) { clearTimeout(_smmMeteoAutoCloseTimer); _smmMeteoAutoCloseTimer = null; }
+      if (_smmMeteoCountdownTimer) { clearInterval(_smmMeteoCountdownTimer); _smmMeteoCountdownTimer = null; }
+      _smmMeteoAutoFrozen = false;
+      _smmMeteoRemainingMs = ms;
+      _smmMeteoOpenedAtMs = Date.now();
+
       const bd = document.getElementById('meteoDangerBackdrop');
       if (!bd) return;
-      bd.classList.add('open');
+      const card = document.getElementById('meteoDangerCard');
+      if (card) card.classList.remove('is-frozen');
 
       const totalSec = Math.max(1, Math.ceil(ms / 1000));
       let rem = totalSec;
       const cd = document.getElementById('meteoDangerCountdown');
-      if (cd) cd.textContent = `Fecha em ${rem}s`;
+      if (cd) {
+        cd.className = 'badge badge-danger';
+        cd.textContent = `Fecha em ${rem}s • clique p/ congelar`;
+        cd.title = 'Clique em qualquer área do alerta para congelar e ler com calma';
+      }
 
       const bar = document.getElementById('meteoDangerAutoBar');
       if (bar) {
-        bar.classList.remove('is-running');
-        void bar.offsetWidth;
-        bar.style.animationDuration = `${ms}ms`;
-        bar.classList.add('is-running');
+        if (resetBar) {
+          bar.classList.remove('is-running', 'is-frozen');
+          bar.style.animationPlayState = '';
+          void bar.offsetWidth;
+          bar.style.animationDuration = `${ms}ms`;
+          bar.classList.add('is-running');
+          bar.style.animationPlayState = 'running';
+        } else {
+          bar.classList.remove('is-frozen');
+          bar.style.animationPlayState = 'running';
+        }
       }
 
       _smmMeteoCountdownTimer = setInterval(() => {
         rem = Math.max(0, rem - 1);
-        if (cd) cd.textContent = rem > 0 ? `Fecha em ${rem}s` : 'Fechando...';
+        if (cd) cd.textContent = rem > 0 ? `Fecha em ${rem}s • clique p/ congelar` : 'Fechando...';
       }, 1000);
 
       _smmMeteoAutoCloseTimer = setTimeout(() => {
@@ -3114,9 +3140,59 @@ function baixarJson(){
       }, ms);
     }
 
+    function abrirAlertaMeteoComAutoFechamentoSMM(duracaoMs = 6000) {
+      const ms = Math.max(1000, Number(duracaoMs || 6000));
+      cancelarAutoFechamentoAlertaMeteoSMM();
+      const bd = document.getElementById('meteoDangerBackdrop');
+      if (!bd) return;
+      bd.classList.add('open');
+      iniciarContagemAlertaMeteoSMM(ms, true);
+    }
+
+    function congelarAlertaMeteoParaLeituraSMM(ev) {
+      if (ev && ev.target && typeof ev.target.closest === 'function') {
+        if (ev.target.closest('button, a, input, select, textarea, #meteoDangerCountdown')) return;
+      }
+      if (_smmMeteoAutoFrozen || !_smmMeteoAutoCloseTimer) return;
+      const elapsed = Math.max(0, Date.now() - _smmMeteoOpenedAtMs);
+      _smmMeteoRemainingMs = Math.max(1000, _smmMeteoRemainingMs - elapsed);
+      clearTimeout(_smmMeteoAutoCloseTimer);
+      _smmMeteoAutoCloseTimer = null;
+      if (_smmMeteoCountdownTimer) {
+        clearInterval(_smmMeteoCountdownTimer);
+        _smmMeteoCountdownTimer = null;
+      }
+      _smmMeteoAutoFrozen = true;
+
+      const card = document.getElementById('meteoDangerCard');
+      if (card) card.classList.add('is-frozen');
+      const bar = document.getElementById('meteoDangerAutoBar');
+      if (bar) {
+        bar.style.animationPlayState = 'paused';
+        bar.classList.add('is-frozen');
+      }
+      const cd = document.getElementById('meteoDangerCountdown');
+      if (cd) {
+        cd.className = 'badge badge-warn';
+        cd.textContent = '📌 Congelado — leia com calma';
+        cd.title = 'Alerta congelado. Clique neste selo para retomar a contagem ou use ✕ / Ciente para fechar.';
+      }
+    }
+
+    function alternarCongelamentoAlertaMeteoBadgeSMM(ev) {
+      if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+      if (_smmMeteoAutoFrozen) {
+        iniciarContagemAlertaMeteoSMM(Math.max(2000, _smmMeteoRemainingMs), false);
+      } else {
+        congelarAlertaMeteoParaLeituraSMM(null);
+      }
+    }
+
     if (typeof window !== 'undefined') {
       window.abrirAlertaMeteoComAutoFechamentoSMM = abrirAlertaMeteoComAutoFechamentoSMM;
       window.cancelarAutoFechamentoAlertaMeteoSMM = cancelarAutoFechamentoAlertaMeteoSMM;
+      window.congelarAlertaMeteoParaLeituraSMM = congelarAlertaMeteoParaLeituraSMM;
+      window.alternarCongelamentoAlertaMeteoBadgeSMM = alternarCongelamentoAlertaMeteoBadgeSMM;
     }
 
     function confirmarCientePerigoMeteo() {
@@ -4811,6 +4887,7 @@ function baixarJson(){
       if (p1.length < 6) { mostrarToast('⚠️ A Senha dos Oficiais precisa ter pelo menos 6 caracteres.'); return; }
       if (p1 !== p2) { mostrarToast('⚠️ As senhas não conferem.'); return; }
       try {
+        const _rootV57 = typeof window !== 'undefined' ? window : globalThis;
         const salt = bytesParaB64(crypto.getRandomValues(new Uint8Array(16)));
         const aesOff = await derivarChaveAesPbkdf2(p1, salt);
         const chk = await criptografarAesGcm(aesOff, { ok: 'SMM_OFFICER_OK', createdAt: new Date().toISOString() });
@@ -4819,7 +4896,10 @@ function baixarJson(){
         cfg.officerSalt = salt;
         cfg.officerCheckCipher = chk;
         secOfficerAesObj = aesOff;
-        sessionStorage.setItem(SEC_OFFICER_SESSION_KEY, JSON.stringify(await crypto.subtle.exportKey('jwk', aesOff)));
+        try { sessionStorage.setItem(SEC_OFFICER_SESSION_KEY, JSON.stringify(await crypto.subtle.exportKey('jwk', aesOff))); } catch (_) {}
+        if (typeof _rootV57.sincronizarEnvelopeMestreOficiaisV57 === 'function') {
+          await _rootV57.sincronizarEnvelopeMestreOficiaisV57(aesOff).catch(() => {});
+        }
         await salvarAdestNuvem();
         atualizarPillsSegurancaSecao122();
         fecharModal('secOfficerPinBackdrop');
@@ -4836,21 +4916,74 @@ function baixarJson(){
       const cfg = garantirSecurityCfg();
       if (!p) { mostrarToast('⚠️ Digite a Senha dos Oficiais.'); return; }
       try {
-        const aesOff = await derivarChaveAesPbkdf2(p, cfg.officerSalt);
-        const chk = await descriptografarAesGcm(aesOff, cfg.officerCheckCipher);
-        if (chk?.ok !== 'SMM_OFFICER_OK') throw new Error('inválida');
+        const _rootV57 = typeof window !== 'undefined' ? window : globalThis;
+        let aesOff = null;
+        let desbloqueouViaMestre = false;
+        if (cfg.officerSalt && cfg.officerCheckCipher) {
+          try {
+            const cand = await derivarChaveAesPbkdf2(p, cfg.officerSalt);
+            const chk = await descriptografarAesGcm(cand, cfg.officerCheckCipher);
+            if (chk?.ok === 'SMM_OFFICER_OK') aesOff = cand;
+          } catch (_) {}
+        }
+        if (!aesOff && typeof _rootV57.validarSenhaMestreV57 === 'function') {
+          const okMestre = await _rootV57.validarSenhaMestreV57(p).catch(() => false);
+          if (okMestre && cfg.masterAuth?.wrappedOfficerKey && typeof _rootV57.destravarOficiaisComChaveMestreSessaoV57 === 'function') {
+            await _rootV57.destravarOficiaisComChaveMestreSessaoV57(p).catch(() => null);
+            if (secOfficerAesObj) {
+              aesOff = secOfficerAesObj;
+              desbloqueouViaMestre = true;
+            }
+          }
+        }
+        if (!aesOff) throw new Error('inválida');
         secOfficerAesObj = aesOff;
-        sessionStorage.setItem(SEC_OFFICER_SESSION_KEY, JSON.stringify(await crypto.subtle.exportKey('jwk', aesOff)));
-        await descriptografarOficiaisEmMemoria();
+        try { sessionStorage.setItem(SEC_OFFICER_SESSION_KEY, JSON.stringify(await crypto.subtle.exportKey('jwk', aesOff))); } catch (_) {}
+        if (!desbloqueouViaMestre) {
+          await descriptografarOficiaisEmMemoria();
+          if (typeof _rootV57.sincronizarEnvelopeMestreOficiaisV57 === 'function') {
+            await _rootV57.sincronizarEnvelopeMestreOficiaisV57(aesOff).catch(() => {});
+          }
+        }
         atualizarPillsSegurancaSecao122();
         fecharModal('secOfficerPinBackdrop');
         renderizarPainelSecaoCH122();
-        mostrarToast('🔓 Fichas dos Oficiais desbloqueadas nesta sessão!');
+        mostrarToast(desbloqueouViaMestre ? '🔐 Fichas dos Oficiais desbloqueadas com Chave Mestre!' : '🔓 Fichas dos Oficiais desbloqueadas nesta sessão!');
         if (secOfficerUnlockCallback) { const cb = secOfficerUnlockCallback; secOfficerUnlockCallback = null; cb(); }
       } catch (e) {
         mostrarToast('❌ Senha dos Oficiais incorreta.');
       }
     }
+
+    (function registrarBridgeOficiaisV57() {
+      const _root = typeof window !== 'undefined' ? window : globalThis;
+      _root._smmOfficerCryptoBridgeV57 = {
+        getAes: () => secOfficerAesObj,
+        setAes: async (aes) => {
+          secOfficerAesObj = aes || null;
+          try {
+            if (aes) {
+              sessionStorage.setItem(SEC_OFFICER_SESSION_KEY, JSON.stringify(await crypto.subtle.exportKey('jwk', aes)));
+            } else {
+              sessionStorage.removeItem(SEC_OFFICER_SESSION_KEY);
+            }
+          } catch (_) {}
+        },
+        clear: () => {
+          secOfficerAesObj = null;
+          try { sessionStorage.removeItem(SEC_OFFICER_SESSION_KEY); } catch (_) {}
+        },
+        decryptAll: () => descriptografarOficiaisEmMemoria(),
+        derivarChaveAesPbkdf2,
+        criptografarAesGcm,
+        descriptografarAesGcm,
+        atualizarPills: () => atualizarPillsSegurancaSecao122(),
+        garantirSecurityCfg,
+        salvarAdestNuvem,
+        renderizarPainel: () => renderizarPainelSecaoCH122(),
+        bytesParaB64
+      };
+    })();
 
     // --- PERSONALIZAÇÃO DOS CAMPOS EXTRAS DA FICHA DOS MILITARES ---
     function obterCamposPersonalizadosFicha() {

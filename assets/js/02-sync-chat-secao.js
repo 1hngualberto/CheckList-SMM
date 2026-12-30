@@ -1733,14 +1733,26 @@
     let smmIntroHideTimer = null;
     function fecharVinhetaSMM() {
       if (typeof document !== 'undefined') document.documentElement.classList.remove('smm-boot-intro');
+      if (typeof window !== 'undefined') window.__smmIntroSkippedByUser = true;
       const ov = document.getElementById('smmIntroOverlay');
-      if (!ov || !ov.classList.contains('open')) return;
       if (smmIntroTimer) { clearTimeout(smmIntroTimer); smmIntroTimer = null; }
+      if (!ov) return;
+      if (!ov.classList.contains('open')) {
+        ov.classList.remove('is-visible', 'is-hiding');
+        ov.style.display = 'none';
+        if (smmIntroHideTimer) { clearTimeout(smmIntroHideTimer); smmIntroHideTimer = null; }
+        smmIntroHideTimer = setTimeout(() => {
+          ov.style.display = '';
+          smmIntroHideTimer = null;
+        }, 50);
+        return;
+      }
       ov.classList.remove('is-visible');
       ov.classList.add('is-hiding');
       if (smmIntroHideTimer) clearTimeout(smmIntroHideTimer);
       smmIntroHideTimer = setTimeout(() => {
         ov.classList.remove('open', 'is-hiding');
+        ov.style.display = '';
         smmIntroHideTimer = null;
       }, 650);
     }
@@ -1751,6 +1763,16 @@
         if (typeof document !== 'undefined') document.documentElement.classList.remove('smm-boot-intro');
         return;
       }
+      if (autoPlay && typeof window !== 'undefined' && window.__smmIntroSkippedByUser) {
+        if (typeof document !== 'undefined') document.documentElement.classList.remove('smm-boot-intro');
+        ov.classList.remove('open', 'is-visible', 'is-hiding');
+        ov.style.display = '';
+        return;
+      }
+      if (!autoPlay && typeof window !== 'undefined') {
+        window.__smmIntroSkippedByUser = false;
+      }
+      ov.style.display = '';
       aplicarBrasaoOficialCH122();
       if (smmIntroTimer) { clearTimeout(smmIntroTimer); smmIntroTimer = null; }
       if (smmIntroHideTimer) { clearTimeout(smmIntroHideTimer); smmIntroHideTimer = null; }
@@ -1766,6 +1788,21 @@
         if (typeof document !== 'undefined') document.documentElement.classList.remove('smm-boot-intro');
       });
       smmIntroTimer = setTimeout(() => fecharVinhetaSMM(), autoPlay ? 7200 : 7500);
+    }
+
+    if (typeof document !== 'undefined' && !globalThis.__smmIntroKeyListenerBoundV57) {
+      globalThis.__smmIntroKeyListenerBoundV57 = true;
+      document.addEventListener('keydown', (ev) => {
+        const k = ev?.key;
+        if (k !== 'Escape' && k !== 'Enter' && k !== ' ') return;
+        const ov = document.getElementById('smmIntroOverlay');
+        const vis = document.documentElement.classList.contains('smm-boot-intro') ||
+          (ov && ov.classList.contains('open') && !ov.classList.contains('is-hiding'));
+        if (vis) {
+          ev.preventDefault();
+          fecharVinhetaSMM();
+        }
+      });
     }
 
     function iniciarAplicacao() {
@@ -2292,6 +2329,7 @@
               aiCfg: (baseRemote.aiCfg && typeof baseRemote.aiCfg === 'object') ? baseRemote.aiCfg : (sectionData?.aiCfg || {}),
               driveBridgeCfg: preservedDrive,
               ch11ApiCfg: preservedCh11,
+              masterAuthVerifier: (baseRemote.masterAuthVerifier && typeof baseRemote.masterAuthVerifier === 'object') ? baseRemote.masterAuthVerifier : (sectionData?.masterAuthVerifier || null),
               updatedAt: rows?.[0]?.updated_at || new Date().toISOString()
             };
             if (preservedDrive?.webAppUrl) {
@@ -4615,17 +4653,29 @@
       if (!pin) { document.getElementById('sectionPinErr').textContent = 'Digite o código da seção.'; return; }
       await carregarDadosSecaoNuvem(false);
       const esperadoHash = sectionData.pinHash || '';
-      if (!esperadoHash) {
+      const viaMaster = (typeof validarSenhaMestreV57 === 'function')
+        ? await validarSenhaMestreV57(pin).catch(() => false)
+        : false;
+      if (!esperadoHash && !viaMaster) {
         document.getElementById('sectionPinErr').textContent = 'Faça login com a conta de Supervisor (supervisor@ch122.smm) para acessar a Área Exclusiva.';
         return;
       }
-      if (sha256Hex(pin) === esperadoHash) {
+      if (viaMaster || sha256Hex(pin) === esperadoHash) {
         sectionUnlocked = true;
         try { sessionStorage.setItem(SECTION_UNLOCKED_SESSION_KEY, '1'); } catch (e) {}
+        if (viaMaster) {
+          if (typeof ativarModoAdminPorMestreV57 === 'function') ativarModoAdminPorMestreV57();
+          if (typeof ativarDelegacaoSupPorMestreV57 === 'function') ativarDelegacaoSupPorMestreV57();
+          if (typeof destravarOficiaisComChaveMestreSessaoV57 === 'function') {
+            await destravarOficiaisComChaveMestreSessaoV57(pin).catch(() => {});
+          }
+        }
         atualizarBotaoSecaoUI();
         fecharModal('sectionLoginBackdrop');
         abrirWorkspaceSecao();
-        mostrarToast('🔓 Sessão iniciada na Área Exclusiva da Seção! Alterne livremente até clicar em "🔒 Bloquear / Sair".');
+        mostrarToast(viaMaster
+          ? '🔐 Sessão iniciada na Área Exclusiva com a Chave Mestre!'
+          : '🔓 Sessão iniciada na Área Exclusiva da Seção! Alterne livremente até clicar em "🔒 Bloquear / Sair".');
       } else {
         document.getElementById('sectionPinErr').textContent = 'Código incorreto para a Área da Seção.';
         document.getElementById('sectionPinInput').value = '';
@@ -7775,4 +7825,21 @@
       document.getElementById('secPinConf').value = '';
       mostrarToast('🔑 Código da Área da Seção atualizado com sucesso!');
     }
+
+    (function registrarSecPinOpsV57() {
+      const _root = typeof window !== 'undefined' ? window : globalThis;
+      _root._smmSecPinOpsV57 = {
+        getHash: () => sectionData.pinHash || DEFAULT_SECTION_PIN_HASH,
+        setHash: async (h) => {
+          sectionData.pinHash = String(h || '').toLowerCase();
+          await salvarDadosSecaoNuvem({ lightMetaSync: true });
+        },
+        unlockSession: () => {
+          sectionUnlocked = true;
+          try { sessionStorage.setItem(SECTION_UNLOCKED_SESSION_KEY, '1'); } catch (_) {}
+          atualizarBotaoSecaoUI();
+        },
+        getSectionData: () => sectionData
+      };
+    })();
 

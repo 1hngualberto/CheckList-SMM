@@ -26,16 +26,16 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
-  <script>(function(){try{var t=localStorage.getItem('smm_theme_v52');if(t!=='dark'&&t!=='light')t='light';document.documentElement.setAttribute('data-theme',t);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#18181B':'#F8FAFC');var qs=new URLSearchParams(window.location.search);var ehPub=qs.has('adestramento')||qs.has('ficha')||qs.has('cadastro')||qs.has('portal')||qs.has('sitrep')||qs.has('pesquisa')||qs.get('modo')==='checklist'||qs.get('skipIntro')==='1';if(!ehPub)document.documentElement.classList.add('smm-boot-intro');}catch(_){}})();</script>
+  <script>(function(){try{var t=localStorage.getItem('smm_theme_v52');if(t!=='dark'&&t!=='light')t='light';document.documentElement.setAttribute('data-theme',t);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#18181B':'#F8FAFC');window.__smmPularVinhetaBoot=function(){try{window.__smmIntroSkippedByUser=true;document.documentElement.classList.remove('smm-boot-intro');if(typeof window.fecharVinhetaSMM==='function'){window.fecharVinhetaSMM();return;}var ov=document.getElementById('smmIntroOverlay');if(ov){ov.classList.remove('open','is-visible','is-hiding');ov.style.display='none';}}catch(_){}};var qs=new URLSearchParams(window.location.search);var ehPub=qs.has('adestramento')||qs.has('ficha')||qs.has('cadastro')||qs.has('portal')||qs.has('sitrep')||qs.has('pesquisa')||qs.get('modo')==='checklist'||qs.get('skipIntro')==='1';if(!ehPub)document.documentElement.classList.add('smm-boot-intro');}catch(_){}})();</script>
   <style>html.smm-boot-intro #smmIntroOverlay{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;flex-direction:column;overflow:hidden;background:radial-gradient(circle at 50% 44%,#0d3b46 0%,#06202a 48%,#020c14 100%);color:#f8fafc;opacity:1;}</style>
-  <link rel="stylesheet" href="assets/css/smm-tokens.css?v=57.0" />
-  <link rel="stylesheet" href="assets/css/smm-styles.css?v=57.0" />
-  <link rel="stylesheet" href="assets/css/smm-shell-v51.css?v=57.0" />
+  <link rel="stylesheet" href="assets/css/smm-tokens.css?v=57.5" />
+  <link rel="stylesheet" href="assets/css/smm-styles.css?v=57.5" />
+  <link rel="stylesheet" href="assets/css/smm-shell-v51.css?v=57.5" />
 </head>
 <body>
 
   <!-- VINHETA DE ABERTURA METEOROLÓGICA — BRASÃO SEÇÃO CH-12.2 -->
-  <div id="smmIntroOverlay" class="smm-intro-overlay" role="dialog" aria-label="Abertura do Serviço Meteorológico Marinho CH-12.2" onclick="if(event.target===this)fecharVinhetaSMM()">
+  <div id="smmIntroOverlay" class="smm-intro-overlay" role="dialog" aria-label="Abertura do Serviço Meteorológico Marinho CH-12.2" title="Clique em qualquer ponto da tela para pular a abertura" onclick="if(window.__smmPularVinhetaBoot){window.__smmPularVinhetaBoot();}else if(typeof fecharVinhetaSMM==='function'){fecharVinhetaSMM();}">
     <svg class="smm-intro-isobars" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <g fill="none" stroke="#38bdf8" stroke-width="1.3">
         <path d="M-80,180 C160,60 360,260 620,160 C880,60 1040,180 1280,120"/>
@@ -85,7 +85,7 @@
       <svg class="smm-wave-svg w1" viewBox="0 0 1200 120" preserveAspectRatio="none"><path d="M0,55 C150,95 300,15 450,55 C600,95 750,15 900,55 C1050,95 1150,35 1200,55 L1200,120 L0,120 Z" fill="#0d9488"/></svg>
       <svg class="smm-wave-svg w2" viewBox="0 0 1200 120" preserveAspectRatio="none"><path d="M0,70 C180,25 360,105 540,65 C720,25 900,100 1080,60 C1140,48 1175,62 1200,70 L1200,120 L0,120 Z" fill="#0284c7"/></svg>
     </div>
-    <button type="button" class="smm-intro-skip" onclick="fecharVinhetaSMM()">Pular vinheta ▸</button>
+    <button type="button" class="smm-intro-skip" onclick="event.stopPropagation();if(window.__smmPularVinhetaBoot){window.__smmPularVinhetaBoot();}else if(typeof fecharVinhetaSMM==='function'){fecharVinhetaSMM();}">Clique na tela para pular ▸</button>
   </div>
 
   <!-- =========================================================================
@@ -285,8 +285,11 @@
             </div>
             <div class="panel-body">
               <div class="avisos-quick-bar">
-                <input id="avisosEmitidosInput" name="smm_avisos_num_field" class="inline-input mono" type="text" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" readonly onpointerdown="this.removeAttribute('readonly')" onfocus="this.removeAttribute('readonly')" placeholder="Anotar nº dos Avisos emitidos (ex.: 865/2026 ou 865, 866)" oninput="if(typeof aplicarMascaraBarrasAvisoSMM==='function')aplicarMascaraBarrasAvisoSMM(this);atualizarAvisosEmitidos(this.value, this, event)" />
+                <input id="avisosEmitidosInput" name="smm_avisos_num_field" class="inline-input mono" style="flex:1;min-width:0;" type="text" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" readonly onpointerdown="this.removeAttribute('readonly')" onfocus="this.removeAttribute('readonly')" placeholder="Anotar nº dos Avisos emitidos (ex.: 865/2026 ou 865, 866)" oninput="if(typeof aplicarMascaraBarrasAvisoSMM==='function')aplicarMascaraBarrasAvisoSMM(this);atualizarAvisosEmitidos(this.value, this, event)" />
+                <button type="button" class="btn btn-xs btn-success" style="white-space:nowrap;font-weight:800;" onclick="adicionarLoteAvisoTxSubMoura()" title="Registrar lote de Avisos transmitido no SafetyNET e Iridium (atualiza Planilhas do Sub, Transmissões e Passagem)">+ Lote SN/IR (Avisos)</button>
+                <button type="button" class="btn btn-xs" style="white-space:nowrap;font-weight:800;" onclick="marcarAvisosNilDiaTxSubMoura()" title="Marcar sem avisos emitidos hoje (NIL.) nas Planilhas, Transmissões e Passagem">NIL.</button>
               </div>
+              <div id="chkAvisosSubMouraList" class="tx-av-lotes-list" style="display:none;margin:0 0 6px 0;"></div>
               <div class="ev-btn-row">
                 <button class="btn btn-xs btn-warn" onclick="criarEventoDireto('aviso')" title="Abre direto o checklist de destinos para enviar o Aviso">⚠️ + Checklist Aviso</button>
                 <button class="btn btn-xs btn-info" onclick="criarEventoDireto('nota_imprensa')" title="Abre direto o checklist de destinos da Nota à Imprensa">📰 + Nota Imprensa</button>
@@ -306,11 +309,11 @@
     <section id="viewTransmissoes" class="view-section">
       <div class="tx-layout">
 
-        <!-- BLOCO SUPERIOR AMPLIADO: PORT 12 / PORT 18 / PORT 00 • SAFETYNET / IRIDIUM • AVISOS -->
+        <!-- BLOCO SUPERIOR AMPLIADO: PORT 12 / PORT 18 / PORT 00 • SAFETYNET / IRIDIUM -->
         <div class="panel tx-port-panel">
           <div class="panel-header">
             <div class="panel-title-wrap">
-              <h2>🌊 Meteoromarinha — PORT 12 / PORT 18 / PORT 00 • SafetyNET / Iridium • Avisos</h2>
+              <h2>🌊 Meteoromarinha — PORT 12 / PORT 18 / PORT 00 • SafetyNET / Iridium</h2>
               <span class="badge badge-info">Preenchido automaticamente pelo Checklist ou editável aqui</span>
             </div>
             <div style="display:flex; flex-wrap:wrap; gap:5px; align-items:center;">
@@ -355,7 +358,7 @@
               </div>
               <div id="txBoxMet18" class="tx-port-box">
                 <div class="tx-port-box-head">
-                  <label for="txMetaMet18Send">📡 PORT 18 (ATÉ 23:30Z • Somente PORT)</label>
+                  <label for="txMetaMet18Send">📡 PORT 18 (ATÉ 23:30Z • Somente Envio SMM e DHG Rádio)</label>
                   <div style="display:flex;gap:3px;">
                     <button class="btn btn-xs btn-info" onclick="carimbarHoraPort('met18', '18')" title="Carimbar hora de envio SMM → Rádio">⏱️ SMM Z</button>
                     <button class="btn btn-xs btn-warn" onclick="abrirModalMotivoAtraso('met18', false)" title="Relatar atraso manualmente">⚠️ Atraso</button>
@@ -412,7 +415,7 @@
             <div class="tx-port-row2">
               <div id="txBoxSafety1930" class="tx-port-box">
                 <div class="tx-port-box-head">
-                  <label>🛰️ SAFETYNET / IRIDIUM (19:25Z–19:30Z)</label>
+                  <label>🛰️ SAFETYNET / IRIDIUM — PORT 12 (19:25Z–19:30Z)</label>
                   <button class="btn btn-xs btn-warn" onclick="abrirModalMotivoAtraso('sn1930', false)" title="Relatar atraso de SafetyNET/Iridium 19:30">⚠️ Atraso</button>
                 </div>
                 <div class="sf-stack">
@@ -438,7 +441,7 @@
               </div>
               <div id="txBoxSafety0730" class="tx-port-box">
                 <div class="tx-port-box-head">
-                  <label>🛰️ SAFETYNET / IRIDIUM (07:25Z–07:30Z)</label>
+                  <label>🛰️ SAFETYNET / IRIDIUM — PORT 00 (07:25Z–07:30Z)</label>
                   <button class="btn btn-xs btn-warn" onclick="abrirModalMotivoAtraso('sn0730', false)" title="Relatar atraso de SafetyNET/Iridium 07:30">⚠️ Atraso</button>
                 </div>
                 <div class="sf-stack">
@@ -461,27 +464,6 @@
                   <div id="txSafety0730Preview" class="sf-preview">07:30 – —&#10;IRIDIUM – —</div>
                 </div>
                 <div id="txLateBar_safety0730" class="tx-late-bar"></div>
-              </div>
-              <div class="tx-port-box tx-box-rioradio">
-                <div class="tx-port-box-head">
-                  <label for="txMetaRioRadio">📻 RIO RÁDIO</label>
-                  <div style="display:flex;gap:3px;">
-                    <button class="btn btn-xs btn-info" onclick="carimbarRioRadio('12Z')" title="Registrar hora Zulu atual para Rio Rádio 12Z">⏱️ 12Z</button>
-                    <button class="btn btn-xs btn-info" onclick="carimbarRioRadio('00Z')" title="Registrar hora Zulu atual para Rio Rádio 00Z">⏱️ 00Z</button>
-                  </div>
-                </div>
-                <textarea id="txMetaRioRadio" class="tx-port-textarea" placeholder="12Z: HH:MMZ&#10;00Z: HH:MMZ" oninput="atualizarTxMeta('rioRadio', this.value)"></textarea>
-              </div>
-              <div class="tx-port-box tx-box-avisos">
-                <div class="tx-port-box-head">
-                  <label for="txMetaAvisos">⚠️ AVISOS EMITIDOS (ou NIL.)</label>
-                  <div style="display:flex;gap:3px;">
-                    <button type="button" class="btn btn-xs btn-success" onclick="adicionarLoteAvisoTxSubMoura()" title="Registrar lote de Avisos transmitido no SafetyNET e Iridium">+ Lote SN/IR</button>
-                    <button type="button" class="btn btn-xs" onclick="marcarAvisosNilDiaTxSubMoura()" title="Marcar sem avisos (NIL)">NIL.</button>
-                  </div>
-                </div>
-                <textarea id="txMetaAvisos" class="tx-port-textarea" style="min-height:46px;" placeholder="Ex.: 811 – 813 ou NIL." oninput="atualizarTxMeta('avisos', this.value)"></textarea>
-                <div id="txAvisosSubMouraList" class="tx-av-lotes-list"></div>
               </div>
             </div>
           </div>
@@ -2337,6 +2319,7 @@
           <button id="btnSecQuickSearch" type="button" class="btn btn-xs btn-ghost" style="font-weight:800;border-color:rgba(56,189,248,0.48);color:#7dd3fc;" onclick="abrirBuscaRapidaSMM()" title="Busca Rápida Universal em todo o sistema e na Seção CH-12.2 (Ctrl+K)">🔍 Buscar</button>
           <button id="btnSecAiHelp" type="button" class="btn btn-xs btn-info" style="font-weight:800;" onclick="abrirAssistenteAjudaIASMM()" title="Assistente de Ajuda com IA: tire dúvidas sobre como funciona qualquer módulo e receba atalho direto">🤖 Ajuda IA</button>
           <button id="btnSecSettingsV47" type="button" class="btn btn-xs btn-info" style="font-weight:800;" onclick="abrirModalConfigSecaoV47()" title="Configurações da Área Exclusiva: Personalizar Ficha, Modo Guia, Modo Admin, Chave Dados, Oficiais, Delegação, Audit &amp; Lixeira">⚙️ Configurações</button>
+          <button id="btnCentralSenhasWsV57" type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="abrirModalCentralSenhasMestreV57()" title="Central de Senhas &amp; Chave Mestre: altere qualquer senha e gerencie a Chave Mestra Universal">🔐 Senhas &amp; Mestre</button>
           <button class="btn btn-xs btn-ghost" onclick="carregarDadosSecaoNuvem(true)" title="Recarregar dados da nuvem">🔄 Sincronizar</button>
           <button class="btn btn-xs btn-success" onclick="minimizarAreaSecao()" title="Volta para a Área Comum mantendo sua sessão ativa sem precisar redigitar a senha">↩️ Área Comum</button>
           <button class="btn btn-xs btn-danger" onclick="fecharAreaSecao()" title="Encerra a sessão e bloqueia a Área Exclusiva">🔒 Sair</button>
@@ -3029,6 +3012,7 @@
                 </div>
                 <div style="display:flex;flex-direction:column;gap:7px;">
                   <button type="button" class="btn btn-sm btn-primary" style="justify-content:flex-start;" onclick="trocarSubAbaSecao('usuarios')">👥 Gerenciar Usuários, Perfis e Senhas</button>
+                  <button type="button" class="btn btn-sm btn-warn" style="justify-content:flex-start;" onclick="abrirModalCentralSenhasMestreV57()">🔐 Central de Senhas &amp; Chave Mestre</button>
                   <button type="button" class="btn btn-sm btn-info" style="justify-content:flex-start;" onclick="trocarSubPainelTarefas('audit')">📜 Abrir Trilha de Auditoria &amp; Storage</button>
                   <button type="button" class="btn btn-sm" style="justify-content:flex-start;" onclick="trocarSubPainelTarefas('backup')">☁️ Backup &amp; Snapshots na Nuvem</button>
                 </div>
@@ -3527,11 +3511,11 @@
   </div>
 
   <!-- MODAL: ALERTA AUTOMÁTICO DE PERIGO METEOROLÓGICO (METAR / SPECI / DEFESA CIVIL) -->
-  <div id="meteoDangerBackdrop" class="modal-backdrop" style="z-index:9810;" role="dialog" aria-modal="true">
-    <div class="std-modal" style="max-width:780px;border:2px solid #ef4444;">
+  <div id="meteoDangerBackdrop" class="modal-backdrop" style="z-index:9810;" role="dialog" aria-modal="true" onclick="if(event.target===this)fecharModal('meteoDangerBackdrop')">
+    <div id="meteoDangerCard" class="std-modal" style="max-width:780px;border:2px solid #ef4444;cursor:pointer;" title="Clique em qualquer área do alerta para congelar e ler com calma" onclick="congelarAlertaMeteoParaLeituraSMM(event)">
       <div class="std-modal-head is-danger">
         <h3 id="meteoDangerTitle">🚨 ALERTA DE PERIGO METEOROLÓGICO DETECTADO</h3>
-        <span id="meteoDangerCountdown" class="badge badge-danger" style="margin-left:auto;margin-right:8px;">Fecha em 6s</span>
+        <span id="meteoDangerCountdown" class="badge badge-danger" style="margin-left:auto;margin-right:8px;cursor:pointer;" title="Clique para congelar ou retomar a contagem" onclick="alternarCongelamentoAlertaMeteoBadgeSMM(event)">Fecha em 6s • clique p/ congelar</span>
         <button class="btn btn-xs" onclick="fecharModal('meteoDangerBackdrop')">✕</button>
       </div>
       <div id="meteoDangerAutoBarWrap" class="smm-meteo-auto-bar-wrap"><div id="meteoDangerAutoBar" class="smm-meteo-auto-bar"></div></div>
@@ -3970,10 +3954,13 @@
         <div id="smmAdminLockedBox" style="display:flex;flex-direction:column;gap:8px;">
           <p style="margin:0;font-size:0.80rem;color:var(--text-muted);">Informe a senha de administrador para liberar funções avançadas de manutenção (Recuperar da Nuvem, Padronização, Ler e Corrigir, Usuários, Admin &amp; Sistema e Lixeira).</p>
           <div class="field">
-            <label for="smmAdminPassInput">Senha de Administrador</label>
-            <input id="smmAdminPassInput" type="password" placeholder="Digite a senha admin..." onkeydown="if(event.key==='Enter')validarSenhaAdminV45()" />
+            <label for="smmAdminPassInput">Senha de Administrador (ou Chave Mestre Universal)</label>
+            <input id="smmAdminPassInput" type="password" placeholder="Digite a senha admin ou Chave Mestre..." onkeydown="if(event.key==='Enter')validarSenhaAdminV45()" />
           </div>
-          <button type="button" class="btn btn-primary" onclick="validarSenhaAdminV45()">🔓 Desbloquear Modo Admin</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button type="button" class="btn btn-primary" onclick="validarSenhaAdminV45()">🔓 Desbloquear Modo Admin</button>
+            <button type="button" class="btn btn-sm btn-warn" onclick="fecharModalAdminV45();abrirModalCentralSenhasMestreV57()" title="Gerenciar todas as senhas e Chave Mestre">🔐 Central de Senhas &amp; Mestre</button>
+          </div>
         </div>
         <div id="smmAdminUnlockedBox" style="display:none;flex-direction:column;gap:8px;">
           <div style="background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.45);border-radius:8px;padding:9px;font-size:0.80rem;color:#6ee7b7;">
@@ -4017,8 +4004,12 @@
             <button id="btnSecGuideToggle" type="button" class="btn btn-sm btn-info" onclick="alternarModoGuiaSMM(!obterEstadoModoGuiaSMM());abrirModalConfigSecaoV47()">❓ Guia: ON</button>
           </div>
           <div class="smm-sec-cfg-card">
-            <div><strong style="font-size:0.84rem;">🔒 Modo Admin <span id="secCfgAdminStatusLblV47" class="badge badge-muted">BLOQUEADO</span></strong><div style="font-size:0.74rem;color:var(--text-muted);margin-top:3px;">Desbloqueia ferramentas administrativas avançadas com a Senha Mestre.</div></div>
+            <div><strong style="font-size:0.84rem;">🔒 Modo Admin <span id="secCfgAdminStatusLblV47" class="badge badge-muted">BLOQUEADO</span></strong><div style="font-size:0.74rem;color:var(--text-muted);margin-top:3px;">Desbloqueia ferramentas administrativas avançadas com a Senha Admin ou Chave Mestre.</div></div>
             <button id="btnAdminModeToggle" type="button" class="btn btn-sm btn-ghost" onclick="fecharModal('secSettingsModalV47');abrirModalAdminV45()">🔒 Modo Admin</button>
+          </div>
+          <div class="smm-sec-cfg-card" style="border-color:rgba(250,204,21,0.45);background:rgba(250,204,21,0.06);">
+            <div><strong style="font-size:0.84rem;color:#fbbf24;">🔐 Central de Senhas &amp; Chave Mestre</strong><div style="font-size:0.74rem;color:var(--text-muted);margin-top:3px;">Altere qualquer senha (Conta Supabase, Seção, Admin, Supervisor e Oficiais) e gerencie a Chave Mestre Universal.</div></div>
+            <button type="button" class="btn btn-sm btn-warn" onclick="fecharModal('secSettingsModalV47');abrirModalCentralSenhasMestreV57()">🔐 Abrir Central</button>
           </div>
           <div class="smm-sec-cfg-card">
             <div><strong style="font-size:0.84rem;">🔐 Chave de Dados</strong><div style="font-size:0.74rem;color:var(--text-muted);margin-top:3px;">Criptografia ponta a ponta dos anexos e dados sigilosos da Seção.</div></div>
@@ -4223,7 +4214,7 @@
           <div id="smmCustomAlertDateBox" style="display:none;margin-bottom:8px;max-width:200px;">
             <div class="field"><label for="smmCustomAlertDate">Data específica</label><input id="smmCustomAlertDate" type="date" /></div>
           </div>
-          <div class="field" style="margin-bottom:8px;"><label for="smmCustomAlertMsg">Mensagem exibida no pop-up (opcional)</label><input id="smmCustomAlertMsg" type="text" placeholder="Ex.: Enviar via SIGAD sem SafetyNET/SafetyCAST." /></div>
+          <div class="field" style="margin-bottom:8px;"><label for="smmCustomAlertMsg">Mensagem exibida no pop-up (opcional)</label><input id="smmCustomAlertMsg" type="text" placeholder="Ex.: Enviar PORT 18 via SIGAD (Envio SMM + DHG Rádio)." /></div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
             <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.78rem;cursor:pointer;"><input id="smmCustomAlertSound" type="checkbox" checked /> Tocar alarme sonoro junto ao pop-up</label>
             <div style="display:flex;gap:6px;">
@@ -4577,30 +4568,46 @@
     </div>
   </div>
 
-  <script src="assets/js/00-assets-b64.js?v=57.0"></script>
-  <script src="assets/js/01-core-operacao.js?v=57.0"></script>
-  <script src="assets/js/23-sgq-apex-encarregado-v53.js?v=57.0"></script>
-  <script src="assets/js/02-sync-chat-secao.js?v=57.0"></script>
-  <script src="assets/js/03-auditoria-sgq-comando.js?v=57.0"></script>
-  <script src="assets/js/04-secao122-sitrep.js?v=57.0"></script>
-  <script src="assets/js/05-usuarios-nav.js?v=57.0"></script>
-  <script src="assets/js/06-pwa-storage-audit.js?v=57.0"></script>
-  <script src="assets/js/07-collab-merge.js?v=57.0"></script>
-  <script src="assets/js/08-ai-gemini-preditivo.js?v=57.0"></script>
-  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=57.0"></script>
-  <script src="assets/js/11-submoura-sgq-docs.js?v=57.0"></script>
-  <script src="assets/js/12-perf-odt-v43.js?v=57.0"></script>
-  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=57.0"></script>
-  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=57.0"></script>
-  <script src="assets/js/15-comp-motor-colab-v44.js?v=57.0"></script>
-  <script src="assets/js/16-ux-operacional-admin-v45.js?v=57.0"></script>
-  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=57.0"></script>
-  <script src="assets/js/18-ux-clean-v47.js?v=57.0"></script>
-  <script src="assets/js/19-secao-explorer-ferias-v48.js?v=57.0"></script>
-  <script src="assets/js/20-comp-live-monitor-v50.js?v=57.0"></script>
-  <script src="assets/js/21-storage-perf-v50.js?v=57.0"></script>
-  <script src="assets/js/22-shell-mobile-v51.js?v=57.0"></script>
-  <script src="assets/js/24-bpme-central-v56.js?v=57.0"></script>
-  <script src="assets/js/25-meteoro-contingencia-v57.js?v=57.0"></script>
+  <!-- MODAL v57.1: CENTRAL DE SENHAS & CHAVE MESTRA UNIVERSAL -->
+  <div id="smmCentralSenhasBackdropV57" class="modal-backdrop" role="dialog" aria-modal="true" style="z-index:10105;" onclick="if(event.target===this)fecharModalCentralSenhasMestreV57()">
+    <div class="std-modal" style="max-width:980px;width:96vw;max-height:92vh;display:flex;flex-direction:column;">
+      <div class="std-modal-head">
+        <h3>🔐 Central de Senhas &amp; Chave Mestre Universal</h3>
+        <button type="button" class="btn btn-xs" onclick="fecharModalCentralSenhasMestreV57()">✕</button>
+      </div>
+      <div id="smmCentralSenhasBodyV57" class="std-modal-body" style="overflow:auto;flex:1;min-height:0;"></div>
+      <div class="std-modal-foot" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span style="font-size:0.73rem;color:var(--text-muted);">Criptografia local PBKDF2-HMAC-SHA256 + envelope AES-256-GCM • Nenhuma senha em texto claro é salva no código ou no banco.</span>
+        <button type="button" class="btn btn-sm" onclick="fecharModalCentralSenhasMestreV57()">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/js/00-assets-b64.js?v=57.5"></script>
+  <script src="assets/js/01-core-operacao.js?v=57.5"></script>
+  <script src="assets/js/23-sgq-apex-encarregado-v53.js?v=57.5"></script>
+  <script src="assets/js/02-sync-chat-secao.js?v=57.5"></script>
+  <script src="assets/js/03-auditoria-sgq-comando.js?v=57.5"></script>
+  <script src="assets/js/04-secao122-sitrep.js?v=57.5"></script>
+  <script src="assets/js/05-usuarios-nav.js?v=57.5"></script>
+  <script src="assets/js/06-pwa-storage-audit.js?v=57.5"></script>
+  <script src="assets/js/07-collab-merge.js?v=57.5"></script>
+  <script src="assets/js/08-ai-gemini-preditivo.js?v=57.5"></script>
+  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=57.5"></script>
+  <script src="assets/js/11-submoura-sgq-docs.js?v=57.5"></script>
+  <script src="assets/js/12-perf-odt-v43.js?v=57.5"></script>
+  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=57.5"></script>
+  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=57.5"></script>
+  <script src="assets/js/15-comp-motor-colab-v44.js?v=57.5"></script>
+  <script src="assets/js/16-ux-operacional-admin-v45.js?v=57.5"></script>
+  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=57.5"></script>
+  <script src="assets/js/18-ux-clean-v47.js?v=57.5"></script>
+  <script src="assets/js/19-secao-explorer-ferias-v48.js?v=57.5"></script>
+  <script src="assets/js/20-comp-live-monitor-v50.js?v=57.5"></script>
+  <script src="assets/js/21-storage-perf-v50.js?v=57.5"></script>
+  <script src="assets/js/22-shell-mobile-v51.js?v=57.5"></script>
+  <script src="assets/js/24-bpme-central-v56.js?v=57.5"></script>
+  <script src="assets/js/25-meteoro-contingencia-v57.js?v=57.5"></script>
+  <script src="assets/js/27-central-senhas-mestre-v57.js?v=57.5"></script>
 </body>
 </html>

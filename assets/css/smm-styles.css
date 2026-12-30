@@ -2126,15 +2126,11 @@
       gap: 10px;
       align-items: stretch;
     }
-    .tx-port-row2 > #txBoxSafety1930 { grid-column: span 4; }
-    .tx-port-row2 > #txBoxSafety0730 { grid-column: span 4; }
-    .tx-port-row2 > .tx-box-rioradio { grid-column: span 2; }
-    .tx-port-row2 > .tx-box-avisos { grid-column: span 2; }
+    .tx-port-row2 > #txBoxSafety1930 { grid-column: 1 / span 4; }
+    .tx-port-row2 > #txBoxSafety0730 { grid-column: 9 / span 4; }
     @media (max-width: 1280px) {
-      .tx-port-row2 > #txBoxSafety1930 { grid-column: span 6; }
-      .tx-port-row2 > #txBoxSafety0730 { grid-column: span 6; }
-      .tx-port-row2 > .tx-box-rioradio { grid-column: span 6; }
-      .tx-port-row2 > .tx-box-avisos { grid-column: span 6; }
+      .tx-port-row2 > #txBoxSafety1930 { grid-column: 1 / span 6; }
+      .tx-port-row2 > #txBoxSafety0730 { grid-column: 7 / span 6; }
     }
     @media (max-width: 1060px) {
       .tx-port-row1, .tx-port-row2 { grid-template-columns: 1fr; }
@@ -3324,6 +3320,7 @@
       color: #f8fafc;
       opacity: 0;
       transition: opacity 0.65s ease;
+      cursor: pointer;
     }
     .smm-intro-overlay.open { display: flex; }
     html.smm-boot-intro .smm-intro-overlay { display: flex; opacity: 1; }

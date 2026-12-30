@@ -114,7 +114,7 @@
       { id: 'iridium', mode: 'auto', label: 'SafetyCAST / Iridium (aut. — conferir)', hint: 'Envio automático — conferir e sincronizar Transmissões e Passagem' },
       { id: 'iridium_planilha', mode: 'manual', sub: true, label: 'Planilha do Sub — Iridium', hint: 'Atualizar planilha do Sub (Iridium)' },
       { id: 'port_sigad', mode: 'manual', label: 'PORT via SIGAD (manual)', hint: 'Envio manual via SIGAD — sincroniza Transmissões e Passagem' },
-      { id: 'port18_sigad', mode: 'manual', label: 'PORT 18 via SIGAD (se aplicável)', hint: 'Envio manual do PORT 18 via SIGAD — sincroniza 18Z' },
+      { id: 'port18_sigad', mode: 'manual', label: 'PORT 18 via SIGAD (Envio SMM + DHG Rádio)', hint: 'Envio manual do PORT 18 via SIGAD — somente Envio SMM e DHG Envio Rádio (sincroniza 18Z)' },
       { id: 'mike', mode: 'manual', label: 'MIKE — pegar SisGeoDef (PT) e arquivar', hint: 'Pegar o SisGeoDef em português e arquivar como MIKE' },
       { id: 'site_24h', mode: 'manual', label: 'Atualizar Site 24h', hint: 'Atualizar Meteoromarinha 24h no site (figurameteorosite.php)' },
       { id: 'datamet', mode: 'auto', label: 'Datamet (aut. — conferir envio)', hint: 'Envio automático — conferir se foi enviado corretamente' },
@@ -724,10 +724,18 @@
       const overrides = cfg.mmOverrides || {};
       const applyMeta = s => {
         const ov = overrides[s.id] || {};
-        const defaultLabel = s.id === 'port18_sigad' ? 'PORT 18 via SIGAD (Manhã — sem SafetyNET/SafetyCAST)' : s.label;
-        const lbl = ov.label || cfg.renamed?.[`mm:${s.id}`] || defaultLabel;
+        const defaultLabel = s.id === 'port18_sigad' ? 'PORT 18 via SIGAD (Envio SMM + DHG Rádio)' : s.label;
+        const legacyP18Re = /^PORT 18 via SIGAD \(Manh[ãa]\s*[—-]\s*sem SafetyNET\/SafetyCAST\)$/i;
+        const rawOvLbl = ov.label;
+        const rawRenamed = cfg.renamed?.[`mm:${s.id}`];
+        const cleanOvLbl = (rawOvLbl && !(s.id === 'port18_sigad' && legacyP18Re.test(String(rawOvLbl).trim()))) ? rawOvLbl : '';
+        const cleanRenLbl = (rawRenamed && !(s.id === 'port18_sigad' && legacyP18Re.test(String(rawRenamed).trim()))) ? rawRenamed : '';
+        const lbl = cleanOvLbl || cleanRenLbl || defaultLabel;
         const mode = (ov.mode === 'auto' || ov.mode === 'manual') ? ov.mode : (s.mode || 'manual');
-        const hint = ov.hint !== undefined ? String(ov.hint) : (s.hint || '');
+        const defaultHint = s.id === 'port18_sigad'
+          ? 'Envio manual do PORT 18 via SIGAD — somente Envio SMM e DHG Envio Rádio (sincroniza 18Z)'
+          : (s.hint || '');
+        const hint = ov.hint !== undefined ? String(ov.hint) : defaultHint;
         const sub = ov.sub !== undefined ? Boolean(ov.sub) : Boolean(s.sub);
         return { ...s, label: lbl, mode, hint, sub };
       };
@@ -1187,8 +1195,8 @@
 
     const DEFAULT_PORT_ALERTS = [
       { id: 'port12', time: '14:10', roundId: 'mm_12z', stepId: 'port_sigad', label: 'Prazo PORT 12 (até 14:30P / 17:30Z)', desc: 'O envio do PORT 12 ainda não foi marcado no Meteoromarinha. Assim que enviar pelo SIGAD, dê o check no Meteoromarinha.' },
-      { id: 'port18_17h', time: '17:00', roundId: 'mm_12z', stepId: 'port18_sigad', label: 'Enviar PORT 18 via SIGAD (sem SafetyNET/SafetyCAST)', desc: 'Horário previsto para envio do PORT 18 pelo SIGAD. Atenção: no PORT 18 não enviamos SafetyNET nem SafetyCAST.' },
-      { id: 'port18', time: '20:10', roundId: 'mm_12z', stepId: 'port18_sigad', label: 'Reforço Prazo PORT 18 (até 20:30P / 23:30Z)', desc: 'O envio do PORT 18 ainda não foi marcado no Meteoromarinha. Assim que enviar pelo SIGAD, dê o check (sem SafetyNET/SafetyCAST).' },
+      { id: 'port18_17h', time: '17:00', roundId: 'mm_12z', stepId: 'port18_sigad', label: 'Enviar PORT 18 via SIGAD (Envio SMM + DHG Rádio)', desc: 'Horário previsto para envio do PORT 18 pelo SIGAD (somente Envio SMM e DHG Envio Rádio).' },
+      { id: 'port18', time: '20:10', roundId: 'mm_12z', stepId: 'port18_sigad', label: 'Reforço Prazo PORT 18 (até 20:30P / 23:30Z)', desc: 'O envio do PORT 18 ainda não foi marcado no Meteoromarinha. Assim que enviar pelo SIGAD, dê o check (somente Envio SMM e DHG Envio Rádio).' },
       { id: 'port00', time: '02:10', roundId: 'mm_00z', stepId: 'port_sigad', label: 'Prazo PORT 00 (até 02:30P / 05:30Z)', desc: 'O envio do PORT 00 ainda não foi marcado no Meteoromarinha. Assim que enviar pelo SIGAD, dê o check no Meteoromarinha.' }
     ];
 
@@ -1871,6 +1879,7 @@
       state.avisosEmitidos = clean;
       state.txMeta.avisos = clean.trim() ? clean.trim() : 'NIL.';
       salvarEstado();
+      if (typeof registrarDiaAtualNoLivroSubMoura === 'function') registrarDiaAtualNoLivroSubMoura();
       const txAv = document.getElementById('txMetaAvisos');
       if (txAv && document.activeElement !== txAv) txAv.value = state.txMeta.avisos;
       if (document.getElementById('viewPassagem').classList.contains('active')) regenerarFolhaPassagemA4(false);
@@ -4304,6 +4313,7 @@
         }
       }
       if (inp && document.activeElement !== inp) inp.value = cleanAv;
+      if (typeof renderizarLotesAvisosTransmissoes === 'function') renderizarLotesAvisosTransmissoes();
       const el = document.getElementById('eventsList');
       document.getElementById('eventsCountBadge').textContent = `${state.events.length} hoje`;
       if (!state.events.length) {
@@ -4883,6 +4893,7 @@
         state.passagem.systems['PORT'] = 'ENVIADO';
         setTimeout(() => agendarVerificacaoAtrasoTx('met18', sendHHMM, true), 120);
       } else if (stepId === 'safetynet') {
+        if (ehRodadaPort18V46(round)) return;
         const slot = is12z ? '1930' : '0730';
         const d = garantirSafetyData()[slot];
         d.snHora = z.replace('Z', '');
@@ -4890,6 +4901,7 @@
         state.passagem.systems['SAFETYNET'] = 'ENVIADO';
         setTimeout(() => agendarVerificacaoAtrasoTx(`sn${slot}`, d.snHora, true), 120);
       } else if (stepId === 'iridium') {
+        if (ehRodadaPort18V46(round)) return;
         const slot = is12z ? '1930' : '0730';
         const d = garantirSafetyData()[slot];
         d.irHora = z.replace('Z', '');
@@ -4962,8 +4974,8 @@
       const doneRound = stepsRound.filter(s => r.checks[s.id]?.done).length;
       const iconRound = r.id === 'mm_00z' ? '🌙' : '☀️';
       const prazoHint = ehRodadaPort18V46(r)
-        ? 'PORT 18 (até 20:30P / 23:30Z) — Somente PORT via SIGAD (sem SafetyNET e sem SafetyCAST)'
-        : (r.id === 'mm_00z' ? 'Prazo PORT 00: até 02:30P (05:30Z) • Com SafetyNET e SafetyCAST (07:30Z)' : 'Manhã/Diurno — PORT 12: até 14:30P (17:30Z) • PORT 18: até 20:30P (23:30Z — sem SafetyNET/SafetyCAST)');
+        ? 'PORT 18 (até 20:30P / 23:30Z) — Somente Envio SMM e DHG Envio Rádio'
+        : (r.id === 'mm_00z' ? 'Prazo PORT 00: até 02:30P (05:30Z) • SafetyNET / Iridium (07:30Z)' : 'Diurno — PORT 12: até 14:30P (17:30Z) • PORT 18: até 20:30P (23:30Z — somente Envio SMM e DHG Rádio)');
       document.getElementById('mmContent').innerHTML = `
         <div class="mm-round-box">
           <div class="mm-round-banner">

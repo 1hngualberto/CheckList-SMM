@@ -205,12 +205,18 @@
       const nameBytes = enc.encode(cleanPath);
       const dataBytes = entry.bytes instanceof Uint8Array ? entry.bytes : enc.encode(String(entry.bytes || ''));
       const crc = crc32BytesLocal(dataBytes);
+      let hasNonAscii = false;
+      for (let i = 0; i < cleanPath.length; i++) {
+        if (cleanPath.charCodeAt(i) > 127) { hasNonAscii = true; break; }
+      }
+      // ODF 1.2 (seção 3.3) e Microsoft Word exigem flag 0x0000 para mimetype e entradas ASCII puras
+      const zipFlags = hasNonAscii ? 0x0800 : 0x0000;
 
       const lh = new Uint8Array(30 + nameBytes.length);
       const lv = new DataView(lh.buffer);
       lv.setUint32(0, 0x04034b50, true);
       lv.setUint16(4, 20, true);
-      lv.setUint16(6, 0x0800, true);
+      lv.setUint16(6, zipFlags, true);
       lv.setUint16(8, 0, true);
       lv.setUint16(10, dosTime, true);
       lv.setUint16(12, dosDate, true);
@@ -226,7 +232,7 @@
       cv.setUint32(0, 0x02014b50, true);
       cv.setUint16(4, 20, true);
       cv.setUint16(6, 20, true);
-      cv.setUint16(8, 0x0800, true);
+      cv.setUint16(8, zipFlags, true);
       cv.setUint16(10, 0, true);
       cv.setUint16(12, dosTime, true);
       cv.setUint16(14, dosDate, true);
@@ -869,6 +875,10 @@
     <style:font-face style:name="Trebuchet MS" svg:font-family="&apos;Trebuchet MS&apos;" style:font-family-generic="swiss" style:font-pitch="variable"/>
   </office:font-face-decls>
   <office:styles>
+    <style:default-style style:family="paragraph">
+      <style:paragraph-properties fo:line-height="115%"/>
+      <style:text-properties style:font-name="Trebuchet MS" fo:font-size="12pt" fo:color="#000000"/>
+    </style:default-style>
     <style:style style:name="Standard" style:family="paragraph" style:class="text">
       <style:text-properties style:font-name="Trebuchet MS" fo:font-size="12pt" fo:color="#000000"/>
     </style:style>
@@ -892,7 +902,7 @@
 </office:document-styles>`;
 
     const contentXml = `<?xml version="1.0" encoding="UTF-8"?>
-<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.2">
+<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.2">
   <office:font-face-decls>
     <style:font-face style:name="Trebuchet MS" svg:font-family="&apos;Trebuchet MS&apos;" style:font-family-generic="swiss" style:font-pitch="variable"/>
   </office:font-face-decls>
@@ -909,17 +919,18 @@
   </office:body>
 </office:document-content>`;
 
+    const isoNow = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
     const metaXml = typeof global.gerarMetaXmlOdfSMM === 'function'
       ? global.gerarMetaXmlOdfSMM(tituloMeta)
-      : `<?xml version="1.0" encoding="UTF-8"?><office:document-meta xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/" office:version="1.2"><office:meta><dc:title>${escXml(tituloMeta)}</dc:title></office:meta></office:document-meta>`;
+      : `<?xml version="1.0" encoding="UTF-8"?>\n<office:document-meta xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/" office:version="1.2">\n  <office:meta>\n    <meta:generator>Sistema Gestao Operacional SMM v57.1</meta:generator>\n    <dc:title>${escXml(tituloMeta)}</dc:title>\n    <meta:creation-date>${isoNow}</meta:creation-date>\n    <dc:date>${isoNow}</dc:date>\n  </office:meta>\n</office:document-meta>`;
 
     const settingsXml = typeof global.gerarSettingsXmlOdfSMM === 'function'
       ? global.gerarSettingsXmlOdfSMM()
-      : `<?xml version="1.0" encoding="UTF-8"?><office:document-settings xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" office:version="1.2"><office:settings/></office:document-settings>`;
+      : `<?xml version="1.0" encoding="UTF-8"?>\n<office:document-settings xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0" office:version="1.2">\n  <office:settings/>\n</office:document-settings>`;
 
     const manifestXml = `<?xml version="1.0" encoding="UTF-8"?>
 <manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2">
-  <manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/>
+  <manifest:file-entry manifest:full-path="/" manifest:version="1.2" manifest:media-type="application/vnd.oasis.opendocument.text"/>
   <manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>
   <manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/>
   <manifest:file-entry manifest:full-path="meta.xml" manifest:media-type="text/xml"/>
@@ -1454,7 +1465,7 @@ ${fragmento}</body>
     const sisEnName = `M${meta.ano}${meta.mesNum}${meta.dia}${hh}Z_en.odt`;
     const minutaName = `METEORO${nextHh}.odt`;
 
-    const mikeOdt = gerarBlobOdtDeLinhas(ptLines, `MIKE ${meta.dia}/${meta.mesNum}/${meta.ano} ${hh}Z`);
+    const mikeOdt = gerarBlobOdtDeLinhas(ptLines, `${mikeName} (${meta.dia}/${meta.mesNum}/${meta.ano} ${hh}Z)`);
     const sisPtOdt = gerarBlobOdtDeLinhas(ptLines, `SISGEODEF PT ${meta.dia}/${meta.mesNum}/${meta.ano} ${hh}Z`);
     const sisEnOdt = gerarBlobOdtDeLinhas(enLines, `SISGEODEF EN ${meta.dia}/${meta.mesNum}/${meta.ano} ${hh}Z`);
     const minutaLines = gerarLinhasMinutaMais12h(parsed);
@@ -1480,7 +1491,7 @@ ${fragmento}</body>
         subLabel: mikeName,
         fileName: mikeName,
         kind: 'odt',
-        destHint: 'Pasta do dia (' + meta.pastaPremet + ') e Arquivo Meteoromarinha (Somente Português).',
+        destHint: `Pasta do dia (${meta.pastaPremet}) e Arquivos / Meteoromarinha (baixado e arquivado sempre como ${mikeName} — somente Português).`,
         previewText: ptLines.join('\n'),
         bytes: mikeOdt.bytes,
         blob: mikeOdt.blob
@@ -1594,10 +1605,40 @@ ${fragmento}</body>
   /* --------------------------------------------------------------------------
      8. ESTADO & SINCRONIZAÇÃO COM O PLANTÃO (SUPABASE)
      -------------------------------------------------------------------------- */
+  function getSmmStateObj() {
+    if (typeof global.getSmmStateV45 === 'function') {
+      const s = global.getSmmStateV45();
+      if (s && typeof s === 'object') return s;
+    }
+    try { if (typeof state === 'object' && state) return state; } catch (_) {}
+    return (typeof global.state === 'object' && global.state) ? global.state : null;
+  }
+
+  function getSmmSectionDataObj() {
+    if (typeof global._smmSecPinOpsV57?.getSectionData === 'function') {
+      const sd = global._smmSecPinOpsV57.getSectionData();
+      if (sd && typeof sd === 'object') return sd;
+    }
+    try { if (typeof sectionData === 'object' && sectionData) return sectionData; } catch (_) {}
+    return (typeof global.sectionData === 'object' && global.sectionData) ? global.sectionData : null;
+  }
+
+  function getSmmAuthSessionObj() {
+    try { if (typeof smmAuthSession === 'object' && smmAuthSession) return smmAuthSession; } catch (_) {}
+    return (typeof global.smmAuthSession === 'object' && global.smmAuthSession) ? global.smmAuthSession : null;
+  }
+
+  function getSmmSectionRoomId() {
+    try { if (typeof SECTION_ROOM_ID === 'string' && SECTION_ROOM_ID) return SECTION_ROOM_ID; } catch (_) {}
+    if (typeof global.SECTION_ROOM_ID === 'string' && global.SECTION_ROOM_ID) return global.SECTION_ROOM_ID;
+    return 'smm-chm-secao-comparacoes';
+  }
+
   function garantirEstadoContingenciaSMM() {
-    if (typeof global.state !== 'object' || !global.state) return null;
-    if (!global.state.mmContingencia || typeof global.state.mmContingencia !== 'object') {
-      global.state.mmContingencia = {
+    const st = getSmmStateObj();
+    if (!st || typeof st !== 'object') return null;
+    if (!st.mmContingencia || typeof st.mmContingencia !== 'object') {
+      st.mmContingencia = {
         active: false,
         fileName: '',
         updatedAt: '',
@@ -1609,15 +1650,16 @@ ${fragmento}</body>
         parsed: null
       };
     }
-    return global.state.mmContingencia;
+    return st.mmContingencia;
   }
 
   function salvarContingenciaNoEstado() {
     const c = garantirEstadoContingenciaSMM();
     if (!c) return;
     c.updatedAt = new Date().toISOString();
+    const sess = getSmmAuthSessionObj();
     const who = (typeof global.obterNomeOperadorAtual === 'function' ? global.obterNomeOperadorAtual() : '') ||
-      (typeof global.smmAuthSession !== 'undefined' ? (global.smmAuthSession?.email || '').split('@')[0] : '') ||
+      (sess ? (sess.email || '').split('@')[0] : '') ||
       'Plantão';
     c.updatedBy = who;
     if (typeof global.salvarEstado === 'function') global.salvarEstado();
@@ -1849,6 +1891,262 @@ ${fragmento}</body>
     }
   }
 
+  /* --------------------------------------------------------------------------
+     8B. ARQUIVAMENTO AUTOMÁTICO DO MIKE (M{AA}{MM}{DD}{HH}.odt) EM ARQUIVOS/METEOROMARINHA
+     -------------------------------------------------------------------------- */
+  const PASTAS_MESES_MAP = {
+    '01': '01_JANEIRO', '02': '02_FEVEREIRO', '03': '03_MARCO', '04': '04_ABRIL',
+    '05': '05_MAIO', '06': '06_JUNHO', '07': '07_JULHO', '08': '08_AGOSTO',
+    '09': '09_SETEMBRO', '10': '10_OUTUBRO', '11': '11_NOVEMBRO', '12': '12_DEZEMBRO'
+  };
+  let _mikeArchiveInFlightHash = '';
+
+  function hashFnv1aFallback(bytes, textStr) {
+    let h = 0x811c9dc5;
+    if (bytes && bytes.length) {
+      for (let i = 0; i < bytes.length; i++) {
+        h ^= bytes[i];
+        h = Math.imul(h, 0x01000193);
+      }
+    }
+    const s = String(textStr || '');
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 0x01000193);
+    }
+    return 'fnv_' + (h >>> 0).toString(16).padStart(8, '0') + '_' + (bytes?.length || 0);
+  }
+
+  function montarRegistroArquivoMikeMeteoromarinha(parsed) {
+    if (!parsed?.meta) return null;
+    const { ptLines } = montarParagrafosCompletosDeParsed(parsed);
+    const meta = parsed.meta;
+    const hh = meta.horaZ === '12' ? '12' : '00';
+    const fileName = `M${meta.anoYY}${meta.mesNum}${meta.dia}${hh}.odt`;
+    const refDate = `${meta.ano}-${meta.mesNum}-${meta.dia}`;
+    let pastasMapOfic = null;
+    try { if (typeof PASTAS_MESES_OFICIAIS === 'object' && PASTAS_MESES_OFICIAIS) pastasMapOfic = PASTAS_MESES_OFICIAIS; } catch (_) {}
+    if (!pastasMapOfic && typeof global.PASTAS_MESES_OFICIAIS === 'object' && global.PASTAS_MESES_OFICIAIS) {
+      pastasMapOfic = global.PASTAS_MESES_OFICIAIS;
+    }
+    const pastaMes = (pastasMapOfic && pastasMapOfic[meta.mesNum])
+      || PASTAS_MESES_MAP[meta.mesNum]
+      || `${meta.mesNum}_MES`;
+    const targetFolder = `validacao_chm/METEOROMARINHA/${meta.ano}/${pastaMes}/`;
+    const textIntegral = ptLines.join('\n');
+    const odt = gerarBlobOdtDeLinhas(ptLines, `${fileName} (${meta.dia}/${meta.mesNum}/${meta.ano} ${hh}Z)`);
+    const ab = odt.bytes.buffer.slice(odt.bytes.byteOffset, odt.bytes.byteOffset + odt.bytes.byteLength);
+    const textNorm = typeof global.sanitizarTextoJsonb === 'function'
+      ? global.sanitizarTextoJsonb(textIntegral, Number.MAX_SAFE_INTEGER)
+      : textIntegral;
+    const contentHash = typeof global.calcularHashConteudoArquivoSMM === 'function'
+      ? global.calcularHashConteudoArquivoSMM(ab, textNorm)
+      : hashFnv1aFallback(odt.bytes, textNorm);
+    const detectedMeta = `Boletim ${meta.dia}/${meta.mesNum}/${meta.ano} • ${hh}00Z • 24H/48H (Contingência)`;
+    return {
+      fileName,
+      refDate,
+      pastaMes,
+      targetFolder,
+      detectedMeta,
+      text: textNorm,
+      bytes: odt.bytes,
+      ab,
+      size: odt.bytes.length,
+      mimeType: 'application/vnd.oasis.opendocument.text',
+      contentHash
+    };
+  }
+
+  async function arquivarMikeEmArquivosMeteoromarinhaSMM(parsedInput, opts = {}) {
+    const parsed = parsedInput || garantirEstadoContingenciaSMM()?.parsed;
+    if (!parsed?.meta) return { ok: false, reason: 'sem_boletim' };
+    const reg = montarRegistroArquivoMikeMeteoromarinha(parsed);
+    if (!reg) return { ok: false, reason: 'registro_invalido' };
+
+    const c = garantirEstadoContingenciaSMM();
+    if (opts.onlyIfChanged && c?.archivedMeta?.contentHash === reg.contentHash && c?.archivedMeta?.fileName === reg.fileName) {
+      return { ok: true, alreadySynced: true, fileName: reg.fileName, targetFolder: reg.targetFolder };
+    }
+    if (_mikeArchiveInFlightHash === reg.contentHash) {
+      return { ok: true, inFlight: true, fileName: reg.fileName, targetFolder: reg.targetFolder };
+    }
+
+    const sess = getSmmAuthSessionObj();
+    if (sess && sess.isSupervisor === false) {
+      if (c) {
+        c.archivedMeta = {
+          fileName: reg.fileName,
+          targetFolder: reg.targetFolder,
+          contentHash: '',
+          pendingSupervisor: true,
+          note: 'Gerado pelo plantão — aguardando Supervisor salvar na nuvem da Seção.'
+        };
+      }
+      if (!opts.silent && typeof global.mostrarToast === 'function') {
+        global.mostrarToast(`ℹ️ ${reg.fileName} baixado! Para gravar na pasta Arquivos/Meteoromarinha da nuvem, um Supervisor deve salvar/sincronizar.`);
+      }
+      atualizarIndicadorArquivamentoMikeUI();
+      return { ok: false, reason: 'operator_readonly', fileName: reg.fileName };
+    }
+
+    const secData = getSmmSectionDataObj();
+    if (!secData) {
+      return { ok: false, reason: 'sem_sectionData', fileName: reg.fileName };
+    }
+    if (!Array.isArray(secData.files)) secData.files = [];
+
+    _mikeArchiveInFlightHash = reg.contentHash;
+    try {
+      const autor = (typeof global.obterNomeOperadorAtual === 'function' ? global.obterNomeOperadorAtual() : '')
+        || (sess?.email ? sess.email.split('@')[0] : '')
+        || 'Contingência SMM';
+      const roomId = getSmmSectionRoomId();
+
+      const dupIdx = secData.files.findIndex(ex =>
+        ex && ex.category === 'meteoromarinha' && (
+          ex.fileName === reg.fileName ||
+          (ex.refDate === reg.refDate && /^M\d{6}(?:00|12)\b/i.test(ex.fileName || '') && ex.fileName.toUpperCase() === reg.fileName.toUpperCase())
+        )
+      );
+
+      if (dupIdx >= 0 && secData.files[dupIdx]?.contentHash === reg.contentHash && secData.files[dupIdx]?.cloudSaved) {
+        if (c) {
+          c.archivedMeta = {
+            fileName: reg.fileName,
+            targetFolder: reg.targetFolder,
+            contentHash: reg.contentHash,
+            archivedAt: secData.files[dupIdx].uploadedAt || new Date().toISOString(),
+            by: autor
+          };
+          if (typeof global.salvarEstado === 'function') global.salvarEstado();
+        }
+        atualizarIndicadorArquivamentoMikeUI();
+        return { ok: true, alreadySynced: true, fileName: reg.fileName, targetFolder: reg.targetFolder };
+      }
+
+      const ts = Date.now();
+      const docKey = `sec-meteoromarinha-${reg.refDate}-${reg.fileName.replace(/[^\w.\-]/g, '_')}-${ts}`;
+      const oldDocKey = dupIdx >= 0 ? secData.files[dupIdx]?.docKey : '';
+      const oldStoragePath = dupIdx >= 0 ? secData.files[dupIdx]?.storagePath : '';
+      const oldProvider = dupIdx >= 0 ? secData.files[dupIdx]?.storageProvider : '';
+
+      let cloudSaved = false;
+      let storagePath = '';
+      let storageProvider = 'legacy_db';
+
+      if (typeof global.uploadArquivoStorageOuLegadoSMM === 'function') {
+        const up = await global.uploadArquivoStorageOuLegadoSMM('secao', docKey, reg.ab, reg.fileName, reg.mimeType, roomId, autor);
+        cloudSaved = Boolean(up?.ok);
+        storagePath = up?.storagePath || '';
+        storageProvider = up?.storageMode || (storagePath ? 'supabase_storage' : 'legacy_db');
+        if (cloudSaved && oldDocKey && oldDocKey !== docKey && typeof global.excluirArquivoStorageOuLegadoSMM === 'function') {
+          global.excluirArquivoStorageOuLegadoSMM(oldDocKey, oldStoragePath, oldProvider).catch(() => {});
+        }
+      }
+
+      const novoObj = {
+        id: 'sf_' + ts,
+        docKey,
+        storagePath,
+        storageProvider,
+        contentHash: reg.contentHash,
+        refDate: reg.refDate,
+        category: 'meteoromarinha',
+        fileName: reg.fileName,
+        originalName: reg.fileName,
+        targetFolder: reg.targetFolder,
+        sourceSubfolder: 'contingencia',
+        detectedMeta: reg.detectedMeta,
+        numAviso: '',
+        tipoAviso: '',
+        areasDetectadas: [],
+        isTemplate: false,
+        mimeType: reg.mimeType,
+        size: reg.size,
+        text: reg.text,
+        cloudSaved,
+        uploadedBy: autor,
+        uploadedAt: new Date().toISOString()
+      };
+
+      if (dupIdx >= 0) {
+        secData.files.splice(dupIdx, 1, novoObj);
+      } else {
+        secData.files.unshift(novoObj);
+      }
+
+      const ym = reg.refDate.slice(0, 7);
+      if (typeof global.invalidarHashPastaCompV49 === 'function') {
+        global.invalidarHashPastaCompV49('meteoromarinha', ym);
+      }
+
+      let syncedOk = true;
+      if (typeof global.salvarDadosSecaoNuvem === 'function') {
+        syncedOk = await global.salvarDadosSecaoNuvem({ silent: Boolean(opts.silent) });
+      }
+      if (typeof global.propagarAlteracaoSistemaSMM === 'function') {
+        global.propagarAlteracaoSistemaSMM('arquivos');
+      }
+
+      if (c) {
+        c.archivedMeta = {
+          fileName: reg.fileName,
+          targetFolder: reg.targetFolder,
+          contentHash: syncedOk ? reg.contentHash : '',
+          archivedAt: new Date().toISOString(),
+          by: autor,
+          cloudSaved: Boolean(cloudSaved && syncedOk)
+        };
+        if (typeof global.salvarEstado === 'function') global.salvarEstado();
+      }
+      atualizarIndicadorArquivamentoMikeUI();
+
+      if (!opts.silent && typeof global.mostrarToast === 'function') {
+        global.mostrarToast(
+          cloudSaved && syncedOk
+            ? `☁️ ${reg.fileName} salvo automaticamente em Arquivos / Meteoromarinha (${reg.targetFolder})!`
+            : `💾 ${reg.fileName} adicionado à lista local de Arquivos/Meteoromarinha.`
+        );
+      }
+      return { ok: true, fileName: reg.fileName, targetFolder: reg.targetFolder, cloudSaved, syncedOk };
+    } catch (err) {
+      if (!opts.silent && typeof global.mostrarToast === 'function') {
+        global.mostrarToast('⚠️ Não foi possível arquivar automaticamente na Seção: ' + (err?.message || err));
+      }
+      return { ok: false, error: err?.message || String(err) };
+    } finally {
+      _mikeArchiveInFlightHash = '';
+    }
+  }
+
+  function obterStatusArquivamentoMike() {
+    const c = garantirEstadoContingenciaSMM();
+    if (!c?.parsed) return { state: 'none', text: '' };
+    const reg = montarRegistroArquivoMikeMeteoromarinha(c.parsed);
+    if (!reg) return { state: 'none', text: '' };
+    const am = c.archivedMeta;
+    if (am?.contentHash === reg.contentHash && am?.fileName === reg.fileName) {
+      return { state: 'synced', fileName: reg.fileName, folder: reg.targetFolder, text: `✅ ${reg.fileName} salvo em Arquivos/Meteoromarinha` };
+    }
+    if (am?.pendingSupervisor) {
+      return { state: 'pending_sup', fileName: reg.fileName, folder: reg.targetFolder, text: `⏳ ${reg.fileName} pronto (Supervisor salva na nuvem)` };
+    }
+    return { state: 'pending', fileName: reg.fileName, folder: reg.targetFolder, text: `☁️ ${reg.fileName} pendente salvar em Arquivos` };
+  }
+
+  function atualizarIndicadorArquivamentoMikeUI() {
+    if (typeof document === 'undefined') return;
+    const el = document.getElementById('mmContMikeArchiveBadge');
+    if (!el) return;
+    const st = obterStatusArquivamentoMike();
+    if (st.state === 'none') { el.style.display = 'none'; return; }
+    el.style.display = '';
+    el.textContent = st.text;
+    el.className = st.state === 'synced' ? 'badge badge-success' : 'badge badge-warn';
+    el.title = st.folder ? `Destino: ${st.folder}` : '';
+  }
+
   function baixarProdutoSelecionadoSMM(prodId, variant = '') {
     const c = garantirEstadoContingenciaSMM();
     if (!c?.parsed) return;
@@ -1861,11 +2159,13 @@ ${fragmento}</body>
       if (variant === 'en' || variant === 'both') {
         setTimeout(() => baixarBytesComoArquivo(p.fileNameEn, p.blobEn), variant === 'both' ? 220 : 0);
       }
+      arquivarMikeEmArquivosMeteoromarinhaSMM(c.parsed, { onlyIfChanged: true, silent: false }).catch(() => {});
       if (typeof global.mostrarToast === 'function') global.mostrarToast('⬇️ Arquivo(s) SISGEODEF baixado(s)!');
       return;
     }
     if (prodId === 'port' && variant === 'port18' && p.altFileName) {
       baixarBytesComoArquivo(p.altFileName, p.bytes, 'text/plain;charset=iso-8859-1');
+      arquivarMikeEmArquivosMeteoromarinhaSMM(c.parsed, { onlyIfChanged: true, silent: false }).catch(() => {});
       if (typeof global.mostrarToast === 'function') global.mostrarToast(`⬇️ ${p.altFileName} baixado!`);
       return;
     }
@@ -1881,6 +2181,7 @@ ${fragmento}</body>
       } else {
         baixarBytesComoArquivo('figuraMeteoroSite.php', enc.encode(p.php), 'application/x-httpd-php;charset=utf-8');
       }
+      arquivarMikeEmArquivosMeteoromarinhaSMM(c.parsed, { onlyIfChanged: true, silent: false }).catch(() => {});
       if (typeof global.mostrarToast === 'function') global.mostrarToast('⬇️ Arquivo do Site baixado!');
       return;
     }
@@ -1889,6 +2190,7 @@ ${fragmento}</body>
     } else if (p.bytes) {
       baixarBytesComoArquivo(p.fileName, p.bytes, 'text/plain;charset=iso-8859-1');
     }
+    arquivarMikeEmArquivosMeteoromarinhaSMM(c.parsed, { onlyIfChanged: true, silent: false }).catch(() => {});
     if (typeof global.mostrarToast === 'function') global.mostrarToast(`⬇️ ${p.fileName} baixado!`);
   }
 
@@ -1921,6 +2223,7 @@ ${fragmento}</body>
     const zipBlob = gerarBlobZipSegura(entries);
     const zipName = `${pasta}_Produtos_Meteoromarinha.zip`;
     baixarBytesComoArquivo(zipName, zipBlob, 'application/zip');
+    arquivarMikeEmArquivosMeteoromarinhaSMM(c.parsed, { onlyIfChanged: true, silent: false }).catch(() => {});
     if (typeof global.mostrarToast === 'function') {
       global.mostrarToast(`📦 Pacote ${zipName} com ${entries.length} arquivos baixado!`);
     }
@@ -1959,6 +2262,7 @@ ${fragmento}</body>
     }
 
     const prods = gerarTodosProdutosTextoECatalogo(c.parsed);
+    atualizarIndicadorArquivamentoMikeUI();
     const alertas = validarBoletimContingencia(c.parsed);
     if (alertsEl) {
       alertsEl.innerHTML = alertas.length
@@ -2025,6 +2329,9 @@ ${fragmento}</body>
       }
     } else {
       const extraBtns = [];
+      if (cur.id === 'mike') {
+        extraBtns.push('<button type="button" class="btn btn-xs btn-info" onclick="arquivarMikeEmArquivosMeteoromarinhaSMM(null,{silent:false})">☁️ Salvar em Arquivos/Meteoromarinha</button>');
+      }
       if (cur.id === 'datamete') {
         extraBtns.push('<button type="button" class="btn btn-xs btn-warn" onclick="atualizarCarimboDatameteAgoraSMM()" title="Recalcular DDHHMM para UTC atual + 15 min">↻ Atualizar Hora (+15m)</button>');
       }
@@ -2057,11 +2364,13 @@ ${fragmento}</body>
   }
 
   function copiarTextoProdutoAtivoContSMM(sub) {
+    const c = garantirEstadoContingenciaSMM();
     const p = _lastRenderedProducts?.[uiSelectedProduct];
     if (!p) return;
     let txt = p.previewText || '';
     if (p.id === 'sisgeodef') txt = sub === 'en' ? p.previewTextEn : p.previewTextPt;
     copiarTextoContingenciaSMM(txt, `📋 Texto de ${p.btnLabel} copiado para a área de transferência!`);
+    if (c?.parsed) arquivarMikeEmArquivosMeteoromarinhaSMM(c.parsed, { onlyIfChanged: true, silent: false }).catch(() => {});
   }
 
   function alternarEditorCompletoContingenciaSMM() {
@@ -2079,10 +2388,13 @@ ${fragmento}</body>
     const hasData = Boolean(c?.active && c?.parsed);
     const p = c?.parsed;
 
+    const stArch = hasData ? obterStatusArquivamentoMike() : { state: 'none', text: '' };
+    const mikeFileNameBtn = hasData ? `M${p.meta.anoYY}${p.meta.mesNum}${p.meta.dia}${p.meta.horaZ}.odt` : '';
     const statusLine = hasData
       ? `<span class="badge badge-success">Ativo: ${escHtml(c.fileName || 'Contingência')}</span>
          <span class="badge badge-info">Rodada: ${escHtml(p.meta.dia)}/${escHtml(p.meta.mesNum)}/${escHtml(p.meta.ano)} (${escHtml(p.meta.horaZ)}Z)</span>
          <span class="badge badge-muted">Pasta: ${escHtml(p.meta.pastaPremet)}</span>
+         <span id="mmContMikeArchiveBadge" class="badge ${stArch.state === 'synced' ? 'badge-success' : 'badge-warn'}" style="${stArch.state === 'none' ? 'display:none;' : ''}" title="${escHtml(stArch.folder || '')}">${escHtml(stArch.text || '')}</span>
          ${c.updatedBy ? `<span style="font-size:0.72rem;color:var(--text-muted);">Atualizado por ${escHtml(c.updatedBy)}</span>` : ''}`
       : '<span class="badge badge-muted">Nenhum boletim anexado nesta rodada</span>';
 
@@ -2100,6 +2412,7 @@ ${fragmento}</body>
                 📂 Anexar Arquivo (.txt / .odt)
                 <input id="mmContFileInput" type="file" accept=".txt,.odt,text/plain,application/vnd.oasis.opendocument.text" style="display:none;" onchange="if(this.files&&this.files[0])processarArquivoContingenciaSMM(this.files[0]);this.value='';" />
               </label>
+              ${hasData ? `<button type="button" class="btn btn-sm btn-info" style="font-weight:800;" onclick="arquivarMikeEmArquivosMeteoromarinhaSMM(null,{silent:false})">☁️ Salvar ${escHtml(mikeFileNameBtn)} em Arquivos</button>` : ''}
               ${hasData ? '<button type="button" class="btn btn-sm btn-success" style="font-weight:800;" onclick="baixarTodosProdutosZipSMM()">📦 Baixar Todos (.ZIP)</button>' : ''}
               ${hasData ? '<button type="button" class="btn btn-sm btn-danger" onclick="limparContingenciaMeteoroSMM()">🗑️ Limpar</button>' : ''}
             </div>
@@ -2227,6 +2540,7 @@ ${fragmento}</body>
     abrirPreviewMapaSiteAoVivoSMM,
     sincronizarUiContingenciaMeteoroRemotaSMM,
     atualizarBadgesContingenciaSMM,
+    arquivarMikeEmArquivosMeteoromarinhaSMM,
     // Helpers puros testáveis em Node.js
     _engine: {
       removerAcentos,
@@ -2250,7 +2564,9 @@ ${fragmento}</body>
       gerarSiteFragmentoEPhp,
       gerarTodosProdutosTextoECatalogo,
       validarBoletimContingencia,
-      gerarZipBytesLocal
+      gerarZipBytesLocal,
+      montarRegistroArquivoMikeMeteoromarinha,
+      arquivarMikeEmArquivosMeteoromarinhaSMM
     }
   };
 

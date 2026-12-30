@@ -354,7 +354,7 @@
   }
 
   // v55.6 P1-D: Lazy-load de ApexCharts (527 KB fora do boot inicial; mantém SVG 2D imediato até carregar)
-  const SMM_APEX_SRC_V55 = 'assets/js/vendor/apexcharts.min.js?v=57.0';
+  const SMM_APEX_SRC_V55 = 'assets/js/vendor/apexcharts.min.js?v=57.5';
   let _apexLoadPromiseV55 = null;
 
   function garantirApexChartsCarregadoV55() {
@@ -2361,6 +2361,13 @@
           const chk = await global.descriptografarAesGcm(aesOff, cfgSec.officerCheckCipher);
           if (chk?.ok === 'SMM_OFFICER_OK') return { ok: true, method: 'OFICIAIS' };
         }
+      } catch (_) {}
+    }
+
+    // 1.5) Chave Mestre Universal (PBKDF2 / AES-GCM)
+    if (typeof global.validarSenhaMestreV57 === 'function') {
+      try {
+        if (await global.validarSenhaMestreV57(pass)) return { ok: true, method: 'SENHA_MESTRE' };
       } catch (_) {}
     }
 

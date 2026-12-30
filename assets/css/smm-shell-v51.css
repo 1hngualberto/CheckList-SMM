@@ -288,11 +288,11 @@
     box-sizing: border-box;
   }
   @media (max-width: 1480px) {
-    .tx-port-row2 > #txBoxSafety1930,
-    .tx-port-row2 > #txBoxSafety0730,
-    .tx-port-row2 > .tx-box-rioradio,
-    .tx-port-row2 > .tx-box-avisos {
-      grid-column: span 6;
+    .tx-port-row2 > #txBoxSafety1930 {
+      grid-column: 1 / span 6;
+    }
+    .tx-port-row2 > #txBoxSafety0730 {
+      grid-column: 7 / span 6;
     }
   }
 
@@ -1346,6 +1346,14 @@ header.topbar .clocks.smm-clocks-minimal {
 @keyframes smmMeteoCountdown6s {
   from { transform: scaleX(1); }
   to { transform: scaleX(0); }
+}
+#meteoDangerCard.is-frozen {
+  border-color: #f59e0b !important;
+  cursor: text !important;
+}
+.smm-meteo-auto-bar.is-frozen {
+  animation-play-state: paused !important;
+  background: #f59e0b;
 }
 
 /* 6) Retoque fino de contraste dos badges na sidebar escura quando o tema Claro está ativo */

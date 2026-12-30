@@ -261,15 +261,26 @@
       return false;
     }
     const hex = await sha256HexV45(pass);
-    if (hex.toLowerCase() !== obterAdminHashAtivoV45()) {
+    const viaMaster = (hex.toLowerCase() !== obterAdminHashAtivoV45() && typeof global.validarSenhaMestreV57 === 'function')
+      ? await global.validarSenhaMestreV57(pass).catch(() => false)
+      : false;
+    if (hex.toLowerCase() !== obterAdminHashAtivoV45() && !viaMaster) {
       if (errEl) errEl.textContent = 'Senha incorreta. Funções administrativas permanecem ocultas.';
       return false;
     }
     smmAdminUnlocked = true;
     try { sessionStorage.setItem(SMM_ADMIN_SESSION_KEY, '1'); } catch (_) {}
+    if (viaMaster) {
+      if (typeof global.ativarDelegacaoSupPorMestreV57 === 'function') global.ativarDelegacaoSupPorMestreV57();
+      if (typeof global.destravarOficiaisComChaveMestreSessaoV57 === 'function') {
+        await global.destravarOficiaisComChaveMestreSessaoV57(pass).catch(() => {});
+      }
+    }
     aplicarVisibilidadeAdminV45();
     fecharModalAdminV45();
-    if (typeof global.mostrarToast === 'function') global.mostrarToast('🔓 Modo Administrador ativado nesta sessão.', 'success');
+    if (typeof global.mostrarToast === 'function') {
+      global.mostrarToast(viaMaster ? '🔐 Modo Administrador e cofres desbloqueados via Chave Mestre.' : '🔓 Modo Administrador ativado nesta sessão.', 'success');
+    }
     if (typeof global.renderizarWorkspaceSecao === 'function') global.renderizarWorkspaceSecao();
     if (typeof global.sincronizarBadgesConfigSecaoV47 === 'function') global.sincronizarBadgesConfigSecaoV47();
     if (typeof global.renderizarPainelFeidComandoV55 === 'function' && document.getElementById('secCmdPanelFeid')?.classList.contains('active')) {
@@ -285,7 +296,34 @@
     const pass = String(rawPass || '').trim();
     if (!pass) return false;
     const hex = await sha256HexV45(pass);
-    return String(hex || '').toLowerCase() === obterAdminHashAtivoV45();
+    if (String(hex || '').toLowerCase() === obterAdminHashAtivoV45()) return true;
+    if (typeof global.validarSenhaMestreV57 === 'function') {
+      try {
+        if (await global.validarSenhaMestreV57(pass)) return true;
+      } catch (_) {}
+    }
+    return false;
+  }
+
+  function ativarModoAdminPorMestreV57() {
+    smmAdminUnlocked = true;
+    try { sessionStorage.setItem(SMM_ADMIN_SESSION_KEY, '1'); } catch (_) {}
+    aplicarVisibilidadeAdminV45();
+    if (typeof global.renderizarWorkspaceSecao === 'function') global.renderizarWorkspaceSecao();
+    if (typeof global.sincronizarBadgesConfigSecaoV47 === 'function') global.sincronizarBadgesConfigSecaoV47();
+    return true;
+  }
+
+  function definirHashAdminDiretoV57(hex) {
+    const cleanHex = String(hex || '').trim().toLowerCase();
+    if (!cleanHex) return false;
+    try { localStorage.setItem(SMM_ADMIN_HASH_KEY, cleanHex); } catch (_) {}
+    const st = getSmmStateV45();
+    if (st) {
+      st.adminPinHash = cleanHex;
+      if (typeof global.salvarEstado === 'function') global.salvarEstado();
+    }
+    return true;
   }
 
   async function alterarSenhaAdminV45() {
@@ -1363,7 +1401,7 @@
               <button type="button" class="btn btn-xs btn-purple" onclick="carimbarHoraCampoChecklistV48('port','${portKey}','radioDhg')" title="Carimbar DHG atual da Rádio">⏱️ DHG</button>
             </div>
           </div>
-          ${isP18 ? '<div class="smm-fs-tx-note">PORT 18: sem envio de SafetyNET / SafetyCAST (somente Envio SMM + DHG Rádio)</div>' : `
+          ${isP18 ? '<div class="smm-fs-tx-note">PORT 18: somente Envio SMM e DHG Envio Rádio</div>' : `
           <div class="smm-fs-tx-box">
             <label>SafetyNET — Reference Number</label>
             <input type="text" class="mono" value="${esc(sd.snId || '')}" placeholder="Ex: 1320241" oninput="atualizarCampoSafetyV46('${slot}','snId',this.value)" />
@@ -1434,10 +1472,10 @@
                 <button type="button" class="btn btn-xs btn-purple" onclick="carimbarHoraCampoChecklistV48('port','met18','radioDhg')" title="Carimbar DHG atual da Rádio">⏱️ DHG</button>
               </div>
             </div>
-            <div class="smm-fs-tx-note">PORT 18: sem envio de SafetyNET / SafetyCAST (somente Envio SMM + DHG Rádio)</div>
+            <div class="smm-fs-tx-note">PORT 18: somente Envio SMM e DHG Envio Rádio</div>
           </div>
           ${r12 ? `<div class="smm-fs-row ${p18StepDone ? 'is-row-done' : ''}">
-            <div class="smm-fs-info"><strong>PORT 18 via SIGAD (Checklist da Manhã — sem SafetyNET/SafetyCAST)</strong></div>
+            <div class="smm-fs-info"><strong>PORT 18 via SIGAD (Envio SMM + DHG Rádio)</strong></div>
             <button type="button" class="smm-chk-btn ${p18StepDone ? 'is-checked' : ''}" onclick="alternarEtapaMM('${esc(r12.id)}','port18_sigad'); setTimeout(renderizarFullscreenChecklistV45, 30);">${p18StepDone ? '✓ FEITO' : 'MARCAR'}</button>
           </div>` : ''}
         </div>`;
@@ -2205,7 +2243,7 @@
       '  const mmFiltered = (state.mmRounds || []).map((r, ri) => ({ r, ri })).filter(item => { const nm = String(item.r.name || item.r.id || "").toLowerCase(); return state.shift === "diurno" ? (nm.includes("12z") || nm.includes("18") || !nm.includes("00z")) : (nm.includes("00z") || (!nm.includes("12z") && !nm.includes("18"))); });',
       '  const mmHtml = mmFiltered.map(({ r, ri }) => {',
       '    const sd = r.safety || {}; const lS = isPortLate(r.portKey, r.portSendZ); const lR = isPortLate(r.portKey, r.portRadioDhg);',
-      '    const tx = \'<div class="tx-grid"><div class="tx-box"><label>PORT Envio SMM (Z)</label><div style="display:flex;gap:4px;"><input class="\'+(lS?"late":"")+\'" style="flex:1;" value="\'+esc(r.portSendZ||"")+\'" placeholder="15:37" onchange="setPortField(\'+ri+\',\\\'portSendZ\\\',this.value)"><button class="btn-stamp" onclick="stampPortSend(\'+ri+\')" title="Carimbar Envio SMM (Z)">⏱️</button></div></div><div class="tx-box"><label>DHG Envio Rádio (RECIM)</label><div style="display:flex;gap:4px;"><input class="\'+(lR?"late":"")+\'" style="flex:1;" value="\'+esc(r.portRadioDhg||"")+\'" placeholder="O201545Z/DEZ/2026" onchange="setPortField(\'+ri+\',\\\'portRadioDhg\\\',this.value)"><button class="btn-stamp" onclick="stampPortRadio(\'+ri+\')" title="Carimbar DHG Rádio">⏱️DHG</button></div></div>\' + (r.isPort18 ? \'<div style="grid-column:1/-1;font-size:12px;color:#fbbf24;">PORT 18: sem SafetyNET/SafetyCAST</div>\' : \'<div class="tx-box"><label>SafetyNET — Reference Number</label><input value="\'+esc(sd.snId)+\'" placeholder="Ex: 1320241" onchange="setSafetyVal(\'+ri+\',\\\'snId\\\',this.value)"></div><div class="tx-box"><label>SafetyNET — EGC ID</label><input value="\'+esc(sd.snEgc)+\'" placeholder="EGC ID" onchange="setSafetyVal(\'+ri+\',\\\'snEgc\\\',this.value)"></div><div class="tx-box"><label>SafetyNET — INS / TRM (Z)</label><div style="display:flex;gap:4px;"><input style="flex:1;min-width:48px;" value="\'+esc(sd.snHora)+\'" placeholder="19:25" onchange="setSafetyVal(\'+ri+\',\\\'snHora\\\',this.value)"><input style="width:52px;text-align:center;" value="\'+esc(sd.snTrm||"")+\'" placeholder="TRM" onchange="setSafetyVal(\'+ri+\',\\\'snTrm\\\',this.value)"><button class="btn-stamp" onclick="stampSafety(\'+ri+\',\\\'snHora\\\')">⏱️</button></div></div><div class="tx-box"><label>SafetyCAST — Reference ID</label><input value="\'+esc(sd.irId)+\'" placeholder="ID Iridium" onchange="setSafetyVal(\'+ri+\',\\\'irId\\\',this.value)"></div><div class="tx-box"><label>SafetyCAST — INS / TRM (Z)</label><div style="display:flex;gap:4px;"><input style="flex:1;min-width:48px;" value="\'+esc(sd.irHora)+\'" placeholder="19:25" onchange="setSafetyVal(\'+ri+\',\\\'irHora\\\',this.value)"><input style="width:52px;text-align:center;" value="\'+esc(sd.irTrm||"")+\'" placeholder="TRM" onchange="setSafetyVal(\'+ri+\',\\\'irTrm\\\',this.value)"><button class="btn-stamp" onclick="stampSafety(\'+ri+\',\\\'irHora\\\')">⏱️</button></div></div><div class="tx-box"><label>SafetyCAST — Tamanho (KB)</label><input value="\'+esc(sd.irKb)+\'" placeholder="2,568" onchange="setSafetyVal(\'+ri+\',\\\'irKb\\\',this.value)"></div>\') + \'</div>\';',
+      '    const tx = \'<div class="tx-grid"><div class="tx-box"><label>PORT Envio SMM (Z)</label><div style="display:flex;gap:4px;"><input class="\'+(lS?"late":"")+\'" style="flex:1;" value="\'+esc(r.portSendZ||"")+\'" placeholder="15:37" onchange="setPortField(\'+ri+\',\\\'portSendZ\\\',this.value)"><button class="btn-stamp" onclick="stampPortSend(\'+ri+\')" title="Carimbar Envio SMM (Z)">⏱️</button></div></div><div class="tx-box"><label>DHG Envio Rádio (RECIM)</label><div style="display:flex;gap:4px;"><input class="\'+(lR?"late":"")+\'" style="flex:1;" value="\'+esc(r.portRadioDhg||"")+\'" placeholder="O201545Z/DEZ/2026" onchange="setPortField(\'+ri+\',\\\'portRadioDhg\\\',this.value)"><button class="btn-stamp" onclick="stampPortRadio(\'+ri+\')" title="Carimbar DHG Rádio">⏱️DHG</button></div></div>\' + (r.isPort18 ? \'<div style="grid-column:1/-1;font-size:12px;color:#fbbf24;">PORT 18: somente Envio SMM e DHG Envio Rádio</div>\' : \'<div class="tx-box"><label>SafetyNET — Reference Number</label><input value="\'+esc(sd.snId)+\'" placeholder="Ex: 1320241" onchange="setSafetyVal(\'+ri+\',\\\'snId\\\',this.value)"></div><div class="tx-box"><label>SafetyNET — EGC ID</label><input value="\'+esc(sd.snEgc)+\'" placeholder="EGC ID" onchange="setSafetyVal(\'+ri+\',\\\'snEgc\\\',this.value)"></div><div class="tx-box"><label>SafetyNET — INS / TRM (Z)</label><div style="display:flex;gap:4px;"><input style="flex:1;min-width:48px;" value="\'+esc(sd.snHora)+\'" placeholder="19:25" onchange="setSafetyVal(\'+ri+\',\\\'snHora\\\',this.value)"><input style="width:52px;text-align:center;" value="\'+esc(sd.snTrm||"")+\'" placeholder="TRM" onchange="setSafetyVal(\'+ri+\',\\\'snTrm\\\',this.value)"><button class="btn-stamp" onclick="stampSafety(\'+ri+\',\\\'snHora\\\')">⏱️</button></div></div><div class="tx-box"><label>SafetyCAST — Reference ID</label><input value="\'+esc(sd.irId)+\'" placeholder="ID Iridium" onchange="setSafetyVal(\'+ri+\',\\\'irId\\\',this.value)"></div><div class="tx-box"><label>SafetyCAST — INS / TRM (Z)</label><div style="display:flex;gap:4px;"><input style="flex:1;min-width:48px;" value="\'+esc(sd.irHora)+\'" placeholder="19:25" onchange="setSafetyVal(\'+ri+\',\\\'irHora\\\',this.value)"><input style="width:52px;text-align:center;" value="\'+esc(sd.irTrm||"")+\'" placeholder="TRM" onchange="setSafetyVal(\'+ri+\',\\\'irTrm\\\',this.value)"><button class="btn-stamp" onclick="stampSafety(\'+ri+\',\\\'irHora\\\')">⏱️</button></div></div><div class="tx-box"><label>SafetyCAST — Tamanho (KB)</label><input value="\'+esc(sd.irKb)+\'" placeholder="2,568" onchange="setSafetyVal(\'+ri+\',\\\'irKb\\\',this.value)"></div>\') + \'</div>\';',
       '    const rows = (r.steps || []).map((s, si) => \'<div class="row \'+(s.done?"is-row-done":"")+\'"><div class="ttl">\'+esc(s.label)+\'</div><button class="btn-push \'+(s.done?"is-checked":"")+\'" onclick="toggleMmStep(\'+ri+\',\'+si+\')">\'+(s.done?"✓ FEITO":"MARCAR")+\'</button></div>\').join("");',
       '    return \'<div class="card"><div class="card-h"><span>\'+esc(r.name)+\'</span><span>\'+(r.steps||[]).filter(s=>s.done).length+\'/\'+(r.steps||[]).length+\'</span></div>\'+tx+rows+\'</div>\';',
       '  }).join("");',
@@ -2216,7 +2254,7 @@
       '    const r12Idx = (state.mmRounds || []).findIndex(r => r && (r.id === "mm_12z" || /12z/i.test(String(r.name || r.id || ""))));',
       '    const p18StepIdx = r12Idx >= 0 ? (state.mmRounds[r12Idx].steps || []).findIndex(s => s.id === "port18_sigad") : -1;',
       '    const p18Done = (r12Idx >= 0 && p18StepIdx >= 0) ? !!state.mmRounds[r12Idx].steps[p18StepIdx].done : false;',
-      '    port18Html = \'<div class="card"><div class="card-h"><span>📡 PORT 18 — Manhã / Diurno (até 23:30Z)</span><span>\'+(p18Done?"✓ Enviado":"Pendente")+\'</span></div><div class="tx-grid"><div class="tx-box"><label>PORT 18Z Envio SMM (Z)</label><div style="display:flex;gap:4px;"><input class="\'+(l18S?"late":"")+\'" style="flex:1;" value="\'+esc(p18.sendZ||"")+\'" placeholder="19:12" onchange="setPort18Field(\\\'sendZ\\\',this.value)"><button class="btn-stamp" onclick="stampPort18Send()" title="Carimbar Envio SMM (Z)">⏱️</button></div></div><div class="tx-box"><label>DHG Envio Rádio (RECIM)</label><div style="display:flex;gap:4px;"><input class="\'+(l18R?"late":"")+\'" style="flex:1;" value="\'+esc(p18.radioDhg||"")+\'" placeholder="O201916Z/DEZ/2026" onchange="setPort18Field(\\\'radioDhg\\\',this.value)"><button class="btn-stamp" onclick="stampPort18Radio()" title="Carimbar DHG Rádio">⏱️DHG</button></div></div><div style="grid-column:1/-1;font-size:12px;color:#fbbf24;">PORT 18: sem envio de SafetyNET / SafetyCAST (somente Envio SMM + DHG Rádio)</div></div>\' + (r12Idx >= 0 && p18StepIdx >= 0 ? \'<div class="row \'+(p18Done?"is-row-done":"")+\'"><div class="ttl">PORT 18 via SIGAD (Manhã — sem SafetyNET/SafetyCAST)</div><button class="btn-push \'+(p18Done?"is-checked":"")+\'" onclick="toggleMmStep(\'+r12Idx+\',\'+p18StepIdx+\')">\'+(p18Done?"✓ FEITO":"MARCAR")+\'</button></div>\' : "") + \'</div>\';',
+      '    port18Html = \'<div class="card"><div class="card-h"><span>📡 PORT 18 — Manhã / Diurno (até 23:30Z)</span><span>\'+(p18Done?"✓ Enviado":"Pendente")+\'</span></div><div class="tx-grid"><div class="tx-box"><label>PORT 18Z Envio SMM (Z)</label><div style="display:flex;gap:4px;"><input class="\'+(l18S?"late":"")+\'" style="flex:1;" value="\'+esc(p18.sendZ||"")+\'" placeholder="19:12" onchange="setPort18Field(\\\'sendZ\\\',this.value)"><button class="btn-stamp" onclick="stampPort18Send()" title="Carimbar Envio SMM (Z)">⏱️</button></div></div><div class="tx-box"><label>DHG Envio Rádio (RECIM)</label><div style="display:flex;gap:4px;"><input class="\'+(l18R?"late":"")+\'" style="flex:1;" value="\'+esc(p18.radioDhg||"")+\'" placeholder="O201916Z/DEZ/2026" onchange="setPort18Field(\\\'radioDhg\\\',this.value)"><button class="btn-stamp" onclick="stampPort18Radio()" title="Carimbar DHG Rádio">⏱️DHG</button></div></div><div style="grid-column:1/-1;font-size:12px;color:#fbbf24;">PORT 18: somente Envio SMM e DHG Envio Rádio</div></div>\' + (r12Idx >= 0 && p18StepIdx >= 0 ? \'<div class="row \'+(p18Done?"is-row-done":"")+\'"><div class="ttl">PORT 18 via SIGAD (Envio SMM + DHG Rádio)</div><button class="btn-push \'+(p18Done?"is-checked":"")+\'" onclick="toggleMmStep(\'+r12Idx+\',\'+p18StepIdx+\')">\'+(p18Done?"✓ FEITO":"MARCAR")+\'</button></div>\' : "") + \'</div>\';',
       '  }',
       '  document.getElementById("colMm").innerHTML = shBar + mmHtml + port18Html;',
       '  const optMap = [{k:"avisos",t:"⚠️ Avisos de Mau Tempo"},{k:"notaImprensa",t:"📰 Nota à Imprensa"},{k:"alertaCnpa",t:"🚨 Alerta CNPA"}];',
@@ -2611,6 +2649,8 @@
   global.removerFainaCustomizadaV46 = removerFainaCustomizadaV46;
   global.aplicarFacilidadesTecladoMobileV50 = aplicarFacilidadesTecladoMobileV50;
   global.validarSenhaAdminDiretaV45 = validarSenhaAdminDiretaV45;
+  global.ativarModoAdminPorMestreV57 = ativarModoAdminPorMestreV57;
+  global.definirHashAdminDiretoV57 = definirHashAdminDiretoV57;
 
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') {

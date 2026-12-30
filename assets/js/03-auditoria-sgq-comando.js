@@ -7790,7 +7790,8 @@
         chiefName: '',
         chiefPhone: '',
         supervisorName: '',
-        supervisorPhone: ''
+        supervisorPhone: '',
+        masterAuth: null
       };
     }
 

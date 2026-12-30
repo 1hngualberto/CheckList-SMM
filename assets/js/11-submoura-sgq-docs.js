@@ -1074,11 +1074,37 @@ function sincronizarTextoAvisosComLotesTx() {
   const list = Array.isArray(state.txMeta.avisosTxList) ? state.txMeta.avisosTxList : [];
   const nums = list.map(l => String(l.nr || '').trim()).filter(v => v && !/^NIL\.?$/i.test(v));
   if (nums.length) {
-    const joined = nums.join(' ; ');
+    const joined = nums.join(', ');
     state.txMeta.avisos = joined;
     state.avisosEmitidos = joined;
-    const el = typeof document !== 'undefined' ? document.getElementById('txMetaAvisos') : null;
-    if (el && document.activeElement !== el) el.value = joined;
+    if (typeof document !== 'undefined') {
+      const elChk = document.getElementById('avisosEmitidosInput');
+      if (elChk && document.activeElement !== elChk) elChk.value = joined;
+      const elTx = document.getElementById('txMetaAvisos');
+      if (elTx && document.activeElement !== elTx) elTx.value = joined;
+      if (document.getElementById('viewPassagem')?.classList.contains('active') && typeof regenerarFolhaPassagemA4 === 'function') {
+        regenerarFolhaPassagemA4(false);
+      }
+    }
+  }
+}
+
+function notificarAtualizacaoLotesAvisosSMM(opts = {}) {
+  if (typeof salvarEstado === 'function') salvarEstado();
+  registrarDiaAtualNoLivroSubMoura();
+  if (typeof document === 'undefined') return;
+  if (document.getElementById('viewPassagem')?.classList.contains('active') && typeof regenerarFolhaPassagemA4 === 'function') {
+    regenerarFolhaPassagemA4(false);
+  }
+  if (typeof renderizarTransmissoes === 'function' && document.getElementById('viewTransmissoes')?.classList.contains('active')) {
+    const kpi = document.getElementById('txKpiPill');
+    if (kpi) atualizarIndicadoresAtrasoTx?.();
+  }
+  if (!opts.keepFocus) {
+    if (document.getElementById('subMouraSheetsBackdrop')?.classList.contains('open')) {
+      renderizarModalPlanilhasSubMoura();
+    }
+    renderizarLotesAvisosTransmissoes({ force: Boolean(opts.forceRender) });
   }
 }
 
@@ -1086,7 +1112,8 @@ function adicionarLoteAvisoTxSubMoura() {
   if (!state?.txMeta) state.txMeta = {};
   if (!Array.isArray(state.txMeta.avisosTxList)) state.txMeta.avisosTxList = [];
   const z = typeof formatTimeZulu === 'function' ? formatTimeZulu(new Date()).replace('Z', '') : '';
-  const txtAvisos = String(state.txMeta.avisos || state.avisosEmitidos || '').trim();
+  const domVal = typeof document !== 'undefined' ? (document.getElementById('avisosEmitidosInput')?.value || '') : '';
+  const txtAvisos = String(state.avisosEmitidos || domVal || state.txMeta.avisos || '').trim();
   const nrSug = (!txtAvisos || /^NIL\.?$/i.test(txtAvisos)) ? '' : (state.txMeta.avisosTxList.length === 0 ? txtAvisos : '');
   state.txMeta.avisosTxList.push(normalizarLoteAvisoTxObj({
     nr: nrSug,
@@ -1096,9 +1123,7 @@ function adicionarLoteAvisoTxSubMoura() {
     irTrm: z
   }));
   sincronizarTextoAvisosComLotesTx();
-  if (typeof salvarEstado === 'function') salvarEstado();
-  registrarDiaAtualNoLivroSubMoura();
-  renderizarLotesAvisosTransmissoes();
+  notificarAtualizacaoLotesAvisosSMM({ forceRender: true });
 }
 
 function marcarAvisosNilDiaTxSubMoura() {
@@ -1106,12 +1131,14 @@ function marcarAvisosNilDiaTxSubMoura() {
   state.txMeta.avisosTxList = [];
   state.txMeta.avisos = 'NIL.';
   state.avisosEmitidos = '';
-  const el = typeof document !== 'undefined' ? document.getElementById('txMetaAvisos') : null;
-  if (el) el.value = 'NIL.';
-  if (typeof salvarEstado === 'function') salvarEstado();
-  registrarDiaAtualNoLivroSubMoura();
-  renderizarLotesAvisosTransmissoes();
-  if (typeof mostrarToast === 'function') mostrarToast('⚠️ Avisos do dia marcados como NIL.');
+  if (typeof document !== 'undefined') {
+    const elChk = document.getElementById('avisosEmitidosInput');
+    if (elChk) elChk.value = '';
+    const elTx = document.getElementById('txMetaAvisos');
+    if (elTx) elTx.value = 'NIL.';
+  }
+  notificarAtualizacaoLotesAvisosSMM({ forceRender: true });
+  if (typeof mostrarToast === 'function') mostrarToast('⚠️ Avisos do dia marcados como NIL. (Planilhas, Transmissões e Passagem atualizados)');
 }
 
 function atualizarLoteAvisoTxSubMoura(idx, field, val) {
@@ -1119,8 +1146,7 @@ function atualizarLoteAvisoTxSubMoura(idx, field, val) {
   if (!Array.isArray(list) || !list[idx]) return;
   list[idx][field] = String(val || '');
   if (field === 'nr') sincronizarTextoAvisosComLotesTx();
-  if (typeof salvarEstado === 'function') salvarEstado();
-  registrarDiaAtualNoLivroSubMoura();
+  notificarAtualizacaoLotesAvisosSMM({ keepFocus: true });
 }
 
 function removerLoteAvisoTxSubMoura(idx) {
@@ -1130,48 +1156,58 @@ function removerLoteAvisoTxSubMoura(idx) {
   if (!list.length) {
     state.txMeta.avisos = 'NIL.';
     state.avisosEmitidos = '';
-    const el = typeof document !== 'undefined' ? document.getElementById('txMetaAvisos') : null;
-    if (el) el.value = 'NIL.';
+    if (typeof document !== 'undefined') {
+      const elChk = document.getElementById('avisosEmitidosInput');
+      if (elChk) elChk.value = '';
+      const elTx = document.getElementById('txMetaAvisos');
+      if (elTx) elTx.value = 'NIL.';
+    }
   } else {
     sincronizarTextoAvisosComLotesTx();
   }
-  if (typeof salvarEstado === 'function') salvarEstado();
-  registrarDiaAtualNoLivroSubMoura();
-  renderizarLotesAvisosTransmissoes();
+  notificarAtualizacaoLotesAvisosSMM({ forceRender: true });
 }
 
-function renderizarLotesAvisosTransmissoes() {
+function renderizarLotesAvisosTransmissoes(opts = {}) {
   if (typeof document === 'undefined') return;
-  const wrap = document.getElementById('txAvisosSubMouraList');
-  if (!wrap) return;
   const list = Array.isArray(state?.txMeta?.avisosTxList) ? state.txMeta.avisosTxList : [];
-  if (!list.length) {
-    wrap.innerHTML = `<div style="font-size:0.67rem;color:var(--text-muted);line-height:1.3;">Use <b>+ Lote SN/IR</b> para registrar hora/ID dos Avisos direto nas planilhas SafetyNET e Iridium.</div>`;
-    return;
-  }
   const esc = s => (typeof escapeHtml === 'function' ? escapeHtml(s) : String(s || ''));
-  wrap.innerHTML = list.map((l, idx) => `
-    <div class="tx-av-lote-card">
-      <div class="tx-av-lote-row">
-        <strong style="font-size:0.68rem;color:#bef264;">Lote #${idx + 1}</strong>
-        <input class="sf-in" style="width:94px;" type="text" value="${esc(l.nr)}" placeholder="Nº Avisos (865)" oninput="atualizarLoteAvisoTxSubMoura(${idx},'nr',this.value)" />
-        <button type="button" class="btn btn-xs btn-ghost" style="margin-left:auto;padding:1px 5px;" onclick="removerLoteAvisoTxSubMoura(${idx})" title="Remover lote">✕</button>
-      </div>
-      <div class="tx-av-lote-row">
-        <span style="font-size:0.64rem;font-weight:800;color:var(--accent);min-width:24px;">SN</span>
-        <input class="sf-in" style="width:46px;text-align:center;" type="text" value="${esc(l.snHora)}" placeholder="INS Z" oninput="atualizarLoteAvisoTxSubMoura(${idx},'snHora',this.value)" />
-        <input class="sf-in" style="width:46px;text-align:center;" type="text" value="${esc(l.snTrm)}" placeholder="TRM Z" oninput="atualizarLoteAvisoTxSubMoura(${idx},'snTrm',this.value)" />
-        <input class="sf-in" style="flex:1 1 70px;" type="text" value="${esc(l.snId)}" placeholder="Ref SN" oninput="atualizarLoteAvisoTxSubMoura(${idx},'snId',this.value)" />
-        <input class="sf-in" style="width:54px;text-align:center;" type="text" value="${esc(l.snEgc)}" placeholder="EGC" oninput="atualizarLoteAvisoTxSubMoura(${idx},'snEgc',this.value)" />
-      </div>
-      <div class="tx-av-lote-row">
-        <span style="font-size:0.64rem;font-weight:800;color:#c084fc;min-width:24px;">IR</span>
-        <input class="sf-in" style="width:46px;text-align:center;" type="text" value="${esc(l.irHora)}" placeholder="INS Z" oninput="atualizarLoteAvisoTxSubMoura(${idx},'irHora',this.value)" />
-        <input class="sf-in" style="width:46px;text-align:center;" type="text" value="${esc(l.irTrm)}" placeholder="TRM Z" oninput="atualizarLoteAvisoTxSubMoura(${idx},'irTrm',this.value)" />
-        <input class="sf-in" style="flex:1 1 70px;" type="text" value="${esc(l.irId)}" placeholder="Ref Iridium" oninput="atualizarLoteAvisoTxSubMoura(${idx},'irId',this.value)" />
-        <input class="sf-in" style="width:48px;text-align:right;" type="text" value="${esc(l.irKb)}" placeholder="KB" oninput="atualizarLoteAvisoTxSubMoura(${idx},'irKb',this.value)" />
-      </div>
-    </div>`).join('');
+  const activeEl = document.activeElement;
+  const isEditingField = Boolean(activeEl && ['INPUT', 'TEXTAREA', 'SELECT'].includes(String(activeEl.tagName || '').toUpperCase()));
+  ['chkAvisosSubMouraList', 'txAvisosSubMouraList'].forEach(hostId => {
+    const wrap = document.getElementById(hostId);
+    if (!wrap) return;
+    if (!opts.force && isEditingField && wrap.contains(activeEl)) return;
+    if (!list.length) {
+      wrap.innerHTML = '';
+      wrap.style.display = 'none';
+      return;
+    }
+    wrap.style.display = 'flex';
+    wrap.innerHTML = list.map((l, idx) => `
+      <div class="tx-av-lote-card">
+        <div class="tx-av-lote-row">
+          <strong style="font-size:0.68rem;color:#bef264;">Lote #${idx + 1}</strong>
+          <input class="sf-in" style="width:128px;" type="text" value="${esc(l.nr)}" placeholder="Nº Avisos (865)" oninput="atualizarLoteAvisoTxSubMoura(${idx},'nr',this.value)" onchange="notificarAtualizacaoLotesAvisosSMM()" />
+          <span style="font-size:0.62rem;color:var(--text-muted);" title="Atualiza automaticamente Planilhas do Sub, Transmissões e Passagem">↻ Sincronizado</span>
+          <button type="button" class="btn btn-xs btn-ghost" style="margin-left:auto;padding:1px 6px;" onclick="removerLoteAvisoTxSubMoura(${idx})" title="Remover lote">✕</button>
+        </div>
+        <div class="tx-av-lote-row">
+          <span style="font-size:0.64rem;font-weight:800;color:var(--accent);min-width:24px;">SN</span>
+          <input class="sf-in" style="width:58px;text-align:center;" type="text" value="${esc(l.snHora)}" placeholder="INS Z" oninput="atualizarLoteAvisoTxSubMoura(${idx},'snHora',this.value)" onchange="notificarAtualizacaoLotesAvisosSMM()" />
+          <input class="sf-in" style="width:58px;text-align:center;" type="text" value="${esc(l.snTrm)}" placeholder="TRM Z" oninput="atualizarLoteAvisoTxSubMoura(${idx},'snTrm',this.value)" onchange="notificarAtualizacaoLotesAvisosSMM()" />
+          <input class="sf-in" style="flex:1 1 80px;" type="text" value="${esc(l.snId)}" placeholder="Ref SN" oninput="atualizarLoteAvisoTxSubMoura(${idx},'snId',this.value)" onchange="notificarAtualizacaoLotesAvisosSMM()" />
+          <input class="sf-in" style="width:62px;text-align:center;" type="text" value="${esc(l.snEgc)}" placeholder="EGC" oninput="atualizarLoteAvisoTxSubMoura(${idx},'snEgc',this.value)" onchange="notificarAtualizacaoLotesAvisosSMM()" />
+        </div>
+        <div class="tx-av-lote-row">
+          <span style="font-size:0.64rem;font-weight:800;color:#c084fc;min-width:24px;">IR</span>
+          <input class="sf-in" style="width:58px;text-align:center;" type="text" value="${esc(l.irHora)}" placeholder="INS Z" oninput="atualizarLoteAvisoTxSubMoura(${idx},'irHora',this.value)" onchange="notificarAtualizacaoLotesAvisosSMM()" />
+          <input class="sf-in" style="width:58px;text-align:center;" type="text" value="${esc(l.irTrm)}" placeholder="TRM Z" oninput="atualizarLoteAvisoTxSubMoura(${idx},'irTrm',this.value)" onchange="notificarAtualizacaoLotesAvisosSMM()" />
+          <input class="sf-in" style="flex:1 1 80px;" type="text" value="${esc(l.irId)}" placeholder="Ref Iridium" oninput="atualizarLoteAvisoTxSubMoura(${idx},'irId',this.value)" onchange="notificarAtualizacaoLotesAvisosSMM()" />
+          <input class="sf-in" style="width:62px;text-align:right;" type="text" value="${esc(l.irKb)}" placeholder="KB" oninput="atualizarLoteAvisoTxSubMoura(${idx},'irKb',this.value)" onchange="notificarAtualizacaoLotesAvisosSMM()" />
+        </div>
+      </div>`).join('');
+  });
 }
 
 function registrarDiaAtualNoLivroSubMoura() {
@@ -2186,6 +2222,8 @@ function renderizarModalPlanilhasSubMoura(scrollToToday = false) {
         </div>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+        <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="adicionarLoteAvisoTxSubMoura()" title="Registrar lote de Avisos transmitido no SafetyNET e Iridium para o dia atual">+ Lote SN/IR (Avisos)</button>
+        <button type="button" class="btn btn-xs" onclick="marcarAvisosNilDiaTxSubMoura()" title="Marcar sem avisos (NIL) no dia atual">NIL.</button>
         <button type="button" class="btn btn-xs btn-success" style="font-weight:800;" onclick="baixarPlanilhaSubMouraOds('${subMouraModalCanal}', ${subMouraModalAno})">📗 Baixar .ODS (${subMouraModalAno})</button>
         <button type="button" class="btn btn-xs btn-primary" style="font-weight:800;" onclick="baixarPlanilhaSubMouraXlsx('${subMouraModalCanal}', ${subMouraModalAno})">📊 Baixar .XLSX (${subMouraModalAno})</button>
       </div>
@@ -2197,6 +2235,7 @@ function renderizarModalPlanilhasSubMoura(scrollToToday = false) {
       <span class="badge badge-warn smm-sub-legend-tip" data-reason="${esc(axReasonsX.length ? axReasonsX.slice(0, 6).join(' | ') : 'Nenhum não-envio pendente neste mês.')}" title="${esc(axReasonsX.length ? axReasonsX.slice(0, 8).join('\n') : 'Nenhum não-envio pendente neste mês.')}">NÃO ENVIADO (X): ${x}</span>
       <span style="color:var(--text-muted);">Alimentada automaticamente pelo dia a dia na aba Transmissões (linhas em verde = Avisos de Mau Tempo).</span>
     </div>
+    <div id="txAvisosSubMouraList" class="tx-av-lotes-list" style="margin:0;"></div>
     ${editHtml}
     <div id="smSubMouraTableScroll" style="overflow:auto;max-height:70vh;border:1px solid var(--border);border-radius:8px;--smm-sub-zoom:${(zoomPctV54 / 100).toFixed(2)};">
       <table class="submoura-ods-table">
@@ -2204,6 +2243,7 @@ function renderizarModalPlanilhasSubMoura(scrollToToday = false) {
         <tbody>${trs}</tbody>
       </table>
     </div>`;
+  renderizarLotesAvisosTransmissoes();
   if (scrollToToday) {
     setTimeout(() => document.getElementById('smSubMouraTodayRow')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60);
   } else if (prevScrollTop > 0) {
