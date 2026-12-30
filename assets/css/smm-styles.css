@@ -9807,6 +9807,574 @@ tr.is-row-done {
   margin: 0;
 }
 
+/* ==========================================================================
+   v56.0: CENTRAL DE GESTÃO DE BPME (ÁREA COMUM + SEÇÃO CH-12.2)
+   ========================================================================== */
+.bpme-central-v56 {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  padding: 10px 12px;
+}
+.bpme-v56-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.bpme-v56-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.bpme-v56-title-wrap h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--text);
+}
+.bpme-v56-subtabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.bpme-v56-subtab {
+  border: 1px solid var(--border);
+  background: var(--surface-2, var(--bg-card));
+  color: var(--text-muted);
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.16s ease;
+}
+.bpme-v56-subtab:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.bpme-v56-subtab.active {
+  background: rgba(56, 189, 248, 0.14);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.bpme-v56-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-right: 2px;
+}
+.bpme-v56-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.bpme-v56-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.bpme-v56-card-title {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.bpme-v56-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.bpme-v56-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+.bpme-v56-kpi {
+  background: var(--surface-2, rgba(148, 163, 184, 0.08));
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.bpme-v56-kpi-lbl {
+  font-size: 0.69rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
+}
+.bpme-v56-kpi-val {
+  font-size: 1.28rem;
+  font-weight: 900;
+  color: var(--text);
+  line-height: 1.15;
+}
+.bpme-v56-kpi-sub {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+.bpme-v56-split {
+  display: grid;
+  grid-template-columns: minmax(320px, 1.05fr) minmax(360px, 1.35fr);
+  gap: 12px;
+  align-items: start;
+}
+.bpme-v56-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.bpme-v56-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.bpme-v56-field.span-2 {
+  grid-column: span 2;
+}
+.bpme-v56-field label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.bpme-v56-field input,
+.bpme-v56-field select,
+.bpme-v56-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  background: var(--bg-input, var(--bg-card));
+  color: var(--text);
+  border-radius: 7px;
+  padding: 6px 8px;
+  font-size: 0.78rem;
+  font-family: inherit;
+}
+.bpme-v56-field textarea {
+  resize: vertical;
+  min-height: 68px;
+}
+.bpme-v56-prod-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 5px;
+}
+.bpme-v56-prod-chk {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  font-size: 0.73rem;
+  cursor: pointer;
+  background: var(--surface-2, transparent);
+}
+.bpme-v56-prod-chk input {
+  width: auto;
+  margin: 0;
+}
+.bpme-v56-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.bpme-v56-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.76rem;
+}
+.bpme-v56-table th,
+.bpme-v56-table td {
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+.bpme-v56-table th {
+  background: var(--surface-2, rgba(148, 163, 184, 0.1));
+  font-size: 0.69rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.bpme-v56-table tbody tr:hover {
+  background: rgba(56, 189, 248, 0.06);
+}
+.bpme-v56-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.bpme-v56-status-pill.is-vigor { background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.35); }
+.bpme-v56-status-pill.is-aguardando { background: rgba(245, 158, 11, 0.15); color: #f59e0b; border: 1px solid rgba(245, 158, 11, 0.35); }
+.bpme-v56-status-pill.is-encerrada { background: rgba(148, 163, 184, 0.18); color: var(--text-muted); border: 1px solid var(--border); }
+.bpme-v56-status-pill.is-cancelada { background: rgba(239, 68, 68, 0.14); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.35); }
+.bpme-v56-status-pill.is-ultimo24h { background: rgba(239, 68, 68, 0.16); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.45); font-weight: 800; }
+.bpme-v56-status-pill.is-antecipado48h { background: rgba(14, 165, 233, 0.14); color: #0284c7; border: 1px solid rgba(14, 165, 233, 0.35); }
+.bpme-v56-envio-banner {
+  background: rgba(14, 165, 233, 0.10);
+  border: 1px solid rgba(14, 165, 233, 0.32);
+  border-radius: 7px;
+  padding: 6px 10px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.4;
+}
+.bpme-v56-canvas-box {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: #0b1628;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bpme-v56-canvas-box canvas {
+  width: 100%;
+  height: 270px;
+  display: block;
+  border-radius: 6px;
+  background: #081222;
+}
+.bpme-v56-bar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bpme-v56-bar-row {
+  display: grid;
+  grid-template-columns: minmax(110px, 160px) 1fr 48px;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.75rem;
+}
+.bpme-v56-bar-track {
+  height: 9px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.16);
+  overflow: hidden;
+}
+.bpme-v56-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #0ea5e9, #38bdf8);
+}
+.bpme-v56-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 10px;
+}
+.bpme-v56-dropzone {
+  border: 1.5px dashed var(--border);
+  border-radius: 9px;
+  padding: 12px;
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  background: var(--surface-2, rgba(148, 163, 184, 0.05));
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.bpme-v56-dropzone:hover,
+.bpme-v56-dropzone.is-over {
+  border-color: var(--accent);
+  background: rgba(56, 189, 248, 0.08);
+  color: var(--text);
+}
+@media (max-width: 960px) {
+  .bpme-v56-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bpme-v56-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bpme-v56-field.span-2 {
+    grid-column: span 1;
+  }
+  .bpme-v56-canvas-box canvas {
+    max-width: 100%;
+    height: auto;
+  }
+  .bpme-v56-map-stage {
+    height: 320px !important;
+  }
+}
+
+/* v56.1: Barra fixa Pasta de Rede + Mapa Náutico Leaflet (APP_SOL_BPME) + IA Diag */
+.bpme-v56-netbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 7px 11px;
+  border-radius: 9px;
+  background: var(--surface-2, rgba(148, 163, 184, 0.08));
+  border: 1px solid var(--border);
+  font-size: 0.74rem;
+}
+.bpme-v56-netbar-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.bpme-v56-netbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.bpme-v56-dropzone.is-over {
+  border-color: #38bdf8 !important;
+  background: rgba(56, 189, 248, 0.16) !important;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.22);
+}
+.bpme-v56-ai-diag {
+  border-radius: 7px;
+  padding: 7px 10px;
+  font-size: 0.74rem;
+  line-height: 1.4;
+  border: 1px solid var(--border);
+  background: var(--surface-2, rgba(148, 163, 184, 0.08));
+  color: var(--text);
+}
+.bpme-v56-ai-diag.is-err {
+  border-color: rgba(239, 68, 68, 0.45);
+  background: rgba(239, 68, 68, 0.1);
+  color: #ef4444;
+}
+.bpme-v56-ai-diag.is-ok {
+  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.1);
+  color: #10b981;
+}
+.bpme-v56-map-pane {
+  background: var(--bg-card);
+  border: 1.5px solid #004e89;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-width: 0;
+}
+.bpme-v56-map-pane.fullscreen {
+  position: fixed;
+  inset: 12px;
+  z-index: 10095;
+  box-shadow: 0 0 0 100vmax rgba(0, 18, 38, 0.8);
+}
+.bpme-v56-map-pane.fullscreen .bpme-v56-map-stage {
+  height: auto !important;
+  flex: 1 1 auto;
+}
+.bpme-v56-map-bar {
+  background: #00274c;
+  color: #f8fafc;
+  padding: 7px 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.72rem;
+}
+.bpme-v56-map-bar label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  cursor: pointer;
+  color: #e2e8f0;
+}
+.bpme-v56-map-stage {
+  position: relative;
+  width: 100%;
+  height: 420px;
+  background: #071b33;
+}
+#bpmeV56LeafletMap,
+#bpmeV56OfflineCanvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+#bpmeV56LeafletMap {
+  z-index: 1;
+}
+#bpmeV56OfflineCanvas {
+  display: none;
+  cursor: crosshair;
+}
+.bpme-v56-map-footer {
+  background: #001a35;
+  color: #d6e6f5;
+  padding: 6px 10px;
+  font-size: 0.71rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.bpme-v56-leg-line {
+  display: inline-block;
+  width: 12px;
+  height: 3px;
+  vertical-align: middle;
+  margin-right: 4px;
+  border-radius: 2px;
+}
+.nm-ruler-tooltip {
+  display: inline-block;
+  transform: translate(14px, -22px);
+  background: rgba(0, 26, 53, 0.78);
+  border: 1px solid rgba(200, 162, 50, 0.8);
+  color: #f8fafc;
+  font-family: Consolas, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* v56.2: Derrota Meteorológica (controles, chips de raio MN, alternador tabela e Mapa Antes × Depois) */
+.bpme-v56-meteo-box {
+  background: var(--surface-2, rgba(56, 189, 248, 0.07));
+  border: 1px solid var(--accent-border, var(--border));
+  border-radius: 9px;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.bpme-v56-meteo-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.bpme-v56-meteo-chips {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.bpme-v56-chip-btn {
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-muted);
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-size: 0.70rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.bpme-v56-chip-btn:hover,
+.bpme-v56-chip-btn.active {
+  border-color: var(--accent);
+  background: rgba(56, 189, 248, 0.16);
+  color: var(--accent);
+}
+.bpme-v56-meteo-summary {
+  font-size: 0.73rem;
+  color: var(--text);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 5px 9px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.bpme-v56-pos-tabs {
+  display: inline-flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.bpme-v56-pos-tab {
+  border: 1px solid var(--border);
+  background: var(--surface-2, var(--bg-card));
+  color: var(--text-muted);
+  border-radius: 7px;
+  padding: 4px 9px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.bpme-v56-pos-tab.active {
+  border-color: var(--accent);
+  background: rgba(56, 189, 248, 0.16);
+  color: var(--accent);
+}
+.bpme-v56-map-mode-group {
+  display: inline-flex;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 6px;
+  padding: 2px;
+  gap: 2px;
+}
+.bpme-v56-map-mode-btn {
+  border: 0;
+  background: transparent;
+  color: #cbd5e1;
+  border-radius: 4px;
+  padding: 2px 7px;
+  font-size: 0.69rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.bpme-v56-map-mode-btn.active {
+  background: #f59e0b;
+  color: #001a35;
+}
+
 @media print {
   .pres-player-backdrop,
   #viewSenhas,

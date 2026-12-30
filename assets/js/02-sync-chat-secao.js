@@ -199,6 +199,7 @@
         cloudSyncLastAppliedSig = rowSig !== '|' ? rowSig : `${cloudSyncLastUpdatedAt}|${row.updated_by || 'remoto'}`;
         cloudSyncLastActor = String(row.updated_by || '').split('|')[1] || 'outro dispositivo';
         renderizarTudo();
+        if (typeof sincronizarUiContingenciaMeteoroRemotaSMM === 'function') sincronizarUiContingenciaMeteoroRemotaSMM();
         if (typeof renderizarFullscreenChecklistV45 === 'function' && document.getElementById('smmChecklistFullscreenHost')?.classList.contains('active')) {
           renderizarFullscreenChecklistV45();
         }
@@ -4720,6 +4721,7 @@
         graficos: ['secSubGraficos', 'secTabGraficos'],
         comando: ['secSubComando', 'secTabComando'],
         atendimento: ['secSubAtendimento', 'secTabAtendimento'],
+        bpme: ['secSubBpme', 'secTabBpme'],
         historico: ['secSubHistorico', 'secTabHistorico'],
         tarefas: ['secSubTarefas', 'secTabTarefas'],
         secao122: ['secSubSecao122', 'secTabSecao122'],
@@ -4754,6 +4756,7 @@
           sincronizarRespostasPesquisaAtendimentoV53(true).catch(() => {});
         }
       }
+      if (aba === 'bpme' && typeof renderizarCentralBpmeV56 === 'function') renderizarCentralBpmeV56('sec');
       if (aba === 'historico') renderizarHistoricoRodadasSecao();
       if (aba === 'tarefas') {
         renderizarTarefasSecao();
@@ -4779,6 +4782,7 @@
       if (typeof atualizarBadgesAdestramento === 'function') atualizarBadgesAdestramento();
       if (document.getElementById('secSubComando')?.classList.contains('active') && typeof renderizarPainelComandoAtivo === 'function') renderizarPainelComandoAtivo();
       if (document.getElementById('secSubAtendimento')?.classList.contains('active') && typeof buscarArquivosAtendimentoCliente === 'function') buscarArquivosAtendimentoCliente();
+      if (document.getElementById('secSubBpme')?.classList.contains('active') && typeof renderizarCentralBpmeV56 === 'function') renderizarCentralBpmeV56('sec');
       if (document.getElementById('secSubSecao122')?.classList.contains('active') && typeof renderizarPainelSecaoCH122 === 'function') renderizarPainelSecaoCH122();
       if (document.getElementById('secSubAdestramento')?.classList.contains('active') && typeof renderizarPainelAdestramento === 'function') renderizarPainelAdestramento();
       renderizarHistoricoRodadasSecao();

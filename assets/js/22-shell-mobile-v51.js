@@ -169,7 +169,7 @@
     const wsOpen = Boolean(document.getElementById('sectionWorkspaceBackdrop')?.classList.contains('open'));
     const curSecSub = global.estadoSecao?.subTab || 'arquivos';
     let curMain = 'checklist';
-    const views = ['checklist', 'transmissoes', 'bandeiras', 'passagem', 'ramais', 'limpeza', 'senhas'];
+    const views = ['checklist', 'transmissoes', 'bandeiras', 'passagem', 'ramais', 'limpeza', 'senhas', 'bpme'];
     views.forEach(v => {
       const cap = v.charAt(0).toUpperCase() + v.slice(1);
       if (document.getElementById(`view${cap}`)?.classList.contains('active')) curMain = v;
@@ -193,6 +193,7 @@
       graficos: 'SGQ & Análises / Gráficos SGQ',
       comando: 'SGQ & Análises / Painel Comando',
       atendimento: 'SGQ & Análises / Atendimento',
+      bpme: 'Seção CH-12.2 / Gestão BPME',
       usuarios: 'Administração / Usuários',
       tarefas: 'Administração / Admin & Sistema',
       historico: 'Administração / Histórico'
@@ -204,7 +205,8 @@
       passagem: 'Plantão 24h / Passagem de Serviço',
       ramais: 'Plantão 24h / Ramais CHM',
       limpeza: 'Plantão 24h / Escala de Limpeza',
-      senhas: 'Plantão 24h / Senhas do Plantão'
+      senhas: 'Plantão 24h / Senhas do Plantão',
+      bpme: 'Plantão 24h / Gestão BPME'
     };
 
     const crumb = document.getElementById('smmDeskBreadcrumb');
@@ -225,6 +227,8 @@
     };
     copyBadge('badgeTabChecklist', 'dsbBadgeChecklist');
     copyBadge('badgeTabSenhas', 'dsbBadgeSenhas');
+    copyBadge('badgeTabBpme', 'dsbBadgeBpme');
+    copyBadge('secBpmeCountBadge', 'dsbBadgeSecBpme');
     copyBadge('badgeTabTransmissoes', 'dsbBadgeTransm');
     copyBadge('secFilesCountBadge', 'dsbBadgeArquivos');
     copyBadge('secCnpaCountBadge', 'dsbBadgeCnpa');
@@ -317,11 +321,13 @@
         <div class="smm-dsb-group">Plantão 24h</div>
         <button type="button" class="smm-dsb-item active" data-dsb-main="checklist" onclick="navegarSidebarPlantaoV51('checklist')" title="Checklist 24h, Meteoromarinha, BPMEs e Avisos">${icoSvg('checklist')}<span class="smm-dsb-lbl">Checklist 24h</span><span id="dsbBadgeChecklist" class="badge badge-info smm-dsb-badge">0%</span></button>
         <button type="button" class="smm-dsb-item" data-dsb-main="transmissoes" onclick="navegarSidebarPlantaoV51('transmissoes')" title="Controle de Transmissões PORT / Rádio / SafetyNET / Planilhas do Sub">${icoSvg('radio')}<span class="smm-dsb-lbl">Transmissões</span><span id="dsbBadgeTransm" class="badge badge-warn smm-dsb-badge">0/0</span></button>
+        <button type="button" class="smm-dsb-item" data-dsb-action="mm-contingencia" onclick="abrirModalContingenciaMeteoroSMM()" title="Central de Contingência do Meteoromarinha — gerar MIKE, SISGEODEF, PORT, Satélites, DATAMETE e Site">${icoSvg('wave')}<span class="smm-dsb-lbl">Contingência MM</span><span id="dsbBadgeMmContingencia" class="badge badge-success smm-dsb-badge" style="display:none;"></span></button>
         <button type="button" class="smm-dsb-item" data-dsb-main="passagem" onclick="navegarSidebarPlantaoV51('passagem')" title="Passagem de Serviço A4 e Escala">${icoSvg('clipboard')}<span class="smm-dsb-lbl">Passagem Serviço</span></button>
         <button type="button" class="smm-dsb-item" data-dsb-main="bandeiras" onclick="navegarSidebarPlantaoV51('bandeiras')" title="Sinais de Bandeira CIS">${icoSvg('flag')}<span class="smm-dsb-lbl">Bandeiras CIS</span></button>
         <button type="button" class="smm-dsb-item" data-dsb-main="ramais" onclick="navegarSidebarPlantaoV51('ramais')" title="Lista de Ramais CHM">${icoSvg('phone')}<span class="smm-dsb-lbl">Ramais</span></button>
         <button type="button" class="smm-dsb-item" data-dsb-main="limpeza" onclick="navegarSidebarPlantaoV51('limpeza')" title="Escala Semanal de Limpeza">${icoSvg('sparkles')}<span class="smm-dsb-lbl">Limpeza</span></button>
         <button type="button" class="smm-dsb-item" data-dsb-main="senhas" onclick="navegarSidebarPlantaoV51('senhas')" title="Senhas Operacionais do Plantão SMM (PCs, Celular e Softwares)">${icoSvg('key')}<span class="smm-dsb-lbl">Senhas</span><span id="dsbBadgeSenhas" class="badge badge-info smm-dsb-badge">0</span></button>
+        <button type="button" class="smm-dsb-item" data-dsb-main="bpme" onclick="navegarSidebarPlantaoV51('bpme')" title="Central de Gestão de BPME (Papeletas, Digitalizador Portal .XLSX e Estatísticas)">${icoSvg('ship')}<span class="smm-dsb-lbl">Gestão BPME</span><span id="dsbBadgeBpme" class="badge badge-info smm-dsb-badge">0</span></button>
 
         <div class="smm-dsb-group" data-sup-only="1"><span>Seção CH-12.2</span><span id="dsbLockDot">🔒</span></div>
         <button type="button" class="smm-dsb-item" data-sup-only="1" data-dsb-sec="secao122" onclick="navegarSidebarSecaoV51('secao122')" title="Efetivo, SITREP 09:30, Fichas, Cursos & Links">${icoSvg('building')}<span class="smm-dsb-lbl">Seção CH-12.2</span><span id="dsbBadgeSecao122" class="badge badge-danger smm-dsb-badge" style="display:none;">0</span></button>
@@ -336,6 +342,7 @@
         <button type="button" class="smm-dsb-item" data-sup-only="1" data-dsb-sec="graficos" onclick="navegarSidebarSecaoV51('graficos')" title="Gráficos e Relatórios SGQ">${icoSvg('chart')}<span class="smm-dsb-lbl">Gráficos SGQ</span></button>
         <button type="button" class="smm-dsb-item" data-sup-only="1" data-dsb-sec="comando" onclick="navegarSidebarSecaoV51('comando')" title="Painel Executivo do Comando">${icoSvg('shield')}<span class="smm-dsb-lbl">Painel Comando</span><span id="dsbBadgeComando" class="badge badge-warn smm-dsb-badge" style="display:none;">0</span></button>
         <button type="button" class="smm-dsb-item" data-sup-only="1" data-dsb-sec="atendimento" onclick="navegarSidebarSecaoV51('atendimento')" title="Atendimento ao Cliente (PACs .ZIP)">${icoSvg('package')}<span class="smm-dsb-lbl">Atendimento</span></button>
+        <button type="button" class="smm-dsb-item" data-sup-only="1" data-dsb-sec="bpme" onclick="navegarSidebarSecaoV51('bpme')" title="Central de Gestão de BPME (Papeletas, Digitalizador Portal .XLSX e Estatísticas)">${icoSvg('ship')}<span class="smm-dsb-lbl">Gestão BPME</span><span id="dsbBadgeSecBpme" class="badge badge-info smm-dsb-badge">0</span></button>
 
         <div class="smm-dsb-group" data-sup-only="1" data-admin-only="1">Administração</div>
         <button type="button" class="smm-dsb-item" data-sup-only="1" data-admin-only="1" data-dsb-sec="usuarios" onclick="navegarSidebarSecaoV51('usuarios')" title="Usuários e Perfis">${icoSvg('users')}<span class="smm-dsb-lbl">Usuários</span><span id="dsbBadgeUsers" class="badge badge-info smm-dsb-badge" style="display:none;">0</span></button>
@@ -454,6 +461,7 @@
         </div>
         <div class="smm-now-actions">
           ${info.nextTask ? `<button type="button" class="btn btn-xs btn-primary" onclick="marcarTarefaAgendada('${escHtml(info.nextTask.id)}','done')">✓ Concluir ${escHtml(info.nextTask.time)}</button>` : ''}
+          <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="abrirModalContingenciaMeteoroSMM()" title="Abrir Central de Contingência do Meteoromarinha">🛟 Contingência MM</button>
           <button type="button" class="btn btn-xs" onclick="trocarAbaPrincipal('transmissoes')">📡 Transm.</button>
           <button type="button" class="btn btn-xs" onclick="abrirModalIniciarTurno()">⚓ Turno</button>
         </div>`;
@@ -752,6 +760,7 @@
         <button type="button" class="smm-mob-qchip" onclick="abrirModalApoioMeteo()"><span>🛰️</span><span>Meteo</span></button>
         <button type="button" class="smm-mob-qchip" onclick="trocarAbaPrincipal('ramais')"><span>📞</span><span>Ramais</span></button>
         <button type="button" class="smm-mob-qchip" onclick="trocarAbaPrincipal('senhas')"><span>🔑</span><span>Senhas</span></button>
+        <button type="button" class="smm-mob-qchip" onclick="trocarAbaPrincipal('bpme')"><span>🚢</span><span>Gestão BPME</span></button>
       </div>
 
       <div class="smm-mob-summary-grid">
@@ -934,6 +943,7 @@
 
       <div class="smm-mob-list-title">Serviço &amp; Apoio ao Plantão</div>
       <div class="smm-mob-list-group">
+        <button type="button" class="smm-mob-list-row" onclick="abrirModalContingenciaMeteoroSMM()"><div class="smm-mob-list-row-left"><span>🛟</span><div><strong>Contingência Meteoromarinha</strong><small>Gerar MIKE, SISGEODEF, PORT, Satélites, DATAMETE e Site</small></div></div><span>›</span></button>
         <button type="button" class="smm-mob-list-row" onclick="abrirModalIniciarTurno()"><div class="smm-mob-list-row-left"><span>⚓</span><div><strong>Iniciar / Assumir Turno</strong><small>Diurno (07:30) ou Noturno (19:00)</small></div></div><span>›</span></button>
         <button type="button" class="smm-mob-list-row" onclick="trocarAbaPrincipal('passagem')"><div class="smm-mob-list-row-left"><span>📋</span><div><strong>Passagem de Serviço</strong><small>Livro de passagem A4 &amp; escala</small></div></div><span>›</span></button>
         <button type="button" class="smm-mob-list-row" onclick="abrirModalApoioMeteo()"><div class="smm-mob-list-row-left"><span>🛰️</span><div><strong>Apoio Meteo (METAR / Boias / GOES)</strong><small>Consultas rápidas em tempo real</small></div></div><span>›</span></button>
@@ -941,6 +951,7 @@
         <button type="button" class="smm-mob-list-row" onclick="trocarAbaPrincipal('ramais')"><div class="smm-mob-list-row-left"><span>📞</span><div><strong>Ramais CHM</strong><small>Telefones úteis da OM</small></div></div><span>›</span></button>
         <button type="button" class="smm-mob-list-row" onclick="trocarAbaPrincipal('limpeza')"><div class="smm-mob-list-row-left"><span>🧹</span><div><strong>Escala de Limpeza</strong><small>Divisão semanal</small></div></div><span>›</span></button>
         <button type="button" class="smm-mob-list-row" onclick="trocarAbaPrincipal('senhas')"><div class="smm-mob-list-row-left"><span>🔑</span><div><strong>Senhas do Plantão</strong><small>PCs, celular de serviço e softwares</small></div></div><span>›</span></button>
+        <button type="button" class="smm-mob-list-row" onclick="trocarAbaPrincipal('bpme')"><div class="smm-mob-list-row-left"><span>🚢</span><div><strong>Central de Gestão BPME</strong><small>Papeletas, Planilha Portal .XLSX e Estatísticas</small></div></div><span>›</span></button>
         <button type="button" class="smm-mob-list-row" onclick="abrirModalBizu()"><div class="smm-mob-list-row-left"><span>📖</span><div><strong>Bizu &amp; Regras Rápidas</strong><small>Procedimentos do SMM</small></div></div><span>›</span></button>
       </div>
 
@@ -1070,7 +1081,7 @@
       if (typeof orig !== 'function') return;
       global[fn] = function (...args) {
         const res = orig.apply(this, args);
-        if (fn === 'trocarAbaPrincipal' && isMobileViewportV51() && ['passagem', 'bandeiras', 'ramais', 'limpeza', 'senhas'].includes(args[0]) && !args[1]) {
+        if (fn === 'trocarAbaPrincipal' && isMobileViewportV51() && ['passagem', 'bandeiras', 'ramais', 'limpeza', 'senhas', 'bpme'].includes(args[0]) && !args[1]) {
           ['smmMobHomeView', 'smmMobEquipeView', 'smmMobSecaoHubView', 'smmMobMaisView'].forEach(id => {
             document.getElementById(id)?.classList.remove('active');
           });
@@ -1108,7 +1119,7 @@
       if (typeof orig !== 'function') return;
       global[fn] = function (...args) {
         const res = orig.apply(this, args);
-        if (fn === 'trocarAbaPrincipal' && isMobileViewportV51() && ['passagem', 'bandeiras', 'ramais', 'limpeza', 'senhas'].includes(args[0]) && !args[1]) {
+        if (fn === 'trocarAbaPrincipal' && isMobileViewportV51() && ['passagem', 'bandeiras', 'ramais', 'limpeza', 'senhas', 'bpme'].includes(args[0]) && !args[1]) {
           ['smmMobHomeView', 'smmMobEquipeView', 'smmMobSecaoHubView', 'smmMobMaisView'].forEach(id => {
             document.getElementById(id)?.classList.remove('active');
           });

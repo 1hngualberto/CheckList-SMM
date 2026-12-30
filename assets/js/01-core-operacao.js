@@ -335,6 +335,19 @@
           criarRodadaMM('mm_12z', 'Rodada 12Z (Diurna)'),
           criarRodadaMM('mm_00z', 'Rodada 00Z (Noturna)')
         ],
+        mmContingencia: preserve?.mmContingencia && typeof preserve.mmContingencia === 'object'
+          ? JSON.parse(JSON.stringify(preserve.mmContingencia))
+          : {
+              active: false,
+              fileName: '',
+              updatedAt: '',
+              updatedBy: '',
+              roundHoraZ: '00',
+              dateStr: '',
+              pastaPremet: '',
+              autoTranslateP2: true,
+              parsed: null
+            },
         events: [],
         bpmes,
         muralRecados: Array.isArray(preserve?.muralRecados) ? JSON.parse(JSON.stringify(preserve.muralRecados)) : [],
@@ -344,6 +357,9 @@
         senhasOperacionais: Array.isArray(preserve?.senhasOperacionais)
           ? JSON.parse(JSON.stringify(preserve.senhasOperacionais))
           : JSON.parse(JSON.stringify(DEFAULT_SENHAS_OPERACIONAIS)),
+        bpmeAcervoV56: preserve?.bpmeAcervoV56 && typeof preserve.bpmeAcervoV56 === 'object'
+          ? JSON.parse(JSON.stringify(preserve.bpmeAcervoV56))
+          : { items: [], folderMeta: { name: '', lastSyncIso: '', autoIntervalMin: 0, lastSummary: '' }, updatedAt: '' },
         limpeza: preserve?.limpeza && Array.isArray(preserve.limpeza.order)
           ? JSON.parse(JSON.stringify(preserve.limpeza))
           : JSON.parse(JSON.stringify(DEFAULT_LIMPEZA)),
@@ -466,6 +482,10 @@
           if (!Array.isArray(state.prevCnpaToCompare)) state.prevCnpaToCompare = [];
           if (!Array.isArray(state.ramais) || !state.ramais.length) state.ramais = JSON.parse(JSON.stringify(DEFAULT_RAMAIS));
           if (!Array.isArray(state.senhasOperacionais)) state.senhasOperacionais = JSON.parse(JSON.stringify(DEFAULT_SENHAS_OPERACIONAIS));
+          if (!state.bpmeAcervoV56 || typeof state.bpmeAcervoV56 !== 'object') {
+            state.bpmeAcervoV56 = { items: [], folderMeta: { name: '', lastSyncIso: '', autoIntervalMin: 0, lastSummary: '' }, updatedAt: '' };
+          }
+          if (!Array.isArray(state.bpmeAcervoV56.items)) state.bpmeAcervoV56.items = [];
           if (!state.limpeza || !Array.isArray(state.limpeza.order) || state.limpeza.order.length !== 3) {
             state.limpeza = JSON.parse(JSON.stringify(DEFAULT_LIMPEZA));
           }
@@ -966,26 +986,31 @@
       window.smmFetchComTimeoutIntegral = smmFetchComTimeoutIntegral;
     }
 
-    function avaliarValidadeBpme(termino) {
+    function avaliarValidadeBpme(termino, refNow) {
       if (!termino) return 'ok';
-      const txt = termino.trim().toUpperCase();
+      const txt = String(termino).trim().toUpperCase();
       if (txt === 'ASD' || txt === 'FIXA' || txt === '-') return 'ok';
-      const end = (typeof parseDataBpmeFlex === 'function') ? parseDataBpmeFlex(txt) : null;
-      if (end) {
-        const now = new Date();
-        const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
-        const diff = Math.floor((end - todayStart) / 86400000);
-        return diff < 0 ? 'expired' : diff === 0 ? 'ending' : 'ok';
+      const now = refNow instanceof Date ? refNow : new Date();
+      const todayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+      let endUtc = null;
+      if (typeof parsearDataHoraUtcBpme === 'function') {
+        const dtUtc = parsearDataHoraUtcBpme(txt);
+        if (dtUtc) endUtc = Date.UTC(dtUtc.getUTCFullYear(), dtUtc.getUTCMonth(), dtUtc.getUTCDate());
       }
-      const m = txt.match(/(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/);
-      if (!m) return 'ok';
-      const now = new Date();
-      let y = m[3] ? parseInt(m[3], 10) : now.getFullYear();
-      if (y < 100) y += 2000;
-      const end2 = new Date(y, parseInt(m[2], 10) - 1, parseInt(m[1], 10), 23, 59, 59);
-      const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
-      const diff = Math.floor((end2 - todayStart) / 86400000);
-      return diff < 0 ? 'expired' : diff === 0 ? 'ending' : 'ok';
+      if (endUtc === null && typeof parseDataBpmeFlex === 'function') {
+        const dtFlex = parseDataBpmeFlex(txt);
+        if (dtFlex) endUtc = Date.UTC(dtFlex.getFullYear(), dtFlex.getMonth(), dtFlex.getDate());
+      }
+      if (endUtc === null) {
+        const m = txt.match(/(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/);
+        if (!m) return 'ok';
+        let y = m[3] ? parseInt(m[3], 10) : now.getUTCFullYear();
+        if (y < 100) y += 2000;
+        endUtc = Date.UTC(y, parseInt(m[2], 10) - 1, parseInt(m[1], 10));
+      }
+      // Regra operacional SMM (v56.4): encerra 24h antes do término (último envio = só 24h na véspera)
+      const diff = Math.round((endUtc - todayUtc) / 86400000);
+      return diff <= 0 ? 'expired' : diff === 1 ? 'ending' : 'ok';
     }
 
     function canalUsaEmailOuSite(c) { const u = (c || '').toUpperCase(); return u.includes('MAIL') || u.includes('SITE') || u.includes('WHATSAPP'); }
@@ -1008,7 +1033,8 @@
         passagem: ['viewPassagem', 'navTabPassagem'],
         ramais: ['viewRamais', 'navTabRamais'],
         limpeza: ['viewLimpeza', 'navTabLimpeza'],
-        senhas: ['viewSenhas', 'navTabSenhas']
+        senhas: ['viewSenhas', 'navTabSenhas'],
+        bpme: ['viewBpme', 'navTabBpme']
       };
       const [vId, tId] = map[aba] || map.checklist;
       document.getElementById(vId).classList.add('active');
@@ -1019,6 +1045,7 @@
       if (aba === 'ramais') renderizarAbaRamais();
       if (aba === 'limpeza') renderizarAbaLimpeza();
       if (aba === 'senhas') renderizarAbaSenhas();
+      if (aba === 'bpme' && typeof renderizarCentralBpmeV56 === 'function') renderizarCentralBpmeV56('common');
       if (typeof atualizarBotoesVoltarUI === 'function') atualizarBotoesVoltarUI();
     }
 
@@ -4343,13 +4370,28 @@
       return `em ${m}m`;
     }
 
+    function obterInicioEnvioBpmeDate(inicioStr) {
+      if (!inicioStr) return null;
+      if (typeof parsearDataHoraUtcBpme === 'function') {
+        const dtUtc = parsearDataHoraUtcBpme(inicioStr);
+        if (dtUtc) {
+          const dayMs = Date.UTC(dtUtc.getUTCFullYear(), dtUtc.getUTCMonth(), dtUtc.getUTCDate());
+          return new Date(dayMs - 2 * 86400000);
+        }
+      }
+      const dt = parseDataHoraBpmeZ(inicioStr);
+      if (!dt) return null;
+      const dayMs = Date.UTC(dt.getFullYear(), dt.getMonth(), dt.getDate());
+      return new Date(dayMs - 2 * 86400000);
+    }
+
     function promoverBpmeParaVigor(id, automatico = false) {
       const b = state.bpmes.find(x => x.id === id);
       if (!b || b.cat !== 'AGUARDANDO') return;
       b.cat = b.targetCat || 'ESPECIAL';
       b.inControl = true;
       b.promotedAt = new Date().toISOString();
-      registrarLog(`BPME ${b.sol} ${automatico ? 'ENTROU EM VIGOR AUTOMATICAMENTE' : 'ativada manualmente'} (categoria: ${b.cat}).`);
+      registrarLog(`BPME ${b.sol} ${automatico ? 'ENTROU EM VIGOR AUTOMATICAMENTE (início envio 48h antes de ' + (b.inicio || '-') + ')' : 'ativada manualmente'} (categoria: ${b.cat}).`);
       tocarSomConfirmacao();
       salvarEstado();
       renderizarTudo();
@@ -4357,11 +4399,12 @@
     }
 
     function verificarBpmeAguardando() {
-      const agora = Date.now();
+      const now = new Date();
+      const todayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
       const vencidas = (state.bpmes || []).filter(b => {
         if (b.cat !== 'AGUARDANDO') return false;
-        const dt = parseDataHoraBpmeZ(b.inicio);
-        return dt && agora >= dt.getTime();
+        const envioDt = obterInicioEnvioBpmeDate(b.inicio);
+        return envioDt && todayUtc >= envioDt.getTime();
       });
       vencidas.forEach(b => promoverBpmeParaVigor(b.id, true));
     }
@@ -4686,6 +4729,7 @@
     }
 
     function renderizarBpmeChecklist() {
+      if (typeof reavaliarPrazosBpmeV56 === 'function') reavaliarPrazosBpmeV56();
       const tbody = document.getElementById('bpmeChecklistBody');
       const q = (document.getElementById('bpmeSearchInput').value || '').trim().toLowerCase();
       const ativas = state.bpmes.filter(b => b.cat !== 'AGUARDANDO');
@@ -4731,8 +4775,12 @@
             ? `<button type="button" class="bpme-portal-pill is-no" onclick="alternarPortalBpme('${bIdJs}')" title="ADD AO PORTAL BPME: NÃO — clique para incluir no Portal BPME (SIM)">🌐 + Portal</button>`
             : '';
 
+        const ult24Badge = (b.cat !== 'AGUARDANDO' && vs === 'ending')
+          ? ` <span class="badge badge-danger" style="margin-left:3px;" title="Encerra amanhã (${escapeHtml(b.termino)}): enviar previsão SOMENTE para 24h">⚠️ ÚLTIMO ENVIO (SÓ 24h)</span>`
+          : '';
+
         return `<tr class="${trCls}" title="${escapeHtml(b.obs || '')}">
-          <td><span class="bpme-name">${escapeHtml(b.sol)}</span> ${catB}${portalPill}</td>
+          <td><span class="bpme-name">${escapeHtml(b.sol)}</span> ${catB}${portalPill}${ult24Badge}</td>
           <td class="bpme-canal" title="${escapeHtml(b.canal)}">${escapeHtml(b.canal)}</td>
           <td class="mono" style="font-weight:700;">${escapeHtml(b.termino)}</td>
           <td style="text-align:center;">${emailCell}</td>
@@ -4757,8 +4805,11 @@
           waitBox.innerHTML = head + `<div style="font-size:0.72rem;color:var(--text-muted);">Nenhuma BPME programada no aguardo — clique em <b>+ Programar</b> para monitorar futuras ativações automáticas.</div>`;
         } else {
           waitBox.innerHTML = head + aguard.map(a => {
-            const dt = parseDataHoraBpmeZ(a.inicio);
-            const cnt = formatarContagemRegressivaBpme(dt);
+            const envioDt = obterInicioEnvioBpmeDate(a.inicio);
+            const cnt = formatarContagemRegressivaBpme(envioDt);
+            const envioStr = envioDt
+              ? `${String(envioDt.getUTCDate()).padStart(2, '0')}/${String(envioDt.getUTCMonth() + 1).padStart(2, '0')}/${envioDt.getUTCFullYear()}`
+              : '—';
             const apVal = a.addPortal || 'SIM';
             const portalPill = apVal === 'SIM'
               ? `<button type="button" class="bpme-portal-pill is-yes" onclick="alternarPortalBpme('${a.id}')" title="ADD AO PORTAL BPME: SIM (Passagem de Serviço) — clique para marcar como NÃO">🌐 Portal ✓</button>`
@@ -4769,7 +4820,8 @@
               <div class="bw-info">
                 <strong style="color:var(--text);">${escapeHtml(a.sol)}</strong>
                 <span class="badge badge-info">${escapeHtml(a.targetCat || 'ESPECIAL')}</span>${portalPill}
-                <span class="mono" style="color:var(--text-muted);">Início: <b>${escapeHtml(a.inicio || '—')}</b></span>
+                <span class="mono" style="color:var(--text-muted);">Início Prev.: <b>${escapeHtml(a.inicio || '—')}</b></span>
+                <span class="mono" style="color:var(--accent);">Envio (-48h): <b>${escapeHtml(envioStr)}</b></span>
                 <span class="mono" style="color:var(--text-muted);">Térm.: ${escapeHtml(a.termino || 'ASD')}</span>
                 <span class="badge badge-warn">⏱️ ${escapeHtml(cnt)}</span>
               </div>
@@ -5758,9 +5810,12 @@
         const usaE = canalUsaEmailOuSite(b.canal), usaR = canalUsaRecim(b.canal);
         const isRes = (b.sigilo || 'OST').toUpperCase() === 'RES';
         const resStyle = isRes ? 'color:var(--danger);font-weight:800;' : '';
-        return `<tr class="${avaliarValidadeBpme(b.termino) === 'expired' ? 'row-expired' : ''}">
+        const vs = avaliarValidadeBpme(b.termino);
+        const trCls = vs === 'expired' ? 'row-expired' : vs === 'ending' ? 'row-ending' : '';
+        const ult24Tag = vs === 'ending' ? ' <span class="badge badge-danger" style="font-size:0.64rem;">⚠️ ÚLTIMO ENVIO (SÓ 24h)</span>' : '';
+        return `<tr class="${trCls}">
           <td style="text-align:center;font-weight:800;">${i + 1}</td>
-          <td style="${resStyle}"><strong>${escapeHtml(b.sol)}</strong></td>
+          <td style="${resStyle}"><strong>${escapeHtml(b.sol)}</strong>${ult24Tag}</td>
           <td style="text-align:center;"><span class="badge ${isRes ? 'badge-danger' : 'badge-muted'}">${escapeHtml(b.sigilo || 'OST')}</span></td>
           <td style="${resStyle}">${escapeHtml(b.canal)}</td>
           <td style="text-align:center;">${usaE ? `<div style="display:flex;gap:3px;justify-content:center;"><input class="inline-input mono" style="width:74px;text-align:center;" value="${escapeHtml(b.emailTimeZ)}" placeholder="--:--Z" oninput="atualizarCampoBpme('${b.id}','emailTimeZ',this.value)" /><button class="btn btn-xs btn-warn" onclick="registrarEnvioBpme('${b.id}','emailTimeZ')">Z</button></div>` : '—'}</td>
@@ -6209,7 +6264,7 @@
           <td style="text-align:center;width:24px;">${seq}</td>
           <td><b>${escapeHtml(b.sol)}</b></td>
           <td style="text-align:center;">${escapeHtml(b.inicio || '-')}</td>
-          <td style="text-align:center;${endBg}">${escapeHtml(b.termino || 'ASD')}</td>
+          <td style="text-align:center;${endBg}">${escapeHtml(b.termino || 'ASD')}${vs === 'ending' ? '<br><span style="color:#b91c1c;font-size:7pt;">(ÚLTIMO ENVIO - SÓ 24h)</span>' : ''}</td>
           <td style="text-align:center;">${escapeHtml(b.obs || '-')}</td>
           <td style="text-align:center;width:86px;${apStyle}">${escapeHtml(apVal)}</td>
         </tr>`;
@@ -6621,6 +6676,7 @@
         const ativasS = garantirSenhasOperacionais().filter(s => !s.arquivada).length;
         bSen.textContent = String(ativasS);
       }
+      if (typeof atualizarBadgesBpmeV56 === 'function') atualizarBadgesBpmeV56();
     }
 
     function getDataOperacionalTurnoISO(now = new Date()) {
@@ -6678,6 +6734,7 @@
         if (typeof smmPerfStats === 'object' && smmPerfStats) smmPerfStats.hiddenRendersSkipped++;
       }
       atualizarContadoresTopo(); atualizarBadgeAcervoCnpa();
+      if (typeof atualizarBadgesContingenciaSMM === 'function') atualizarBadgesContingenciaSMM();
       const bizuUl = document.getElementById('bizuRamaisList');
       if (document.getElementById('bizuBackdrop')?.classList.contains('open') || (bizuUl && !bizuUl.children.length)) {
         renderizarRamaisNoBizu();
@@ -6694,6 +6751,13 @@
       if (document.getElementById('viewRamais')?.classList.contains('active')) renderizarAbaRamais();
       if (document.getElementById('viewLimpeza')?.classList.contains('active')) renderizarAbaLimpeza();
       if (document.getElementById('viewSenhas')?.classList.contains('active')) renderizarAbaSenhas();
+      const secWsOpenV56 = Boolean(document.getElementById('sectionWorkspaceBackdrop')?.classList.contains('open'));
+      const secBpmeActiveV56 = secWsOpenV56 && Boolean(document.getElementById('secSubBpme')?.classList.contains('active'));
+      if (secBpmeActiveV56 && typeof renderizarCentralBpmeV56 === 'function') {
+        renderizarCentralBpmeV56('sec');
+      } else if (!secWsOpenV56 && document.getElementById('viewBpme')?.classList.contains('active') && typeof renderizarCentralBpmeV56 === 'function') {
+        renderizarCentralBpmeV56('common');
+      }
     }
 
     /* -------------------------------------------------------------------------
@@ -7864,6 +7928,7 @@
       atualizarBotoesTemaConfig();
       atualizarBadgeLixeiraSMM();
       if (typeof renderizarPainelPerfConfigSMM === 'function') renderizarPainelPerfConfigSMM();
+      if (typeof atualizarPainelConfigPastaBpmeV56 === 'function') atualizarPainelConfigPastaBpmeV56();
       const thSel = document.getElementById('cfgThemeSelect');
       if (thSel) thSel.value = normalizarTemaSmmV52(state.settings.theme);
       const vgSel = document.getElementById('cfgVoiceGender');
@@ -8480,6 +8545,9 @@
       }
       const el = document.getElementById(id);
       if (el) el.classList.remove('open');
+      if (id === 'sectionWorkspaceBackdrop' && document.getElementById('viewBpme')?.classList.contains('active') && typeof renderizarCentralBpmeV56 === 'function') {
+        renderizarCentralBpmeV56('common');
+      }
     }
     function copiarTexto(txt, msg) {
       if (navigator.clipboard?.writeText) navigator.clipboard.writeText(txt).then(() => mostrarToast(msg)).catch(() => fallbackCopy(txt, msg));

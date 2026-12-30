@@ -359,6 +359,7 @@
     const modal = document.getElementById('secSettingsModalV47');
     if (modal) modal.classList.add('open');
     atualizarCamposModalConfigSecaoV47();
+    if (typeof global.atualizarPainelConfigPastaBpmeV56 === 'function') global.atualizarPainelConfigPastaBpmeV56();
     if (typeof global.obterCapabilitiesR2GatewayV55 === 'function') {
       global.obterCapabilitiesR2GatewayV55(true).then(() => {
         if (modal?.classList?.contains('open')) atualizarCamposModalConfigSecaoV47();

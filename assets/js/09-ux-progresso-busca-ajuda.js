@@ -494,7 +494,8 @@ function sincronizarNavInferiorMobileSMM() {
       viewPassagem: 'passagem',
       viewRamais: 'ramais',
       viewLimpeza: 'limpeza',
-      viewSenhas: 'senhas'
+      viewSenhas: 'senhas',
+      viewBpme: 'bpme'
     };
     const activeSec = document.querySelector('.views-host .view-section.active');
     if (activeSec && mapIds[activeSec.id]) activeTab = mapIds[activeSec.id];
@@ -1125,6 +1126,18 @@ var SMM_CAPABILITIES_CATALOG = [
     howItWorks: 'Quadro sincronizado de logins e senhas dos computadores, celular de serviço e softwares do plantão, com cópia em 1 clique e histórico das últimas 10 trocas com data.',
     steps: ['Abra a aba 🔑 Senhas no menu Plantão 24h.', 'Use a busca ou filtros por categoria (PCs, Celular, Softwares).', 'Clique em 🔄 Trocar para registrar nova senha com carimbo automático de data e autor.'],
     run: () => smmIrAbaComum('senhas')
+  },
+  {
+    id: 'com_bpme_central',
+    scope: 'common',
+    cat: 'Operação & Plantão',
+    icon: '🚢',
+    title: 'Central de Gestão de BPME (Papeletas, Portal .XLSX & Estatísticas)',
+    breadcrumb: 'Área Comum ▸ 🚢 BPME',
+    keywords: 'bpme papeleta pasta rede digitalizador portal xlsx odt derrota coordenadas metarea estatisticas suboficial',
+    howItWorks: 'Central unificada para sincronizar papeletas .ODT/.DOCX da pasta de rede, digitalizar solicitações SIGAD/E-mail/WhatsApp gerando a planilha .XLSX do Portal do Comandante e consultar estatísticas completas.',
+    steps: ['Abra a aba 🚢 Gestão BPME no menu Plantão 24h (ou na Seção CH-12.2).', 'Vincule a pasta de rede das papeletas ou cole uma solicitação no Digitalizador.', 'Baixe a planilha .XLSX do Portal ou a papeleta .ODT em 1 clique.'],
+    run: () => smmIrAbaComum('bpme')
   },
   {
     id: 'com_apoio_meteo',

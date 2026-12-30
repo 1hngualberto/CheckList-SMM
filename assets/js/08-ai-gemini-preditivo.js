@@ -183,7 +183,67 @@ async function executarInteracaoGeminiSMM({ action = 'geral', systemInstruction 
     ? (u, o) => smmFetchComTimeoutIntegral(u, o, 35000)
     : (u, o) => fetch(u, o);
 
-  // 1) Tenta Edge Function smm-ai-meteo (se configurada no Supabase — funciona inclusive para Operadores na Passagem)
+  // 0) v56.3 — Via Principal: Proxy Multi-IA no Cloudflare Worker (/proxy/ai)
+  //    Funciona para Operadores (BPME/Ajuda) e Supervisores, zero CORS, rodízio automático Gemini + ChatGPT
+  const workerBase = String(typeof window !== 'undefined' ? (window.SMM_R2_GATEWAY_URL_V50 || '') : '').replace(/\/+$/, '');
+  if (workerBase && smmAuthSession?.access_token) {
+    try {
+      const workerPayload = {
+        action,
+        system_instruction: systemInstruction,
+        input,
+        json_schema: jsonSchema,
+        expect_json: Boolean(jsonSchema || action === 'bpme_parse')
+      };
+      if (smmAuthSession.isSupervisor) {
+        const localProvs = obterListaProvedoresAiSecaoV56();
+        if (localProvs.length) workerPayload.fallback_providers = localProvs;
+      }
+      const fetchOptsW = {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${smmAuthSession.access_token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(workerPayload)
+      };
+      if (signal) fetchOptsW.signal = signal;
+      const rW = await fetchAi(`${workerBase}/proxy/ai`, fetchOptsW);
+      if (rW.status !== 404) {
+        const jW = await rW.json().catch(() => ({}));
+        if (rW.ok && jW?.ok) {
+          return {
+            ok: true,
+            via: jW.via || 'worker_ai_proxy',
+            provider: jW.provider || 'gemini',
+            label: jW.label || '',
+            model: jW.model || SMM_GEMINI_MODEL,
+            text: jW.text || '',
+            json: jW.json || (jsonSchema ? extrairJsonSeguroGemini(jW.text) : null),
+            attempts: jW.attempts || []
+          };
+        }
+        // Se for erro definitivo de auth/falta de chave e não houver fallback local de supervisor, retorna direto
+        if (!smmAuthSession.isSupervisor || !obterListaProvedoresAiSecaoV56().length) {
+          return {
+            ok: false,
+            needsKey: Boolean(jW?.needsKey),
+            attempts: jW?.attempts || [],
+            error: jW?.error || `Gateway Multi-IA retornou HTTP ${rW.status}`
+          };
+        }
+      }
+    } catch (eW) {
+      if (eW?.name === 'AbortError' || signal?.aborted) {
+        return { ok: false, aborted: true, error: 'Análise interrompida pelo usuário.' };
+      }
+    }
+  }
+  if (signal?.aborted) {
+    return { ok: false, aborted: true, error: 'Análise interrompida pelo usuário.' };
+  }
+
+  // 1) Tenta Edge Function smm-ai-meteo (legado, se disponível)
   if (Date.now() >= smmAiEdgeRetryAfterMs && cloudSyncCfg?.url && cloudSyncCfg?.anonKey && smmAuthSession?.access_token) {
     try {
       const fetchOptsFn = {
@@ -232,61 +292,75 @@ async function executarInteracaoGeminiSMM({ action = 'geral', systemInstruction 
     return { ok: false, aborted: true, error: 'Análise interrompida pelo usuário.' };
   }
 
-  // 2) Fallback direto via Interactions API (10 segundos p/ começar: basta colar a chave gratuita em Admin & Sistema)
-  const apiKey = obterChaveGeminiSecao();
-  if (!apiKey) {
+  // 2) Fallback direto para Supervisores percorrendo toda a fila Multi-IA local (Gemini + OpenAI)
+  const localQueue = obterListaProvedoresAiSecaoV56();
+  if (!localQueue.length) {
     return {
       ok: false,
       needsKey: true,
-      error: 'Chave Google Gemini não configurada ainda. Cole sua chave gratuita do Google AI Studio em ⚙️ Admin & Sistema → 🤖 Inteligência Artificial Google Gemini.'
+      error: 'Nenhuma API de IA configurada ainda. Clique em ⚙️ APIs IA (ou ⚙️ Configurações → 🤖 APIs de IA) para cadastrar chaves Google Gemini ou ChatGPT.'
     };
   }
 
-  const payload = {
-    model: SMM_GEMINI_MODEL,
-    store: false,
-    input
-  };
-  if (systemInstruction) payload.system_instruction = systemInstruction;
-  if (jsonSchema && typeof jsonSchema === 'object') {
-    payload.response_format = {
-      type: 'text',
-      mime_type: 'application/json',
-      schema: jsonSchema
-    };
-  }
-
-  try {
-    // No browser, o cabeçalho customizado Api-Revision causa erro 403 no preflight CORS;
-    // a Edge Function smm-ai-meteo mantém Api-Revision no servidor com segurança.
-    const fetchOptsDirect = {
-      method: 'POST',
-      headers: {
-        'x-goog-api-key': apiKey,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify(payload)
-    };
-    if (signal) fetchOptsDirect.signal = signal;
-    const r = await fetchAi(SMM_GEMINI_INTERACTIONS_URL, fetchOptsDirect);
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) {
-      return { ok: false, error: j?.error?.message || `Gemini API retornou HTTP ${r.status}` };
+  const attempts = [];
+  for (let i = 0; i < localQueue.length; i++) {
+    const prov = localQueue[i];
+    if (signal?.aborted) return { ok: false, aborted: true, error: 'Análise interrompida pelo usuário.' };
+    try {
+      const expectJson = Boolean(jsonSchema || action === 'bpme_parse');
+      let resDirect;
+      if (prov.provider === 'openai') {
+        const msgs = [];
+        if (systemInstruction) msgs.push({ role: 'system', content: systemInstruction });
+        if (Array.isArray(input)) {
+          const content = input.map((p) => (p?.type === 'image' && p.data
+            ? { type: 'image_url', image_url: { url: `data:${p.mime_type || 'image/png'};base64,${p.data}` } }
+            : { type: 'text', text: String(p?.text || '') }));
+          msgs.push({ role: 'user', content });
+        } else {
+          msgs.push({ role: 'user', content: String(input || '') });
+        }
+        const oBody = { model: prov.model || 'gpt-4o-mini', messages: msgs };
+        if (expectJson) oBody.response_format = { type: 'json_object' };
+        const optsO = { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${prov.apiKey}` }, body: JSON.stringify(oBody) };
+        if (signal) optsO.signal = signal;
+        const rO = await fetchAi('https://api.openai.com/v1/chat/completions', optsO);
+        const jO = await rO.json().catch(() => ({}));
+        if (!rO.ok) {
+          attempts.push({ provider: 'openai', label: prov.label, model: prov.model, status: rO.status, error: jO?.error?.message || `HTTP ${rO.status}` });
+          continue;
+        }
+        const text = String(jO?.choices?.[0]?.message?.content || '').trim();
+        resDirect = { ok: true, via: 'direct_openai', provider: 'openai', label: prov.label, model: prov.model || 'gpt-4o-mini', text, json: expectJson ? extrairJsonSeguroGemini(text) : null, attempts };
+      } else {
+        const gModel = encodeURIComponent(prov.model || 'gemini-2.5-flash');
+        const parts = Array.isArray(input)
+          ? input.map((p) => ((p?.type === 'image' || p?.type === 'document') && p.data
+            ? { inline_data: { mime_type: p.mime_type || 'image/png', data: String(p.data) } }
+            : { text: String(p?.text || '') }))
+          : [{ text: String(input || '') }];
+        const gBody = { contents: [{ role: 'user', parts }] };
+        if (systemInstruction) gBody.systemInstruction = { parts: [{ text: systemInstruction }] };
+        if (expectJson) gBody.generationConfig = { responseMimeType: 'application/json' };
+        const optsG = { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': prov.apiKey }, body: JSON.stringify(gBody) };
+        if (signal) optsG.signal = signal;
+        const rG = await fetchAi(`https://generativelanguage.googleapis.com/v1beta/models/${gModel}:generateContent`, optsG);
+        const jG = await rG.json().catch(() => ({}));
+        if (!rG.ok) {
+          attempts.push({ provider: 'gemini', label: prov.label, model: prov.model, status: rG.status, error: jG?.error?.message || `HTTP ${rG.status}` });
+          continue;
+        }
+        const text = (jG?.candidates?.[0]?.content?.parts || []).map((p) => p?.text || '').join('').trim();
+        resDirect = { ok: true, via: 'direct_gemini', provider: 'gemini', label: prov.label, model: prov.model || 'gemini-2.5-flash', text, json: expectJson ? extrairJsonSeguroGemini(text) : null, attempts };
+      }
+      if (resDirect && resDirect.ok) return resDirect;
+    } catch (e) {
+      if (e?.name === 'AbortError' || signal?.aborted) return { ok: false, aborted: true, error: 'Análise interrompida pelo usuário.' };
+      attempts.push({ provider: prov.provider, label: prov.label, model: prov.model, status: 0, error: String(e?.message || e) });
     }
-    const text = extrairTextoInteracaoGemini(j);
-    return {
-      ok: true,
-      via: 'direct_interactions',
-      model: SMM_GEMINI_MODEL,
-      text,
-      json: jsonSchema ? extrairJsonSeguroGemini(text) : null
-    };
-  } catch (e) {
-    if (e?.name === 'AbortError' || signal?.aborted) {
-      return { ok: false, aborted: true, error: 'Análise interrompida pelo usuário.' };
-    }
-    return { ok: false, error: `Falha de conexão com a API Google Gemini: ${e?.message || e}` };
   }
+  const lastErr = attempts.length ? attempts[attempts.length - 1].error : 'Todas as APIs falharam.';
+  return { ok: false, error: `Todas as ${attempts.length} API(s) falharam (${lastErr}).`, attempts };
 }
 
 function orientarConfiguracaoGeminiSMM(errMsg = '') {
@@ -888,3 +962,236 @@ function iniciarMonitorPreditivoSMM() {
 }
 
 iniciarMonitorPreditivoSMM();
+
+// =============================================================================
+// v56.3: GERENCIADOR MULTI-IA (GOOGLE GEMINI + OPENAI/CHATGPT + RODÍZIO)
+// =============================================================================
+let _smmAiProvidersUiListV56 = [];
+let _smmAiSecretsSummaryV56 = { gemini: 0, openai: 0 };
+
+function obterListaProvedoresAiSecaoV56() {
+  const out = [];
+  const cfg = typeof sectionData !== 'undefined' && sectionData && sectionData.aiCfg ? sectionData.aiCfg : {};
+  if (Array.isArray(cfg.providers)) {
+    cfg.providers.forEach((p) => {
+      if (p && p.enabled !== false && p.apiKey && (p.provider === 'gemini' || p.provider === 'openai')) out.push(p);
+    });
+  }
+  const legacyKey = String(cfg.geminiApiKey || '').trim();
+  if (legacyKey && !out.some((x) => x.apiKey === legacyKey)) {
+    out.push({ id: 'legacy_gemini', provider: 'gemini', label: 'Google Gemini (Legado)', model: 'gemini-2.5-flash', apiKey: legacyKey, enabled: true });
+  }
+  return out;
+}
+
+function atualizarModeloPadraoFormAiV56() {
+  const sel = document.getElementById('aiProvNewTypeV56');
+  const inp = document.getElementById('aiProvNewModelV56');
+  if (!sel || !inp) return;
+  inp.value = sel.value === 'openai' ? 'gpt-4o-mini' : 'gemini-2.5-flash';
+}
+
+async function abrirModalConfigAiProvidersV56() {
+  const modal = document.getElementById('aiProvidersModalBackdropV56');
+  if (modal) modal.classList.add('open');
+  const isSup = Boolean(typeof smmAuthSession !== 'undefined' && smmAuthSession?.isSupervisor);
+  const supBox = document.getElementById('aiProvSupEditorBoxV56');
+  const opBox = document.getElementById('aiProvOpReadonlyBoxV56');
+  if (supBox) supBox.style.display = isSup ? 'flex' : 'none';
+  if (opBox) opBox.style.display = isSup ? 'none' : 'block';
+  await carregarConfigAiProvidersV56();
+}
+
+async function carregarConfigAiProvidersV56() {
+  const workerBase = String(window.SMM_R2_GATEWAY_URL_V50 || '').replace(/\/+$/, '');
+  const infoEl = document.getElementById('aiProvSecretsInfoV56');
+  const opBox = document.getElementById('aiProvOpReadonlyBoxV56');
+  const isSup = Boolean(typeof smmAuthSession !== 'undefined' && smmAuthSession?.isSupervisor);
+
+  if (!isSup) {
+    try {
+      const rH = await fetch(`${workerBase}/health`);
+      const jH = await rH.json().catch(() => ({}));
+      const okW = Boolean(jH && jH.aiProxyConfigured);
+      if (infoEl) infoEl.textContent = okW ? '🟢 Gateway Multi-IA (/proxy/ai) operacional.' : '⚪ Gateway Multi-IA aguardando atualização.';
+      if (opBox) {
+        opBox.innerHTML = okW
+          ? '✅ <strong>IA pronta para uso no plantão!</strong> Você pode clicar em <strong>✨ Decifrar com IA</strong> no Digitalizador BPME.<br><span style="color:var(--text-muted);">O cadastro, ordenação e troca das chaves Google Gemini e ChatGPT é exclusivo de Supervisores CH-12.2.</span>'
+          : '⚠️ O cadastro de chaves de IA (Google Gemini e ChatGPT) é restrito a <strong>Supervisores CH-12.2</strong>. Solicite ao Supervisor que configure as chaves em <em>Configurações → 🤖 APIs de IA</em>.';
+      }
+    } catch (_) {
+      if (infoEl) infoEl.textContent = '⚠️ Não foi possível consultar o gateway Multi-IA.';
+    }
+    return;
+  }
+
+  if (workerBase && smmAuthSession?.access_token) {
+    try {
+      const r = await fetch(`${workerBase}/proxy/ai/config`, {
+        method: 'GET',
+        headers: { 'Authorization': `Bearer ${smmAuthSession.access_token}` }
+      });
+      if (r.ok) {
+        const j = await r.json().catch(() => ({}));
+        _smmAiProvidersUiListV56 = Array.isArray(j.providers) ? j.providers : [];
+        _smmAiSecretsSummaryV56 = j.secretsSummary || { gemini: 0, openai: 0 };
+        if (infoEl) {
+          infoEl.textContent = `🟢 Gateway /proxy/ai ativo • Secrets Worker: ${_smmAiSecretsSummaryV56.gemini} Gemini, ${_smmAiSecretsSummaryV56.openai} ChatGPT • Chaves salvas na fila: ${_smmAiProvidersUiListV56.length}`;
+        }
+        renderizarListaAiProvidersV56();
+        return;
+      }
+    } catch (_) {}
+  }
+
+  // Fallback local se Worker ainda não responder
+  _smmAiProvidersUiListV56 = obterListaProvedoresAiSecaoV56().map((p) => ({
+    ...p,
+    keyMasked: p.apiKey ? `${p.apiKey.slice(0, 4)}••••${p.apiKey.slice(-4)}` : '••••'
+  }));
+  if (infoEl) infoEl.textContent = `⚠️ Modo local (Worker /proxy/ai indisponível) • ${_smmAiProvidersUiListV56.length} chave(s) na Seção.`;
+  renderizarListaAiProvidersV56();
+}
+
+function renderizarListaAiProvidersV56() {
+  const box = document.getElementById('aiProvListBodyV56');
+  if (!box) return;
+  if (!_smmAiProvidersUiListV56.length) {
+    box.innerHTML = '<div style="font-size:0.76rem;color:var(--text-muted);padding:10px;text-align:center;">Nenhuma chave cadastrada na fila ainda. Adicione uma chave Google Gemini (gratuita no AI Studio) ou OpenAI/ChatGPT acima.</div>';
+    return;
+  }
+  box.innerHTML = _smmAiProvidersUiListV56.map((p, idx) => {
+    const provBadge = p.provider === 'openai'
+      ? '<span class="badge badge-success">ChatGPT / OpenAI</span>'
+      : '<span class="badge badge-info">Google Gemini</span>';
+    const stBadge = p.lastStatus === 'ok'
+      ? '<span class="badge badge-success">🟢 OK</span>'
+      : (p.lastStatus === 'quota' ? '<span class="badge badge-warn">⚠️ Cota esgotada</span>'
+        : (p.lastStatus === 'error' ? '<span class="badge badge-danger">🔴 Erro</span>' : '<span class="badge badge-muted">⚪ Sem teste</span>'));
+    return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg-subtle);opacity:${p.enabled === false ? '0.55' : '1'};">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;">
+        <strong style="font-size:0.78rem;color:var(--accent);">#${idx + 1}</strong>
+        ${provBadge}
+        <strong style="font-size:0.78rem;">${escapeHtml(p.label || p.provider)}</strong>
+        <code style="font-size:0.71rem;">${escapeHtml(p.model || '')}</code>
+        <span class="mono" style="font-size:0.71rem;color:var(--text-muted);">${escapeHtml(p.keyMasked || '••••')}</span>
+        ${stBadge}
+        ${p.lastError ? `<span style="font-size:0.69rem;color:#ef4444;" title="${escapeHtml(p.lastError)}">${escapeHtml(p.lastError.slice(0, 60))}</span>` : ''}
+      </div>
+      <div style="display:flex;gap:4px;align-items:center;">
+        <button type="button" class="btn btn-xs btn-ghost" ${idx === 0 ? 'disabled' : ''} onclick="moverChaveAiProviderV56(${idx},-1)" title="Subir prioridade">↑</button>
+        <button type="button" class="btn btn-xs btn-ghost" ${idx === _smmAiProvidersUiListV56.length - 1 ? 'disabled' : ''} onclick="moverChaveAiProviderV56(${idx},1)" title="Descer prioridade">↓</button>
+        <button type="button" class="btn btn-xs btn-ghost" onclick="alternarChaveAiProviderV56(${idx})" title="Ativar ou pausar chave">${p.enabled === false ? '▶️ Ativar' : '⏸️ Pausar'}</button>
+        <button type="button" class="btn btn-xs btn-info" onclick="testarChaveAiProviderV56(${idx})">🧪 Testar</button>
+        <button type="button" class="btn btn-xs btn-danger" onclick="removerChaveAiProviderV56(${idx})" title="Remover chave">🗑️</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function salvarConfigAiProvidersV56() {
+  const workerBase = String(window.SMM_R2_GATEWAY_URL_V50 || '').replace(/\/+$/, '');
+  if (workerBase && smmAuthSession?.access_token) {
+    try {
+      const r = await fetch(`${workerBase}/proxy/ai/config`, {
+        method: 'PUT',
+        headers: { 'Authorization': `Bearer ${smmAuthSession.access_token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ providers: _smmAiProvidersUiListV56 })
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && j.ok) {
+        _smmAiProvidersUiListV56 = Array.isArray(j.providers) ? j.providers : _smmAiProvidersUiListV56;
+        _smmAiSecretsSummaryV56 = j.secretsSummary || _smmAiSecretsSummaryV56;
+        renderizarListaAiProvidersV56();
+        atualizarStatusUiGeminiSMM();
+        if (typeof mostrarToast === 'function') mostrarToast('✅ Fila de APIs de IA salva com segurança no Cloudflare Worker!', 'success');
+        return true;
+      }
+      if (typeof mostrarToast === 'function') mostrarToast('⚠️ Erro ao salvar no Worker: ' + (j.error || `HTTP ${r.status}`), 'warn');
+    } catch (e) {
+      if (typeof mostrarToast === 'function') mostrarToast('⚠️ Erro de rede ao salvar APIs de IA: ' + (e?.message || e), 'warn');
+    }
+  }
+  return false;
+}
+
+async function adicionarChaveAiProviderV56() {
+  const prov = document.getElementById('aiProvNewTypeV56')?.value || 'gemini';
+  const label = (document.getElementById('aiProvNewLabelV56')?.value || '').trim() || (prov === 'openai' ? `ChatGPT #${_smmAiProvidersUiListV56.length + 1}` : `Gemini #${_smmAiProvidersUiListV56.length + 1}`);
+  const model = (document.getElementById('aiProvNewModelV56')?.value || '').trim() || (prov === 'openai' ? 'gpt-4o-mini' : 'gemini-2.5-flash');
+  const keyEl = document.getElementById('aiProvNewKeyV56');
+  const apiKey = (keyEl?.value || '').trim();
+  if (apiKey.length < 15) {
+    if (typeof mostrarToast === 'function') mostrarToast('⚠️ Cole uma chave API válida antes de adicionar.', 'warn');
+    keyEl?.focus();
+    return;
+  }
+  _smmAiProvidersUiListV56.push({
+    id: `ai_${prov}_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+    provider: prov,
+    label,
+    model,
+    apiKey,
+    enabled: true,
+    lastStatus: 'idle',
+    lastError: ''
+  });
+  if (keyEl) keyEl.value = '';
+  const lblEl = document.getElementById('aiProvNewLabelV56');
+  if (lblEl) lblEl.value = '';
+  await salvarConfigAiProvidersV56();
+}
+
+async function moverChaveAiProviderV56(idx, dir) {
+  const target = idx + dir;
+  if (target < 0 || target >= _smmAiProvidersUiListV56.length) return;
+  const tmp = _smmAiProvidersUiListV56[idx];
+  _smmAiProvidersUiListV56[idx] = _smmAiProvidersUiListV56[target];
+  _smmAiProvidersUiListV56[target] = tmp;
+  await salvarConfigAiProvidersV56();
+}
+
+async function alternarChaveAiProviderV56(idx) {
+  const p = _smmAiProvidersUiListV56[idx];
+  if (!p) return;
+  p.enabled = p.enabled === false;
+  await salvarConfigAiProvidersV56();
+}
+
+async function removerChaveAiProviderV56(idx) {
+  if (idx < 0 || idx >= _smmAiProvidersUiListV56.length) return;
+  _smmAiProvidersUiListV56.splice(idx, 1);
+  await salvarConfigAiProvidersV56();
+}
+
+async function testarChaveAiProviderV56(idx) {
+  const p = _smmAiProvidersUiListV56[idx];
+  if (!p) return;
+  const workerBase = String(window.SMM_R2_GATEWAY_URL_V50 || '').replace(/\/+$/, '');
+  if (typeof mostrarToast === 'function') mostrarToast(`🧪 Testando ${p.label} (${p.model})...`);
+  try {
+    const r = await fetch(`${workerBase}/proxy/ai/test`, {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${smmAuthSession.access_token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ providerId: p.id })
+    });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j.ok) {
+      p.lastStatus = 'ok'; p.lastError = '';
+      if (typeof mostrarToast === 'function') mostrarToast(`✅ ${p.label} respondeu OK!`, 'success');
+    } else {
+      p.lastStatus = /429|quota|billing|402/i.test(String(j.error || '')) ? 'quota' : 'error';
+      p.lastError = j.error || `HTTP ${r.status}`;
+      if (typeof mostrarToast === 'function') mostrarToast(`⚠️ ${p.label}: ${p.lastError}`, 'warn');
+    }
+    renderizarListaAiProvidersV56();
+  } catch (e) {
+    if (typeof mostrarToast === 'function') mostrarToast('⚠️ Erro ao testar chave: ' + (e?.message || e), 'warn');
+  }
+}
+
+async function testarTodasChavesAiV56() {
+  for (let i = 0; i < _smmAiProvidersUiListV56.length; i++) {
+    if (_smmAiProvidersUiListV56[i].enabled !== false) await testarChaveAiProviderV56(i);
+  }
+}

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://unpkg.com https://esm.sh https://accounts.google.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; img-src 'self' data: blob: https://a.espncdn.com https://api.qrserver.com https://*.nesdis.noaa.gov https://satelite.cptec.inpe.br https://*.supabase.co; font-src 'self' data:; media-src 'self' data: blob:; worker-src 'self' blob: https://cdn.jsdelivr.net; frame-src 'self' blob: data:; connect-src 'self' data: blob: https://tessdata.projectnaptha.com https://*.supabase.co wss://*.supabase.co https://generativelanguage.googleapis.com https://api.open-meteo.com https://archive-api.open-meteo.com https://historical-forecast-api.open-meteo.com https://marine-api.open-meteo.com https://mesonet.agron.iastate.edu https://viacep.com.br https://aviationweather.gov https://www.redemet.decea.mil.br https://metar.vatsim.net https://simcosta.furg.br https://alertas2.inmet.gov.br https://apiprevmet3.inmet.gov.br https://cdn.jsdelivr.net https://unpkg.com https://esm.sh https://a.espncdn.com https://accounts.google.com https://www.googleapis.com https://script.google.com https://script.googleusercontent.com https://smm-r2-gateway.antunes-synop.workers.dev https://*.marinha.mil.br https://*.workers.dev; object-src 'none'; base-uri 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://unpkg.com https://esm.sh https://accounts.google.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; img-src 'self' data: blob: https://a.espncdn.com https://api.qrserver.com https://*.nesdis.noaa.gov https://satelite.cptec.inpe.br https://*.supabase.co https://server.arcgisonline.com https://*.tile.openstreetmap.org https://tiles.openseamap.org; font-src 'self' data:; media-src 'self' data: blob:; worker-src 'self' blob: https://cdn.jsdelivr.net; frame-src 'self' blob: data:; connect-src 'self' data: blob: https://tessdata.projectnaptha.com https://*.supabase.co wss://*.supabase.co https://generativelanguage.googleapis.com https://api.openai.com https://api.open-meteo.com https://archive-api.open-meteo.com https://historical-forecast-api.open-meteo.com https://marine-api.open-meteo.com https://mesonet.agron.iastate.edu https://viacep.com.br https://aviationweather.gov https://www.redemet.decea.mil.br https://metar.vatsim.net https://simcosta.furg.br https://alertas2.inmet.gov.br https://apiprevmet3.inmet.gov.br https://cdn.jsdelivr.net https://unpkg.com https://esm.sh https://a.espncdn.com https://accounts.google.com https://www.googleapis.com https://script.google.com https://script.googleusercontent.com https://smm-r2-gateway.antunes-synop.workers.dev https://*.marinha.mil.br https://*.workers.dev; object-src 'none'; base-uri 'self';" />
   <title>Sistema de Gestão Operacional — SMM (CHM)</title>
   <meta name="description" content="Sistema de Gestão Operacional do Serviço Meteorológico Marinho (CHM / Seção CH-12.2) — Checklist, Passagem de Serviço, Auditoria SGQ, SITREP e RH." />
   <meta property="og:type" content="website" />
@@ -28,9 +28,9 @@
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
   <script>(function(){try{var t=localStorage.getItem('smm_theme_v52');if(t!=='dark'&&t!=='light')t='light';document.documentElement.setAttribute('data-theme',t);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#18181B':'#F8FAFC');var qs=new URLSearchParams(window.location.search);var ehPub=qs.has('adestramento')||qs.has('ficha')||qs.has('cadastro')||qs.has('portal')||qs.has('sitrep')||qs.has('pesquisa')||qs.get('modo')==='checklist'||qs.get('skipIntro')==='1';if(!ehPub)document.documentElement.classList.add('smm-boot-intro');}catch(_){}})();</script>
   <style>html.smm-boot-intro #smmIntroOverlay{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;flex-direction:column;overflow:hidden;background:radial-gradient(circle at 50% 44%,#0d3b46 0%,#06202a 48%,#020c14 100%);color:#f8fafc;opacity:1;}</style>
-  <link rel="stylesheet" href="assets/css/smm-tokens.css?v=55.9" />
-  <link rel="stylesheet" href="assets/css/smm-styles.css?v=55.9" />
-  <link rel="stylesheet" href="assets/css/smm-shell-v51.css?v=55.9" />
+  <link rel="stylesheet" href="assets/css/smm-tokens.css?v=57.0" />
+  <link rel="stylesheet" href="assets/css/smm-styles.css?v=57.0" />
+  <link rel="stylesheet" href="assets/css/smm-shell-v51.css?v=57.0" />
 </head>
 <body>
 
@@ -129,6 +129,12 @@
         <button id="navTabSenhas" class="nav-tab" onclick="trocarAbaPrincipal('senhas')" title="Quadro sincronizado de Senhas Operacionais do Plantão SMM (PCs, Celular e Softwares)">
           🔑 Senhas <span id="badgeTabSenhas" class="badge badge-info">0</span>
         </button>
+        <button id="navTabBpme" class="nav-tab" onclick="trocarAbaPrincipal('bpme')" title="Central de Gestão de BPME: Papeletas da Pasta de Rede, Digitalizador Híbrido (Planilha XLSX do Portal + ODT) e Estatísticas">
+          🚢 BPME <span id="badgeTabBpme" class="badge badge-info">0</span>
+        </button>
+        <button id="navBtnMmContingencia" type="button" class="nav-tab" onclick="abrirModalContingenciaMeteoroSMM()" title="Central de Contingência do Meteoromarinha: gerar MIKE, SISGEODEF, PORT, IRIDIUM, SAFETYNET, DATAMETE, RIORADIO, Minuta +12h e Site a partir do arquivo do e-mail">
+          🛟 Contingência MM <span id="badgeNavMmContingencia" class="badge badge-success" style="display:none;">00Z</span>
+        </button>
       </div>
     </div>
 
@@ -141,6 +147,7 @@
     </div>
 
     <div class="tb-right">
+      <button id="btnTopbarMmContingenciaV57" type="button" class="btn btn-sm btn-warn" style="padding:4px 8px;font-size:0.74rem;font-weight:800;" onclick="abrirModalContingenciaMeteoroSMM()" title="Central de Contingência do Meteoromarinha: gerar MIKE, SISGEODEF, PORT, IRIDIUM, SAFETYNET, DATAMETE, RIORADIO, Minuta +12h e Site">🛟 <span class="smm-btn-lbl">Contingência MM</span></button>
       <button id="btnQuickSearchTop" type="button" class="btn btn-sm btn-ghost smm-top-search-btn" onclick="abrirBuscaRapidaSMM()" title="Busca Rápida Universal: localizar telas, funções, ramais, BPMEs, avisos, arquivos e militares (Ctrl+K)">🔍 <span class="smm-btn-lbl">Buscar</span> <kbd class="smm-kbd-hint">Ctrl+K</kbd></button>
       <button id="btnPinnedShortcutsTop" type="button" class="btn btn-sm btn-ghost" style="display:none;padding:3px 8px;font-size:0.73rem;font-weight:800;border-color:rgba(250,204,21,0.5);color:#fde047;" aria-haspopup="true" aria-expanded="false" aria-controls="smmPinnedShortcutsDropdown" aria-label="Meus atalhos fixados" onclick="alternarDropdownAtalhosFixadosSMM(this, event)">⭐ <span id="pinnedShortcutsCountBadge">0</span></button>
       <button id="btnAiHelpTop" type="button" class="btn btn-sm btn-info smm-ai-help-trigger" onclick="abrirAssistenteAjudaIASMM()" title="Assistente de Ajuda com IA: tire dúvidas sobre como o sistema funciona e receba atalhos diretos"><svg class="smm-ai-spark-ico" viewBox="0 0 64 64" width="18" height="18" aria-hidden="true"><defs><linearGradient id="smmAiStarGrad" x1="10%" y1="90%" x2="90%" y2="10%"><stop offset="0%" stop-color="#0038A8"/><stop offset="32%" stop-color="#0284C7"/><stop offset="68%" stop-color="#9333EA"/><stop offset="100%" stop-color="#EC4899"/></linearGradient></defs><path d="M27.5 6.8 A26 26 0 1 0 36.5 6.8" fill="none" stroke="url(#smmAiStarGrad)" stroke-width="3.6" stroke-linecap="round"/><path d="M32 4 C33.4 17.5 36.8 21.8 50 23.2 C36.8 24.6 33.4 28.9 32 42.4 C30.6 28.9 27.2 24.6 14 23.2 C27.2 21.8 30.6 17.5 32 4 Z" fill="url(#smmAiStarGrad)"/><path d="M20.5 34.5 C21.2 40.4 22.8 42.2 28.6 42.9 C22.8 43.6 21.2 45.4 20.5 51.3 C19.8 45.4 18.2 43.6 12.4 42.9 C18.2 42.2 19.8 40.4 20.5 34.5 Z" fill="url(#smmAiStarGrad)"/><path d="M44.5 31.5 C45.2 37.1 46.7 38.8 52.2 39.5 C46.7 40.2 45.2 41.9 44.5 47.5 C43.8 41.9 42.3 40.2 36.8 39.5 C42.3 38.8 43.8 37.1 44.5 31.5 Z" fill="url(#smmAiStarGrad)"/></svg> <span class="smm-btn-lbl">Ajuda</span></button>
@@ -207,7 +214,8 @@
               <div class="mm-integrated-wrap">
                 <div class="mm-integrated-head">
                   <h3>🌊 Meteoromarinha Diário <span class="badge badge-muted" title="Cada marcação preenche automaticamente Transmissões e Passagem">⚡ Sinc. Transmissões</span></h3>
-                  <div style="display:flex; gap:5px; align-items:center;">
+                  <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
+                    <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="abrirModalContingenciaMeteoroSMM()" title="Abrir Central de Contingência do Meteoromarinha (quando o portal travar)">🛟 Contingência <span id="badgeChkMmContingencia" class="badge badge-success" style="display:none;margin-left:2px;"></span></button>
                     <button id="btnMmReady" class="btn btn-xs btn-primary" onclick="marcarProntoRevisorAtivo()">▶ Pronto Revisor</button>
                     <button class="btn btn-xs" onclick="abrirModalRodadaExtraMM()">+ Extra</button>
                   </div>
@@ -307,6 +315,7 @@
             </div>
             <div style="display:flex; flex-wrap:wrap; gap:5px; align-items:center;">
               <input id="txDateInput" class="inline-input" type="date" style="width:136px;" onchange="atualizarDataTransmissoes(this.value)" />
+              <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="abrirModalContingenciaMeteoroSMM()" title="Abrir Central de Contingência do Meteoromarinha (gerar PORT, SafetyNET, Iridium, Datamete, Riorádio, Mike, SisGeoDef e Site)">🛟 Contingência MM</button>
               <button id="btnTxAttachCompV47" data-drop-cat="auto" data-drop-sec="0" class="btn btn-xs btn-purple" onclick="abrirModalUploadServico()" title="Clique ou arraste arquivos do dia aqui (Meteoromarinha, Avisos, SHIP, Detalhe) para comparação pela Seção">📎 Anexos Comparação</button>
               <button class="btn btn-xs btn-warn" style="font-weight:800;" onclick="abrirModalPlanilhasSubMoura()" title="Visualizar, conferir e baixar automaticamente as Planilhas do Sub (SafetyNET e SafetyCast-Iridium) em .ODS e .XLSX">📊 Planilhas do Sub (.ODS/.XLSX)</button>
               <button class="btn btn-xs btn-success" onclick="baixarDocTransmissoes(false)" title="Baixar Controle de Transmissões preenchido em .ODT nativo (LibreOffice Writer)">📝 Preenchido</button>
@@ -985,6 +994,15 @@
             <div id="senhasGrid" class="senhas-grid"></div>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         ABA 8: CENTRAL DE GESTÃO DE BPME (ÁREA COMUM — PAPELETAS, PORTAL XLSX & ESTATÍSTICAS)
+         ======================================================================= -->
+    <section id="viewBpme" class="view-section">
+      <div class="panel" style="height:100%;">
+        <div id="bpmeCentralHostCommon" class="bpme-central-v56"></div>
       </div>
     </section>
 
@@ -1683,6 +1701,7 @@
               <button type="button" class="btn btn-xs btn-success" style="font-weight:800;" onclick="fecharModal('configBackdrop');abrirModalPersonalizarChecklistV46()">🧩 Personalizar Checklist</button>
               <button type="button" class="btn btn-xs btn-primary" style="font-weight:800;" onclick="fecharModal('configBackdrop');abrirModalPersonalizarChecklistV46('meteoro')">🌊 Etapas Meteoromarinha (12Z/00Z)</button>
               <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="fecharModal('configBackdrop');abrirModalAlertasPopupSMM()">🔔 Alertas Pop-up &amp; PORT</button>
+              <button type="button" class="btn btn-xs btn-primary" style="font-weight:800;" onclick="fecharModal('configBackdrop');if(typeof abrirModalConfigAiProvidersV56==='function')abrirModalConfigAiProvidersV56()">🤖 APIs de IA (Gemini / ChatGPT)</button>
             </div>
           </div>
           <div class="cfg-theme-grid" id="cfgThemeCards">
@@ -1708,6 +1727,35 @@
               </div>
             </div>
             <div id="cfgPerfMetricsBox"></div>
+          </div>
+          <!-- BLOCO v56.1: PASTA DE REDE DAS PAPELETAS BPME & AUTO-SYNC -->
+          <div style="background:var(--bg-card);border:1px solid var(--accent-border);border-radius:8px;padding:9px 11px;display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div>
+                <strong style="font-size:0.80rem;color:var(--accent);">📁 Pasta de Rede — Papeletas BPME (Suboficial) &amp; Auto-Sync</strong>
+                <div style="font-size:0.70rem;color:var(--text-muted);">Vincule a pasta de rede onde ficam as papeletas .ODT/.DOCX e defina o intervalo (em minutos) para puxar alterações automaticamente.</div>
+              </div>
+              <span id="cfgBpmeNetStatusBadge_common" class="badge badge-muted">⚪ Nenhuma pasta</span>
+            </div>
+            <div style="display:grid;grid-template-columns:1.6fr 0.9fr;gap:8px;">
+              <div class="field"><label for="cfgBpmeNetPath_common">Caminho de referência da pasta na rede (ex.: \\servidor\SMM\BPME ou Z:\BPME)</label><input id="cfgBpmeNetPath_common" type="text" placeholder="Ex.: \\servidor\SMM\BPME ou Z:\BPME" /></div>
+              <div class="field"><label for="cfgBpmeNetMin_common">Intervalo de busca automática (min, 0 = desligado)</label><input id="cfgBpmeNetMin_common" type="number" min="0" max="240" value="0" /></div>
+            </div>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+              <span style="font-size:0.70rem;color:var(--text-muted);font-weight:700;">Atalhos:</span>
+              <button type="button" class="btn btn-xs btn-ghost" onclick="definirPresetIntervaloPastaBpmeV56('common',0)">Off</button>
+              <button type="button" class="btn btn-xs btn-ghost" onclick="definirPresetIntervaloPastaBpmeV56('common',2)">2m</button>
+              <button type="button" class="btn btn-xs btn-ghost" onclick="definirPresetIntervaloPastaBpmeV56('common',5)">5m</button>
+              <button type="button" class="btn btn-xs btn-ghost" onclick="definirPresetIntervaloPastaBpmeV56('common',10)">10m</button>
+              <button type="button" class="btn btn-xs btn-ghost" onclick="definirPresetIntervaloPastaBpmeV56('common',15)">15m</button>
+              <button type="button" class="btn btn-xs btn-ghost" onclick="definirPresetIntervaloPastaBpmeV56('common',30)">30m</button>
+              <button type="button" class="btn btn-xs btn-ghost" onclick="definirPresetIntervaloPastaBpmeV56('common',60)">60m</button>
+              <span style="flex:1;"></span>
+              <button type="button" class="btn btn-xs btn-primary" onclick="vincularPastaRedeBpmeV56()">📂 Vincular Pasta</button>
+              <button type="button" class="btn btn-xs btn-info" onclick="sincronizarPastaBpmeV56({silent:false})">🔄 Puxar Agora</button>
+              <button type="button" class="btn btn-xs btn-success" onclick="salvarConfigPastaBpmeV56('common')">💾 Salvar</button>
+            </div>
+            <div id="cfgBpmeNetSummary_common" style="font-size:0.70rem;color:var(--text-muted);"></div>
           </div>
         </div>
         <div class="form-grid">
@@ -2312,6 +2360,7 @@
         <button id="secTabSecao122" class="pill-btn sec-nav-highlight-green" title="Controle Exclusivo da Seção CH-12.2: Efetivo, SITREP 09:30, Ausências, Alertas IS, Fichas Recebidas, Cursos, Consultas e Segurança" onclick="trocarSubAbaSecao('secao122')"><span class="nav-ico">🏛️</span><span class="nav-lbl">Seção CH-12.2</span><span id="sec122MainBadge" class="badge badge-danger" style="display:none;">0</span></button>
         <button id="secTabAdestramento" class="pill-btn" title="Capacitação para Serviço, Efetivo SMM e Controle de OS" onclick="trocarSubAbaSecao('adestramento')"><span class="nav-ico">🎓</span><span class="nav-lbl">Capacitação &amp; SMM</span><span id="secAdestBadge" class="badge badge-warn" style="display:none;">0</span></button>
         <button id="secTabAtendimento" class="pill-btn" title="Atendimento ao Cliente (Seção CH12.2)" onclick="trocarSubAbaSecao('atendimento')"><span class="nav-ico">📦</span><span class="nav-lbl">Atendimento</span></button>
+        <button id="secTabBpme" class="pill-btn" title="Central de Gestão de BPME (Papeletas, Planilha XLSX do Portal e Estatísticas)" onclick="trocarSubAbaSecao('bpme')"><span class="nav-ico">🚢</span><span class="nav-lbl">Gestão BPME</span><span id="secBpmeCountBadge" class="badge badge-info">0</span></button>
         <button id="secTabAgendaV47" type="button" class="pill-btn" title="Agenda Exclusiva da Seção CH-12.2 &amp; Google Agenda (.ICS)" onclick="abrirModalAgendaV46()"><span class="nav-ico">📅</span><span class="nav-lbl">Agenda CH-12.2</span><span id="secAgendaBadgeV47" class="badge badge-warn" style="display:none;">0</span></button>
 
         <div class="sec-nav-group-title" data-admin-only="1">Administração</div>
@@ -2909,6 +2958,11 @@
           <div id="secCliPanelStats" class="sec-inner-panel" style="display:none;flex-direction:column;gap:10px;overflow:auto;padding-bottom:14px;"></div>
         </div>
 
+        <!-- SUB-ABA: CENTRAL DE GESTÃO DE BPME (ÁREA EXCLUSIVA CH-12.2) -->
+        <div id="secSubBpme" class="section-subview">
+          <div id="bpmeCentralHostSec" class="bpme-central-v56"></div>
+        </div>
+
         <!-- SUB-ABA 4: CONSULTAS & HISTÓRICO PERMANENTE -->
         <div id="secSubHistorico" class="section-subview">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -2997,7 +3051,8 @@
                 <button type="button" class="btn btn-sm btn-success" style="font-weight:800;" onclick="salvarChaveGeminiSecao()">💾 Salvar Chave</button>
                 <button id="btnTestGeminiSMM" type="button" class="btn btn-sm btn-info" style="font-weight:800;" onclick="testarConexaoGeminiSMM()">🧪 Testar IA</button>
                 <button type="button" class="btn btn-sm btn-ghost" onclick="removerChaveGeminiSecao()" title="Remover chave salva">🗑️</button>
-                <a class="btn btn-sm btn-primary" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="text-decoration:none;">🔑 Gerar Chave Gratuita ↗</a>
+                <button type="button" class="btn btn-sm btn-primary" style="font-weight:800;" onclick="if(typeof abrirModalConfigAiProvidersV56==='function')abrirModalConfigAiProvidersV56()">⚙️ Gerenciar Múltiplas APIs (Gemini + ChatGPT)</button>
+                <a class="btn btn-sm btn-ghost" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="text-decoration:none;">🔑 Gerar Chave Gemini ↗</a>
               </div>
             </div>
           </div>
@@ -4004,6 +4059,37 @@
               <button type="button" class="btn btn-sm btn-primary" onclick="fecharModal('secSettingsModalV47');abrirModalPersonalizarChecklistV46('meteoro')">Editar Meteoromarinha</button>
             </div>
           </div>
+          <div class="smm-sec-cfg-card">
+            <div><strong style="font-size:0.84rem;">🤖 APIs de IA (Gemini &amp; ChatGPT)</strong><div style="font-size:0.74rem;color:var(--text-muted);margin-top:3px;">Cadastre várias chaves Google Gemini e OpenAI/ChatGPT com rodízio automático quando acabar a cota (via Worker seguro).</div></div>
+            <button type="button" class="btn btn-sm btn-primary" onclick="fecharModal('secSettingsModalV47');if(typeof abrirModalConfigAiProvidersV56==='function')abrirModalConfigAiProvidersV56()">⚙️ Gerenciar APIs de IA</button>
+          </div>
+          <div class="smm-sec-cfg-card" style="grid-column:1 / -1;border-color:rgba(16,185,129,0.4);">
+            <div style="width:100%;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <strong style="font-size:0.86rem;color:var(--accent);">📁 Pasta de Rede — Papeletas BPME (Suboficial) &amp; Auto-Sync</strong>
+                <span id="cfgBpmeNetStatusBadge_sec" class="badge badge-muted">⚪ Nenhuma pasta</span>
+              </div>
+              <div style="font-size:0.74rem;color:var(--text-muted);margin:4px 0 8px;">Vincule a pasta de rede onde o Suboficial salva as papeletas <code>.ODT/.DOCX</code> e defina o intervalo em minutos para o sistema buscar alterações automaticamente.</div>
+              <div style="display:grid;grid-template-columns:1.6fr 0.9fr;gap:8px;margin-bottom:8px;">
+                <div class="field"><label for="cfgBpmeNetPath_sec">Caminho de referência na rede (ex.: \\servidor\SMM\BPME ou Z:\BPME)</label><input id="cfgBpmeNetPath_sec" type="text" placeholder="Ex.: \\servidor\SMM\BPME ou Z:\BPME" /></div>
+                <div class="field"><label for="cfgBpmeNetMin_sec">Intervalo de busca (min, 0 = desligado)</label><input id="cfgBpmeNetMin_sec" type="number" min="0" max="240" value="0" /></div>
+              </div>
+              <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+                <button type="button" class="btn btn-xs btn-ghost" onclick="definirPresetIntervaloPastaBpmeV56('sec',0)">Off</button>
+                <button type="button" class="btn btn-xs btn-ghost" onclick="definirPresetIntervaloPastaBpmeV56('sec',2)">2m</button>
+                <button type="button" class="btn btn-xs btn-ghost" onclick="definirPresetIntervaloPastaBpmeV56('sec',5)">5m</button>
+                <button type="button" class="btn btn-xs btn-ghost" onclick="definirPresetIntervaloPastaBpmeV56('sec',10)">10m</button>
+                <button type="button" class="btn btn-xs btn-ghost" onclick="definirPresetIntervaloPastaBpmeV56('sec',15)">15m</button>
+                <button type="button" class="btn btn-xs btn-ghost" onclick="definirPresetIntervaloPastaBpmeV56('sec',30)">30m</button>
+                <button type="button" class="btn btn-xs btn-ghost" onclick="definirPresetIntervaloPastaBpmeV56('sec',60)">60m</button>
+                <span style="flex:1;"></span>
+                <button type="button" class="btn btn-xs btn-primary" onclick="vincularPastaRedeBpmeV56()">📂 Vincular Pasta</button>
+                <button type="button" class="btn btn-xs btn-info" onclick="sincronizarPastaBpmeV56({silent:false})">🔄 Puxar Agora</button>
+                <button type="button" class="btn btn-xs btn-success" onclick="salvarConfigPastaBpmeV56('sec')">💾 Salvar</button>
+              </div>
+              <div id="cfgBpmeNetSummary_sec" style="font-size:0.71rem;color:var(--text-muted);margin-top:6px;"></div>
+            </div>
+          </div>
           <div class="smm-sec-cfg-card" style="grid-column:1 / -1;border-color:rgba(56,189,248,0.35);">
             <div style="width:100%;">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -4411,28 +4497,110 @@
     </div>
   </div>
 
-  <script src="assets/js/00-assets-b64.js?v=55.9"></script>
-  <script src="assets/js/01-core-operacao.js?v=55.9"></script>
-  <script src="assets/js/23-sgq-apex-encarregado-v53.js?v=55.9"></script>
-  <script src="assets/js/02-sync-chat-secao.js?v=55.9"></script>
-  <script src="assets/js/03-auditoria-sgq-comando.js?v=55.9"></script>
-  <script src="assets/js/04-secao122-sitrep.js?v=55.9"></script>
-  <script src="assets/js/05-usuarios-nav.js?v=55.9"></script>
-  <script src="assets/js/06-pwa-storage-audit.js?v=55.9"></script>
-  <script src="assets/js/07-collab-merge.js?v=55.9"></script>
-  <script src="assets/js/08-ai-gemini-preditivo.js?v=55.9"></script>
-  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=55.9"></script>
-  <script src="assets/js/11-submoura-sgq-docs.js?v=55.9"></script>
-  <script src="assets/js/12-perf-odt-v43.js?v=55.9"></script>
-  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=55.9"></script>
-  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=55.9"></script>
-  <script src="assets/js/15-comp-motor-colab-v44.js?v=55.9"></script>
-  <script src="assets/js/16-ux-operacional-admin-v45.js?v=55.9"></script>
-  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=55.9"></script>
-  <script src="assets/js/18-ux-clean-v47.js?v=55.9"></script>
-  <script src="assets/js/19-secao-explorer-ferias-v48.js?v=55.9"></script>
-  <script src="assets/js/20-comp-live-monitor-v50.js?v=55.9"></script>
-  <script src="assets/js/21-storage-perf-v50.js?v=55.9"></script>
-  <script src="assets/js/22-shell-mobile-v51.js?v=55.9"></script>
+  <!-- MODAL v56.3: GERENCIADOR MULTI-IA (GOOGLE GEMINI + OPENAI/CHATGPT COM RODÍZIO AUTOMÁTICO) -->
+  <div id="aiProvidersModalBackdropV56" class="modal-backdrop" style="z-index:10090;" role="dialog" aria-modal="true" onclick="if(event.target===this)fecharModal('aiProvidersModalBackdropV56')">
+    <div class="std-modal" style="max-width:860px;">
+      <div class="std-modal-head">
+        <h3>🤖 APIs de Inteligência Artificial — Gemini &amp; ChatGPT (Rodízio Automático)</h3>
+        <button type="button" class="btn btn-xs" onclick="fecharModal('aiProvidersModalBackdropV56')">✕</button>
+      </div>
+      <div class="std-modal-body" style="display:flex;flex-direction:column;gap:12px;max-height:78vh;overflow:auto;">
+        <div style="font-size:0.76rem;color:var(--text-muted);line-height:1.45;background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:9px 11px;">
+          Cadastre quantas chaves <strong>Google Gemini</strong> e <strong>OpenAI / ChatGPT</strong> desejar na ordem de prioridade. Quando uma chave atingir o limite de cota (<code>429</code>) ou falhar, o sistema <strong>passa automaticamente para a próxima da fila</strong> em todo o sistema (Digitalizador BPME, Auditoria SGQ, Ajuda IA e Resumos). As chaves ficam protegidas no Cloudflare Worker (<code>/proxy/ai</code>) e nunca ficam visíveis para operadores comuns.
+          <div id="aiProvSecretsInfoV56" style="margin-top:6px;font-weight:700;color:var(--accent);">Verificando status do gateway /proxy/ai...</div>
+        </div>
+
+        <div id="aiProvSupEditorBoxV56" style="display:flex;flex-direction:column;gap:10px;">
+          <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:9px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <strong style="font-size:0.82rem;color:var(--accent);">➕ Adicionar Nova Chave à Fila de Rodízio</strong>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <a class="btn btn-xs btn-ghost" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="text-decoration:none;">🔑 Chave Google Gemini ↗</a>
+                <a class="btn btn-xs btn-ghost" href="https://platform.openai.com/api-keys" target="_blank" rel="noopener" style="text-decoration:none;">🔑 Chave OpenAI / ChatGPT ↗</a>
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:150px 1fr 165px;gap:8px;">
+              <div class="field"><label for="aiProvNewTypeV56">Provedor</label>
+                <select id="aiProvNewTypeV56" onchange="atualizarModeloPadraoFormAiV56()">
+                  <option value="gemini">Google Gemini</option>
+                  <option value="openai">OpenAI / ChatGPT</option>
+                </select>
+              </div>
+              <div class="field"><label for="aiProvNewLabelV56">Apelido (ex.: Gemini Conta 1, ChatGPT Plantão)</label><input id="aiProvNewLabelV56" type="text" placeholder="Ex.: Gemini Conta 1" /></div>
+              <div class="field"><label for="aiProvNewModelV56">Modelo</label><input id="aiProvNewModelV56" type="text" class="mono" value="gemini-2.5-flash" list="aiProvModelSuggestionsV56" />
+                <datalist id="aiProvModelSuggestionsV56">
+                  <option value="gemini-2.5-flash"></option>
+                  <option value="gemini-2.5-flash-lite"></option>
+                  <option value="gemini-2.0-flash"></option>
+                  <option value="gemini-2.5-pro"></option>
+                  <option value="gpt-4o-mini"></option>
+                  <option value="gpt-4.1-mini"></option>
+                  <option value="gpt-4o"></option>
+                </datalist>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:end;flex-wrap:wrap;">
+              <div class="field" style="flex:1;min-width:240px;"><label for="aiProvNewKeyV56">Chave API (salva protegida no Worker/R2)</label><input id="aiProvNewKeyV56" type="password" class="mono" autocomplete="off" placeholder="Cole a chave (AIza... para Gemini ou sk-... para OpenAI)" onkeydown="if(event.key==='Enter')adicionarChaveAiProviderV56()" /></div>
+              <button type="button" class="btn btn-sm btn-primary" style="font-weight:800;" onclick="adicionarChaveAiProviderV56()">➕ Adicionar &amp; Salvar</button>
+            </div>
+          </div>
+
+          <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:9px;padding:10px 12px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+              <strong style="font-size:0.82rem;">📋 Fila de Prioridade (1º → Último)</strong>
+              <button type="button" class="btn btn-xs btn-info" onclick="testarTodasChavesAiV56()">🧪 Testar Fila Agora</button>
+            </div>
+            <div id="aiProvListBodyV56" style="display:flex;flex-direction:column;gap:6px;"></div>
+          </div>
+        </div>
+
+        <div id="aiProvOpReadonlyBoxV56" style="display:none;background:var(--bg-card);border:1px solid var(--border);border-radius:9px;padding:12px;font-size:0.78rem;line-height:1.5;"></div>
+      </div>
+      <div class="std-modal-foot" style="display:flex;justify-content:flex-end;gap:8px;padding:10px 14px;border-top:1px solid var(--border);">
+        <button type="button" class="btn btn-sm" onclick="fecharModal('aiProvidersModalBackdropV56')">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL v57.0: CENTRAL DE CONTINGÊNCIA DO METEOROMARINHA (ÁREA COMUM) -->
+  <div id="mmContingenciaBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" style="z-index:10095;" onclick="if(event.target===this)fecharModalContingenciaMeteoroSMM()">
+    <div class="std-modal" style="max-width:1180px;width:96vw;max-height:92vh;display:flex;flex-direction:column;">
+      <div class="std-modal-head">
+        <h3>🛟 Central de Contingência do Meteoromarinha — Gerador de Produtos (Portal Offline)</h3>
+        <button type="button" class="btn btn-xs" onclick="fecharModalContingenciaMeteoroSMM()">✕</button>
+      </div>
+      <div id="mmContingenciaModalBody" class="std-modal-body" style="overflow:auto;flex:1;min-height:0;"></div>
+      <div class="std-modal-foot" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span style="font-size:0.73rem;color:var(--text-muted);">Sincronizado automaticamente entre Supervisor e Auxiliar do plantão • Marcações de envio continuam no Checklist Diário.</span>
+        <button type="button" class="btn btn-sm" onclick="fecharModalContingenciaMeteoroSMM()">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/js/00-assets-b64.js?v=57.0"></script>
+  <script src="assets/js/01-core-operacao.js?v=57.0"></script>
+  <script src="assets/js/23-sgq-apex-encarregado-v53.js?v=57.0"></script>
+  <script src="assets/js/02-sync-chat-secao.js?v=57.0"></script>
+  <script src="assets/js/03-auditoria-sgq-comando.js?v=57.0"></script>
+  <script src="assets/js/04-secao122-sitrep.js?v=57.0"></script>
+  <script src="assets/js/05-usuarios-nav.js?v=57.0"></script>
+  <script src="assets/js/06-pwa-storage-audit.js?v=57.0"></script>
+  <script src="assets/js/07-collab-merge.js?v=57.0"></script>
+  <script src="assets/js/08-ai-gemini-preditivo.js?v=57.0"></script>
+  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=57.0"></script>
+  <script src="assets/js/11-submoura-sgq-docs.js?v=57.0"></script>
+  <script src="assets/js/12-perf-odt-v43.js?v=57.0"></script>
+  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=57.0"></script>
+  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=57.0"></script>
+  <script src="assets/js/15-comp-motor-colab-v44.js?v=57.0"></script>
+  <script src="assets/js/16-ux-operacional-admin-v45.js?v=57.0"></script>
+  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=57.0"></script>
+  <script src="assets/js/18-ux-clean-v47.js?v=57.0"></script>
+  <script src="assets/js/19-secao-explorer-ferias-v48.js?v=57.0"></script>
+  <script src="assets/js/20-comp-live-monitor-v50.js?v=57.0"></script>
+  <script src="assets/js/21-storage-perf-v50.js?v=57.0"></script>
+  <script src="assets/js/22-shell-mobile-v51.js?v=57.0"></script>
+  <script src="assets/js/24-bpme-central-v56.js?v=57.0"></script>
+  <script src="assets/js/25-meteoro-contingencia-v57.js?v=57.0"></script>
 </body>
 </html>

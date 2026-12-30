@@ -5294,20 +5294,20 @@
 
       (state.bpmes || []).forEach(b => {
         if (b.cat === 'AGUARDANDO') {
-          const dtIni = parseDataHoraBpmeZ(b.inicio);
-          if (dtIni) {
-            const diffH = (dtIni.getTime() - now) / 3600000;
-            if (diffH > 0 && diffH <= 6) {
-              alertas.push({ tipo: 'bpme', nivel: 'warn', msg: `BPME ${b.sol} entra em vigor em ${Math.ceil(diffH)}h (${b.inicio})` });
+          const envioDt = typeof obterInicioEnvioBpmeDate === 'function' ? obterInicioEnvioBpmeDate(b.inicio) : null;
+          if (envioDt) {
+            const diffH = (envioDt.getTime() - now) / 3600000;
+            if (diffH > 0 && diffH <= 24) {
+              alertas.push({ tipo: 'bpme', nivel: 'warn', msg: `BPME ${b.sol} inicia envios (48h antes) em ${Math.ceil(diffH)}h — previsão a partir de ${b.inicio}` });
             }
           }
           return;
         }
-        const dtEnd = parseDataBpmeFlex(b.termino);
-        if (dtEnd) {
-          const diffH = (dtEnd.getTime() - now) / 3600000;
-          if (diffH < 0) alertas.push({ tipo: 'bpme', nivel: 'danger', msg: `BPME ${b.sol} VENCIDA (${b.termino})` });
-          else if (diffH <= 48) alertas.push({ tipo: 'bpme', nivel: 'warn', msg: `BPME ${b.sol} vence em até 48h (${b.termino})` });
+        const vs = typeof avaliarValidadeBpme === 'function' ? avaliarValidadeBpme(b.termino) : 'ok';
+        if (vs === 'expired') {
+          alertas.push({ tipo: 'bpme', nivel: 'danger', msg: `BPME ${b.sol} ENCERRADA (${b.termino})` });
+        } else if (vs === 'ending') {
+          alertas.push({ tipo: 'bpme', nivel: 'warn', msg: `⚠️ BPME ${b.sol}: ÚLTIMO ENVIO (SÓ 24h) — encerra amanhã (${b.termino})` });
         }
       });
 
