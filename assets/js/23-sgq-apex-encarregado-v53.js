@@ -356,7 +356,7 @@
   }
 
   // v55.6 P1-D: Lazy-load de ApexCharts (527 KB fora do boot inicial; mantém SVG 2D imediato até carregar)
-  const SMM_APEX_SRC_V55 = 'assets/js/vendor/apexcharts.min.js?v=63.0';
+  const SMM_APEX_SRC_V55 = 'assets/js/vendor/apexcharts.min.js?v=63.1';
   let _apexLoadPromiseV55 = null;
 
   function garantirApexChartsCarregadoV55() {

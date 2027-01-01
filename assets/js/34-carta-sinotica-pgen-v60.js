@@ -451,27 +451,62 @@
     return { d: Math.hypot(px - qx, py - qy), t, x: qx, y: qy };
   }
 
-  function getPolylinePxForObj(obj) {
-    if (!Array.isArray(obj?.coords) || obj.coords.length < 2) return [];
-    const raw = obj.coords.map(([la, lo]) => latLonToPx(la, lo));
-    if ((obj.smooth || 0) >= 1 && raw.length >= 3) {
-      return catmullRomSpline2D(raw, obj.smooth >= 2 ? 10 : 5);
+  function splitCoordsAtAntimeridian(coords, thresholdDeg = 170) {
+    if (!Array.isArray(coords) || coords.length < 2) return [];
+    const thr = Number(thresholdDeg) > 0 ? Number(thresholdDeg) : 170;
+    const chunks = [];
+    let cur = [];
+    for (let i = 0; i < coords.length; i++) {
+      const pt = coords[i];
+      const la = Number(pt?.[0]);
+      const lo = Number(pt?.[1]);
+      if (!Number.isFinite(la) || !Number.isFinite(lo)) continue;
+      if (cur.length > 0 && Math.abs(lo - cur[cur.length - 1][1]) > thr) {
+        if (cur.length >= 2) chunks.push(cur);
+        cur = [[la, lo]];
+      } else {
+        cur.push([la, lo]);
+      }
     }
-    return raw;
+    if (cur.length >= 2) chunks.push(cur);
+    return chunks;
+  }
+
+  function getPolylineRunsPxForObj(obj) {
+    if (!Array.isArray(obj?.coords) || obj.coords.length < 2) return [];
+    const chunks = splitCoordsAtAntimeridian(obj.coords, 170);
+    const smoothLvl = Number(obj.smooth || 0);
+    return chunks.map((seg) => {
+      const raw = seg.map(([la, lo]) => latLonToPx(la, lo));
+      if (smoothLvl >= 1 && raw.length >= 3) {
+        return catmullRomSpline2D(raw, smoothLvl >= 2 ? 10 : 5);
+      }
+      return raw;
+    }).filter(r => r.length >= 2);
+  }
+
+  function getPolylinePxForObj(obj) {
+    const runs = getPolylineRunsPxForObj(obj);
+    return runs.length ? runs[0] : [];
   }
 
   function hitTestObject(obj, xPx, yPx, tolPx = 14) {
     if (!obj) return false;
     const kind = String(obj.kind || '').toLowerCase();
     if (kind === 'front' || kind === 'line' || kind === 'spln') {
-      const pts = getPolylinePxForObj(obj);
-      if (pts.length < 2) return false;
-      for (let i = 0; i < pts.length - 1; i++) {
-        if (distPointToSeg(xPx, yPx, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]).d <= tolPx) return true;
+      const runs = getPolylineRunsPxForObj(obj);
+      if (!runs.length) return false;
+      for (const pts of runs) {
+        for (let i = 0; i < pts.length - 1; i++) {
+          if (distPointToSeg(xPx, yPx, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]).d <= tolPx) return true;
+        }
       }
-      if (obj.closed && pts.length >= 3) {
-        const last = pts[pts.length - 1];
-        if (distPointToSeg(xPx, yPx, last[0], last[1], pts[0][0], pts[0][1]).d <= tolPx) return true;
+      if (obj.closed && runs.length === 1 && runs[0].length >= 3) {
+        const pts = runs[0];
+        if (Math.abs(Number(obj.coords[0][1]) - Number(obj.coords[obj.coords.length - 1][1])) <= 170) {
+          const last = pts[pts.length - 1];
+          if (distPointToSeg(xPx, yPx, last[0], last[1], pts[0][0], pts[0][1]).d <= tolPx) return true;
+        }
       }
       return false;
     }
@@ -1029,198 +1064,206 @@
       ctx.lineJoin = 'round';
 
       if (kind === 'front') {
-        if (!Array.isArray(obj.coords) || obj.coords.length < 2) return;
-      const pts = getPolylinePxForObj(obj);
-      const meta = computeSplineNormalsAndArcPx(pts);
-      const fcode = Number(obj.fcode || 420);
-      const fam = Math.floor(fcode / 100);
-      const sub = fcode % 10;
-      const majCol = colorHexForCanvas(obj.maj_col, isDark);
-      const minCol = colorHexForCanvas(obj.min_col != null ? obj.min_col : obj.maj_col, isDark);
-      const lw = Math.max(1.8, Number(obj.fwidth || 2) * 1.25);
-      const fpipdr = Number(obj.fpipdr) === -1 ? -1 : 1;
-      const scale = clamp((Number(obj.fpipsz) || 100) / 100, 0.5, 2.5);
+        const runs = getPolylineRunsPxForObj(obj);
+        if (!runs.length) return;
+        const fcode = Number(obj.fcode || 420);
+        const fam = Math.floor(fcode / 100);
+        const sub = fcode % 10;
+        const majCol = colorHexForCanvas(obj.maj_col, isDark);
+        const minCol = colorHexForCanvas(obj.min_col != null ? obj.min_col : obj.maj_col, isDark);
+        const lw = Math.max(1.8, Number(obj.fwidth || 2) * 1.25);
+        const fpipdr = Number(obj.fpipdr) === -1 ? -1 : 1;
+        const scale = clamp((Number(obj.fpipsz) || 100) / 100, 0.5, 2.5);
 
-      if (fcode === 820 || fcode === 830) {
-        ctx.strokeStyle = majCol;
-        ctx.lineWidth = lw;
-        ctx.setLineDash([15, 9]);
-        ctx.beginPath(); pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y))); ctx.stroke();
-      } else if (fcode === 831) {
-        ctx.strokeStyle = majCol;
-        ctx.lineWidth = lw;
-        ctx.setLineDash([14, 5, 3, 5, 3, 5]);
-        ctx.beginPath(); pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y))); ctx.stroke();
-      } else if (fcode === 839 || fcode === 829) {
-        ctx.strokeStyle = majCol;
-        ctx.lineWidth = Math.max(2.6, Number(obj.fwidth || 3) * 1.25);
-        ctx.setLineDash([]);
-        ctx.beginPath(); pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y))); ctx.stroke();
-      } else if (fam === 0) {
-        // Estacionária (20/25/28/30): alterna segmentos maj/min
-        const segLen = 58 * scale;
-        let sIdx = 0, cIdx = 0;
-        if (sub === 5 || sub === 8) ctx.setLineDash([10, 6]);
-        for (let i = 1; i < meta.length; i++) {
-          if (meta[i].arc - meta[sIdx].arc >= segLen || i === meta.length - 1) {
-            ctx.strokeStyle = cIdx % 2 === 0 ? minCol : majCol;
+        for (const pts of runs) {
+          const meta = computeSplineNormalsAndArcPx(pts);
+          if (fcode === 820 || fcode === 830) {
+            ctx.strokeStyle = majCol;
             ctx.lineWidth = lw;
-            ctx.beginPath();
-            ctx.moveTo(meta[sIdx].x, meta[sIdx].y);
-            for (let j = sIdx + 1; j <= i; j++) ctx.lineTo(meta[j].x, meta[j].y);
-            ctx.stroke();
-            sIdx = i; cIdx++;
+            ctx.setLineDash([15, 9]);
+            ctx.beginPath(); pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y))); ctx.stroke();
+          } else if (fcode === 831) {
+            ctx.strokeStyle = majCol;
+            ctx.lineWidth = lw;
+            ctx.setLineDash([14, 5, 3, 5, 3, 5]);
+            ctx.beginPath(); pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y))); ctx.stroke();
+          } else if (fcode === 839 || fcode === 829) {
+            ctx.strokeStyle = majCol;
+            ctx.lineWidth = Math.max(2.6, Number(obj.fwidth || 3) * 1.25);
+            ctx.setLineDash([]);
+            ctx.beginPath(); pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y))); ctx.stroke();
+          } else if (fam === 0) {
+            // Estacionária (20/25/28/30): alterna segmentos maj/min
+            const segLen = 58 * scale;
+            let sIdx = 0, cIdx = 0;
+            if (sub === 5 || sub === 8) ctx.setLineDash([10, 6]);
+            for (let i = 1; i < meta.length; i++) {
+              if (meta[i].arc - meta[sIdx].arc >= segLen || i === meta.length - 1) {
+                ctx.strokeStyle = cIdx % 2 === 0 ? minCol : majCol;
+                ctx.lineWidth = lw;
+                ctx.beginPath();
+                ctx.moveTo(meta[sIdx].x, meta[sIdx].y);
+                for (let j = sIdx + 1; j <= i; j++) ctx.lineTo(meta[j].x, meta[j].y);
+                ctx.stroke();
+                sIdx = i; cIdx++;
+              }
+            }
+            ctx.setLineDash([]);
+            const pips = resampleSplineArcPx(meta, 68 * scale, 24, 20);
+            const isHollow = sub === 8;
+            pips.forEach((sp, k) => {
+              const sSide = k % 2 === 0 ? fpipdr : -fpipdr;
+              const nx = sp.nx * sSide, ny = sp.ny * sSide;
+              if (k % 2 === 0) drawPipTriangle(ctx, sp, nx, ny, scale, !isHollow, minCol);
+              else drawPipSemi(ctx, sp, nx, ny, scale, !isHollow, majCol);
+            });
+          } else {
+            ctx.strokeStyle = majCol;
+            ctx.lineWidth = lw;
+            if (sub === 5 || sub === 8) ctx.setLineDash([12, 7]);
+            ctx.beginPath(); pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y))); ctx.stroke();
+            ctx.setLineDash([]);
+
+            const stepPx = (sub === 5 ? 92 : 76) * scale;
+            const pips = resampleSplineArcPx(meta, stepPx, 26, 22);
+            const isFilled = sub !== 8 && fam !== 7;
+            pips.forEach((sp, k) => {
+              const nx = sp.nx * fpipdr, ny = sp.ny * fpipdr;
+              if (fam === 4) drawPipTriangle(ctx, sp, nx, ny, scale, isFilled, majCol);
+              else if (fam === 2 || fam === 7) drawPipSemi(ctx, sp, nx, ny, scale, isFilled, majCol);
+              else if (fam === 6) {
+                if (k % 2 === 0) drawPipTriangle(ctx, sp, nx, ny, scale, isFilled, majCol);
+                else drawPipSemi(ctx, sp, nx, ny, scale, isFilled, majCol);
+              }
+            });
           }
         }
-        ctx.setLineDash([]);
-        const pips = resampleSplineArcPx(meta, 68 * scale, 24, 20);
-        const isHollow = sub === 8;
-        pips.forEach((sp, k) => {
-          const sSide = k % 2 === 0 ? fpipdr : -fpipdr;
-          const nx = sp.nx * sSide, ny = sp.ny * sSide;
-          if (k % 2 === 0) drawPipTriangle(ctx, sp, nx, ny, scale, !isHollow, minCol);
-          else drawPipSemi(ctx, sp, nx, ny, scale, !isHollow, majCol);
-        });
-      } else {
-        ctx.strokeStyle = majCol;
-        ctx.lineWidth = lw;
-        if (sub === 5 || sub === 8) ctx.setLineDash([12, 7]);
-        ctx.beginPath(); pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y))); ctx.stroke();
-        ctx.setLineDash([]);
-
-        const stepPx = (sub === 5 ? 92 : 76) * scale;
-        const pips = resampleSplineArcPx(meta, stepPx, 26, 22);
-        const isFilled = sub !== 8 && fam !== 7;
-        pips.forEach((sp, k) => {
-          const nx = sp.nx * fpipdr, ny = sp.ny * fpipdr;
-          if (fam === 4) drawPipTriangle(ctx, sp, nx, ny, scale, isFilled, majCol);
-          else if (fam === 2 || fam === 7) drawPipSemi(ctx, sp, nx, ny, scale, isFilled, majCol);
-          else if (fam === 6) {
-            if (k % 2 === 0) drawPipTriangle(ctx, sp, nx, ny, scale, isFilled, majCol);
-            else drawPipSemi(ctx, sp, nx, ny, scale, isFilled, majCol);
-          }
-        });
+        if (selected) drawPolylineSelectionOverlay(ctx, obj, runs, showVertices);
+        return;
       }
-      if (selected) drawPolylineSelectionOverlay(ctx, obj, pts, showVertices);
-      return;
-    }
 
-    if (kind === 'line') {
-      if (!Array.isArray(obj.coords) || obj.coords.length < 2) return;
-      const pts = getPolylinePxForObj(obj);
-      const col = colorHexForCanvas(obj.maj_col, isDark);
-      ctx.strokeStyle = col;
-      ctx.lineWidth = Number(obj.width || 1) <= 1 ? 1.65 : Math.max(1.8, Number(obj.width) * 1.35);
-      ctx.setLineDash(dashForLinTyp(obj.lintyp));
-      ctx.beginPath();
-      pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
-      if (obj.closed) ctx.closePath();
-      if (obj.filled && obj.closed) {
-        ctx.save();
-        ctx.globalAlpha = 0.20;
-        ctx.fillStyle = col;
-        ctx.fill();
-        ctx.restore();
-      }
-      ctx.stroke();
-      ctx.setLineDash([]);
-      if (selected) drawPolylineSelectionOverlay(ctx, obj, pts, showVertices);
-      return;
-    }
-
-    if (kind === 'spln') {
-      if (!Array.isArray(obj.coords) || obj.coords.length < 2) return;
-      const pts = getPolylinePxForObj(obj);
-      const meta = computeSplineNormalsAndArcPx(pts);
-      const spltyp = Number(obj.spltyp || 26);
-      const col = colorHexForCanvas(obj.maj_col, isDark);
-      const lw = Math.max(1.4, Number(obj.splwid || 2) * 1.2);
-      const sDir = Number(obj.spldir) === -1 ? -1 : 1;
-      const sz = clamp(Number(obj.splsiz || 1.0), 0.4, 3.0);
-
-      if (spltyp === 26) {
-        // ZCIT / ZCAS hachurada dupla padrão CHM
-        const offPx = clamp(6.5 * sz, 9, 18);
+      if (kind === 'line') {
+        const runs = getPolylineRunsPxForObj(obj);
+        if (!runs.length) return;
+        const canClose = Boolean(obj.closed) && runs.length === 1 && Math.abs(Number(obj.coords[0][1]) - Number(obj.coords[obj.coords.length - 1][1])) <= 170;
+        const col = colorHexForCanvas(obj.maj_col, isDark);
         ctx.strokeStyle = col;
-        ctx.lineWidth = lw;
-        const smoothMeta = meta.map((m, idx) => {
-          let sx = 0, sy = 0;
-          for (let j = Math.max(0, idx - 4); j <= Math.min(meta.length - 1, idx + 4); j++) { sx += meta[j].nx; sy += meta[j].ny; }
-          const sl = Math.hypot(sx, sy) || 1;
-          return { ...m, nx: sx / sl, ny: sy / sl };
-        });
-        for (const side of [-1, 1]) {
+        ctx.lineWidth = Number(obj.width || 1) <= 1 ? 1.65 : Math.max(1.8, Number(obj.width) * 1.35);
+        ctx.setLineDash(dashForLinTyp(obj.lintyp));
+        for (const pts of runs) {
           ctx.beginPath();
-          smoothMeta.forEach((m, i) => {
-            const xx = m.x + side * offPx * m.nx, yy = m.y + side * offPx * m.ny;
-            if (i === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
-          });
+          pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+          if (canClose) ctx.closePath();
+          if (obj.filled && canClose) {
+            ctx.save();
+            ctx.globalAlpha = 0.20;
+            ctx.fillStyle = col;
+            ctx.fill();
+            ctx.restore();
+          }
           ctx.stroke();
         }
-        const hatchPts = resampleSplineArcPx(smoothMeta, 28, 12, 12);
-        ctx.lineWidth = Math.max(1.4, lw * 0.85);
-        for (const sp of hatchPts) {
-          ctx.beginPath();
-          ctx.moveTo(sp.x - sp.nx * offPx, sp.y - sp.ny * offPx);
-          ctx.lineTo(sp.x + sp.nx * offPx + sp.ux * 10, sp.y + sp.ny * offPx + sp.uy * 10);
-          ctx.stroke();
-        }
-      } else if (spltyp === 2) {
-        // Double line
-        ctx.strokeStyle = col;
-        ctx.lineWidth = lw;
-        for (const side of [-4, 4]) {
-          ctx.beginPath();
-          meta.forEach((m, i) => {
-            const xx = m.x + side * m.nx, yy = m.y + side * m.ny;
-            if (i === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
-          });
-          ctx.stroke();
-        }
-      } else {
-        ctx.strokeStyle = col;
-        ctx.lineWidth = lw;
-        if (spltyp === 20) ctx.setLineDash([14, 8]);
-        ctx.beginPath();
-        pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
-        if (obj.closed) ctx.closePath();
-        ctx.stroke();
         ctx.setLineDash([]);
+        if (selected) drawPolylineSelectionOverlay(ctx, obj, runs, showVertices);
+        return;
+      }
 
-        if (spltyp === 4 || spltyp === 6 || spltyp === 20 || spltyp === 21) {
-          const end = meta[meta.length - 1];
-          const ang = Math.atan2(end.uy, end.ux);
-          const aLen = spltyp === 6 ? clamp(22 * sz, 11, 24) : (14 * sz);
-          ctx.fillStyle = col;
-          ctx.beginPath();
-          ctx.moveTo(end.x, end.y);
-          ctx.lineTo(end.x - aLen * Math.cos(ang - 0.45), end.y - aLen * Math.sin(ang - 0.45));
-          ctx.lineTo(end.x - aLen * Math.cos(ang + 0.45), end.y - aLen * Math.sin(ang + 0.45));
-          ctx.closePath();
-          ctx.fill();
-        } else if (spltyp === 3) {
-          const pips = resampleSplineArcPx(meta, 22, 10, 10);
-          for (const sp of pips) drawPipSemi(ctx, sp, sp.nx * sDir, sp.ny * sDir, 0.8 * sz, false, col);
-        } else if (spltyp === 5) {
-          const pips = resampleSplineArcPx(meta, 24, 12, 12);
-          for (const sp of pips) {
+      if (kind === 'spln') {
+        const runs = getPolylineRunsPxForObj(obj);
+        if (!runs.length) return;
+        const spltyp = Number(obj.spltyp || 26);
+        const col = colorHexForCanvas(obj.maj_col, isDark);
+        const lw = Math.max(1.4, Number(obj.splwid || 2) * 1.2);
+        const sDir = Number(obj.spldir) === -1 ? -1 : 1;
+        const sz = clamp(Number(obj.splsiz || 1.0), 0.4, 3.0);
+        const canClose = Boolean(obj.closed) && runs.length === 1 && Math.abs(Number(obj.coords[0][1]) - Number(obj.coords[obj.coords.length - 1][1])) <= 170;
+
+        for (const pts of runs) {
+          const meta = computeSplineNormalsAndArcPx(pts);
+          if (spltyp === 26) {
+            // ZCIT / ZCAS hachurada dupla padrão CHM
+            const offPx = clamp(6.5 * sz, 9, 18);
+            ctx.strokeStyle = col;
+            ctx.lineWidth = lw;
+            const smoothMeta = meta.map((m, idx) => {
+              let sx = 0, sy = 0;
+              for (let j = Math.max(0, idx - 4); j <= Math.min(meta.length - 1, idx + 4); j++) { sx += meta[j].nx; sy += meta[j].ny; }
+              const sl = Math.hypot(sx, sy) || 1;
+              return { ...m, nx: sx / sl, ny: sy / sl };
+            });
+            for (const side of [-1, 1]) {
+              ctx.beginPath();
+              smoothMeta.forEach((m, i) => {
+                const xx = m.x + side * offPx * m.nx, yy = m.y + side * offPx * m.ny;
+                if (i === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
+              });
+              ctx.stroke();
+            }
+            const hatchPts = resampleSplineArcPx(smoothMeta, 28, 12, 12);
+            ctx.lineWidth = Math.max(1.4, lw * 0.85);
+            for (const sp of hatchPts) {
+              ctx.beginPath();
+              ctx.moveTo(sp.x - sp.nx * offPx, sp.y - sp.ny * offPx);
+              ctx.lineTo(sp.x + sp.nx * offPx + sp.ux * 10, sp.y + sp.ny * offPx + sp.uy * 10);
+              ctx.stroke();
+            }
+          } else if (spltyp === 2) {
+            // Double line
+            ctx.strokeStyle = col;
+            ctx.lineWidth = lw;
+            for (const side of [-4, 4]) {
+              ctx.beginPath();
+              meta.forEach((m, i) => {
+                const xx = m.x + side * m.nx, yy = m.y + side * m.ny;
+                if (i === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
+              });
+              ctx.stroke();
+            }
+          } else {
+            ctx.strokeStyle = col;
+            ctx.lineWidth = lw;
+            if (spltyp === 20) ctx.setLineDash([14, 8]);
             ctx.beginPath();
-            ctx.moveTo(sp.x, sp.y);
-            ctx.lineTo(sp.x + sp.nx * sDir * 10 * sz, sp.y + sp.ny * sDir * 10 * sz);
+            pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+            if (canClose) ctx.closePath();
             ctx.stroke();
-          }
-        } else if (spltyp === 22) {
-          const pips = resampleSplineArcPx(meta, 26, 12, 12);
-          for (const sp of pips) {
-            ctx.beginPath();
-            ctx.arc(sp.x + sp.nx * sDir * 4 * sz, sp.y + sp.ny * sDir * 4 * sz, 5 * sz, 0, Math.PI, sDir > 0);
-            ctx.stroke();
+            ctx.setLineDash([]);
+
+            if (spltyp === 4 || spltyp === 6 || spltyp === 20 || spltyp === 21) {
+              const end = meta[meta.length - 1];
+              const ang = Math.atan2(end.uy, end.ux);
+              const aLen = spltyp === 6 ? clamp(22 * sz, 11, 24) : (14 * sz);
+              ctx.fillStyle = col;
+              ctx.beginPath();
+              ctx.moveTo(end.x, end.y);
+              ctx.lineTo(end.x - aLen * Math.cos(ang - 0.45), end.y - aLen * Math.sin(ang - 0.45));
+              ctx.lineTo(end.x - aLen * Math.cos(ang + 0.45), end.y - aLen * Math.sin(ang + 0.45));
+              ctx.closePath();
+              ctx.fill();
+            } else if (spltyp === 3) {
+              const pips = resampleSplineArcPx(meta, 22, 10, 10);
+              for (const sp of pips) drawPipSemi(ctx, sp, sp.nx * sDir, sp.ny * sDir, 0.8 * sz, false, col);
+            } else if (spltyp === 5) {
+              const pips = resampleSplineArcPx(meta, 24, 12, 12);
+              for (const sp of pips) {
+                ctx.beginPath();
+                ctx.moveTo(sp.x, sp.y);
+                ctx.lineTo(sp.x + sp.nx * sDir * 10 * sz, sp.y + sp.ny * sDir * 10 * sz);
+                ctx.stroke();
+              }
+            } else if (spltyp === 22) {
+              const pips = resampleSplineArcPx(meta, 26, 12, 12);
+              for (const sp of pips) {
+                ctx.beginPath();
+                ctx.arc(sp.x + sp.nx * sDir * 4 * sz, sp.y + sp.ny * sDir * 4 * sz, 5 * sz, 0, Math.PI, sDir > 0);
+                ctx.stroke();
+              }
+            }
           }
         }
+        if (selected) drawPolylineSelectionOverlay(ctx, obj, runs, showVertices);
+        return;
       }
-      if (selected) drawPolylineSelectionOverlay(ctx, obj, pts, showVertices);
-      return;
-    }
 
     if (kind === 'text') {
       const [x, y] = latLonToPx(obj.lat, obj.lon);
@@ -1329,14 +1372,20 @@
     }
   }
 
-  function drawPolylineSelectionOverlay(ctx, obj, renderedPts, showVertices) {
+  function drawPolylineSelectionOverlay(ctx, obj, renderedRunsOrPts, showVertices) {
     ctx.save();
     ctx.strokeStyle = 'rgba(2, 132, 199, 0.72)';
     ctx.lineWidth = 7;
     ctx.setLineDash([]);
-    ctx.beginPath();
-    renderedPts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
-    ctx.stroke();
+    const runs = Array.isArray(renderedRunsOrPts?.[0]?.[0])
+      ? renderedRunsOrPts
+      : (Array.isArray(renderedRunsOrPts) && renderedRunsOrPts.length ? [renderedRunsOrPts] : []);
+    for (const pts of runs) {
+      if (!Array.isArray(pts) || pts.length < 2) continue;
+      ctx.beginPath();
+      pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+      ctx.stroke();
+    }
 
     if (showVertices && Array.isArray(obj.coords)) {
       obj.coords.forEach(([la, lo]) => {
@@ -3043,6 +3092,8 @@
     latLonToPx,
     pxToLatLon,
     catmullRomSpline2D,
+    splitCoordsAtAntimeridian,
+    getPolylineRunsPxForObj,
     hitTestObject,
     flipObject,
     incDecTextValue,

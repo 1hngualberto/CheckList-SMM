@@ -288,31 +288,140 @@
       } catch (e) {}
     }
 
+    let _smmRefreshTokenPromise = null;
+    let _smmRefreshCooldownUntil = 0;
+    let _smmLastRefreshOkAt = 0;
+    let _smmSessionExpiredNotified = false;
+
+    if (typeof window !== 'undefined' && !window.__smmAuthStorageListenerBound) {
+      window.__smmAuthStorageListenerBound = true;
+      window.addEventListener('storage', (ev) => {
+        if (ev?.key !== SMM_AUTH_SESSION_KEY) return;
+        try {
+          const parsed = ev.newValue ? JSON.parse(ev.newValue) : null;
+          if (parsed && parsed.access_token) {
+            smmAuthSession = parsed;
+            _smmSessionExpiredNotified = false;
+            _smmRefreshCooldownUntil = 0;
+            if (typeof cloudSyncRealtimeClient !== 'undefined') aplicarTokenRealtimeAuth(cloudSyncRealtimeClient);
+          }
+        } catch (_) {}
+      });
+    }
+
+    function tratarSessaoSupabaseExpiradaSMM(motivo = '') {
+      salvarSessaoSupabaseAuthLocal(null);
+      sectionUnlocked = false;
+      try { sessionStorage.removeItem(SECTION_UNLOCKED_SESSION_KEY); } catch (_) {}
+      pararMotorCloudSync();
+      try { cloudSyncRealtimeClient?.realtime?.disconnect?.(); } catch (_) {}
+      cloudSyncRealtimeClient = null;
+      if (typeof window !== 'undefined') {
+        window.__smmSectionCloudLoaded = false;
+        window.__smmSectionCloudState = 'auth_expired';
+        window.__smmSectionCloudError = motivo || 'Sessão expirada no servidor — faça login novamente.';
+      }
+      if (typeof atualizarBotaoSecaoUI === 'function') atualizarBotaoSecaoUI();
+      if (typeof renderizarArquivosSecao === 'function') {
+        try { renderizarArquivosSecao(); } catch (_) {}
+      }
+      if (!_smmSessionExpiredNotified) {
+        _smmSessionExpiredNotified = true;
+        const noticeEl = document.getElementById('pinLockNotice');
+        if (noticeEl) {
+          noticeEl.textContent = '🔒 Sua sessão expirou ou foi renovada em outra aba. Faça login novamente para reconectar o acervo de Arquivos e o Google Drive.';
+          noticeEl.style.display = 'block';
+        }
+        document.getElementById('pinLockOverlay')?.classList.add('open');
+        if (typeof atualizarUiCredenciaisSalvasLoginV58 === 'function') {
+          atualizarUiCredenciaisSalvasLoginV58(true);
+        }
+      }
+    }
+
+    if (typeof window !== 'undefined') {
+      window.abrirTelaLoginSessaoExpiradaSMM = () => {
+        _smmSessionExpiredNotified = false;
+        tratarSessaoSupabaseExpiradaSMM('Sessão expirada — faça login novamente.');
+      };
+    }
+
     async function renovarTokenSupabaseAuthSePreciso(force = false) {
-      if (!smmAuthSession?.refresh_token || !cloudSyncCfg?.url || !cloudSyncCfg?.anonKey) return false;
-      if (!force && smmAuthSession.expires_at && Date.now() < smmAuthSession.expires_at - 120000) return true;
-      try {
-        const r = await fetch(`${cloudSyncCfg.url}/auth/v1/token?grant_type=refresh_token`, {
-          method: 'POST',
-          headers: { 'apikey': cloudSyncCfg.anonKey, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ refresh_token: smmAuthSession.refresh_token })
-        });
-        if (!r.ok) return false;
-        const j = await r.json();
-        if (!j.access_token) return false;
-        const persist = Boolean(localStorage.getItem(SMM_AUTH_SESSION_KEY));
-        salvarSessaoSupabaseAuthLocal({
-          access_token: j.access_token,
-          refresh_token: j.refresh_token || smmAuthSession.refresh_token,
-          expires_at: Date.now() + (Number(j.expires_in || 3600) * 1000),
-          userId: j.user?.id || smmAuthSession.userId || '',
-          fullName: String(j.user?.user_metadata?.full_name || j.user?.user_metadata?.name || smmAuthSession.fullName || '').trim(),
-          email: j.user?.email || smmAuthSession.email || '',
-          isSupervisor: ehEmailSupervisorAuth(j.user?.email || smmAuthSession.email, j.user?.app_metadata)
-        }, persist);
-        if (typeof cloudSyncRealtimeClient !== 'undefined') aplicarTokenRealtimeAuth(cloudSyncRealtimeClient);
+      carregarSessaoSupabaseAuthLocal();
+      if (!force && smmAuthSession?.access_token && smmAuthSession.expires_at && Date.now() < smmAuthSession.expires_at - 120000) {
         return true;
-      } catch (e) { return false; }
+      }
+      if (force && (Date.now() - _smmLastRefreshOkAt) < 12000 && smmAuthSession?.access_token) {
+        return true;
+      }
+      if (!smmAuthSession?.refresh_token || !cloudSyncCfg?.url || !cloudSyncCfg?.anonKey) return false;
+      if (Date.now() < _smmRefreshCooldownUntil) return false;
+      if (_smmRefreshTokenPromise) return await _smmRefreshTokenPromise;
+
+      const usedRefreshToken = smmAuthSession.refresh_token;
+      _smmRefreshTokenPromise = (async () => {
+        const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => { try { ctrl.abort(new Error('SMM_REFRESH_TIMEOUT')); } catch (_) {} }, 10000) : null;
+        if (timer && typeof timer.unref === 'function') timer.unref();
+        try {
+          const r = await fetch(`${cloudSyncCfg.url}/auth/v1/token?grant_type=refresh_token`, {
+            method: 'POST',
+            headers: { 'apikey': cloudSyncCfg.anonKey, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ refresh_token: usedRefreshToken }),
+            ...(ctrl ? { signal: ctrl.signal } : {})
+          });
+          if (r.status === 429) {
+            const ra = Number(r.headers?.get?.('retry-after') || 0);
+            const waitMs = Math.max(45000, (Number.isFinite(ra) && ra > 0 ? ra * 1000 : 60000));
+            _smmRefreshCooldownUntil = Date.now() + waitMs;
+            return false;
+          }
+          if (r.status === 400 || r.status === 401) {
+            const errJson = await r.json().catch(() => ({}));
+            const fresh = carregarSessaoSupabaseAuthLocal();
+            if (fresh?.refresh_token && fresh.refresh_token !== usedRefreshToken && fresh.expires_at > Date.now() + 30000) {
+              smmAuthSession = fresh;
+              _smmLastRefreshOkAt = Date.now();
+              _smmSessionExpiredNotified = false;
+              _smmRefreshCooldownUntil = 0;
+              if (typeof cloudSyncRealtimeClient !== 'undefined') aplicarTokenRealtimeAuth(cloudSyncRealtimeClient);
+              return true;
+            }
+            tratarSessaoSupabaseExpiradaSMM(errJson?.error_description || errJson?.msg || 'Refresh token inválido ou revogado');
+            return false;
+          }
+          if (!r.ok) {
+            _smmRefreshCooldownUntil = Date.now() + 15000;
+            return false;
+          }
+          const j = await r.json();
+          if (!j?.access_token) return false;
+          const persist = Boolean(localStorage.getItem(SMM_AUTH_SESSION_KEY));
+          salvarSessaoSupabaseAuthLocal({
+            access_token: j.access_token,
+            refresh_token: j.refresh_token || usedRefreshToken,
+            expires_at: Date.now() + (Number(j.expires_in || 3600) * 1000),
+            userId: j.user?.id || smmAuthSession?.userId || '',
+            fullName: String(j.user?.user_metadata?.full_name || j.user?.user_metadata?.name || smmAuthSession?.fullName || '').trim(),
+            email: j.user?.email || smmAuthSession?.email || '',
+            isSupervisor: ehEmailSupervisorAuth(j.user?.email || smmAuthSession?.email, j.user?.app_metadata)
+          }, persist);
+          _smmLastRefreshOkAt = Date.now();
+          _smmSessionExpiredNotified = false;
+          _smmRefreshCooldownUntil = 0;
+          if (typeof cloudSyncRealtimeClient !== 'undefined') aplicarTokenRealtimeAuth(cloudSyncRealtimeClient);
+          return true;
+        } catch (_) {
+          _smmRefreshCooldownUntil = Date.now() + 10000;
+          return false;
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      })().finally(() => {
+        _smmRefreshTokenPromise = null;
+      });
+
+      return await _smmRefreshTokenPromise;
     }
 
     function aplicarTokenRealtimeAuth(client) {
@@ -1822,6 +1931,7 @@
       carregarSessaoSupabaseAuthLocal();
       if (smmAuthSession?.access_token) {
         renovarTokenSupabaseAuthSePreciso().then(async () => {
+          if (!smmAuthSession?.access_token) return;
           const persist = Boolean(localStorage.getItem(SMM_AUTH_SESSION_KEY));
           // Hidrata userId e fullName caso a sessão salva seja anterior à v39.3
           if (!smmAuthSession.fullName || !smmAuthSession.userId) {
@@ -1933,6 +2043,13 @@
           salvarSessaoSupabaseAuthLocal(smmAuthSession, keep);
         }
         try { sessionStorage.removeItem(SMM_TRANSITION_BYPASS_KEY); } catch (e) {}
+        _smmSessionExpiredNotified = false;
+        _smmRefreshCooldownUntil = 0;
+        _smmLastRefreshOkAt = Date.now();
+        if (typeof window !== 'undefined') {
+          window.__smmSectionCloudState = 'idle';
+          window.__smmSectionCloudError = '';
+        }
         if (isSup) {
           sectionUnlocked = true;
           try { sessionStorage.setItem(SECTION_UNLOCKED_SESSION_KEY, '1'); } catch (e) {}
@@ -2560,9 +2677,22 @@
       if (!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey) return sectionData;
       if (globalThis._smmSectionLoadPromise && !avisar) return globalThis._smmSectionLoadPromise;
       const runLoad = async () => {
+        if (typeof window !== 'undefined') {
+          window.__smmSectionCloudState = 'loading';
+          window.__smmSectionCloudError = '';
+        }
         try {
           if (typeof renovarTokenSupabaseAuthSePreciso === 'function') {
             await renovarTokenSupabaseAuthSePreciso(false).catch(() => false);
+          }
+          if (!smmAuthSession?.access_token) {
+            if (typeof window !== 'undefined') {
+              window.__smmSectionCloudLoaded = false;
+              window.__smmSectionCloudState = 'auth_expired';
+              window.__smmSectionCloudError = 'Sessão expirada (sem token) — faça login novamente.';
+            }
+            if (typeof renderizarArquivosSecao === 'function') renderizarArquivosSecao();
+            return sectionData;
           }
           const rootUrl = `${cloudSyncCfg.url}/rest/v1/smm_sync_rooms?room_id=eq.${encodeURIComponent(SECTION_ROOM_ID)}&select=room_id,state_json,updated_at`;
           const r = typeof fetchSupabaseComAuthRetrySMM === 'function'
@@ -2570,11 +2700,12 @@
             : await fetch(rootUrl, { headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Accept': 'application/json' }) });
           let remote = null;
           let rows = [];
+          let msgErr = '';
           if (r.ok) {
             rows = await r.json();
             remote = rows?.[0]?.state_json || null;
           } else {
-            const msgErr = typeof descreverErroHttpSupabaseSMM === 'function'
+            msgErr = typeof descreverErroHttpSupabaseSMM === 'function'
               ? descreverErroHttpSupabaseSMM(r.status, 'Área da Seção')
               : `⚠️ Falha ao carregar Área da Seção (HTTP ${r.status}).`;
             if (avisar) mostrarToast(`⚠️ ${msgErr}`);
@@ -2729,8 +2860,19 @@
             if (typeof reconciliarDatasAcervoPorNomeSMM === 'function') {
               reconciliarDatasAcervoPorNomeSMM(false);
             }
-            if (typeof window !== 'undefined' && (r.ok || sqlUsed)) {
-              window.__smmSectionCloudLoaded = true;
+            if (typeof window !== 'undefined') {
+              if (r.ok || sqlUsed) {
+                window.__smmSectionCloudLoaded = true;
+                window.__smmSectionCloudState = 'loaded';
+                window.__smmSectionCloudError = '';
+              } else {
+                const authLost = !smmAuthSession?.access_token || r.status === 401;
+                window.__smmSectionCloudLoaded = false;
+                window.__smmSectionCloudState = authLost ? 'auth_expired' : 'error';
+                window.__smmSectionCloudError = authLost
+                  ? 'Sessão expirada (HTTP 401) — faça login novamente.'
+                  : (msgErr || 'Falha ao consultar o servidor.');
+              }
             }
             if (typeof renderizarAlertaEncarregadoPendentesV53 === 'function') {
               renderizarAlertaEncarregadoPendentesV53();
@@ -2745,6 +2887,16 @@
             salvarDadosSecaoLocal();
             if (typeof atualizarStatusUiGeminiSMM === 'function') atualizarStatusUiGeminiSMM();
             if (avisar) mostrarToast(`☁️ Dados da Seção atualizados (${sectionData.files.length} anexo(s), ${sectionData.runs.length} rodada(s), ${sectionData.auditoriaIncorretos.length} auditoria).`);
+          } else {
+            if (typeof window !== 'undefined') {
+              const authLost = !smmAuthSession?.access_token || r.status === 401;
+              window.__smmSectionCloudLoaded = false;
+              window.__smmSectionCloudState = authLost ? 'auth_expired' : 'error';
+              window.__smmSectionCloudError = authLost
+                ? 'Sessão expirada (HTTP 401) — faça login novamente.'
+                : (msgErr || `Falha ao carregar acervo da nuvem (HTTP ${r.status || 0}).`);
+            }
+            if (typeof renderizarArquivosSecao === 'function') renderizarArquivosSecao();
           }
           const bdg = document.getElementById('sectionWsSyncBadge');
           if (bdg) bdg.textContent = `☁️ Online • ${sectionData.files.length} arq.`;
@@ -2760,6 +2912,17 @@
           if (document.getElementById('serviceUploadBackdrop')?.classList.contains('open')) renderizarListaUploadsServico();
           if (sectionUnlocked && document.getElementById('sectionWorkspaceBackdrop')?.classList.contains('open')) renderizarWorkspaceSecao();
         } catch (e) {
+          if (typeof window !== 'undefined') {
+            const authLost = !smmAuthSession?.access_token;
+            window.__smmSectionCloudLoaded = false;
+            window.__smmSectionCloudState = authLost ? 'auth_expired' : 'error';
+            window.__smmSectionCloudError = authLost
+              ? 'Sessão expirada — faça login novamente.'
+              : String(e?.message || 'Sem conexão com a nuvem');
+          }
+          if (typeof renderizarArquivosSecao === 'function') {
+            try { renderizarArquivosSecao(); } catch (_) {}
+          }
           if (avisar) mostrarToast('⚠️ Sem conexão com a nuvem para recarregar Área da Seção.');
         }
         return sectionData;
@@ -5497,10 +5660,19 @@
       const colSpanTbl = isInsideFolder ? 6 : 7;
 
       if (!filtered.length) {
-        const carregando = typeof window !== 'undefined' && !window.__smmSectionCloudLoaded && smmAuthSession?.access_token;
-        tb.innerHTML = carregando
-          ? `<tr><td colspan="${colSpanTbl}"><div class="empty-state" style="padding:22px;">⏳ Carregando acervo da nuvem (${(sectionData.files || []).length} índice(s))... <button type="button" class="btn btn-xs btn-info" style="margin-left:8px;" onclick="carregarDadosSecaoNuvem(true)">🔄 Recarregar Agora</button></div></td></tr>`
-          : `<tr><td colspan="${colSpanTbl}"><div class="empty-state" style="padding:22px;">Nenhum arquivo nesta pasta ou filtro. Selecione outra categoria à esquerda ou clique em "＋ Importar". <button type="button" class="btn btn-xs btn-ghost" style="margin-left:8px;" onclick="carregarDadosSecaoNuvem(true)">🔄 Atualizar Nuvem</button></div></td></tr>`;
+        const cloudState = typeof window !== 'undefined' ? window.__smmSectionCloudState : '';
+        const authLost = cloudState === 'auth_expired' || !smmAuthSession?.access_token;
+        const cloudErr = typeof window !== 'undefined' ? window.__smmSectionCloudError : '';
+        const carregando = !authLost && typeof window !== 'undefined' && !window.__smmSectionCloudLoaded && cloudState !== 'error' && cloudState !== 'loaded';
+        if (authLost) {
+          tb.innerHTML = `<tr><td colspan="${colSpanTbl}"><div class="empty-state" style="padding:24px;">🔒 Sessão expirada ou desconectada — faça login novamente para acessar o acervo na nuvem. <button type="button" class="btn btn-xs btn-primary" style="margin-left:8px;" onclick="abrirTelaLoginSessaoExpiradaSMM()">🔑 Fazer Login Novamente</button></div></td></tr>`;
+        } else if (cloudState === 'error') {
+          tb.innerHTML = `<tr><td colspan="${colSpanTbl}"><div class="empty-state" style="padding:24px;">⚠️ Falha ao carregar o acervo da nuvem (${escapeHtml(cloudErr || 'erro de rede')}). <button type="button" class="btn btn-xs btn-info" style="margin-left:8px;" onclick="carregarDadosSecaoNuvem(true)">🔄 Tentar Novamente</button> <button type="button" class="btn btn-xs btn-ghost" style="margin-left:6px;" onclick="abrirTelaLoginSessaoExpiradaSMM()">🔑 Reconectar Sessão</button></div></td></tr>`;
+        } else {
+          tb.innerHTML = carregando
+            ? `<tr><td colspan="${colSpanTbl}"><div class="empty-state" style="padding:22px;">⏳ Carregando acervo da nuvem (${(sectionData.files || []).length} índice(s))... <button type="button" class="btn btn-xs btn-info" style="margin-left:8px;" onclick="carregarDadosSecaoNuvem(true)">🔄 Recarregar Agora</button></div></td></tr>`
+            : `<tr><td colspan="${colSpanTbl}"><div class="empty-state" style="padding:22px;">Nenhum arquivo nesta pasta ou filtro. Selecione outra categoria à esquerda ou clique em "＋ Importar". <button type="button" class="btn btn-xs btn-ghost" style="margin-left:8px;" onclick="carregarDadosSecaoNuvem(true)">🔄 Atualizar Nuvem</button></div></td></tr>`;
+        }
         if (typeof renderizarExplorerBreadcrumbV48 === 'function') renderizarExplorerBreadcrumbV48();
         return;
       }

@@ -1958,19 +1958,37 @@ async function chamarGoogleDriveBridgeSMM(payloadObj, opts = {}) {
       const fetchDrive = typeof smmFetchComTimeoutIntegral === 'function'
         ? (u, o) => smmFetchComTimeoutIntegral(u, o, 35000)
         : (u, o) => fetch(u, o);
-      const resp = await fetchDrive(`${r2Base}/proxy/drive`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${smmAuthSession.access_token}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(sendBody)
-      });
+      const postDriveProxy = async () => {
+        const tok = smmAuthSession?.access_token || '';
+        return await fetchDrive(`${r2Base}/proxy/drive`, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${tok}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(sendBody)
+        });
+      };
+      let resp = await postDriveProxy();
+      if (resp.status === 401 && typeof renovarTokenSupabaseAuthSePreciso === 'function') {
+        const renewed = await renovarTokenSupabaseAuthSePreciso(true).catch(() => false);
+        if (renewed && smmAuthSession?.access_token) {
+          resp = await postDriveProxy();
+        }
+      }
       const data = await resp.json().catch(() => null);
       if (resp.status === 503 && data?.notConfigured && cfg.token && cfg.webAppUrl) {
         // Fallback legado controlado abaixo se o Secret ainda não estiver no Worker
       } else {
         if (!resp.ok) {
+          if (resp.status === 401) {
+            return {
+              ok: false,
+              via: 'worker_proxy',
+              authExpired: true,
+              error: 'Sessão expirada (Unauthorized) — faça login novamente (botão Sair / Trocar Conta) para reconectar o Google Drive.'
+            };
+          }
           return { ok: false, via: 'worker_proxy', error: data?.error || `HTTP ${resp.status}` };
         }
         if (data && typeof data === 'object' && data.ok && cfg.token) {
