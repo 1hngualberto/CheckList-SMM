@@ -4,7 +4,7 @@
     const CIS_TEMPO = [
       { code: 'XT',  flags: ['RECON', 'X', 'T'],      label: 'XT — ESPERA-SE MAU TEMPO', desc: 'ESPERA-SE MAU TEMPO' },
       { code: 'XT1', flags: ['RECON', 'X', 'T', '1'], label: 'XT1 — ESPERA-SE BOM TEMPO', desc: 'ESPERA-SE BOM TEMPO' },
-      { code: 'XT2', flags: ['RECON', 'X', 'T', '2'], label: 'XT2 — SEM MODIFICAÇÃO NO TEMPO', desc: 'NÃO SE ESPERA MODIFICAÇÃO NAS CONDIÇÕES DE TEMPO' }
+      { code: 'XT2', flags: ['RECON', 'X', 'T', '2'], label: 'XT2 — NÃO SE ESPERA MUDANÇA NAS CONDIÇÕES DE TEMPO', desc: 'NÃO SE ESPERA MUDANÇA NAS CONDIÇÕES DE TEMPO' }
     ];
 
     const CIS_VENTO_DIR = [
@@ -102,7 +102,8 @@
       { id: 'sala_briefing', time: '09:30', title: 'Prontificar sala de briefing', desc: 'Preparar sala e equipamentos (segundas e sextas-feiras).', verb: 'Pronto', category: 'Briefing', daysOfWeek: [1, 5], alertEnabled: true },
       { id: 'gts_12z', time: '09:50', title: 'Verificar envio GTS (arquivados)', desc: 'Checar na pasta de GTS arquivados se o envio foi realizado.', verb: 'Conferido', category: 'GTS', daysOfWeek: null, alertEnabled: true },
       { id: 'prev_local_meiodia', time: '12:00', title: 'Previsão Local — Meio-dia (.php)', desc: 'Pegar .php no e-mail e atualizar no site (2ª de 3).', verb: 'Atualizado', category: 'Site', daysOfWeek: null, alertEnabled: true },
-      { id: 'prev_local_tarde', time: '17:00', title: 'Previsão Local — Tarde 17h (.php)', desc: 'Pegar .php no e-mail e atualizar no site (3ª de 3).', verb: 'Atualizado', category: 'Site', daysOfWeek: null, alertEnabled: true }
+      { id: 'prev_local_tarde', time: '17:00', title: 'Previsão Local — Tarde 17h (.php)', desc: 'Pegar .php no e-mail e atualizar no site (3ª de 3).', verb: 'Atualizado', category: 'Site', daysOfWeek: null, alertEnabled: true },
+      { id: 'backup_pendrive_prata', time: '06:30', title: 'Backup das subpastas 2, 3, 4 e 8 (pasta Serviço → Pen Drive Prata)', desc: 'Antes da passagem do serviço noturno para a equipe da manhã, copiar as subpastas 2, 3, 4 e 8 da pasta Serviço para o Pen Drive Prata.', verb: 'Backup feito', category: 'Backup', daysOfWeek: null, alertEnabled: true }
     ];
 
     // Fluxo idêntico para Rodada 12Z e Rodada 00Z (etapas manuais e automáticas na ordem exata do serviço!)
@@ -269,7 +270,7 @@
 
     function formatDateISO(d) { return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; }
 
-    function criarEstadoInicial(preserve) {
+    function criarEstadoInicial(preserve, opts = {}) {
       const now = new Date();
       const tomorrow = new Date(now.getTime() + 86400000);
       const localTheme = lerTemaSalvoLocalSmmV52();
@@ -318,6 +319,15 @@
         version: 9,
         checklistLocked: false,
         checklistLockMeta: { lockedAt: '', lockedBy: '' },
+        ...(opts?.manualDayStart ? { manualDayStartDate: formatDateISO(now) } : {}),
+        ...(preserve?.adminPinHash ? { adminPinHash: String(preserve.adminPinHash) } : {}),
+        ...(preserve?.masterAuthHint && typeof preserve.masterAuthHint === 'object'
+          ? { masterAuthHint: JSON.parse(JSON.stringify(preserve.masterAuthHint)) }
+          : {}),
+        ...(preserve?.checklistCards && typeof preserve.checklistCards === 'object'
+          ? { checklistCards: JSON.parse(JSON.stringify(preserve.checklistCards)) }
+          : {}),
+        checklistOptionalDone: {},
         startedAt: now.toISOString(),
         serviceDate: formatDateISO(now),
         serviceNotes: '',
@@ -337,7 +347,7 @@
           criarRodadaMM('mm_12z', 'Rodada 12Z (Diurna)'),
           criarRodadaMM('mm_00z', 'Rodada 00Z (Noturna)')
         ],
-        mmContingencia: preserve?.mmContingencia && typeof preserve.mmContingencia === 'object'
+        mmContingencia: !opts?.resetContingencia && preserve?.mmContingencia && typeof preserve.mmContingencia === 'object'
           ? JSON.parse(JSON.stringify(preserve.mmContingencia))
           : {
               active: false,
@@ -352,6 +362,7 @@
             },
         events: [],
         bpmes,
+        bpmesExpiredLog: Array.isArray(preserve?.bpmesExpiredLog) ? JSON.parse(JSON.stringify(preserve.bpmesExpiredLog)) : [],
         muralRecados: Array.isArray(preserve?.muralRecados) ? JSON.parse(JSON.stringify(preserve.muralRecados)) : [],
         ramais: preserve?.ramais && Array.isArray(preserve.ramais) && preserve.ramais.length
           ? JSON.parse(JSON.stringify(preserve.ramais))
@@ -488,6 +499,7 @@
             state.bpmeAcervoV56 = { items: [], folderMeta: { name: '', lastSyncIso: '', autoIntervalMin: 0, lastSummary: '' }, updatedAt: '' };
           }
           if (!Array.isArray(state.bpmeAcervoV56.items)) state.bpmeAcervoV56.items = [];
+          if (!Array.isArray(state.bpmesExpiredLog)) state.bpmesExpiredLog = [];
           if (!state.limpeza || !Array.isArray(state.limpeza.order) || state.limpeza.order.length !== 3) {
             state.limpeza = JSON.parse(JSON.stringify(DEFAULT_LIMPEZA));
           }
@@ -1062,7 +1074,8 @@
         ramais: ['viewRamais', 'navTabRamais'],
         limpeza: ['viewLimpeza', 'navTabLimpeza'],
         senhas: ['viewSenhas', 'navTabSenhas'],
-        bpme: ['viewBpme', 'navTabBpme']
+        bpme: ['viewBpme', 'navTabBpme'],
+        sinotica: ['viewSinotica', 'navTabSinotica']
       };
       const [vId, tId] = map[aba] || map.checklist;
       document.getElementById(vId).classList.add('active');
@@ -1074,6 +1087,7 @@
       if (aba === 'limpeza') renderizarAbaLimpeza();
       if (aba === 'senhas') renderizarAbaSenhas();
       if (aba === 'bpme' && typeof renderizarCentralBpmeV56 === 'function') renderizarCentralBpmeV56('common');
+      if (aba === 'sinotica' && typeof renderizarModuloCartaSinoticaV59 === 'function') renderizarModuloCartaSinoticaV59();
       if (typeof atualizarBotoesVoltarUI === 'function') atualizarBotoesVoltarUI();
     }
 
@@ -1250,6 +1264,7 @@
       verificarLdmAutomatico(now);
       verificarPrazosPortNoMeteoromarinha(now);
       verificarAlertasPopupCustomizadosSMM(now);
+      if (typeof verificarAlertasAgendaPopupV58 === 'function') verificarAlertasAgendaPopupV58();
       verificarPainelPassagemAutomatico(now);
     }
 
@@ -1429,6 +1444,24 @@
         enviarNotificacaoDesktop(`SMM [${hhmm}] — ${label}`, 'Conferir envio do PORT no Meteoromarinha.');
         return;
       }
+      if (String(nextId).startsWith('__AGENDA__:')) {
+        const evId = String(nextId).slice('__AGENDA__:'.length);
+        const ev = typeof obterCompromissoAgendaPorIdV46 === 'function' ? obterCompromissoAgendaPorIdV46(evId) : null;
+        if (!ev) { activeAlertId = null; exibirProximoAlerta(); return; }
+        const hhmm = ev.time || '--:--';
+        document.getElementById('alertHeaderLabel').textContent = '📅 ALERTA DA AGENDA — CH-12.2';
+        document.getElementById('alertTimeBig').textContent = hhmm;
+        document.getElementById('alertTaskTitle').textContent = `📅 ${ev.title || 'Compromisso da Agenda'}`;
+        document.getElementById('alertTaskDesc').textContent = [ev.date ? `Data: ${ev.date}` : '', ev.notes || 'Compromisso agendado na Agenda CH-12.2.'].filter(Boolean).join(' — ');
+        document.getElementById('btnAlertConfirm').textContent = '✅ Ciente — Dispensar';
+        document.getElementById('alertNoteInput').value = '';
+        document.getElementById('alertBackdrop').classList.add('open');
+        atualizarBadgeFilaAlerta();
+        iniciarRepeticaoSonora();
+        iniciarPiscaTitulo(ev.title || 'Compromisso Agenda');
+        enviarNotificacaoDesktop(`SMM Agenda [${hhmm}] — ${ev.title || 'Compromisso'}`, ev.notes || `${ev.date || ''} ${hhmm}`);
+        return;
+      }
       if (String(nextId).startsWith('__CUSTOM__:')) {
         const customId = String(nextId).slice('__CUSTOM__:'.length);
         const item = (state?.settings?.customPopupAlerts || []).find(a => a.id === customId);
@@ -1469,6 +1502,11 @@
     function confirmarAlertaAtual() {
       const note = document.getElementById('alertNoteInput').value.trim();
       if (activeAlertId === '__TEST__') { tocarSomConfirmacao(); exibirProximoAlerta(); return; }
+      if (String(activeAlertId).startsWith('__AGENDA__:')) {
+        const evId = String(activeAlertId).slice('__AGENDA__:'.length);
+        if (typeof dispensarAlertaAgendaV46 === 'function') dispensarAlertaAgendaV46(evId, 0);
+        tocarSomConfirmacao(); exibirProximoAlerta(); return;
+      }
       if (String(activeAlertId).startsWith('__CUSTOM__:')) {
         const customId = String(activeAlertId).slice('__CUSTOM__:'.length);
         if (state.customPopupSnooze && state.customPopupSnooze[customId]) { delete state.customPopupSnooze[customId]; salvarEstado(); }
@@ -1478,6 +1516,12 @@
       marcarTarefaAgendada(activeAlertId, 'done', note); exibirProximoAlerta();
     }
     function adiarAlertaAtual(m) {
+      if (String(activeAlertId).startsWith('__AGENDA__:')) {
+        const evId = String(activeAlertId).slice('__AGENDA__:'.length);
+        if (typeof dispensarAlertaAgendaV46 === 'function') dispensarAlertaAgendaV46(evId, Number(m) || 10);
+        exibirProximoAlerta();
+        return;
+      }
       if (String(activeAlertId).startsWith('__CUSTOM__:')) {
         const customId = String(activeAlertId).slice('__CUSTOM__:'.length);
         if (!state.customPopupSnooze) state.customPopupSnooze = {};
@@ -1491,6 +1535,12 @@
     }
     function marcarNAAlertaAtual() {
       const note = document.getElementById('alertNoteInput').value.trim();
+      if (String(activeAlertId).startsWith('__AGENDA__:')) {
+        const evId = String(activeAlertId).slice('__AGENDA__:'.length);
+        if (typeof dispensarAlertaAgendaV46 === 'function') dispensarAlertaAgendaV46(evId, 0);
+        exibirProximoAlerta();
+        return;
+      }
       if (String(activeAlertId).startsWith('__CUSTOM__:')) {
         const customId = String(activeAlertId).slice('__CUSTOM__:'.length);
         if (state.customPopupSnooze && state.customPopupSnooze[customId]) { delete state.customPopupSnooze[customId]; salvarEstado(); }
@@ -1560,8 +1610,8 @@
       if (idEl) idEl.value = '';
       if (titleEl) titleEl.value = '';
       if (timeEl) timeEl.value = '17:00';
-      if (recEl) recEl.value = 'daily';
-      if (dateEl) dateEl.value = '';
+      if (recEl) recEl.value = 'once';
+      if (dateEl) dateEl.value = formatDateISO(new Date());
       if (msgEl) msgEl.value = '';
       if (soundEl) soundEl.checked = true;
       document.querySelectorAll('input[name="smmCustomWday"]').forEach(c => { c.checked = ['1','2','3','4','5'].includes(c.value); });
@@ -1570,8 +1620,14 @@
 
     function renderizarListaAlertasCustomSMM() {
       const box = document.getElementById('smmCustomAlertsList');
-      if (!box) return;
       const list = Array.isArray(state?.settings?.customPopupAlerts) ? state.settings.customPopupAlerts : [];
+      const bPop = document.getElementById('dsbBadgeAvisosPopup');
+      if (bPop) {
+        const ativosPop = list.filter(a => a && a.enabled !== false).length;
+        bPop.textContent = String(ativosPop);
+        bPop.style.display = ativosPop > 0 ? 'inline-flex' : 'none';
+      }
+      if (!box) return;
       if (!list.length) {
         box.innerHTML = '<div style="padding:12px;border-radius:8px;border:1px dashed var(--border);color:var(--text-muted);font-size:.82rem;text-align:center;">Nenhum alerta pop-up personalizado cadastrado ainda.</div>';
         return;
@@ -1729,6 +1785,7 @@
       if (!task || !st) return;
       abrirInlineInput(`📝 Observação — ${ehFainaSemHorarioSMM(task) ? 'Sem horário' : task.time}`, task.title, st.note || '', 'Digite uma observação rápida...', novo => {
         st.note = novo; salvarEstado(); renderizarTudo();
+        if (typeof sincronizarCampoFNaFolhaA4SMM === 'function') sincronizarCampoFNaFolhaA4SMM();
       });
     }
 
@@ -4773,12 +4830,25 @@
       return `O${String(d.getUTCDate()).padStart(2,'0')}${String(d.getUTCHours()).padStart(2,'0')}${String(d.getUTCMinutes()).padStart(2,'0')}Z/${MESES_SIGLAS_PT[d.getUTCMonth()]}/${d.getUTCFullYear()}`;
     }
     function sanitizarReciboSecom(raw) {
-      const s = String(raw || '').toUpperCase().replace(/\s+/g, '');
-      if (!s) return '';
-      // Prefixo obrigatório: O (Oscar), I (Índia), P (Papa) ou R (Romeu)
-      const first = s[0];
-      if (!'OIPR'.includes(first)) return '';
-      const rest = s.slice(1).replace(/[^0-9A-Z]/g, '');
+      const upper = String(raw || '').toUpperCase().replace(/\s+/g, '');
+      if (!upper) return '';
+      // Prefixo válido: O (Oscar), I (Índia), P (Papa) ou R (Romeu).
+      // Se começar com dígito, auto-prefixa 'O' sem apagar os números digitados.
+      let first = '';
+      let tailRaw = '';
+      if ('OIPR'.includes(upper[0])) {
+        first = upper[0];
+        tailRaw = upper.slice(1);
+      } else if (/[0-9]/.test(upper[0])) {
+        first = 'O';
+        tailRaw = upper;
+      } else {
+        const mNum = upper.match(/[0-9]/);
+        if (!mNum) return '';
+        first = 'O';
+        tailRaw = upper.slice(mNum.index);
+      }
+      const rest = tailRaw.replace(/[^0-9A-Z]/g, '');
       let digits = '', after = '';
       for (const ch of rest) {
         if (!after && digits.length < 6 && /[0-9]/.test(ch)) digits += ch;
@@ -4791,7 +4861,7 @@
         const body = hadZ ? after.slice(1) : after;
         const mes = body.replace(/[^A-Z]/g, '').slice(0, 3);
         const ano = body.replace(/[^0-9]/g, '').slice(0, 4);
-        if (hadZ || mes) out += 'Z';
+        if (hadZ || mes || ano) out += 'Z';
         if (mes) out += '/' + mes;
         if (mes.length === 3 && ano) out += '/' + ano;
       }
@@ -4805,8 +4875,8 @@
       const b = state.bpmes.find(x => x.id === id); if (!b) return;
       if (campo === 'secomDateTime') {
         const clean = sanitizarReciboSecom(val);
-        if (val && !clean && !'OIPR'.includes(String(val).trim().toUpperCase()[0] || '')) {
-          mostrarToast('⚠️ Use apenas prefixo O (Oscar), I (Índia), P (Papa) ou R (Romeu) + DDHHMMZ/MMM/AAAA.');
+        if (val && !clean && !/[0-9OIPR]/i.test(String(val).trim()[0] || '')) {
+          mostrarToast('⚠️ Use prefixo O (Oscar), I (Índia), P (Papa) ou R (Romeu) + DDHHMMZ/MMM/AAAA.');
         }
         val = clean;
         if (inputEl && inputEl.value !== clean) inputEl.value = clean;
@@ -4816,7 +4886,39 @@
         }
       }
       b[campo] = val; salvarEstado(); atualizarContadoresTopo();
-      if (document.getElementById('viewPassagem').classList.contains('active')) regenerarFolhaPassagemA4(false);
+
+      // Sincroniza outros inputs da mesma BPME abertos em Checklist / Transmissões sem interferir no input ativo
+      if (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function') {
+        document.querySelectorAll(`[data-bpme-id][data-bpme-field="${campo}"]`).forEach(el => {
+          if (el !== inputEl && el.getAttribute('data-bpme-id') === String(id) && el.value !== val) {
+            el.value = val || '';
+            if (campo === 'secomDateTime') {
+              el.classList.toggle('waiting-secom', Boolean(b.recimTimeZ && !String(val || '').trim()));
+            }
+          }
+        });
+      }
+
+      const ativas = state.bpmes.filter(x => bpmeAtivaNoDiaSMM(x));
+      const secomPendChk = ativas.filter(x => canalUsaRecim(x.canal) && x.recimTimeZ && !String(x.secomDateTime || '').trim()).length;
+      const sb = document.getElementById('bpmeSecomBadge');
+      if (sb) {
+        sb.textContent = `${secomPendChk} SECOM`;
+        sb.className = secomPendChk > 0 ? 'badge badge-warn' : 'badge badge-muted';
+      }
+      const listaTx = state.bpmes.filter(x => x.inControl && bpmeAtivaNoDiaSMM(x, state.txDate));
+      const prontosTx = listaTx.filter(bpmeEstaConcluida).length;
+      const secomPendTx = listaTx.filter(x => canalUsaRecim(x.canal) && x.recimTimeZ && !String(x.secomDateTime || '').trim()).length;
+      const txKpi = document.getElementById('txKpiPill');
+      if (txKpi) txKpi.textContent = `${prontosTx}/${listaTx.length}`;
+      const txSec = document.getElementById('txSecomPill');
+      if (txSec) txSec.textContent = `${secomPendTx} SECOM`;
+
+      if (document.getElementById('psA4Editor')) regenerarFolhaPassagemA4(false);
+      const fsHost = document.getElementById('smmChecklistFullscreenHost');
+      if (fsHost?.classList?.contains('active') && !fsHost.contains(inputEl) && typeof renderizarFullscreenChecklistV45 === 'function') {
+        renderizarFullscreenChecklistV45();
+      }
     }
     function validarBlurReciboSecom(inputEl) {
       const v = (inputEl?.value || '').trim();
@@ -4830,6 +4932,122 @@
       }
     }
 
+    function obterTerminoUtcMsBpmeSMM(termino, refNow) {
+      if (!termino) return null;
+      const txt = String(termino).trim().toUpperCase();
+      if (!txt || txt === 'ASD' || txt === 'FIXA' || txt === '-') return null;
+      if (typeof parsearDataHoraUtcBpme === 'function') {
+        const dtUtc = parsearDataHoraUtcBpme(txt);
+        if (dtUtc) return Date.UTC(dtUtc.getUTCFullYear(), dtUtc.getUTCMonth(), dtUtc.getUTCDate());
+      }
+      const dtLoc = parseDataHoraBpmeZ(txt);
+      if (dtLoc) return Date.UTC(dtLoc.getFullYear(), dtLoc.getMonth(), dtLoc.getDate());
+      const now = refNow instanceof Date ? refNow : new Date();
+      const m = txt.match(/(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/);
+      if (!m) return null;
+      let y = m[3] ? parseInt(m[3], 10) : now.getUTCFullYear();
+      if (y < 100) y += 2000;
+      return Date.UTC(y, parseInt(m[2], 10) - 1, parseInt(m[1], 10));
+    }
+
+    function obterBpmesVencidasUltimos3DiasSMM(refNow = new Date()) {
+      const now = refNow instanceof Date ? refNow : new Date();
+      const todayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+      const dedup = new Map();
+      const normKey = (sol, term) => `${String(sol || '').trim().toUpperCase()}|${String(term || '').trim().toUpperCase()}`;
+
+      const tentarAdicionar = (raw, opts = {}) => {
+        if (!raw) return;
+        const sol = String(raw.sol || raw.solicitante || raw.navio || '').trim();
+        const termino = String(raw.termino || '').trim();
+        const cat = String(raw.cat || raw.targetCat || '').trim().toUpperCase();
+        if (!sol || cat === 'FIXA' || !termino || /^(ASD|FIXA|-)$/i.test(termino)) return;
+        const endUtc = obterTerminoUtcMsBpmeSMM(termino, now);
+        if (endUtc === null) return;
+        const diffDays = Math.round((todayUtc - endUtc) / 86400000);
+        if (diffDays < 0 || diffDays > 3) return;
+        const k = normKey(sol, termino);
+        const existing = dedup.get(k);
+        const candidato = {
+          id: raw.id || ('exp_' + k),
+          _expKey: k,
+          sol,
+          cat: raw.cat || raw.targetCat || 'ESPECIAL',
+          canal: raw.canal || 'E-MAIL',
+          inicio: raw.inicio || '',
+          termino,
+          obs: raw.obs || raw.produto || raw.observacoes || '',
+          sigilo: raw.sigilo || 'OST',
+          addPortal: raw.addPortal || 'SIM',
+          inControl: raw.inControl !== false,
+          emailTimeZ: raw.emailTimeZ || '',
+          recimTimeZ: raw.recimTimeZ || '',
+          secomDateTime: raw.secomDateTime || '',
+          bpmeV56Key: raw.bpmeV56Key || '',
+          daysExpired: diffDays,
+          inActiveList: Boolean(opts.inActiveList || existing?.inActiveList)
+        };
+        if (!existing || opts.priority > (existing._prio || 0)) {
+          candidato._prio = opts.priority || 1;
+          dedup.set(k, candidato);
+        }
+      };
+
+      (state.bpmes || []).forEach(b => tentarAdicionar(b, { inActiveList: true, priority: 3 }));
+      (state.bpmesExpiredLog || []).forEach(b => tentarAdicionar(b, { inActiveList: false, priority: 2 }));
+      (state.bpmeAcervoV56?.items || []).forEach(it => {
+        if (String(it?.status || '').toUpperCase() === 'ENCERRADA') {
+          tentarAdicionar({
+            id: 'acervo_' + (it.id || it.solicitante || ''),
+            sol: it.solicitante || it.navio || '',
+            cat: 'ESPECIAL',
+            canal: it.canal || 'E-MAIL',
+            inicio: it.inicio || '',
+            termino: it.termino || '',
+            obs: it.produto || it.observacoes || '',
+            sigilo: it.sigilo || 'OST',
+            addPortal: it.addPortal || 'SIM',
+            bpmeV56Key: typeof chaveCanonicaBpmeV56 === 'function' ? chaveCanonicaBpmeV56(it) : ''
+          }, { inActiveList: false, priority: 1 });
+        }
+      });
+
+      return Array.from(dedup.values()).sort((a, b) => (a.daysExpired - b.daysExpired) || a.sol.localeCompare(b.sol));
+    }
+
+    function reativarBpmeVencidaSMM(expKey) {
+      const listaExp = obterBpmesVencidasUltimos3DiasSMM();
+      const item = listaExp.find(x => x._expKey === expKey || x.id === expKey);
+      if (!item) { mostrarToast('⚠️ BPME vencida não encontrada.'); return false; }
+      if (!Array.isArray(state.bpmes)) state.bpmes = [];
+      let existente = state.bpmes.find(b => b.id === item.id || (`${String(b.sol || '').trim().toUpperCase()}|${String(b.termino || '').trim().toUpperCase()}` === item._expKey));
+      if (!existente) {
+        const novoId = 'bp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+        existente = {
+          id: novoId,
+          sol: item.sol,
+          cat: item.cat === 'SAR' ? 'SAR' : 'ESPECIAL',
+          sigilo: item.sigilo || 'OST',
+          canal: item.canal || 'E-MAIL',
+          inicio: item.inicio || '',
+          termino: item.termino || '',
+          obs: item.obs || '',
+          addPortal: item.addPortal || 'SIM',
+          inControl: true,
+          emailTimeZ: '',
+          recimTimeZ: '',
+          secomDateTime: ''
+        };
+        state.bpmes.push(existente);
+      }
+      state.bpmesExpiredLog = (state.bpmesExpiredLog || []).filter(x => `${String(x.sol || '').trim().toUpperCase()}|${String(x.termino || '').trim().toUpperCase()}` !== item._expKey);
+      salvarEstado();
+      renderizarTudo();
+      if (typeof abrirModalBpme === 'function') abrirModalBpme(existente.id);
+      mostrarToast(`🔄 BPME "${existente.sol}" reativada para atualização da validade!`);
+      return existente.id;
+    }
+
     function renderizarBpmeChecklist() {
       if (typeof reavaliarPrazosBpmeV56 === 'function') reavaliarPrazosBpmeV56();
       const tbody = document.getElementById('bpmeChecklistBody');
@@ -4838,17 +5056,47 @@
       const feitas = ativas.filter(bpmeEstaConcluida).length;
       const secom = ativas.filter(b => canalUsaRecim(b.canal) && b.recimTimeZ && !b.secomDateTime.trim()).length;
       const venc = ativas.filter(b => avaliarValidadeBpme(b.termino) === 'expired');
+      const venc3d = obterBpmesVencidasUltimos3DiasSMM();
 
       document.getElementById('bpmeCountBadge').textContent = `${feitas}/${ativas.length}`;
       const sb = document.getElementById('bpmeSecomBadge');
       sb.textContent = `${secom} SECOM`;
       sb.className = secom > 0 ? 'badge badge-warn' : 'badge badge-muted';
+      const eb3 = document.getElementById('bpmeExpired3dBadge');
+      if (eb3) {
+        eb3.textContent = String(venc3d.length);
+        eb3.style.display = venc3d.length > 0 ? 'inline-flex' : 'none';
+        eb3.className = venc3d.length > 0 ? 'badge badge-danger' : 'badge badge-muted';
+      }
 
       const ab = document.getElementById('bpmeAlertExpired');
       if (venc.length) { ab.classList.add('visible'); ab.innerHTML = `⚠️ <strong>${venc.length} vencida(s):</strong> ${venc.map(v => escapeHtml(v.sol)).join(', ')}`; }
       else ab.classList.remove('visible');
 
       if (currentBpmeFilter === 'aguardando') currentBpmeFilter = 'vigor';
+
+      if (currentBpmeFilter === 'vencidas3d') {
+        const filtradasExp = venc3d.filter(b => !q || `${b.sol} ${b.canal} ${b.obs} ${b.termino} ${b.secomDateTime}`.toLowerCase().includes(q));
+        if (!filtradasExp.length) {
+          tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state">Nenhuma BPME vencida nos últimos 3 dias.</div></td></tr>`;
+          return;
+        }
+        tbody.innerHTML = filtradasExp.map(b => {
+          const expLbl = b.daysExpired === 0 ? 'Venceu hoje' : `Venceu há ${b.daysExpired}d`;
+          const keyJs = escJsAttrSMM(b._expKey || b.id);
+          const idJs = escJsAttrSMM(b.id);
+          return `<tr class="row-expired" title="${escapeHtml(b.obs || '')}">
+            <td><span class="bpme-name">${escapeHtml(b.sol)}</span> <span class="badge badge-danger">${escapeHtml(expLbl)}</span></td>
+            <td class="bpme-canal" title="${escapeHtml(b.canal)}">${escapeHtml(b.canal)}</td>
+            <td class="mono" style="font-weight:700;">${escapeHtml(b.termino)}</td>
+            <td style="text-align:center;">${b.emailTimeZ ? `<span class="sent-chip">✓ ${escapeHtml(b.emailTimeZ)}</span>` : '—'}</td>
+            <td style="text-align:center;">${b.recimTimeZ ? `<span class="sent-chip">✓ ${escapeHtml(b.recimTimeZ)}</span>` : '—'}</td>
+            <td class="mono" style="font-size:0.72rem;">${escapeHtml(b.secomDateTime || '—')}</td>
+            <td style="text-align:center;white-space:nowrap;">${b.inActiveList ? `<button class="btn btn-xs btn-ghost" onclick="abrirModalBpme('${idJs}')" title="Editar">✏️</button><button class="btn btn-xs btn-ghost" onclick="excluirBpme('${idJs}')" title="Excluir">🗑️</button>` : `<button class="btn btn-xs btn-info" onclick="reativarBpmeVencidaSMM('${keyJs}')" title="Reativar para editar ou prorrogar validade">🔄 Reativar</button>`}</td>
+          </tr>`;
+        }).join('');
+        return;
+      }
 
       const filtradas = state.bpmes.filter(b => {
         if (currentBpmeFilter === 'vigor' && !bpmeAtivaNoDiaSMM(b)) return false;
@@ -4878,7 +5126,7 @@
         const emailCell = (isWaiting || !usaE) ? '—' : b.emailTimeZ ? `<span class="sent-chip">✓ ${escapeHtml(b.emailTimeZ)} <button class="undo-x" onclick="limparEnvioBpme('${bIdJs}','emailTimeZ')">×</button></span>` : `<button class="chk-send-btn" onclick="registrarEnvioBpme('${bIdJs}','emailTimeZ')">📧 Enviar</button>`;
         const recimCell = (isWaiting || !usaR) ? '—' : b.recimTimeZ ? `<span class="sent-chip">✓ ${escapeHtml(b.recimTimeZ)} <button class="undo-x" onclick="limparEnvioBpme('${bIdJs}','recimTimeZ')">×</button></span>` : `<button class="chk-send-btn is-recim" onclick="registrarEnvioBpme('${bIdJs}','recimTimeZ')">📡 RECIM</button>`;
         const waitS = !isWaiting && usaR && b.recimTimeZ && !b.secomDateTime.trim();
-        const secomCell = (isWaiting || !usaR) ? '—' : `<input class="secom-input ${waitS ? 'waiting-secom' : ''}" maxlength="17" value="${escapeHtml(b.secomDateTime)}" placeholder="${waitS ? placeholderReciboSecom() : 'O/I/P/R DDHHMMZ'}" title="Somente prefixo O (Oscar), I (Índia), P (Papa) ou R (Romeu) + data-hora (ex.: ${placeholderReciboSecom()})" oninput="atualizarCampoBpme('${bIdJs}','secomDateTime',this.value,this)" onblur="validarBlurReciboSecom(this)" />`;
+        const secomCell = (isWaiting || !usaR) ? '—' : `<input class="secom-input ${waitS ? 'waiting-secom' : ''}" data-bpme-id="${bIdJs}" data-bpme-field="secomDateTime" maxlength="17" value="${escapeHtml(b.secomDateTime)}" placeholder="${waitS ? placeholderReciboSecom() : 'O/I/P/R DDHHMMZ/MMM/AAAA'}" title="Somente prefixo O (Oscar), I (Índia), P (Papa) ou R (Romeu) + data-hora (ex.: ${placeholderReciboSecom()})" oninput="atualizarCampoBpme('${bIdJs}','secomDateTime',this.value,this)" onblur="validarBlurReciboSecom(this)" />`;
 
         const apVal = b.addPortal || (catReal === 'FIXA' ? '-' : 'SIM');
         const portalPill = apVal === 'SIM'
@@ -5078,10 +5326,26 @@
       return makeRow('TEMPO', t) + makeRow('DIREÇÃO', d) + makeRow('INTENSIDADE', i);
     }
 
+    function aplicarRegraTempoIgualBandeirasSMM(flagsObj) {
+      if (!flagsObj || !flagsObj.h0800 || !flagsObj.h1300) return false;
+      const t08 = String(flagsObj.h0800.tempo || '').trim();
+      const t13 = String(flagsObj.h1300.tempo || '').trim();
+      if ((t08 === 'XT' || t08 === 'XT1') && t13 === t08) {
+        flagsObj.h1300.tempo = 'XT2';
+        return true;
+      }
+      return false;
+    }
+
     function atualizarBandeira(slot, prop, val) {
       if (slot === 'date') state.flags.date = val;
       else if (state.flags[slot]) state.flags[slot][prop] = val;
+      let switched = false;
+      if (prop === 'tempo') {
+        switched = aplicarRegraTempoIgualBandeirasSMM(state.flags);
+      }
       salvarEstado(); renderizarBandeiras();
+      if (switched) mostrarToast('🚩 13:00P ajustado para XT2 — Não se espera mudança nas condições de tempo.');
       if (document.getElementById('viewPassagem').classList.contains('active')) regenerarFolhaPassagemA4(false);
     }
 
@@ -5164,6 +5428,7 @@
         if (!t1 || !t2) throw new Error('Sem dados');
         state.flags.h0800 = { tempo: t1.tempo, dir: t1.dir, int: t1.int };
         state.flags.h1300 = { tempo: t2.tempo, dir: t2.dir, int: t2.int };
+        aplicarRegraTempoIgualBandeirasSMM(state.flags);
         state.flags.autoFetchedFor = dt;
         state.flags.sourceMsg = `✅ Previsão automática para ${formatDateBR(dt)} — Modelo ${fonteModelo} (Baía de Guanabara): 1º Tempo (06–12h) ${t1.avgKt}kt · 2º Tempo (12–18h) ${t2.avgKt}kt.`;
         registrarLog(`Sinais de Bandeira (CIS) preenchidos via ${fonteModelo} para ${formatDateBR(dt)}.`);
@@ -5892,9 +6157,9 @@
           <td style="${resStyle}"><strong>${escapeHtml(b.sol)}</strong>${ult24Tag}</td>
           <td style="text-align:center;"><span class="badge ${isRes ? 'badge-danger' : 'badge-muted'}">${escapeHtml(b.sigilo || 'OST')}</span></td>
           <td style="${resStyle}">${escapeHtml(b.canal)}</td>
-          <td style="text-align:center;">${usaE ? `<div style="display:flex;gap:3px;justify-content:center;"><input class="inline-input mono" style="width:74px;text-align:center;" data-smm-time="hhmmz" inputmode="numeric" maxlength="6" value="${escapeHtml(b.emailTimeZ)}" placeholder="16:44Z" oninput="atualizarCampoBpme('${b.id}','emailTimeZ',this.value)" /><button class="btn btn-xs btn-warn" onclick="registrarEnvioBpme('${b.id}','emailTimeZ')">Z</button></div>` : '—'}</td>
-          <td style="text-align:center;">${usaR ? `<div style="display:flex;gap:3px;justify-content:center;"><input class="inline-input mono" style="width:74px;text-align:center;" data-smm-time="hhmmz" inputmode="numeric" maxlength="6" value="${escapeHtml(b.recimTimeZ)}" placeholder="16:44Z" oninput="atualizarCampoBpme('${b.id}','recimTimeZ',this.value)" /><button class="btn btn-xs btn-info" onclick="registrarEnvioBpme('${b.id}','recimTimeZ')">Z</button></div>` : '—'}</td>
-          <td>${usaR ? `<input class="inline-input mono" maxlength="17" value="${escapeHtml(b.secomDateTime)}" placeholder="${placeholderReciboSecom()}" title="Somente prefixo O (Oscar), I (Índia), P (Papa) ou R (Romeu) + DDHHMMZ/MMM/AAAA" oninput="atualizarCampoBpme('${b.id}','secomDateTime',this.value,this)" onblur="validarBlurReciboSecom(this)" />` : '—'}</td>
+          <td style="text-align:center;">${usaE ? `<div style="display:flex;gap:3px;justify-content:center;"><input class="inline-input mono" style="width:74px;text-align:center;" data-bpme-id="${escJsAttrSMM(b.id)}" data-bpme-field="emailTimeZ" data-smm-time="hhmmz" inputmode="numeric" maxlength="6" value="${escapeHtml(b.emailTimeZ)}" placeholder="16:44Z" oninput="atualizarCampoBpme('${escJsAttrSMM(b.id)}','emailTimeZ',this.value,this)" /><button class="btn btn-xs btn-warn" onclick="registrarEnvioBpme('${escJsAttrSMM(b.id)}','emailTimeZ')">Z</button></div>` : '—'}</td>
+          <td style="text-align:center;">${usaR ? `<div style="display:flex;gap:3px;justify-content:center;"><input class="inline-input mono" style="width:74px;text-align:center;" data-bpme-id="${escJsAttrSMM(b.id)}" data-bpme-field="recimTimeZ" data-smm-time="hhmmz" inputmode="numeric" maxlength="6" value="${escapeHtml(b.recimTimeZ)}" placeholder="16:44Z" oninput="atualizarCampoBpme('${escJsAttrSMM(b.id)}','recimTimeZ',this.value,this)" /><button class="btn btn-xs btn-info" onclick="registrarEnvioBpme('${escJsAttrSMM(b.id)}','recimTimeZ')">Z</button></div>` : '—'}</td>
+          <td>${usaR ? `<input class="inline-input mono secom-tx-input" style="min-width:168px;width:100%;font-size:0.78rem;" data-bpme-id="${escJsAttrSMM(b.id)}" data-bpme-field="secomDateTime" maxlength="17" value="${escapeHtml(b.secomDateTime)}" placeholder="${placeholderReciboSecom()}" title="Somente prefixo O (Oscar), I (Índia), P (Papa) ou R (Romeu) + DDHHMMZ/MMM/AAAA" oninput="atualizarCampoBpme('${escJsAttrSMM(b.id)}','secomDateTime',this.value,this)" onblur="validarBlurReciboSecom(this)" />` : '—'}</td>
           <td style="text-align:center;white-space:nowrap;"><button class="btn btn-xs btn-ghost" onclick="abrirModalBpme('${b.id}')">✏️</button><button class="btn btn-xs btn-ghost" onclick="excluirBpme('${b.id}')">🗑️</button></td>
         </tr>`;
       }).join('');
@@ -5993,7 +6258,9 @@
     function atualizarNotaPassagem(c, v) {
       state.passagem[c] = v;
       if (c === 'obsDia') { state.serviceNotes = v; const n = document.getElementById('serviceNotes'); if (n && document.activeElement !== n) n.value = v; }
-      salvarEstado(); regenerarFolhaPassagemA4(false);
+      salvarEstado();
+      if (c === 'obsDia' || c === 'atrasos' || c === 'ordensPerm') sincronizarCampoFNaFolhaA4SMM();
+      else regenerarFolhaPassagemA4(false);
     }
     function puxarEquipeDaEscala() { aplicarEscalaNoObjeto(state); salvarEstado(); renderizarPassagem(); mostrarToast('⚡ Equipes atualizadas!'); }
     function restaurarEscalaDez2026() {
@@ -6345,13 +6612,7 @@
         </tr>`;
       };
 
-      const ocorrenciasLinhas = [];
-      if (state.avisosEmitidos?.trim()) ocorrenciasLinhas.push(`- <b>AVISOS DE MAU TEMPO EMITIDOS:</b> ${escapeHtml(state.avisosEmitidos.trim())}`);
-      if (notas.length) ocorrenciasLinhas.push(`- <b>NOTA À IMPRENSA:</b> ${notas.map(n => escapeHtml(n.title)).join(' ; ')}`);
-      if (cnpas.length) ocorrenciasLinhas.push(`- <b style="color:#b91c1c;">ALERTA CNPA EMITIDO (BAÍA DE GUANABARA):</b> ${cnpas.map(c => escapeHtml(c.title)).join(' ; ')} — <b style="background:#fef08a;">COMPARAR NO DIA SEGUINTE ÀS 07:50 COM METAR SBRJ (SANTOS DUMONT).</b>`);
-      if (p.atrasos?.trim()) ocorrenciasLinhas.push(`- <b>ATRASOS / JUSTIFICATIVAS:</b> ${escapeHtml(p.atrasos).replace(/\n/g, '<br/>')}`);
-      if (p.obsDia?.trim()) ocorrenciasLinhas.push(escapeHtml(p.obsDia).replace(/\n/g, '<br/>'));
-      if (p.ordensPerm?.trim()) ocorrenciasLinhas.push(escapeHtml(p.ordensPerm).replace(/\n/g, '<br/>'));
+      const htmlCampoF = gerarHtmlConteudoCampoFPassagemA4();
 
       const sysVal = id => escapeHtml(p.systems[id] || '—');
       const diurnoPassa = [p.passaAnalistaDia, p.passaOperadorDia].filter(Boolean).join(' E ') || '—';
@@ -6377,7 +6638,7 @@
           <tr><td style="text-align:center;width:52px;"><b>0800P</b></td><td style="width:52px;text-align:center;">TEMPO</td><td><b>${s08t.code}</b> – ${escapeHtml(s08t.desc)}</td><td style="width:62px;text-align:center;">VENTO DD</td><td><b>${s08d.code}</b> – ${escapeHtml(s08d.desc)}</td><td>VENTO FF: <b>${s08i.code}</b> – ${escapeHtml(s08i.desc)}</td></tr>
           <tr><td style="text-align:center;"><b>1300P</b></td><td style="text-align:center;">TEMPO</td><td><b>${s13t.code}</b> – ${escapeHtml(s13t.desc)}</td><td style="text-align:center;">VENTO DD</td><td><b>${s13d.code}</b> – ${escapeHtml(s13d.desc)}</td><td>VENTO FF: <b>${s13i.code}</b> – ${escapeHtml(s13i.desc)}</td></tr>
           <tr><th>E</th><td colspan="6"><b>EQUIPAMENTOS (AVARIAS NAS MÁQUINAS DO SUPERVISOR, OPERADORES E PREVISORES):</b><br/>${formatarHtmlAvariasCampoE()}</td></tr>
-          <tr><th>F</th><td colspan="6"><b>OUTRAS OCORRÊNCIAS:</b><br/>${ocorrenciasLinhas.join('<br/>')}</td></tr>
+          <tr><th>F</th><td colspan="6" data-passagem-campo="F"><b>OUTRAS OCORRÊNCIAS:</b><br/>${htmlCampoF}</td></tr>
         </table>
         <table style="margin-bottom:4px;">
           <tr><th style="width:24px;">G</th><td style="width:74px;text-align:center;"><b>WWMIWS</b></td><td style="text-align:center;"><b>12:00Z</b></td><td style="text-align:center;">${sysVal('WWMIWS 12:00Z')}</td><td style="text-align:center;"><b>00:00Z</b></td><td style="text-align:center;">${sysVal('WWMIWS 00:00Z')}</td><td style="text-align:center;"><b>AVISOS</b></td><td style="text-align:center;">${sysVal('WWMIWS AVISOS')}</td></tr>
@@ -6393,6 +6654,47 @@
           <tr><td style="text-align:center;font-weight:bold;">PASSA</td><td>DIURNO: ${escapeHtml(diurnoPassa)} / NOTURNO: ${escapeHtml(p.passaAnalistaNoite || '—')}</td><td style="text-align:center;">${escapeHtml(p.passaPrevisor || '—')}</td></tr>
           <tr><td style="text-align:center;font-weight:bold;">ASSUME</td><td>DIURNO: ${escapeHtml(diurnoAssume)} / NOTURNO: ${escapeHtml(p.assumeAnalistaNoite || '—')}</td><td style="text-align:center;">${escapeHtml(p.assumePrevisor || '—')}</td></tr>
         </table>`;
+    }
+
+    function gerarHtmlConteudoCampoFPassagemA4() {
+      const p = state.passagem || {};
+      const cnpas = (state.events || []).filter(e => e.type === 'alerta_cnpa');
+      const notas = (state.events || []).filter(e => e.type === 'nota_imprensa');
+      const ocorrenciasLinhas = [];
+      if (state.avisosEmitidos?.trim()) ocorrenciasLinhas.push(`- <b>AVISOS DE MAU TEMPO EMITIDOS:</b> ${escapeHtml(state.avisosEmitidos.trim())}`);
+      if (notas.length) ocorrenciasLinhas.push(`- <b>NOTA À IMPRENSA:</b> ${notas.map(n => escapeHtml(n.title)).join(' ; ')}`);
+      if (cnpas.length) ocorrenciasLinhas.push(`- <b style="color:#b91c1c;">ALERTA CNPA EMITIDO (BAÍA DE GUANABARA):</b> ${cnpas.map(c => escapeHtml(c.title)).join(' ; ')} — <b style="background:#fef08a;">COMPARAR NO DIA SEGUINTE ÀS 07:50 COM METAR SBRJ (SANTOS DUMONT).</b>`);
+      if (p.atrasos?.trim()) ocorrenciasLinhas.push(`- <b>ATRASOS / JUSTIFICATIVAS:</b> ${escapeHtml(p.atrasos).replace(/\n/g, '<br/>')}`);
+      getAllScheduledTasks().forEach(t => {
+        const noteTxt = String(state.taskStates?.[t.id]?.note || '').trim();
+        if (!noteTxt) return;
+        const hLbl = ehFainaSemHorarioSMM(t) ? 'Checklist' : escapeHtml(t.time);
+        ocorrenciasLinhas.push(`- <b>ANOTAÇÃO (${hLbl} — ${escapeHtml(t.title)}):</b> ${escapeHtml(noteTxt).replace(/\n/g, '<br/>')}`);
+      });
+      const obsDiaTrim = String(p.obsDia || '').trim();
+      const svcTrim = String(state.serviceNotes || '').trim();
+      if (obsDiaTrim) ocorrenciasLinhas.push(escapeHtml(obsDiaTrim).replace(/\n/g, '<br/>'));
+      if (svcTrim && svcTrim !== obsDiaTrim) ocorrenciasLinhas.push(escapeHtml(svcTrim).replace(/\n/g, '<br/>'));
+      if (p.ordensPerm?.trim()) ocorrenciasLinhas.push(escapeHtml(p.ordensPerm).replace(/\n/g, '<br/>'));
+      return ocorrenciasLinhas.join('<br/>');
+    }
+
+    function sincronizarCampoFNaFolhaA4SMM() {
+      const innerF = `<b>OUTRAS OCORRÊNCIAS:</b><br/>${gerarHtmlConteudoCampoFPassagemA4()}`;
+      if (state.passagem && state.passagem.a4ManualHtml) {
+        let html = String(state.passagem.a4ManualHtml);
+        if (html.includes('data-passagem-campo="F"')) {
+          html = html.replace(/(<td\b[^>]*data-passagem-campo="F"[^>]*>)[\s\S]*?(<\/td>)/i, `$1${innerF}$2`);
+        } else {
+          html = html.replace(/(<tr\b[^>]*>\s*<th\b[^>]*>\s*F\s*<\/th>\s*<td\b[^>]*>)[\s\S]*?(<\/td>\s*<\/tr>)/i, `$1${innerF}$2`);
+        }
+        state.passagem.a4ManualHtml = sanitizarHtmlPassagemA4SMM(html);
+        const ed = document.getElementById('psA4Editor');
+        if (ed && document.activeElement !== ed) ed.innerHTML = state.passagem.a4ManualHtml;
+        salvarEstado();
+        return;
+      }
+      regenerarFolhaPassagemA4(false);
     }
 
     function regenerarFolhaPassagemA4(force) {
@@ -6752,6 +7054,12 @@
         bSen.textContent = String(ativasS);
       }
       if (typeof atualizarBadgesBpmeV56 === 'function') atualizarBadgesBpmeV56();
+      const bPop = document.getElementById('dsbBadgeAvisosPopup');
+      if (bPop) {
+        const ativosPop = (Array.isArray(state?.settings?.customPopupAlerts) ? state.settings.customPopupAlerts : []).filter(a => a && a.enabled !== false).length;
+        bPop.textContent = String(ativosPop);
+        bPop.style.display = ativosPop > 0 ? 'inline-flex' : 'none';
+      }
     }
 
     function getDataOperacionalTurnoISO(now = new Date()) {
@@ -6764,11 +7072,14 @@
 
     function verificarViradaDeDataAutomatica(silencioso = true) {
       const now = new Date();
+      const hojeCal = formatDateISO(now);
+      if (state.manualDayStartDate === hojeCal && state.serviceDate === hojeCal) return;
       const opHoje = getDataOperacionalTurnoISO(now);
       if (state.serviceDate === opHoje) return;
 
       // Salva o turno anterior automaticamente no Histórico antes de atualizar a data
       salvarDiaNoHistorico(false);
+      delete state.manualDayStartDate;
       const dHoje = new Date(opHoje + 'T12:00:00');
       const dAmanha = new Date(dHoje.getTime() + 86400000);
       const amanhaISO = formatDateISO(dAmanha);
@@ -8238,6 +8549,110 @@
 
     function iniciarNovoServico() { abrirModalIniciarTurno(); }
 
+    let _smmStartingNewDayBusy = false;
+    function iniciarNovoDiaTrabalhoSMM() {
+      if (_smmStartingNewDayBusy) {
+        mostrarToast('⏳ Novo dia de trabalho já está sendo iniciado...');
+        return;
+      }
+      const prevDate = state.serviceDate || state.txDate || formatDateISO(new Date());
+      const hojeIso = formatDateISO(new Date());
+      const tasksDone = DEFAULT_SCHEDULED_TASKS.filter(t => ['done', 'na'].includes(state.taskStates?.[t.id]?.status)).length;
+      const bpmeAtivas = (state.bpmes || []).filter(b => bpmeAtivaNoDiaSMM(b, prevDate)).length;
+      const evCount = (state.events || []).length;
+      const temCnpa = (state.events || []).some(e => e.type === 'alerta_cnpa');
+
+      const msg =
+        `Salvar tudo o que foi feito em ${formatDateBR(prevDate)} e zerar para iniciar o novo dia (${formatDateBR(hojeIso)})?\n\n` +
+        `• Dia anterior a arquivar: ${tasksDone}/${DEFAULT_SCHEDULED_TASKS.length} fainas, ${bpmeAtivas} BPME(s) ativa(s), ${evCount} evento(s).\n` +
+        `• Será zerado: Checklist 24h, Meteoromarinha (12Z/00Z), Contingência MM, Controle de Transmissões, horários das BPMEs, Fainas Eventuais, Passagem do dia, LDM e trava do checklist.\n` +
+        `• Será mantido: BPMEs cadastradas em vigor, Escalas, Avarias, Ordens Permanentes, Ramais, Senhas, Limpeza, Mural e Novidades/CNPA de ontem como referência.` +
+        (temCnpa ? '\n\n🚨 O Alerta CNPA do dia anterior será mantido para comparação às 07:50.' : '');
+
+      abrirConfirmacao('☀️ Iniciar Novo Dia de Trabalho', msg, async () => {
+        if (_smmStartingNewDayBusy) return;
+        _smmStartingNewDayBusy = true;
+        try {
+          let prevArchivedRuns = [];
+          try {
+            const mapAntes = carregarMapaHistorico();
+            const snapAntes = mapAntes && mapAntes[prevDate];
+            if (snapAntes && typeof snapAntes === 'object') {
+              const { archivedRuns: oldRuns, ...snapClean } = snapAntes;
+              if (Array.isArray(oldRuns)) prevArchivedRuns.push(...oldRuns);
+              const hasActivity = snapClean.savedAt && (
+                Object.values(snapClean.taskStates || {}).some(t => t && t.status !== 'pending')
+                || (snapClean.events || []).length > 0
+                || Boolean(String(snapClean.serviceNotes || '').trim())
+                || Boolean(String(snapClean.passagem?.obsDia || '').trim())
+              );
+              if (hasActivity && prevDate === hojeIso) {
+                prevArchivedRuns.unshift(snapClean);
+              }
+            }
+          } catch (_) {}
+
+          salvarDiaNoHistorico(false);
+          if (prevArchivedRuns.length) {
+            try {
+              const mapDepois = carregarMapaHistorico();
+              if (mapDepois && mapDepois[prevDate]) {
+                mapDepois[prevDate].archivedRuns = prevArchivedRuns.slice(0, 5);
+                salvarMapaHistoricoLocalSMM(mapDepois);
+              }
+            } catch (_) {}
+          }
+          if (historyDirHandle) {
+            await gravarDiaNaPastaVinculada(true).catch(() => {});
+          }
+
+          let cloudHistOk = false;
+          if (typeof window.salvarHistoricoPermanenteNuvemAgoraSMM === 'function') {
+            const resHist = await window.salvarHistoricoPermanenteNuvemAgoraSMM(carregarMapaHistorico()).catch(() => ({ ok: false }));
+            cloudHistOk = Boolean(resHist && resHist.ok);
+          }
+
+          limparTimersLdm();
+          alertQueue = [];
+          activeAlertId = null;
+          pararRepeticaoSonora();
+          pararPiscaTitulo();
+          fecharModal('alertBackdrop');
+
+          state = criarEstadoInicial(state, { resetContingencia: true, manualDayStart: true });
+          registrarLog(`Novo dia de trabalho (${formatDateBR(state.serviceDate)}) iniciado — dia anterior (${formatDateBR(prevDate)}) salvo no Histórico.`);
+          salvarEstadoLocalImediatoSMM();
+
+          if (typeof limparHistoricoUndoChecklistSMM === 'function') {
+            try { limparHistoricoUndoChecklistSMM(); } catch (_) {}
+          }
+          if (typeof sincronizarBaselineUndoSMM === 'function') {
+            try { sincronizarBaselineUndoSMM(); } catch (_) {}
+          }
+
+          renderizarTudo();
+          if (typeof atualizarUiTravaChecklistSMM === 'function') atualizarUiTravaChecklistSMM();
+          if (typeof sincronizarUiContingenciaMeteoroRemotaSMM === 'function') sincronizarUiContingenciaMeteoroRemotaSMM();
+          if (typeof atualizarHeroPlantaoV51 === 'function') atualizarHeroPlantaoV51();
+          puxarPrevisaoBandeiras(true);
+
+          if (typeof enviarEstadoParaNuvem === 'function') {
+            await enviarEstadoParaNuvem(false, { skipMerge: true, allowInitialSeed: true }).catch(() => {});
+          }
+
+          mostrarToast(
+            `☀️ Novo dia de trabalho (${formatDateBR(state.serviceDate)}) iniciado! Dia anterior salvo no Histórico${cloudHistOk ? ' e na nuvem' : ' (local)'}.`,
+            { force: true }
+          );
+        } finally {
+          _smmStartingNewDayBusy = false;
+        }
+      }, '☀️ Salvar e Iniciar Novo Dia', false);
+    }
+    if (typeof window !== 'undefined') {
+      window.iniciarNovoDiaTrabalhoSMM = iniciarNovoDiaTrabalhoSMM;
+    }
+
     function getAvariasParaBriefing() {
       const hoje = new Date();
       const hojeIso = formatDateISO(hoje);
@@ -8714,12 +9129,34 @@
       const now = new Date();
       const locEl = document.getElementById('clockLocal');
       const zulEl = document.getElementById('clockZulu');
+      const dateValEl = document.getElementById('clockDateVal');
+      const dateChipEl = document.getElementById('clockDateChip');
+      const utcBadgeEl = document.getElementById('clockUtcDateBadge');
+      const diasSem = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+      const dtLocData = `${pad2(now.getDate())}/${pad2(now.getMonth() + 1)}/${now.getFullYear()}`;
+      const dtUtcData = `${pad2(now.getUTCDate())}/${pad2(now.getUTCMonth() + 1)}/${now.getUTCFullYear()}`;
+      const isoLoc = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+      const isoUtc = `${now.getUTCFullYear()}-${pad2(now.getUTCMonth() + 1)}-${pad2(now.getUTCDate())}`;
+
+      if (dateValEl) dateValEl.textContent = `${diasSem[now.getDay()]}, ${dtLocData}`;
+      if (utcBadgeEl) {
+        if (isoUtc !== isoLoc) {
+          utcBadgeEl.textContent = `UTC ${pad2(now.getUTCDate())}/${pad2(now.getUTCMonth() + 1)}`;
+          utcBadgeEl.style.display = 'inline-flex';
+          utcBadgeEl.title = `Data UTC já virou: ${dtUtcData}`;
+        } else {
+          utcBadgeEl.textContent = '';
+          utcBadgeEl.style.display = 'none';
+          utcBadgeEl.title = `Data UTC: ${dtUtcData}`;
+        }
+      }
+      if (dateChipEl) dateChipEl.title = `Local: ${diasSem[now.getDay()]}, ${dtLocData} | UTC: ${dtUtcData}`;
       if (locEl) locEl.textContent = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
       if (zulEl) zulEl.textContent = `${pad2(now.getUTCHours())}:${pad2(now.getUTCMinutes())}`;
       const wrap = document.getElementById('smmClocksWrap') || locEl?.closest?.('.clocks');
       if (wrap) {
-        const dtLoc = `${pad2(now.getDate())}/${pad2(now.getMonth() + 1)}/${now.getFullYear()} ${formatTimeHMS(now)} P`;
-        const dtUtc = `${pad2(now.getUTCDate())}/${pad2(now.getUTCMonth() + 1)}/${now.getUTCFullYear()} ${pad2(now.getUTCHours())}:${pad2(now.getUTCMinutes())}:${pad2(now.getUTCSeconds())} Z`;
+        const dtLoc = `${dtLocData} ${formatTimeHMS(now)} P`;
+        const dtUtc = `${dtUtcData} ${pad2(now.getUTCHours())}:${pad2(now.getUTCMinutes())}:${pad2(now.getUTCSeconds())} Z`;
         wrap.title = `Local: ${dtLoc} | UTC: ${dtUtc}`;
       }
     }
@@ -8742,6 +9179,13 @@
     }
     Object.assign(globalThis, {
       ehToastRotinaSilenciavelV53,
+      aplicarRegraTempoIgualBandeirasSMM,
+      obterBpmesVencidasUltimos3DiasSMM,
+      reativarBpmeVencidaSMM,
+      gerarHtmlConteudoCampoFPassagemA4,
+      sincronizarCampoFNaFolhaA4SMM,
+      sanitizarReciboSecom,
+      atualizarCampoBpme,
       parsearDataHoraFenomenoCnpaV53,
       obterJanelaFenomenoCnpaV53,
       fenomenoCnpaJaEncerrouV53,

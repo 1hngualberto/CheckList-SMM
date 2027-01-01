@@ -9020,7 +9020,7 @@ function baixarJson(){
         if (document.getElementById('secSubSecao122')?.classList.contains('active')) renderizarKpisSecaoCH122();
         mostrarToast(`📲 SITREP atualizado ao vivo (${formatarDataBRCurta(dk)}): ${novidades.join(' • ')}`);
         if (typeof tocarSomChat === 'function') tocarSomChat(false);
-        if (sectionUnlocked && typeof salvarAdestNuvem === 'function') salvarAdestNuvem().catch(() => {});
+        if (sectionUnlocked && adestLoadedFromCloud && typeof salvarAdestNuvem === 'function') salvarAdestNuvem().catch(() => {});
         const todayIsoNow = formatDateISO(new Date());
         if (dk === todayIsoNow && !adestData.sitrepDays?.[todayIsoNow]?.sentAt && localStorage.getItem(SITREP_ALERT_SHOWN_KEY) !== todayIsoNow && !ehFimDeSemanaIso(todayIsoNow)) {
           const secRoster = obterPessoasOrdenadasAdest().filter(p => p.isSectionMember);
@@ -9078,7 +9078,7 @@ function baixarJson(){
             mostrarToast(`📲 SITREP recebido do celular: ${novidades.slice(0, 3).join(' • ')}`);
             if (typeof tocarSomChat === 'function') tocarSomChat(false);
           }
-          if (sectionUnlocked && typeof salvarAdestNuvem === 'function') salvarAdestNuvem().catch(() => {});
+          if (sectionUnlocked && adestLoadedFromCloud && typeof salvarAdestNuvem === 'function') salvarAdestNuvem().catch(() => {});
         }
         return merged;
       } catch (e) { return 0; }

@@ -28,9 +28,10 @@
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
   <script>(function(){try{var t=localStorage.getItem('smm_theme_v52');if(t!=='dark'&&t!=='light')t='light';document.documentElement.setAttribute('data-theme',t);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#18181B':'#F8FAFC');window.__smmPularVinhetaBoot=function(){try{window.__smmIntroSkippedByUser=true;document.documentElement.classList.remove('smm-boot-intro');if(typeof window.fecharVinhetaSMM==='function'){window.fecharVinhetaSMM();return;}var ov=document.getElementById('smmIntroOverlay');if(ov){ov.classList.remove('open','is-visible','is-hiding');ov.style.display='none';}}catch(_){}};var qs=new URLSearchParams(window.location.search);var ehPub=qs.has('adestramento')||qs.has('ficha')||qs.has('cadastro')||qs.has('portal')||qs.has('sitrep')||qs.has('pesquisa')||qs.get('modo')==='checklist'||qs.get('skipIntro')==='1';if(!ehPub)document.documentElement.classList.add('smm-boot-intro');}catch(_){}})();</script>
   <style>html.smm-boot-intro #smmIntroOverlay{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;flex-direction:column;overflow:hidden;background:radial-gradient(circle at 50% 44%,#0d3b46 0%,#06202a 48%,#020c14 100%);color:#f8fafc;opacity:1;}</style>
-  <link rel="stylesheet" href="assets/css/smm-tokens.css?v=58.3" />
-  <link rel="stylesheet" href="assets/css/smm-styles.css?v=58.3" />
-  <link rel="stylesheet" href="assets/css/smm-shell-v51.css?v=58.3" />
+  <link rel="stylesheet" href="assets/css/smm-tokens.css?v=63.0" />
+  <link rel="stylesheet" href="assets/css/smm-styles.css?v=63.0" />
+  <link rel="stylesheet" href="assets/css/smm-shell-v51.css?v=63.0" />
+  <link rel="stylesheet" href="assets/css/smm-carta-sinotica.css?v=63.0" />
 </head>
 <body>
 
@@ -132,6 +133,9 @@
         <button id="navTabBpme" class="nav-tab" onclick="trocarAbaPrincipal('bpme')" title="Central de Gestão de BPME: Papeletas da Pasta de Rede, Digitalizador Híbrido (Planilha XLSX do Portal + ODT) e Estatísticas">
           🚢 BPME <span id="badgeTabBpme" class="badge badge-info">0</span>
         </button>
+        <button id="navTabSinotica" class="nav-tab" onclick="trocarAbaPrincipal('sinotica')" title="Carta Sinótica 00Z/12Z: Crossfade, Minuta Híbrida e Exportação GEMPAK .VGF">
+          🗺️ Carta Sinótica
+        </button>
         <button id="navBtnMmContingencia" type="button" class="nav-tab" onclick="abrirModalContingenciaMeteoroSMM()" title="Central de Contingência do Meteoromarinha: gerar MIKE, SISGEODEF, PORT, IRIDIUM, SAFETYNET, DATAMETE, RIORADIO, Minuta +12h e Site a partir do arquivo do e-mail">
           🛟 Contingência MM <span id="badgeNavMmContingencia" class="badge badge-success" style="display:none;">00Z</span>
         </button>
@@ -139,11 +143,24 @@
     </div>
 
     <div class="tb-center">
-      <div id="smmClocksWrap" class="clocks smm-clocks-minimal" title="Horário Local (Papa) e UTC (Zulu)">
+      <div id="smmClocksWrap" class="clocks smm-clocks-minimal smm-clocks-hero-v58" title="Data e Horário Local (Papa) e UTC (Zulu)">
+        <span id="clockDateChip" class="clk-chip is-date" title="Data atual (horário local)">
+          <span class="clk-date-ico" aria-hidden="true">📅</span>
+          <span id="clockDateVal" class="clk-date-val">--/--/----</span>
+          <span id="clockUtcDateBadge" class="clk-utc-day-badge" style="display:none;" title="Data UTC"></span>
+        </span>
+        <span class="clk-dot clk-date-sep" aria-hidden="true">•</span>
         <span class="clk-chip"><span id="clockLocal" class="clk-val">--:--</span><span class="clk-unit">P</span></span>
         <span class="clk-dot" aria-hidden="true">•</span>
         <span class="clk-chip is-zulu"><span id="clockZulu" class="clk-val zulu">--:--</span><span class="clk-unit zulu">Z</span></span>
       </div>
+      <button id="btnTopbarNewDayV58" type="button" class="btn btn-success smm-topbar-newday-btn-v58" onclick="iniciarNovoDiaTrabalhoSMM()" title="Salvar tudo do dia anterior no Histórico/Nuvem e zerar o painel para iniciar um novo dia de trabalho">
+        ☀️ <span class="smm-newday-lbl-v58">Novo Dia</span>
+      </button>
+      <button id="btnTopbarAttachDayV58" type="button" class="btn btn-primary smm-topbar-attach-btn-v58" data-drop-cat="avisos" data-drop-sec="0" onclick="abrirModalUploadServico()" title="Anexar Arquivos do Dia (Avisos, Meteoromarinha, SHIP, PNBOIA)">
+        📎 <span class="smm-attach-lbl-v58">Anexar Arquivos do Dia</span>
+        <span id="topbarAttachBadgeV58" class="badge badge-success" style="display:none;">0</span>
+      </button>
     </div>
 
     <div class="tb-right">
@@ -201,6 +218,7 @@
                 <button id="btnLockChecklistMain" type="button" class="btn btn-xs btn-ghost" data-lock-toggle="1" data-lock-allow="1" onclick="alternarTravaChecklistSMM()" title="Travar checklist preenchido contra alterações acidentais">🔒 Travar</button>
                 <button class="btn btn-xs btn-info" data-smm-icon="maximize" data-lock-allow="1" onclick="abrirChecklistTelaCheiaV45()" title="Abrir Checklist em Tela Cheia sem rolagem">Tela Cheia</button>
                 <button class="btn btn-xs" data-smm-icon="download" data-lock-allow="1" onclick="baixarChecklistHtmlSeparadoV45()" title="Baixar arquivo .HTML avulso sincronizado do Checklist Montável">HTML Avulso</button>
+                <button id="btnCriarAvisoChecklistV58" type="button" class="btn btn-xs btn-warn" data-lock-allow="1" onclick="abrirModalAlertasPopupSMM()" title="Criar aviso ou recado com horário para aparecer na tela">🔔 Criar Aviso</button>
                 <button class="btn btn-xs btn-primary" onclick="abrirModalNovaFaina()">+ Faina</button>
               </div>
             </div>
@@ -246,6 +264,7 @@
               <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
                 <div id="bpmeFilterGroup" class="pill-group" data-lock-allow="1">
                   <button class="pill-btn active" data-bfilter="vigor" data-lock-allow="1" onclick="definirFiltroBpme('vigor', this)">Em Vigor</button>
+                  <button class="pill-btn" data-bfilter="vencidas3d" data-lock-allow="1" onclick="definirFiltroBpme('vencidas3d', this)">Vencidas (3d) <span id="bpmeExpired3dBadge" class="badge badge-muted" style="display:none;margin-left:3px;">0</span></button>
                   <button class="pill-btn" data-bfilter="todas" data-lock-allow="1" onclick="definirFiltroBpme('todas', this)">Todas</button>
                 </div>
                 <input id="bpmeSearchInput" class="inline-input" type="text" data-lock-allow="1" placeholder="🔍 Filtrar..." style="width:105px;" oninput="renderizarBpmeChecklist()" />
@@ -990,6 +1009,13 @@
       <div class="panel" style="height:100%;">
         <div id="bpmeCentralHostCommon" class="bpme-central-v56"></div>
       </div>
+    </section>
+
+    <!-- =======================================================================
+         ABA 9: CARTA SINÓTICA — CROSSFADE, MINUTA HÍBRIDA & EXPORTAÇÃO GEMPAK .VGF
+         ======================================================================= -->
+    <section id="viewSinotica" class="view-section">
+      <div id="smmCartaSinoticaRootV59"></div>
     </section>
 
   </div>
@@ -2114,16 +2140,25 @@
       <img class="crest-ch122-img crest-login-lg" alt="Brasão Seção de Previsão CH-12.2" />
       <h3>⚓ Acesso Restrito — Sistema de Gestão Operacional (SMM / CHM)</h3>
       <p style="font-size:0.78rem;line-height:1.42;">Faça login com a sua conta da equipe (<b>Serviço SMM</b> ou <b>Supervisor CH-12.2</b>) autenticada no servidor.</p>
-      <div style="display:flex;flex-direction:column;gap:8px;width:100%;text-align:left;">
-        <input id="authLoginEmail" class="inline-input" type="email" autocomplete="username" placeholder="E-mail (ex.: supervisor@ch122.smm ou servico@ch122.smm)" style="padding:10px 12px;font-size:0.86rem;" onkeydown="if(event.key==='Enter')document.getElementById('authLoginPass')?.focus()" />
-        <input id="authLoginPass" class="inline-input" type="password" autocomplete="current-password" placeholder="Senha da conta" style="padding:10px 12px;font-size:0.86rem;" onkeydown="if(event.key==='Enter')entrarComSupabaseAuth()" />
-        <label style="display:flex;align-items:center;gap:6px;font-size:0.75rem;color:var(--text-muted);cursor:pointer;">
-          <input id="authKeepLogged" type="checkbox" checked style="width:15px;height:15px;" /> Manter conectado neste computador
-        </label>
-      </div>
-      <div id="pinLockNotice" style="display:none;font-size:0.75rem;color:var(--success,#10b981);background:rgba(16,185,129,0.10);border:1px solid rgba(16,185,129,0.32);border-radius:7px;padding:6px 9px;width:100%;text-align:center;"></div>
-      <div id="pinLockErr" style="font-size:0.76rem;color:var(--danger);min-height:18px;"></div>
-      <button id="btnAuthLoginSubmit" class="btn btn-primary" style="padding:10px;font-weight:800;width:100%;" onclick="entrarComSupabaseAuth()">🔐 Entrar com Segurança</button>
+      <form id="authLoginForm" autocomplete="on" onsubmit="event.preventDefault();entrarComSupabaseAuth();" style="display:flex;flex-direction:column;gap:8px;width:100%;text-align:left;">
+        <input id="authLoginEmail" name="username" class="inline-input" type="email" autocomplete="username" placeholder="E-mail (ex.: supervisor@ch122.smm ou servico@ch122.smm)" style="padding:10px 12px;font-size:0.86rem;" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('authLoginPass')?.focus();}" />
+        <input id="authLoginPass" name="password" class="inline-input" type="password" autocomplete="current-password" placeholder="Senha da conta" style="padding:10px 12px;font-size:0.86rem;" />
+        <div style="display:flex;flex-direction:column;gap:5px;padding-top:2px;">
+          <label style="display:flex;align-items:center;gap:6px;font-size:0.75rem;color:var(--text-muted);cursor:pointer;">
+            <input id="authKeepLogged" type="checkbox" checked style="width:15px;height:15px;" /> Manter conectado neste computador
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;font-size:0.75rem;color:var(--text-muted);cursor:pointer;">
+            <input id="authSaveCreds" type="checkbox" style="width:15px;height:15px;" onchange="if(!this.checked && typeof esquecerCredenciaisSalvasLoginV58==='function' && this.dataset.autoClear==='1') esquecerCredenciaisSalvasLoginV58();" /> 💾 Salvar e-mail e senha neste computador (opcional)
+          </label>
+        </div>
+        <div id="authSavedCredsBar" style="display:none;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:6px 8px;border-radius:7px;background:var(--bg-subtle);border:1px solid var(--border);font-size:0.72rem;">
+          <button id="btnUseSavedCreds" type="button" class="btn btn-xs btn-info" onclick="preencherCredenciaisSalvasLoginV58()">🔑 Usar conta salva</button>
+          <button id="btnForgetSavedCreds" type="button" class="btn btn-xs btn-ghost" style="color:var(--danger);" onclick="esquecerCredenciaisSalvasLoginV58()">🧹 Esquecer dados salvos</button>
+        </div>
+        <div id="pinLockNotice" style="display:none;font-size:0.75rem;color:var(--success,#10b981);background:rgba(16,185,129,0.10);border:1px solid rgba(16,185,129,0.32);border-radius:7px;padding:6px 9px;width:100%;text-align:center;"></div>
+        <div id="pinLockErr" style="font-size:0.76rem;color:var(--danger);min-height:18px;text-align:center;"></div>
+        <button id="btnAuthLoginSubmit" type="submit" class="btn btn-primary" style="padding:10px;font-weight:800;width:100%;">🔐 Entrar com Segurança</button>
+      </form>
       <div style="border-top:1px solid var(--border);margin-top:6px;padding-top:8px;width:100%;font-size:0.71rem;color:var(--text-muted);text-align:center;">
         🛡️ Blindagem RLS ativa — acesso restrito exclusivamente a contas cadastradas pela Seção CH-12.2.
       </div>
@@ -4600,33 +4635,36 @@
     </div>
   </div>
 
-  <script src="assets/js/00-assets-b64.js?v=58.3"></script>
-  <script src="assets/js/01-core-operacao.js?v=58.3"></script>
-  <script src="assets/js/23-sgq-apex-encarregado-v53.js?v=58.3"></script>
-  <script src="assets/js/02-sync-chat-secao.js?v=58.3"></script>
-  <script src="assets/js/03-auditoria-sgq-comando.js?v=58.3"></script>
-  <script src="assets/js/04-secao122-sitrep.js?v=58.3"></script>
-  <script src="assets/js/05-usuarios-nav.js?v=58.3"></script>
-  <script src="assets/js/06-pwa-storage-audit.js?v=58.3"></script>
-  <script src="assets/js/07-collab-merge.js?v=58.3"></script>
-  <script src="assets/js/08-ai-gemini-preditivo.js?v=58.3"></script>
-  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=58.3"></script>
-  <script src="assets/js/11-submoura-sgq-docs.js?v=58.3"></script>
-  <script src="assets/js/12-perf-odt-v43.js?v=58.3"></script>
-  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=58.3"></script>
-  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=58.3"></script>
-  <script src="assets/js/15-comp-motor-colab-v44.js?v=58.3"></script>
-  <script src="assets/js/16-ux-operacional-admin-v45.js?v=58.3"></script>
-  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=58.3"></script>
-  <script src="assets/js/18-ux-clean-v47.js?v=58.3"></script>
-  <script src="assets/js/19-secao-explorer-ferias-v48.js?v=58.3"></script>
-  <script src="assets/js/20-comp-live-monitor-v50.js?v=58.3"></script>
-  <script src="assets/js/21-storage-perf-v50.js?v=58.3"></script>
-  <script src="assets/js/22-shell-mobile-v51.js?v=58.3"></script>
-  <script src="assets/js/24-bpme-central-v56.js?v=58.3"></script>
-  <script src="assets/js/25-meteoro-contingencia-v57.js?v=58.3"></script>
-  <script src="assets/js/27-central-senhas-mestre-v57.js?v=58.3"></script>
-  <script src="assets/js/28-atendimento-ch10-v58.js?v=58.3"></script>
-  <script src="assets/js/29-checklist-ux-v58_1.js?v=58.3"></script>
+  <script src="assets/js/00-assets-b64.js?v=63.0"></script>
+  <script src="assets/js/01-core-operacao.js?v=63.0"></script>
+  <script src="assets/js/23-sgq-apex-encarregado-v53.js?v=63.0"></script>
+  <script src="assets/js/02-sync-chat-secao.js?v=63.0"></script>
+  <script src="assets/js/03-auditoria-sgq-comando.js?v=63.0"></script>
+  <script src="assets/js/04-secao122-sitrep.js?v=63.0"></script>
+  <script src="assets/js/05-usuarios-nav.js?v=63.0"></script>
+  <script src="assets/js/06-pwa-storage-audit.js?v=63.0"></script>
+  <script src="assets/js/07-collab-merge.js?v=63.0"></script>
+  <script src="assets/js/08-ai-gemini-preditivo.js?v=63.0"></script>
+  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=63.0"></script>
+  <script src="assets/js/11-submoura-sgq-docs.js?v=63.0"></script>
+  <script src="assets/js/12-perf-odt-v43.js?v=63.0"></script>
+  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=63.0"></script>
+  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=63.0"></script>
+  <script src="assets/js/15-comp-motor-colab-v44.js?v=63.0"></script>
+  <script src="assets/js/16-ux-operacional-admin-v45.js?v=63.0"></script>
+  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=63.0"></script>
+  <script src="assets/js/18-ux-clean-v47.js?v=63.0"></script>
+  <script src="assets/js/19-secao-explorer-ferias-v48.js?v=63.0"></script>
+  <script src="assets/js/20-comp-live-monitor-v50.js?v=63.0"></script>
+  <script src="assets/js/21-storage-perf-v50.js?v=63.0"></script>
+  <script src="assets/js/22-shell-mobile-v51.js?v=63.0"></script>
+  <script src="assets/js/24-bpme-central-v56.js?v=63.0"></script>
+  <script src="assets/js/25-meteoro-contingencia-v57.js?v=63.0"></script>
+  <script src="assets/js/27-central-senhas-mestre-v57.js?v=63.0"></script>
+  <script src="assets/js/28-atendimento-ch10-v58.js?v=63.0"></script>
+  <script src="assets/js/29-checklist-ux-v58_1.js?v=63.0"></script>
+  <script src="assets/js/33-carta-sinotica-vgf-v59.js?v=63.0"></script>
+  <script src="assets/js/34-carta-sinotica-pgen-v60.js?v=63.0"></script>
+  <script src="assets/js/30-carta-sinotica-v59.js?v=63.0"></script>
 </body>
 </html>

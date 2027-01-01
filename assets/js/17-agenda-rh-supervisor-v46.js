@@ -8,6 +8,7 @@
   const SMM_AGENDA_LOCAL_KEY = 'smm_agenda_events_v46';
   const SMM_G_CLIENT_ID_KEY = 'smm_google_cal_client_id_v46';
   const SMM_AGENDA_DISMISSED_KEY = 'smm_agenda_alert_dismissed_v46';
+  const SMM_AGENDA_POPUP_FIRED_KEY = 'smm_agenda_popup_fired_v58';
   const SMM_SUP_PASS_HASH_KEY = 'smm_sup_pin_hash_v46';
   const SMM_SUP_DEFAULT_HASH_V46 = '05a0c54fa4265fba29fec2135056f36945499ce1e88096a9c608860ab9e315d3'; // Hash SHA-256 de fallback local
 
@@ -584,10 +585,17 @@
       const [y, m, d] = ev.date.split('-').map(Number);
       const [hh, mm] = String(ev.time || '09:00').split(':').map(Number);
       const evMs = new Date(y, (m || 1) - 1, d || 1, hh || 0, mm || 0, 0).getTime();
-      const leadMs = Math.max(5, Number(ev.leadMinutes || 15)) * 60000;
+      const rawLead = (ev.leadMinutes === undefined || ev.leadMinutes === null || ev.leadMinutes === '') ? 15 : Number(ev.leadMinutes);
+      const leadMin = Number.isFinite(rawLead) ? Math.max(0, rawLead) : 15;
+      const leadMs = leadMin === 0 ? 60000 : leadMin * 60000;
       const diff = evMs - nowMs;
-      return diff <= leadMs && diff >= -3600000; // ate 1h apos inicio ou dentro da antecedencia
+      return diff <= leadMs && diff >= -3600000; // até 1h após início ou dentro da antecedência (inclui 0 min = hora exata)
     });
+  }
+
+  function obterCompromissoAgendaPorIdV46(id) {
+    if (!id) return null;
+    return listarCompromissosUnificadosV46().find(x => x.id === id) || null;
   }
 
   function dispensarAlertaAgendaV46(id, snoozeMin = 0) {
@@ -595,6 +603,12 @@
     try { dismissed = JSON.parse(localStorage.getItem(SMM_AGENDA_DISMISSED_KEY) || '{}') || {}; } catch (_) {}
     dismissed[id] = snoozeMin > 0 ? (Date.now() + snoozeMin * 60000) : -1;
     try { localStorage.setItem(SMM_AGENDA_DISMISSED_KEY, JSON.stringify(dismissed)); } catch (_) {}
+    if (snoozeMin > 0) {
+      let fired = {};
+      try { fired = JSON.parse(localStorage.getItem(SMM_AGENDA_POPUP_FIRED_KEY) || '{}') || {}; } catch (_) {}
+      delete fired[id];
+      try { localStorage.setItem(SMM_AGENDA_POPUP_FIRED_KEY, JSON.stringify(fired)); } catch (_) {}
+    }
     const bar = document.getElementById('secAgendaAlertBannerV47');
     if (bar) bar.style.display = 'none';
     atualizarBadgeAgendaV46();
@@ -602,6 +616,22 @@
 
   function atualizarBadgeAgendaV46() {
     const due = obterCompromissosEmAlertaV46(new Date());
+    if (due.length && typeof global.enfileirarAlerta === 'function') {
+      let fired = {};
+      try { fired = JSON.parse(localStorage.getItem(SMM_AGENDA_POPUP_FIRED_KEY) || '{}') || {}; } catch (_) {}
+      let firedChanged = false;
+      due.forEach(ev => {
+        const fireSig = `${ev.date}|${ev.time || ''}`;
+        if (fired[ev.id] !== fireSig) {
+          fired[ev.id] = fireSig;
+          firedChanged = true;
+          global.enfileirarAlerta(`__AGENDA__:${ev.id}`);
+        }
+      });
+      if (firedChanged) {
+        try { localStorage.setItem(SMM_AGENDA_POPUP_FIRED_KEY, JSON.stringify(fired)); } catch (_) {}
+      }
+    }
     const todayIso = obterHojeLocalIsoV58();
     const allToday = listarCompromissosUnificadosV46().filter(x => x.date === todayIso);
     const bSec = document.getElementById('secAgendaBadgeV47');
@@ -646,7 +676,7 @@
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr 1.6fr auto;gap:6px;align-items:end;">
             <div class="field"><label>Categoria</label><select id="agEvCat"><option value="PESSOAL">Pessoal / Serviço</option><option value="SECAO">Seção CH-12.2</option><option value="CARREIRA">Carreira / IS</option><option value="REUNIAO">Reunião</option></select></div>
-            <div class="field"><label>Avisar antes</label><select id="agEvLead"><option value="15">15 min antes</option><option value="30">30 min antes</option><option value="60">1 hora antes</option><option value="1440">1 dia antes</option></select></div>
+            <div class="field"><label>Avisar antes</label><select id="agEvLead"><option value="0">Na hora exata (0 min)</option><option value="15" selected>15 min antes</option><option value="30">30 min antes</option><option value="60">1 hora antes</option><option value="1440">1 dia antes</option></select></div>
             <div class="field"><label>Observação (opc.)</label><input id="agEvNotes" type="text" placeholder="Detalhes..." /></div>
             <button type="button" class="btn btn-sm btn-success" onclick="salvarCompromissoAgendaV46()">Salvar</button>
           </div>
@@ -672,7 +702,7 @@
               <td class="mono" style="white-space:nowrap;"><b>${esc(ev.date)}</b><br/><small>${esc(ev.time || '—')}</small></td>
               <td><strong>${esc(ev.title)}</strong>${ev.notes ? `<div style="font-size:0.71rem;color:var(--text-muted);">${esc(ev.notes)}</div>` : ''}</td>
               <td><span class="badge ${ev.source === 'sistema' ? 'badge-warn' : ev.source?.startsWith('google') ? 'badge-info' : 'badge-success'}">${ev.source === 'sistema' ? 'Sistema (Auto)' : ev.source?.startsWith('google') ? 'Google Agenda' : 'Manual'}</span></td>
-              <td class="mono" style="font-size:0.72rem;">${ev.leadMinutes ? `${ev.leadMinutes}m antes` : '—'}</td>
+              <td class="mono" style="font-size:0.72rem;">${ev.leadMinutes === 0 ? 'Na hora exata' : (ev.leadMinutes ? `${ev.leadMinutes}m antes` : '—')}</td>
               <td style="white-space:nowrap;">
                 <button type="button" class="btn btn-xs" onclick="abrirNoGoogleAgendaV46('${esc(ev.id)}')" title="Adicionar ao Google Agenda">G+</button>
                 <button type="button" class="btn btn-xs" onclick="baixarCompromissoIcsV46('${esc(ev.id)}')" title="Baixar .ICS">.ics</button>
@@ -1102,6 +1132,8 @@
   global.obterHojeLocalIsoV58 = obterHojeLocalIsoV58;
   global.excluirCompromissoAgendaV46 = excluirCompromissoAgendaV46;
   global.obterCompromissosEmAlertaV46 = obterCompromissosEmAlertaV46;
+  global.obterCompromissoAgendaPorIdV46 = obterCompromissoAgendaPorIdV46;
+  global.verificarAlertasAgendaPopupV58 = atualizarBadgeAgendaV46;
   global.dispensarAlertaAgendaV46 = dispensarAlertaAgendaV46;
   global.renderizarAgendaV46 = renderizarAgendaV46;
   global.abrirModalAgendaV46 = abrirModalAgendaV46;

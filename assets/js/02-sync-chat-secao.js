@@ -32,6 +32,8 @@
     let cloudSyncPollTimer = null;
     let cloudSyncRealtimeClient = null;
     let cloudSyncRealtimeChannel = null;
+    let cloudSyncSecRealtimeChannel = null;
+    let cloudSyncRealtimeReconnectTimer = null;
     let cloudSyncApplyingRemote = false;
     let cloudSyncLastUpdatedAt = null;
     let cloudSyncOnlineState = 'local'; // local | syncing | online | error
@@ -41,10 +43,24 @@
     let _smmSyncLifecycleBound = false;
     let _smmLastFocusPullMs = 0;
     let _smmPendingPushDirty = false;
+    let _smmCloudInitialPullDone = false;
+    let _smmUserDirtyBeforePull = false;
+    let _smmSystemMutating = false;
     let _permRoomsBootLoaded = false;
     let _lastPushedCnpaSig = '';
     let _lastPushedHistVer = -1;
     let _lastUiTickMinute = -1;
+
+    function resetarEstadoSyncSalaComumSMM() {
+      _smmCloudInitialPullDone = false;
+      _smmUserDirtyBeforePull = false;
+      _smmPendingPushDirty = false;
+      cloudSyncLastAppliedSig = '';
+      cloudSyncLastUpdatedAt = null;
+      clearTimeout(cloudSyncTimer);
+      cloudSyncTimer = null;
+      if (typeof resetarBaseCacheSalaSMM === 'function') resetarBaseCacheSalaSMM();
+    }
 
     function carregarConfigCloudSync() {
       let saved = {};
@@ -126,14 +142,24 @@
 
     function pararMotorCloudSync() {
       if (cloudSyncPollTimer) { clearTimeout(cloudSyncPollTimer); clearInterval(cloudSyncPollTimer); cloudSyncPollTimer = null; }
+      if (cloudSyncRealtimeReconnectTimer) { clearTimeout(cloudSyncRealtimeReconnectTimer); cloudSyncRealtimeReconnectTimer = null; }
       cloudSyncRealtimeConnected = false;
       try { if (cloudSyncRealtimeChannel && cloudSyncRealtimeClient) cloudSyncRealtimeClient.removeChannel(cloudSyncRealtimeChannel); } catch (e) {}
+      try { if (cloudSyncSecRealtimeChannel && cloudSyncRealtimeClient) cloudSyncRealtimeClient.removeChannel(cloudSyncSecRealtimeChannel); } catch (e) {}
       cloudSyncRealtimeChannel = null;
+      cloudSyncSecRealtimeChannel = null;
     }
 
     function agendarPushCloudSync() {
       if (cloudSyncApplyingRemote) return;
       if (!cloudSyncCfg || !cloudSyncCfg.url || !cloudSyncCfg.anonKey) return;
+      if (!_smmCloudInitialPullDone) {
+        if (!_smmSystemMutating) {
+          _smmPendingPushDirty = true;
+          _smmUserDirtyBeforePull = true;
+        }
+        return;
+      }
       _smmPendingPushDirty = true;
       clearTimeout(cloudSyncTimer);
       cloudSyncTimer = setTimeout(() => {
@@ -143,6 +169,7 @@
 
     function flushPushCloudSyncImediatoSMM() {
       if (!_smmPendingPushDirty || cloudSyncApplyingRemote) return;
+      if (!_smmCloudInitialPullDone) return;
       if (!cloudSyncCfg || !cloudSyncCfg.url || !cloudSyncCfg.anonKey) return;
       clearTimeout(cloudSyncTimer);
       cloudSyncTimer = null;
@@ -155,6 +182,10 @@
     async function sincronizarChecklistAgoraSMM() {
       if (!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey) {
         mostrarToast('⚠️ Configure a sincronização na nuvem primeiro.');
+        return;
+      }
+      if (!_smmCloudInitialPullDone) {
+        await buscarEstadoDaNuvem(true);
         return;
       }
       if (_smmPendingPushDirty) await enviarEstadoParaNuvem(false);
@@ -175,10 +206,13 @@
       cloudSyncApplyingRemote = true;
       try {
         let nextState = { ...criarEstadoInicial(null), ...row.state_json };
-        if (_smmPendingPushDirty && typeof merge3WaySMM === 'function') {
+        const deveMesclarEdicaoLocal = _smmPendingPushDirty && (_smmUserDirtyBeforePull || _smmCloudInitialPullDone);
+        if (deveMesclarEdicaoLocal && typeof merge3WaySMM === 'function') {
           const rid = cloudSyncCfg?.roomId || 'smm-chm-principal';
-          const baseSnap = (typeof smmRoomBaseCache === 'object' && smmRoomBaseCache[rid]?.snapshot) || {};
+          const baseSnap = (typeof smmRoomBaseCache === 'object' && smmRoomBaseCache[rid]?.snapshot) || undefined;
           nextState = { ...criarEstadoInicial(null), ...merge3WaySMM(baseSnap, state, row.state_json, '', []) };
+        } else {
+          _smmPendingPushDirty = false;
         }
         state = nextState;
         if (state?.passagem?.a4ManualHtml && typeof sanitizarHtmlPassagemA4SMM === 'function') {
@@ -335,6 +369,7 @@
                 cloudSyncLastAppliedSig = metaSig;
                 cloudSyncLastUpdatedAt = meta.updated_at;
               }
+              _smmCloudInitialPullDone = true;
               if (typeof smmPerfStats === 'object' && smmPerfStats) smmPerfStats.pollsSkipped++;
               return null;
             }
@@ -381,13 +416,18 @@
           } catch (e) {}
         }
         if (row) {
+          const tinhaEdicaoUsuarioAntes = _smmUserDirtyBeforePull;
           const mudou = aplicarSnapshotRemoto(row);
+          _smmCloudInitialPullDone = true;
+          _smmUserDirtyBeforePull = false;
+          if (tinhaEdicaoUsuarioAntes) agendarPushCloudSync();
           if (!mudou) atualizarIndicadorCloudSyncUI('online', `Conectado • Sala "${cloudSyncCfg.roomId}" (${formatTimeHMS(new Date())})`);
           if (avisar) mostrarToast(mudou ? `☁️ Dados atualizados da nuvem (${cloudSyncLastActor})!` : '☁️ Seu painel já está na versão mais recente.');
           return row;
         }
         // Sala ainda vazia na nuvem -> envia estado local inicial
-        await enviarEstadoParaNuvem(avisar);
+        _smmCloudInitialPullDone = true;
+        await enviarEstadoParaNuvem(avisar, { allowInitialSeed: true });
         return null;
       } catch (e) {
         atualizarIndicadorCloudSyncUI('error', 'Sem acesso à nuvem agora — continuando localmente.');
@@ -397,6 +437,7 @@
 
     async function enviarEstadoParaNuvem(avisar = false, opts = {}) {
       if (!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey || cloudSyncApplyingRemote) return;
+      if (!_smmCloudInitialPullDone && !opts?.allowInitialSeed) return;
       _smmPendingPushDirty = false;
       atualizarIndicadorCloudSyncUI('syncing', 'Enviando alterações para a equipe...');
       try {
@@ -407,7 +448,8 @@
         const cnpaSig = `${rawCnpa?.lastNumber || 0}|${(rawCnpa?.items || []).length}|${rawCnpa?.items?.[0]?.updatedAt || ''}`;
         const histMap = carregarMapaHistorico();
         const histVer = typeof _smmHistoryCacheVer === 'number' ? _smmHistoryCacheVer : -1;
-        const actorKey = `${SYNC_CLIENT_ID}|${cloudSyncCfg.terminal}`;
+        const actorLabel = String(smmAuthSession?.fullName || smmAuthSession?.email || cloudSyncCfg.terminal || '').trim() || cloudSyncCfg.terminal;
+        const actorKey = `${SYNC_CLIENT_ID}|${actorLabel}`;
         const payload = {
           room_id: cloudSyncCfg.roomId,
           state_json: state,
@@ -498,20 +540,24 @@
         buscarEstadoDaNuvem(avisar),
         carregarDadosSecaoNuvem(false),
         buscarPdfEscalaDaNuvem(false),
-        carregarMensagensChat(false)
+        carregarMensagensChat(false),
+        (sectionUnlocked && typeof sincronizarAdestramentoNuvem === 'function') ? sincronizarAdestramentoNuvem(false) : Promise.resolve()
       ]);
 
-      // Polling adaptativo e leve (20s quando WebSocket ativo; 8s em contingência)
+      // Polling adaptativo e leve (12s quando WebSocket ativo; 5s em contingência)
       let pollCycleCount = 0;
       const agendarProximoPollNuvem = () => {
-        const intervaloMs = cloudSyncRealtimeConnected ? 20000 : 8000;
+        const intervaloMs = cloudSyncRealtimeConnected ? 12000 : 5000;
         cloudSyncPollTimer = setTimeout(async () => {
           cloudSyncPollTimer = null;
           if (!document.hidden && cloudSyncCfg?.url && cloudSyncCfg?.anonKey) {
+            if (typeof renovarTokenSupabaseAuthSePreciso === 'function') {
+              await renovarTokenSupabaseAuthSePreciso(false).catch(() => false);
+            }
             await buscarEstadoDaNuvem(false);
             await carregarMensagensChat(false);
             pollCycleCount++;
-            if (pollCycleCount % 2 === 0 && typeof sincronizarSitrepNuvem === 'function' && (sectionUnlocked || adestLoadedFromCloud)) {
+            if (pollCycleCount % 2 === 0 && typeof sincronizarSitrepNuvem === 'function' && (sectionUnlocked && adestLoadedFromCloud)) {
               sincronizarSitrepNuvem(formatDateISO(new Date()), true);
             }
             if (pollCycleCount % 3 === 0) verificarAtualizacaoSecaoNuvem();
@@ -521,28 +567,18 @@
       };
       agendarProximoPollNuvem();
 
-      // WebSocket Realtime para atualização instantânea (< 0.5s) entre todos os PCs (Checklist + Chat + PDF Escala + Seção + SITREP)
+      // WebSocket Realtime separado por permissão RLS:
+      // 1) Canal comum (Checklist + Chat + PDF Escala) — todas as contas (Serviço e Supervisor)
+      // 2) Canal exclusivo da Seção (Seção + SITREP) — apenas Supervisor autenticado (evita falha RLS em contas comuns!)
       try {
         const sb = await carregarSdkSupabaseDinamico();
         if (sb?.createClient) {
           cloudSyncRealtimeClient = sb.createClient(cloudSyncCfg.url, cloudSyncCfg.anonKey, { auth: { persistSession: false } });
           if (typeof aplicarTokenRealtimeAuth === 'function') aplicarTokenRealtimeAuth(cloudSyncRealtimeClient);
-          const todaySitrepRoom = `smm-sitrep-${formatDateISO(new Date())}`;
           cloudSyncRealtimeChannel = cloudSyncRealtimeClient
-            .channel(`smm-room-${cloudSyncCfg.roomId}`)
+            .channel(`smm-room-common-${cloudSyncCfg.roomId}`)
             .on('postgres_changes', { event: '*', schema: 'public', table: 'smm_sync_rooms', filter: `room_id=eq.${cloudSyncCfg.roomId}` }, payload => {
               if (payload?.new) aplicarSnapshotRemoto(payload.new);
-            })
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'smm_sync_rooms', filter: `room_id=eq.${SECTION_ROOM_ID}` }, payload => {
-              const row = payload?.new;
-              if (!row) return;
-              if (typeof pcSyncRunning !== 'undefined' && pcSyncRunning) return;
-              if (String(row.updated_by || '').startsWith(`${SYNC_CLIENT_ID}|`)) return;
-              if (sectionRealtimeTimer) clearTimeout(sectionRealtimeTimer);
-              sectionRealtimeTimer = setTimeout(() => { carregarDadosSecaoNuvem(false); }, 1500);
-            })
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'smm_sync_rooms', filter: `room_id=eq.${todaySitrepRoom}` }, payload => {
-              if (typeof aplicarEventoSitrepRealtime === 'function' && payload?.new) aplicarEventoSitrepRealtime(payload.new);
             })
             .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'smm_chat_messages', filter: `room_id=eq.${cloudSyncCfg.roomId}` }, payload => {
               if (payload?.new) receberMensagemChatRealtime(payload.new);
@@ -553,11 +589,45 @@
             .subscribe(status => {
               cloudSyncRealtimeConnected = (status === 'SUBSCRIBED');
               if (status === 'SUBSCRIBED') {
+                if (cloudSyncRealtimeReconnectTimer) { clearTimeout(cloudSyncRealtimeReconnectTimer); cloudSyncRealtimeReconnectTimer = null; }
                 atualizarIndicadorCloudSyncUI('online', `Tempo real ativo (WebSocket) • Sala "${cloudSyncCfg.roomId}"`);
                 const sub = document.getElementById('chatOnlineSubtitle');
                 if (sub) sub.textContent = `🟢 Online em tempo real • Sala "${cloudSyncCfg.roomId}"`;
+              } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+                cloudSyncRealtimeConnected = false;
+                if (!cloudSyncRealtimeReconnectTimer && cloudSyncCfg?.url && cloudSyncCfg?.anonKey) {
+                  cloudSyncRealtimeReconnectTimer = setTimeout(async () => {
+                    cloudSyncRealtimeReconnectTimer = null;
+                    if (typeof renovarTokenSupabaseAuthSePreciso === 'function') {
+                      await renovarTokenSupabaseAuthSePreciso(false).catch(() => false);
+                    }
+                    if (cloudSyncRealtimeClient) aplicarTokenRealtimeAuth(cloudSyncRealtimeClient);
+                    if (cloudSyncCfg?.url && cloudSyncCfg?.anonKey) {
+                      await buscarEstadoDaNuvem(false);
+                      iniciarMotorCloudSync(false);
+                    }
+                  }, 5000);
+                }
               }
             });
+
+          if (smmAuthSession?.isSupervisor || sectionUnlocked) {
+            const todaySitrepRoom = `smm-sitrep-${formatDateISO(new Date())}`;
+            cloudSyncSecRealtimeChannel = cloudSyncRealtimeClient
+              .channel(`smm-room-sec-${SECTION_ROOM_ID}`)
+              .on('postgres_changes', { event: '*', schema: 'public', table: 'smm_sync_rooms', filter: `room_id=eq.${SECTION_ROOM_ID}` }, payload => {
+                const row = payload?.new;
+                if (!row) return;
+                if (typeof pcSyncRunning !== 'undefined' && pcSyncRunning) return;
+                if (String(row.updated_by || '').startsWith(`${SYNC_CLIENT_ID}|`)) return;
+                if (sectionRealtimeTimer) clearTimeout(sectionRealtimeTimer);
+                sectionRealtimeTimer = setTimeout(() => { carregarDadosSecaoNuvem(false); }, 1500);
+              })
+              .on('postgres_changes', { event: '*', schema: 'public', table: 'smm_sync_rooms', filter: `room_id=eq.${todaySitrepRoom}` }, payload => {
+                if (typeof aplicarEventoSitrepRealtime === 'function' && payload?.new) aplicarEventoSitrepRealtime(payload.new);
+              })
+              .subscribe();
+          }
         }
       } catch (e) {}
 
@@ -588,9 +658,53 @@
       }
     }
 
+    async function salvarHistoricoPermanenteNuvemAgoraSMM(histMap) {
+      if (!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey) return { ok: false, reason: 'no_cloud' };
+      try {
+        let mergedHist = (histMap && typeof histMap === 'object') ? histMap : {};
+        try {
+          const getUrl = `${cloudSyncCfg.url}/rest/v1/smm_sync_rooms?room_id=eq.${encodeURIComponent(PERM_HISTORY_ROOM_ID)}&select=history_json`;
+          const fPull = typeof smmFetchComTimeoutIntegral === 'function' ? smmFetchComTimeoutIntegral : fetch;
+          const rPull = await fPull(getUrl, {
+            headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Accept': 'application/json' })
+          }, 4000);
+          if (rPull && rPull.ok) {
+            const pRows = await rPull.json();
+            const remoteHist = pRows?.[0]?.history_json;
+            if (remoteHist && typeof remoteHist === 'object' && typeof mesclarMapasHistorico === 'function') {
+              mergedHist = mesclarMapasHistorico(remoteHist, mergedHist);
+            }
+          }
+        } catch (_) {}
+        const nowIso = new Date().toISOString();
+        const actorLabel = String(smmAuthSession?.fullName || smmAuthSession?.email || cloudSyncCfg.terminal || '').trim() || cloudSyncCfg.terminal;
+        const postUrl = `${cloudSyncCfg.url}/rest/v1/smm_sync_rooms?on_conflict=room_id`;
+        const postHdrs = { 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates,return=minimal' };
+        const payload = {
+          room_id: PERM_HISTORY_ROOM_ID,
+          state_json: {},
+          cnpa_json: {},
+          history_json: mergedHist,
+          updated_by: `${SYNC_CLIENT_ID}|${actorLabel}`,
+          updated_at: nowIso
+        };
+        const r = typeof fetchSupabaseComAuthRetrySMM === 'function'
+          ? await fetchSupabaseComAuthRetrySMM(postUrl, { method: 'POST', body: JSON.stringify(payload) }, postHdrs)
+          : await fetch(postUrl, { method: 'POST', headers: montarHeadersSupabase(cloudSyncCfg.anonKey, postHdrs), body: JSON.stringify(payload) });
+        if (r && r.ok) {
+          _lastPushedHistVer = typeof _smmHistoryCacheVer === 'number' ? _smmHistoryCacheVer : _lastPushedHistVer;
+          return { ok: true, status: r.status };
+        }
+        return { ok: false, status: r?.status || 0 };
+      } catch (e) {
+        return { ok: false, error: e?.message || String(e) };
+      }
+    }
+
     if (typeof window !== 'undefined') {
       window.flushPushCloudSyncImediatoSMM = flushPushCloudSyncImediatoSMM;
       window.sincronizarChecklistAgoraSMM = sincronizarChecklistAgoraSMM;
+      window.salvarHistoricoPermanenteNuvemAgoraSMM = salvarHistoricoPermanenteNuvemAgoraSMM;
     }
 
     let sectionRealtimeTimer = null;
@@ -1546,6 +1660,12 @@
         try {
           if (typeof resetarCacheShardsArquivosSMM === 'function') resetarCacheShardsArquivosSMM();
           sectionData = { pinHash: DEFAULT_SECTION_PIN_HASH, files: [], runs: [], runsHistoryLog: [], autoCompareMeta: { enabled: false, policyVersion: 2, lastDailyRunDate: '', lastRunAt: '', lastSummary: '', evaluatedFiles: {} }, sgqIdForceSystem: {}, filesSharded: false, fileShardYears: [], tasks: [], auditoriaIncorretos: [], manualSgq: { avisos: {}, meteoro: {} }, aprovacoesComando: [], licoesAprendidas: [], historicoRegras: [], pcFoldersRemoteLog: [], pcFoldersRemoteMeta: {}, clientStats: [], sgqLabelOverrides: {}, sgqIdConfig: {}, sgqIdTexts: {}, sgqIdOverrides: {}, sgqFeidConfig: {}, feidCatalogV55: null, cmdPresentationsV55: {}, cmdApresentacaoNotes: '', aiCfg: {}, updatedAt: '' };
+          if (typeof adestLoadedFromCloud !== 'undefined') adestLoadedFromCloud = false;
+          else if (typeof window !== 'undefined') window.adestLoadedFromCloud = false;
+          if (typeof resetarBaseCacheSalaSMM === 'function') {
+            resetarBaseCacheSalaSMM('smm-chm-adestramento');
+            resetarBaseCacheSalaSMM('smm-chm-secao-comparacoes');
+          }
           if (typeof adestData !== 'undefined' && adestData) {
             adestData.people = [];
             adestData.sheets = [];
@@ -1554,6 +1674,140 @@
           }
         } catch (e) {}
       }
+    }
+
+    const SMM_SAVED_LOGIN_CREDS_KEY = 'smm_saved_login_creds_v58';
+    const SMM_DEVICE_LOGIN_KEY = 'smm_device_login_k_v58';
+
+    function smmBytesToB64LoginV58(bytes) {
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    }
+
+    function smmB64ToBytesLoginV58(b64) {
+      const bin = atob(String(b64 || ''));
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+
+    async function obterOuCriarChaveDispositivoLoginV58() {
+      const subtle = typeof crypto !== 'undefined' ? crypto.subtle : null;
+      if (!subtle) return null;
+      let rawB64 = '';
+      try { rawB64 = localStorage.getItem(SMM_DEVICE_LOGIN_KEY) || ''; } catch (e) {}
+      if (!rawB64) {
+        const rnd = new Uint8Array(32);
+        crypto.getRandomValues(rnd);
+        rawB64 = smmBytesToB64LoginV58(rnd);
+        try { localStorage.setItem(SMM_DEVICE_LOGIN_KEY, rawB64); } catch (e) {}
+      }
+      const keyBytes = smmB64ToBytesLoginV58(rawB64);
+      return subtle.importKey('raw', keyBytes, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+    }
+
+    async function salvarCredenciaisLoginLocalV58(email, password) {
+      const cleanEmail = String(email || '').trim();
+      const rawPass = String(password || '');
+      if (!cleanEmail || !rawPass) return false;
+      const payloadStr = JSON.stringify({ email: cleanEmail, password: rawPass, savedAt: new Date().toISOString() });
+      try {
+        const key = await obterOuCriarChaveDispositivoLoginV58();
+        if (key && typeof TextEncoder !== 'undefined') {
+          const iv = new Uint8Array(12);
+          crypto.getRandomValues(iv);
+          const enc = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(payloadStr));
+          localStorage.setItem(SMM_SAVED_LOGIN_CREDS_KEY, JSON.stringify({
+            v: 'aes-gcm-v1',
+            email: cleanEmail,
+            iv: smmBytesToB64LoginV58(iv),
+            ct: smmBytesToB64LoginV58(new Uint8Array(enc))
+          }));
+          return true;
+        }
+      } catch (e) {}
+      try {
+        const bytes = typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(payloadStr) : Uint8Array.from(Array.from(payloadStr).map(c => c.charCodeAt(0)));
+        localStorage.setItem(SMM_SAVED_LOGIN_CREDS_KEY, JSON.stringify({
+          v: 'local-b64-v1',
+          email: cleanEmail,
+          ct: smmBytesToB64LoginV58(bytes)
+        }));
+        return true;
+      } catch (e) { return false; }
+    }
+
+    async function carregarCredenciaisLoginLocalV58() {
+      let raw = '';
+      try { raw = localStorage.getItem(SMM_SAVED_LOGIN_CREDS_KEY) || ''; } catch (e) {}
+      if (!raw) return null;
+      try {
+        const box = JSON.parse(raw);
+        if (!box || !box.ct) return null;
+        if (box.v === 'aes-gcm-v1') {
+          const key = await obterOuCriarChaveDispositivoLoginV58();
+          if (!key) return null;
+          const dec = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: smmB64ToBytesLoginV58(box.iv) }, key, smmB64ToBytesLoginV58(box.ct));
+          const txt = new TextDecoder().decode(dec);
+          const parsed = JSON.parse(txt);
+          return parsed && parsed.email ? parsed : null;
+        }
+        if (box.v === 'local-b64-v1') {
+          const bytes = smmB64ToBytesLoginV58(box.ct);
+          const txt = typeof TextDecoder !== 'undefined' ? new TextDecoder().decode(bytes) : String.fromCharCode.apply(null, Array.from(bytes));
+          const parsed = JSON.parse(txt);
+          return parsed && parsed.email ? parsed : null;
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    function atualizarUiCredenciaisSalvasLoginV58(autoFill = false) {
+      let hasMeta = null;
+      try {
+        const raw = localStorage.getItem(SMM_SAVED_LOGIN_CREDS_KEY);
+        if (raw) hasMeta = JSON.parse(raw);
+      } catch (e) {}
+      const bar = document.getElementById('authSavedCredsBar');
+      const useBtn = document.getElementById('btnUseSavedCreds');
+      const saveChk = document.getElementById('authSaveCreds');
+      if (bar) bar.style.display = hasMeta?.email ? 'flex' : 'none';
+      if (useBtn && hasMeta?.email) useBtn.textContent = `🔑 Usar conta salva (${hasMeta.email})`;
+      if (saveChk) {
+        saveChk.dataset.autoClear = hasMeta?.email ? '1' : '0';
+        if (autoFill && hasMeta?.email) saveChk.checked = true;
+        else if (!hasMeta?.email && autoFill) saveChk.checked = false;
+      }
+      if (autoFill && hasMeta?.email) {
+        return preencherCredenciaisSalvasLoginV58();
+      }
+      return Promise.resolve(false);
+    }
+
+    async function preencherCredenciaisSalvasLoginV58() {
+      const creds = await carregarCredenciaisLoginLocalV58();
+      if (!creds) return false;
+      const emailEl = document.getElementById('authLoginEmail');
+      const passEl = document.getElementById('authLoginPass');
+      const saveChk = document.getElementById('authSaveCreds');
+      if (emailEl) emailEl.value = creds.email || '';
+      if (passEl) passEl.value = creds.password || '';
+      if (saveChk) { saveChk.checked = true; saveChk.dataset.autoClear = '1'; }
+      return true;
+    }
+
+    function esquecerCredenciaisSalvasLoginV58() {
+      try {
+        localStorage.removeItem(SMM_SAVED_LOGIN_CREDS_KEY);
+        localStorage.removeItem(SMM_DEVICE_LOGIN_KEY);
+      } catch (e) {}
+      const bar = document.getElementById('authSavedCredsBar');
+      const saveChk = document.getElementById('authSaveCreds');
+      if (bar) bar.style.display = 'none';
+      if (saveChk) { saveChk.checked = false; saveChk.dataset.autoClear = '0'; }
+      mostrarToast('🧹 E-mail e senha salvos neste computador foram apagados.');
+      return true;
     }
 
     function verificarBloqueioPinSecao() {
@@ -1618,6 +1872,7 @@
         return false;
       }
       document.getElementById('pinLockOverlay').classList.add('open');
+      atualizarUiCredenciaisSalvasLoginV58(true);
       setTimeout(() => document.getElementById('authLoginEmail')?.focus(), 80);
       return true;
     }
@@ -1626,6 +1881,7 @@
       const email = (document.getElementById('authLoginEmail')?.value || '').trim();
       const password = document.getElementById('authLoginPass')?.value || '';
       const keep = Boolean(document.getElementById('authKeepLogged')?.checked);
+      const saveCreds = Boolean(document.getElementById('authSaveCreds')?.checked);
       const errEl = document.getElementById('pinLockErr');
       const noticeEl = document.getElementById('pinLockNotice');
       if (noticeEl) { noticeEl.textContent = ''; noticeEl.style.display = 'none'; }
@@ -1658,6 +1914,17 @@
           email: j.user?.email || email,
           isSupervisor: isSup
         }, keep);
+        if (saveCreds) {
+          await salvarCredenciaisLoginLocalV58(email, password);
+        } else {
+          try {
+            const rawSaved = localStorage.getItem(SMM_SAVED_LOGIN_CREDS_KEY);
+            const savedMeta = rawSaved ? JSON.parse(rawSaved) : null;
+            if (savedMeta?.email && String(savedMeta.email).toLowerCase() === email.toLowerCase()) {
+              esquecerCredenciaisSalvasLoginV58();
+            }
+          } catch (e) {}
+        }
         // Consulta também o servidor (RPC smm_is_supervisor) para reconhecer qualquer e-mail promovido no SQL!
         const rpcSup = await chamarRpcSupabase('smm_is_supervisor', {});
         if (rpcSup.ok && typeof rpcSup.data === 'boolean') {
@@ -1683,6 +1950,7 @@
         if (typeof sincronizarEstadoNavV51 === 'function') sincronizarEstadoNavV51();
         if (typeof renderizarMaisMobileV51 === 'function') renderizarMaisMobileV51();
         mostrarToast(isSup ? `🔐 Bem-vindo, Supervisor (${email})! Área Exclusiva liberada.` : `🔓 Acesso liberado (${email}) — Equipe de Serviço SMM!`);
+        resetarEstadoSyncSalaComumSMM();
         iniciarMotorCloudSync(false);
         if (isSup && typeof sincronizarRespostasPesquisaAtendimentoV53 === 'function') {
           setTimeout(() => sincronizarRespostasPesquisaAtendimentoV53(true).catch(() => {}), 2000);
@@ -1751,6 +2019,7 @@
       }
 
       salvarSessaoSupabaseAuthLocal(null);
+      resetarEstadoSyncSalaComumSMM();
       sectionUnlocked = false;
       try { sessionStorage.removeItem(SECTION_UNLOCKED_SESSION_KEY); } catch (e) {}
       try { sessionStorage.removeItem(SMM_TRANSITION_BYPASS_KEY); } catch (e) {}
@@ -1811,6 +2080,7 @@
       if (emailEl) emailEl.value = '';
       if (passEl) passEl.value = '';
       if (errEl) errEl.textContent = '';
+      atualizarUiCredenciaisSalvasLoginV58(false);
       if (noticeEl) {
         noticeEl.textContent = '✅ Sessão encerrada. Informe o e-mail e a senha da nova conta.';
         noticeEl.style.display = 'block';
@@ -1960,6 +2230,7 @@
         snEl.addEventListener('input', e => {
           state.serviceNotes = e.target.value; state.passagem.obsDia = e.target.value; salvarEstado();
           const o = document.getElementById('psObsDiaInput'); if (o && document.activeElement !== o) o.value = e.target.value;
+          if (typeof sincronizarCampoFNaFolhaA4SMM === 'function') sincronizarCampoFNaFolhaA4SMM();
         });
       }
       document.addEventListener('keydown', e => {
@@ -1985,12 +2256,18 @@
       atualizarBotaoSecaoUI();
       atualizarRelogios();
       atualizarStatusAudioUI();
-      verificarViradaDeDataAutomatica(true);
-      verificarLdmAutomatico(new Date(), false);
-      verificarBpmeAguardando();
+      _smmSystemMutating = true;
+      try {
+        verificarViradaDeDataAutomatica(true);
+        verificarLdmAutomatico(new Date(), false);
+        verificarBpmeAguardando();
+      } finally {
+        _smmSystemMutating = false;
+      }
       atualizarBadgeAnexosServico();
       renderizarTudo();
-      salvarDiaNoHistorico(false);
+      _smmSystemMutating = true;
+      try { salvarDiaNoHistorico(false); } finally { _smmSystemMutating = false; }
       if (typeof inicializarPastasLocaisPC === 'function') inicializarPastasLocaisPC();
       if (typeof inicializarModoGuiaSMM === 'function') inicializarModoGuiaSMM();
       if (typeof atualizarBadgeLixeiraSMM === 'function') atualizarBadgeLixeiraSMM();
@@ -2500,8 +2777,13 @@
       };
       const mShip = nm.match(/SHIP[_-]?(20\d{2})-(\d{2})-(\d{2})/i);
       if (mShip && valid(mShip[1], mShip[2], mShip[3])) return `${mShip[1]}-${mShip[2]}-${mShip[3]}`;
-      const mMet = nm.match(/^M(\d{2})(\d{2})(\d{2})(?:00|12)\b/i);
-      if (mMet && valid('20' + mMet[1], mMet[2], mMet[3])) return `20${mMet[1]}-${mMet[2]}-${mMet[3]}`;
+      const mMet = nm.match(/^M(?:(20\d{2})|(\d{2}))(\d{2})(\d{2})(?:00|06|12|18)\b/i);
+      if (mMet) {
+        const yMet = mMet[1] || ('20' + mMet[2]);
+        if (valid(yMet, mMet[3], mMet[4])) return `${yMet}-${mMet[3]}-${mMet[4]}`;
+      }
+      const mCartaCs = nm.match(/^(?:CS_|carta_)(20\d{2})(\d{2})(\d{2})\b/i);
+      if (mCartaCs && valid(mCartaCs[1], mCartaCs[2], mCartaCs[3])) return `${mCartaCs[1]}-${mCartaCs[2]}-${mCartaCs[3]}`;
       const mCarta = nm.match(/^C(\d{2})(\d{2})(\d{2})(?:00|06|12|18)\b/i);
       if (mCarta && valid('20' + mCarta[1], mCarta[2], mCarta[3])) return `20${mCarta[1]}-${mCarta[2]}-${mCarta[3]}`;
       return String(f.refDate || '').slice(0, 10);
@@ -3263,13 +3545,25 @@
         latinBlocos.push(limpo);
       }
 
-      const txtU16 = utf16Blocos.join('\n').trim();
-      const txtLat = latinBlocos.join('\n').trim();
-      const temSinalAviso = s => /AVISO|MARINHA|HIDROGRAFIA|METAREA|VENTO|RESSACA|MAR\s+GROSSO|TEMPESTADE|NEVOEIRO|CANCELAMENTO|BOLETIM/i.test(s);
-      if (temSinalAviso(txtU16) && txtU16.length >= 40) {
+      const txtU16 = utf16Blocos.join('\n').replace(/\r\n?/g, '\n').trim();
+      const txtLat = latinBlocos.join('\n').replace(/\r\n?/g, '\n').trim();
+      const pontuarCandidato = (s) => {
+        if (!s) return 0;
+        const clean = s.replace(/\b(?:Fonte\s+par[aá]g\.|T[ií]tulo\s+\d|Tabela\s+normal|WW8Num\d\w*|Hyperlink|hps\s*atn|msonormal|Sem\s+lista|Ref\.\s+de\s+coment[aá]rio\d*)\b/gi, ' ');
+        const words = (clean.match(/[A-Za-zÀ-ÿ]{3,}/g) || []).length;
+        const bonusMet = /(PARTE\s+TR[ÊE]S|PREVIS[ÃA]O\s+DO\s+TEMPO|METEOROMARINHA|AVISO\s+NR|CANCELA\s+O\s+AVISO|WARNING\s+NR)/i.test(clean) ? 200 : 0;
+        const bonusTermo = (clean.match(/\b(?:VENTO|ONDAS|VISIBILIDADE|ÁREA|AREA|METAREA|FORÇA|FORCA|ALFA|BRAVO|CHARLIE|DELTA|ECHO|FOXTROT|GOLF|HOTEL)\b/gi) || []).length * 15;
+        return words + bonusMet + bonusTermo;
+      };
+      const scU16 = pontuarCandidato(txtU16);
+      const scLat = pontuarCandidato(txtLat);
+      if (scLat > scU16 && txtLat.length >= 40) {
+        return sanitizarTextoJsonb(txtLat, maxLen);
+      }
+      if (scU16 > 0 && txtU16.length >= 40) {
         return sanitizarTextoJsonb(txtU16, maxLen);
       }
-      if (temSinalAviso(txtLat) && txtLat.length >= 40) {
+      if (txtLat.length >= 40) {
         return sanitizarTextoJsonb(txtLat, maxLen);
       }
       const combinado = [txtU16, txtLat].filter(Boolean).join('\n').trim();
@@ -3487,7 +3781,7 @@
             return sanitizarTextoJsonb(`[Planilha XLSX salva na nuvem: ${file.name} (${kb} KB)]`);
           }
         }
-        if (['doc'].includes(ext)) {
+        if (['doc', 'dot'].includes(ext)) {
           const ab = await file.arrayBuffer();
           const u8 = new Uint8Array(ab);
           if (u8[0] === 0x50 && u8[1] === 0x4B) {
@@ -3564,17 +3858,19 @@
     }
 
     function atualizarBadgeAnexosServico() {
-      const b = document.getElementById('serviceAttachBadge');
-      if (!b) return;
       const hoje = state.serviceDate || formatDateISO(new Date());
       const qtdHoje = (sectionData?.files || []).filter(f => f.refDate === hoje).length;
-      if (qtdHoje > 0) {
-        b.style.display = 'inline-flex';
-        b.textContent = String(qtdHoje);
-        b.className = 'badge badge-success';
-      } else {
-        b.style.display = 'none';
-      }
+      ['serviceAttachBadge', 'topbarAttachBadgeV58'].forEach(id => {
+        const b = document.getElementById(id);
+        if (!b) return;
+        if (qtdHoje > 0) {
+          b.style.display = 'inline-flex';
+          b.textContent = String(qtdHoje);
+          b.className = 'badge badge-success';
+        } else {
+          b.style.display = 'none';
+        }
+      });
     }
 
     function abrirModalUploadServico() {
@@ -3681,12 +3977,12 @@
         const yi = parseInt(y, 10), mi = parseInt(m, 10), di = parseInt(d, 10);
         return yi >= 1957 && yi <= 2035 && mi >= 1 && mi <= 12 && di >= 1 && di <= 31;
       };
-      const mCartaC = (origName + ' ' + relPath).match(/(?:^|[\\\/_\-\s])C[\._\-]?(19\d{2}|20\d{2})[\._\-]?([01]\d)[\._\-]?([0-3]\d)(?:\s*\.|[^\d]|$)/i);
-      const mCartaC2 = (origName + ' ' + relPath).match(/(?:^|[\\\/_\-\s])C(\d{2})([01]\d)([0-3]\d)(00|06|12|18)(?:\s*\.|[^\d]|$)/i);
+      const mCartaC = (origName + ' ' + relPath).match(/(?:^|[\\\/_\-\s])(?:C|carta)[\._\-]?(19\d{2}|20\d{2})[\._\-]?([01]\d)[\._\-]?([0-3]\d)(?:00|06|12|18)?(?:\s*\.|[^\d]|$)/i);
+      const mCartaC2 = (origName + ' ' + relPath).match(/(?:^|[\\\/_\-\s])C(\d{2})([01]\d)([0-3]\d)(00|06|12|18)(?:\d|\s*\.|[^\d]|$)/i);
       const mIsoName = origName.match(/(?:^|[^\d])(19\d{2}|20\d{2})[\-_]?([01]\d)[\-_]?([0-3]\d)(?:[^\d]|$)/);
       const mBrName = origName.match(/(?:^|[^\d])([0-3]\d)[\-_\/]([01]\d)[\-_\/](19\d{2}|20\d{2})(?:[^\d]|$)/);
       const mDdMmYyyyName = origName.match(/(?:^|[^\d])([0-3]\d)([01]\d)(19\d{2}|20\d{2})(?:[^\d]|$)/);
-      const mMetName = origName.match(/^M(\d{2})(\d{2})(\d{2})\d{2}\./i);
+      const mMetName = origName.match(/^M(?:(20\d{2})|(\d{2}))(\d{2})(\d{2})\d{2}\s*\./i);
       const mCarta6Z = origName.match(/(?:^|[^\d])(\d{2})([01]\d)([0-3]\d)(?:00|06|12|18)Z/i);
       const mTxtMes = (nameNorm + ' ' + txtNorm).match(/\b([0-3]\d)[\s\/_\-]+(JAN|FEV|FEB|MAR|ABR|APR|MAI|MAY|JUN|JUL|AGO|AUG|SET|SEP|OUT|OCT|NOV|DEZ|DEC)[\s\/_\-]+(\d{2,4})\b/);
       const mEm1 = txtNorm.match(/EMITIDO\s+AS\s+\d{4}\s*Z\s*[-–]\s*[A-Z]{3}\s*[-–]\s*(\d{2})\s*\/\s*(JAN|FEV|FEB|MAR|ABR|APR|MAI|MAY|JUN|JUL|AGO|AUG|SET|SEP|OUT|OCT|NOV|DEZ|DEC)\s*\/\s*(\d{4})/);
@@ -3720,8 +4016,9 @@
         if (validYmd(yClean, MES_DET_EXT_MAP[mDetMesAno[1]], '01')) {
           refDate = `${yClean}-${MES_DET_EXT_MAP[mDetMesAno[1]]}-01`; dateDetected = true;
         }
-      } else if (mMetName && validYmd('20' + mMetName[1], mMetName[2], mMetName[3])) {
-        refDate = `20${mMetName[1]}-${mMetName[2]}-${mMetName[3]}`; dateDetected = true;
+      } else if (mMetName && validYmd(mMetName[1] || ('20' + mMetName[2]), mMetName[3], mMetName[4])) {
+        const yMet = mMetName[1] || ('20' + mMetName[2]);
+        refDate = `${yMet}-${mMetName[3]}-${mMetName[4]}`; dateDetected = true;
       } else if (mIsoName && validYmd(mIsoName[1], mIsoName[2], mIsoName[3])) {
         refDate = `${mIsoName[1]}-${mIsoName[2]}-${mIsoName[3]}`; dateDetected = true;
       } else if (mBrName && validYmd(mBrName[3], mBrName[2], mBrName[1])) {
@@ -4863,6 +5160,9 @@
         mostrarToast('🔒 Função restrita ao Administrador. Informe a senha Admin.');
         return;
       }
+      if (typeof window !== 'undefined') {
+        window.estadoSecao = { ...(window.estadoSecao || {}), subTab: aba };
+      }
       if (!_skipHist && typeof registrarPassoNavegacao === 'function') registrarPassoNavegacao();
       const auditTabTarget = (document.getElementById('secAuditModuleFilter')?.value === 'METEOROMARINHA') ? 'secTabMeteoro' : 'secTabAvisos';
       const map = {
@@ -4919,6 +5219,7 @@
       if (aba === 'adestramento' && typeof abrirSubAbaAdestramento === 'function') abrirSubAbaAdestramento();
       if (aba === 'usuarios' && typeof abrirSubAbaUsuariosSecao === 'function') abrirSubAbaUsuariosSecao();
       if (typeof atualizarBotoesVoltarUI === 'function') atualizarBotoesVoltarUI();
+      if (typeof sincronizarEstadoNavV51 === 'function') sincronizarEstadoNavV51();
     }
 
     function renderizarWorkspaceSecao() {
@@ -5525,10 +5826,10 @@
     };
     const ORDEM_AREAS_COSTEIRAS = ['ALFA','CHARLIE','DELTA','ECHO','FOXTROT','GOLF','HOTEL'];
     const MARCOS_COSTEIROS_CHM = [
-      ['CHUI','ALFA'],['RIO GRANDE','ALFA'],['PELOTAS','ALFA'],['MOSTARDAS','ALFA'],['TRAMANDAI','ALFA'],['TORRES','ALFA'],['SANTA MARTA','ALFA'],['JAGUARUNA','ALFA'],
-      ['LAGUNA','CHARLIE'],['IMBITUBA','CHARLIE'],['FLORIANOPOLIS','CHARLIE'],['ITAJAI','CHARLIE'],['NAVEGANTES','CHARLIE'],['PARANAGUA','CHARLIE'],['CANANEIA','CHARLIE'],['SANTOS','CHARLIE'],['SAO SEBASTIAO','CHARLIE'],['ILHABELA','CHARLIE'],['UBATUBA','CHARLIE'],['PARATY','CHARLIE'],['ILHA GRANDE','CHARLIE'],['ANGRA DOS REIS','CHARLIE'],['RIO DE JANEIRO','CHARLIE'],['ARRAIAL DO CABO','CHARLIE'],
-      ['CABO FRIO','DELTA'],['BUZIOS','DELTA'],['MACAE','DELTA'],['SAO TOME','DELTA'],['CAMPOS','DELTA'],['VITORIA','DELTA'],['SAO MATEUS','DELTA'],
-      ['ABROLHOS','ECHO'],['CARAVELAS','ECHO'],['ALCOBACA','ECHO'],['PORTO SEGURO','ECHO'],['ILHEUS','ECHO'],['SALVADOR','ECHO'],
+      ['CHUI','ALFA'],['RIO GRANDE','ALFA'],['PELOTAS','ALFA'],['MOSTARDAS','ALFA'],['MOSTARDA','ALFA'],['TRAMANDAI','ALFA'],['TORRES','ALFA'],['SANTA MARTA','ALFA'],['JAGUARUNA','ALFA'],
+      ['LAGUNA','CHARLIE'],['IMBITUBA','CHARLIE'],['GAROPABA','CHARLIE'],['FLORIANOPOLIS','CHARLIE'],['ITAJAI','CHARLIE'],['NAVEGANTES','CHARLIE'],['PARANAGUA','CHARLIE'],['CANANEIA','CHARLIE'],['SANTOS','CHARLIE'],['SAO SEBASTIAO','CHARLIE'],['ILHABELA','CHARLIE'],['UBATUBA','CHARLIE'],['PARATY','CHARLIE'],['ILHA GRANDE','CHARLIE'],['ANGRA DOS REIS','CHARLIE'],['ITAGUAI','CHARLIE'],['RIO DE JANEIRO','CHARLIE'],['NITEROI','CHARLIE'],['ARRAIAL DO CABO','CHARLIE'],
+      ['CABO FRIO','DELTA'],['BUZIOS','DELTA'],['MACAE','DELTA'],['SAO TOME','DELTA'],['CAMPOS','DELTA'],['SAO FRANCISCO DE ITABAPOANA','DELTA'],['MARATAIZES','DELTA'],['ITAOCA','DELTA'],['VITORIA','DELTA'],['SAO MATEUS','DELTA'],
+      ['ABROLHOS','ECHO'],['CARAVELAS','ECHO'],['ALCOBACA','ECHO'],['PORTO SEGURO','ECHO'],['ILHEUS','ECHO'],['MARAU','ECHO'],['SALVADOR','ECHO'],
       ['ITAPUA','FOXTROT'],['ARACAJU','FOXTROT'],['MACEIO','FOXTROT'],['SUAPE','FOXTROT'],['RECIFE','FOXTROT'],['JOAO PESSOA','FOXTROT'],['NATAL','FOXTROT'],
       ['TOUROS','GOLF'],['CALCANHAR','GOLF'],['FORTALEZA','GOLF'],['PARNAIBA','GOLF'],['SAO LUIS','GOLF'],
       ['ALCANTARA','HOTEL'],['BRAGANCA','HOTEL'],['BELEM','HOTEL'],['MARAJO','HOTEL'],['MACAPA','HOTEL'],['OIAPOQUE','HOTEL']
@@ -5608,16 +5909,37 @@
       return obs;
     }
 
+    function extrairBlocoPortuguesAvisoSMM(fullNorm) {
+      const s = String(fullNorm || '');
+      const idxEng = s.search(/\b(?:METAREA\s+V\s+WARNING|WARNING\s+NR|NEAR\s+GALE|GALE\s+WARNING|SEVERE\s+WEATHER|SEA\s+WARNING|ROUGH(?:\s*\/\s*VERY\s+ROUGH)?\s+SEA|HIGH\s+SEAS|STORM\s+WARNING|FOG\s+WARNING|SWELL\s+WARNING|CANCELLATION\s+OF\s+WARNING)\b/);
+      const idxPt = s.search(/\b(?:METAREA\s+V\s+AVISO|AVISO\s+(?:NR|N[º°O.]|NUMERO)\s*[:.\-]?\s*\d|AVISO\s+DE\s+(?:VENTO|MAR|RESSACA|TEMPESTADE|NEVOEIRO|BAIXA\s+VISIBILIDADE|CICLONE|DEPRESSAO)|AVISO\s+ESPECIAL\b|CANCELAMENTO\s+(?:DE\s+)?AVISO|EMITIDO\s+(?:AS|EM)\b)/);
+      if (idxEng >= 0 && idxPt >= 0) {
+        let out = '';
+        if (idxPt < idxEng) {
+          out = s.slice(0, idxEng);
+        } else {
+          // Nos modelos 2022-2025 o bloco em inglês precede o bloco em português
+          const before = s.slice(Math.max(0, idxPt - 40), idxPt);
+          const mMet = before.match(/METAREA\s+V\s*$/);
+          out = s.slice(mMet ? (idxPt - mMet[0].length) : idxPt);
+        }
+        if (out.trim().length >= 90) return out;
+      }
+      return s;
+    }
+    if (typeof window !== 'undefined') window.extrairBlocoPortuguesAvisoSMM = extrairBlocoPortuguesAvisoSMM;
+    if (typeof globalThis !== 'undefined') globalThis.extrairBlocoPortuguesAvisoSMM = extrairBlocoPortuguesAvisoSMM;
+
     function _syncIsolarCorpoAviso(txtNorm) {
       let s = String(txtNorm || '');
-      s = s.split(/VALIDO\s+ATE|VALID\s+UNTIL|EMITIDO\s+(?:AS|EM)|ISSUED\s+AT|PREVISOR(?:\(A\))?\s+DE\s+SERVICO|WWW\.MARINHA\.MIL\.BR/)[0] || s;
+      s = s.split(/VALID[OA]\s+AT[ÉE]|VALID\s+UNTIL|PREVISOR(?:\(A\))?\s+DE\s+SERVICO|WWW\.MARINHA\.MIL\.BR|ESTE\s+AVISO\s+SUBSTITUI|THIS\s+WARNING\s+REPLACES/)[0] || s;
       const mHdr = s.match(/\b(?:AVISO(?:\s+DE\s+[A-Z\s\/]{2,38})?(?:\s*NR|\s*N[º°O.])?\s*\d{1,4}\/\d{2,4}|CANCELAMENTO)\b/);
       if (mHdr && mHdr.index > 0 && /MARINHA DO BRASIL|HIDROGRAFIA|SERVICO METEOROLOGICO|CHM/.test(s.slice(0, mHdr.index))) {
         s = s.slice(mHdr.index);
       }
       return s
+        .replace(/(?:EMITIDO\s+(?:AS|EM)|ISSUED\s+AT)[^\n]{0,65}(?:\n|$)/g, ' ')
         .replace(/(?:DIRETORIA|CENTRO|SERVICO)\s+(?:DE\s+)?(?:HIDROGRAFIA|METEOROLOGICO)[^\n]{0,90}?(?:RIO DE JANEIRO|NITEROI)(?:\s*[-\/,]\s*RJ)?/g, ' ')
-        .replace(/(?:NITEROI|RIO DE JANEIRO)\s*[-\/,]\s*RJ\b/g, ' ')
         .replace(/\bPONTA DA ARMACAO\b/g, ' ')
         .replace(/\s+/g, ' ')
         .trim();
@@ -5804,8 +6126,7 @@
     function extrairMetadadosAvisoCompletos(txtRaw, origName = '', refDateFallback = '') {
       const raw = String(txtRaw || '');
       const fullNorm = normTxtSemAcento(raw);
-      const cutEng = fullNorm.search(/METAREA\s+V\s+WARNING|GALE\s+WARNING|SEVERE\s+WEATHER|SEA\s+WARNING|ROUGH\s+SEA|HIGH\s+SEAS/);
-      const ptTxt = cutEng > 60 ? fullNorm.slice(0, cutEng) : fullNorm;
+      const ptTxt = extrairBlocoPortuguesAvisoSMM(fullNorm);
       const nameNorm = normTxtSemAcento(origName);
       const anoBase = parseInt(String(refDateFallback || '').slice(0, 4), 10) || new Date().getFullYear();
 
@@ -5891,8 +6212,7 @@
     function parsearAvisoWeb(fileObj, detalheMap = null) {
       const raw = String(fileObj.text || '');
       const fullNorm = normTxtSemAcento(raw);
-      const cutEng = fullNorm.search(/METAREA\s+V\s+WARNING|GALE\s+WARNING|SEVERE\s+WEATHER|SEA\s+WARNING|ROUGH\s+SEA|HIGH\s+SEAS/);
-      const ptTxt = cutEng > 80 ? fullNorm.slice(0, cutEng) : fullNorm;
+      const ptTxt = extrairBlocoPortuguesAvisoSMM(fullNorm);
       const meta = extrairMetadadosAvisoCompletos(raw, fileObj.originalName || fileObj.fileName || '', fileObj.refDate || '');
 
       // Ignora modelos em branco (ex.: "AVISO NR ___/AAAA") e textos corrompidos sem número para não gerar falsos incorretos

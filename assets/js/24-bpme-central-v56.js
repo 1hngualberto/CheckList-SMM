@@ -518,15 +518,48 @@
     });
 
     if (typeof global.state === 'object' && global.state && Array.isArray(global.state.bpmes)) {
+      if (!Array.isArray(global.state.bpmesExpiredLog)) global.state.bpmesExpiredLog = [];
+      const expMap = new Map();
+      const expLogKey = (x) => String(x?.bpmeV56Key || `${String(x?.sol || '').trim().toUpperCase()}|${String(x?.termino || '').trim()}`);
+      global.state.bpmesExpiredLog.forEach((x) => {
+        if (!x || !x.sol) return;
+        expMap.set(expLogKey(x), x);
+      });
+      const registrarExpirada = (b) => {
+        if (!b || !b.sol) return;
+        const k = expLogKey(b);
+        expMap.set(k, {
+          ...JSON.parse(JSON.stringify(b)),
+          expiredAt: now.toISOString(),
+          source: b.bpmeV56Key ? 'acervo' : 'manual'
+        });
+      };
+
       const beforeLen = global.state.bpmes.length;
       global.state.bpmes = global.state.bpmes.filter((b) => {
-        if (b.bpmeV56Key && keysToRemoveFromPlantao.has(b.bpmeV56Key)) return false;
+        if (b.bpmeV56Key && keysToRemoveFromPlantao.has(b.bpmeV56Key)) {
+          registrarExpirada(b);
+          return false;
+        }
         // Remove BPMEs vinculadas cuja data de término chegou (nunca remove FIXA ou ASD)
         if (b.bpmeV56Key && b.cat !== 'FIXA' && !/\bASD\b/i.test(String(b.termino || ''))) {
           const dtF = parsearDataHoraUtcBpme(b.termino);
-          if (dtF && todayMs >= dayUtcMsBpme(dtF)) return false;
+          if (dtF && todayMs >= dayUtcMsBpme(dtF)) {
+            registrarExpirada(b);
+            return false;
+          }
         }
         return true;
+      });
+      // Poda registro de vencidas mantendo janela ampla (15 dias) para consulta "Vencidas (3d)"
+      global.state.bpmesExpiredLog = Array.from(expMap.values()).filter((x) => {
+        const dtF = parsearDataHoraUtcBpme(x.termino);
+        if (!dtF) {
+          const exMs = Date.parse(x.expiredAt || '');
+          return !isNaN(exMs) && (todayMs - exMs) <= 15 * 86400000;
+        }
+        const diffDays = Math.floor((todayMs - dayUtcMsBpme(dtF)) / 86400000);
+        return diffDays >= 0 && diffDays <= 15;
       });
       if (global.state.bpmes.length !== beforeLen) changed = true;
 

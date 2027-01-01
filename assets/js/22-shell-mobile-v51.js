@@ -53,6 +53,9 @@
   }
 
   function icoSvg(name) {
+    if (name === 'map') {
+      return '<span class="smm-svg-ico smm-dsb-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"></polygon><line x1="8" y1="2" x2="8" y2="18"></line><line x1="16" y1="6" x2="16" y2="22"></line></svg></span>';
+    }
     if (typeof global.smmIco === 'function') return global.smmIco(name, 'smm-dsb-ico');
     return '';
   }
@@ -163,23 +166,90 @@
     return isSup;
   }
 
+  function instalarObservadorModaisSidebarV586() {
+    if (typeof document === 'undefined' || global.__smmSidebarObsInstalledV586) return;
+    global.__smmSidebarObsInstalledV586 = true;
+    const watchedIds = [
+      'sectionWorkspaceBackdrop',
+      'mmContingenciaBackdrop',
+      'smmPopupAlertsModal',
+      'smmAgendaModal',
+      'secSettingsModalV47',
+      'configBackdrop'
+    ];
+    let syncTimer = null;
+    const scheduleSync = () => {
+      if (syncTimer) clearTimeout(syncTimer);
+      syncTimer = setTimeout(() => {
+        syncTimer = null;
+        sincronizarEstadoNavV51();
+      }, 25);
+    };
+    if (typeof MutationObserver === 'function') {
+      const attrObs = new MutationObserver(scheduleSync);
+      const attachIfFound = (el) => {
+        if (!el || el.__smmSidebarWatchedV586) return;
+        el.__smmSidebarWatchedV586 = true;
+        attrObs.observe(el, { attributes: true, attributeFilter: ['class', 'style'] });
+      };
+      watchedIds.forEach(id => attachIfFound(document.getElementById(id)));
+      const bodyObs = new MutationObserver(() => {
+        watchedIds.forEach(id => attachIfFound(document.getElementById(id)));
+      });
+      if (document.body) bodyObs.observe(document.body, { childList: true });
+    }
+    document.addEventListener('keydown', (ev) => {
+      if (ev && ev.key === 'Escape') scheduleSync();
+    });
+  }
+
   function sincronizarEstadoNavV51() {
     if (typeof document === 'undefined') return;
     aplicarVisibilidadePorPerfilSupabaseV559();
+    instalarObservadorModaisSidebarV586();
     const wsOpen = Boolean(document.getElementById('sectionWorkspaceBackdrop')?.classList.contains('open'));
-    const curSecSub = global.estadoSecao?.subTab || 'arquivos';
+    const SUBVIEW_ID_MAP = {
+      secSubArquivos: 'arquivos',
+      secSubAvisos: 'avisos',
+      secSubMeteoro: 'meteoro',
+      secSubCnpa: 'cnpa',
+      secSubAuditoria: 'auditoria',
+      secSubGraficos: 'graficos',
+      secSubComando: 'comando',
+      secSubAtendimento: 'atendimento',
+      secSubBpme: 'bpme',
+      secSubHistorico: 'historico',
+      secSubTarefas: 'tarefas',
+      secSubSecao122: 'secao122',
+      secSubAdestramento: 'adestramento',
+      secSubUsuarios: 'usuarios'
+    };
+    const activeSubEl = document.querySelector('#sectionWorkspaceBackdrop .section-subview.active');
+    const curSecSub = (activeSubEl && SUBVIEW_ID_MAP[activeSubEl.id]) || global.estadoSecao?.subTab || 'arquivos';
     let curMain = 'checklist';
-    const views = ['checklist', 'transmissoes', 'bandeiras', 'passagem', 'ramais', 'limpeza', 'senhas', 'bpme'];
+    const views = ['checklist', 'transmissoes', 'bandeiras', 'passagem', 'ramais', 'limpeza', 'senhas', 'bpme', 'sinotica'];
     views.forEach(v => {
       const cap = v.charAt(0).toUpperCase() + v.slice(1);
       if (document.getElementById(`view${cap}`)?.classList.contains('active')) curMain = v;
     });
 
+    const isOpen = (id) => Boolean(document.getElementById(id)?.classList.contains('open'));
+    let activeModalAction = '';
+    if (isOpen('mmContingenciaBackdrop')) activeModalAction = 'mm-contingencia';
+    else if (isOpen('smmPopupAlertsModal')) activeModalAction = 'criar-aviso';
+    else if (isOpen('smmAgendaModal')) activeModalAction = 'agenda';
+    else if (isOpen('secSettingsModalV47') || isOpen('configBackdrop')) activeModalAction = 'config';
+
     document.querySelectorAll('#smmDesktopSidebar .smm-dsb-item').forEach(btn => {
+      const act = btn.getAttribute('data-dsb-action');
       const m = btn.getAttribute('data-dsb-main');
       const s = btn.getAttribute('data-dsb-sec');
-      const active = wsOpen ? (s && s === curSecSub) : (m && m === curMain);
-      btn.classList.toggle('active', Boolean(active));
+      const active = activeModalAction
+        ? Boolean(act && act === activeModalAction)
+        : (wsOpen ? Boolean(s && s === curSecSub) : Boolean(m && m === curMain));
+      btn.classList.toggle('active', active);
+      if (active) btn.setAttribute('aria-current', 'page');
+      else btn.removeAttribute('aria-current');
     });
 
     const secMapLbl = {
@@ -206,7 +276,8 @@
       ramais: 'Plantão 24h / Ramais CHM',
       limpeza: 'Plantão 24h / Escala de Limpeza',
       senhas: 'Plantão 24h / Senhas do Plantão',
-      bpme: 'Plantão 24h / Gestão BPME'
+      bpme: 'Plantão 24h / Gestão BPME',
+      sinotica: 'Plantão 24h / Carta Sinótica & Minuta'
     };
 
     const crumb = document.getElementById('smmDeskBreadcrumb');
@@ -321,7 +392,9 @@
         <div class="smm-dsb-group">Plantão 24h</div>
         <button type="button" class="smm-dsb-item active" data-dsb-main="checklist" onclick="navegarSidebarPlantaoV51('checklist')" title="Checklist 24h, Meteoromarinha, BPMEs e Avisos">${icoSvg('checklist')}<span class="smm-dsb-lbl">Checklist 24h</span><span id="dsbBadgeChecklist" class="badge badge-info smm-dsb-badge">0%</span></button>
         <button type="button" class="smm-dsb-item" data-dsb-main="transmissoes" onclick="navegarSidebarPlantaoV51('transmissoes')" title="Controle de Transmissões PORT / Rádio / SafetyNET / Planilhas do Sub">${icoSvg('radio')}<span class="smm-dsb-lbl">Transmissões</span><span id="dsbBadgeTransm" class="badge badge-warn smm-dsb-badge">0/0</span></button>
-        <button type="button" class="smm-dsb-item" data-dsb-action="mm-contingencia" onclick="abrirModalContingenciaMeteoroSMM()" title="Central de Contingência do Meteoromarinha — gerar MIKE, SISGEODEF, PORT, Satélites, DATAMETE e Site">${icoSvg('wave')}<span class="smm-dsb-lbl">Contingência MM</span><span id="dsbBadgeMmContingencia" class="badge badge-success smm-dsb-badge" style="display:none;"></span></button>
+        <button type="button" class="smm-dsb-item" data-dsb-action="mm-contingencia" onclick="abrirModalContingenciaMeteoroSMM();setTimeout(sincronizarEstadoNavV51,30);" title="Central de Contingência do Meteoromarinha — gerar MIKE, SISGEODEF, PORT, Satélites, DATAMETE e Site">${icoSvg('wave')}<span class="smm-dsb-lbl">Contingência MM</span><span id="dsbBadgeMmContingencia" class="badge badge-success smm-dsb-badge" style="display:none;"></span></button>
+        <button type="button" class="smm-dsb-item" data-dsb-main="sinotica" onclick="navegarSidebarPlantaoV51('sinotica')" title="Carta Sinótica 00Z/12Z — Crossfade, Minuta Híbrida e Exportação GEMPAK .VGF">${icoSvg('map')}<span class="smm-dsb-lbl">Carta Sinótica</span></button>
+        <button type="button" class="smm-dsb-item" data-dsb-action="criar-aviso" onclick="abrirModalAlertasPopupSMM();setTimeout(sincronizarEstadoNavV51,30);" title="Criar avisos e recados com horário para aparecer na tela">${icoSvg('bell')}<span class="smm-dsb-lbl">Criar Aviso</span><span id="dsbBadgeAvisosPopup" class="badge badge-warn smm-dsb-badge" style="display:none;">0</span></button>
         <button type="button" class="smm-dsb-item" data-dsb-main="passagem" onclick="navegarSidebarPlantaoV51('passagem')" title="Passagem de Serviço A4 e Escala">${icoSvg('clipboard')}<span class="smm-dsb-lbl">Passagem Serviço</span></button>
         <button type="button" class="smm-dsb-item" data-dsb-main="bandeiras" onclick="navegarSidebarPlantaoV51('bandeiras')" title="Sinais de Bandeira CIS">${icoSvg('flag')}<span class="smm-dsb-lbl">Bandeiras CIS</span></button>
         <button type="button" class="smm-dsb-item" data-dsb-main="ramais" onclick="navegarSidebarPlantaoV51('ramais')" title="Lista de Ramais CHM">${icoSvg('phone')}<span class="smm-dsb-lbl">Ramais</span></button>
@@ -333,7 +406,7 @@
         <button type="button" class="smm-dsb-item" data-sup-only="1" data-dsb-sec="secao122" onclick="navegarSidebarSecaoV51('secao122')" title="Efetivo, SITREP 09:30, Fichas, Cursos & Links">${icoSvg('building')}<span class="smm-dsb-lbl">Seção CH-12.2</span><span id="dsbBadgeSecao122" class="badge badge-danger smm-dsb-badge" style="display:none;">0</span></button>
         <button type="button" class="smm-dsb-item" data-sup-only="1" data-dsb-sec="adestramento" onclick="navegarSidebarSecaoV51('adestramento')" title="Capacitação para Serviço & Ordens de Serviço">${icoSvg('graduation')}<span class="smm-dsb-lbl">Capacitação &amp; SMM</span><span id="dsbBadgeAdest" class="badge badge-warn smm-dsb-badge" style="display:none;">0</span></button>
         <button type="button" class="smm-dsb-item" data-sup-only="1" data-dsb-sec="cnpa" onclick="navegarSidebarSecaoV51('cnpa')" title="Alertas CNPA — Baía de Guanabara (últimos 3 anos)">${icoSvg('siren')}<span class="smm-dsb-lbl">Alertas CNPA</span><span id="dsbBadgeCnpa" class="badge badge-purple smm-dsb-badge">0</span></button>
-        <button type="button" class="smm-dsb-item" data-sup-only="1" onclick="if(typeof sectionUnlocked!=='undefined'&&sectionUnlocked){abrirModalAgendaV46();}else{navegarSidebarSecaoV51('secao122');}" title="Agenda Exclusiva CH-12.2">${icoSvg('calendar')}<span class="smm-dsb-lbl">Agenda CH-12.2</span><span id="dsbBadgeAgenda" class="badge badge-warn smm-dsb-badge" style="display:none;">0</span></button>
+        <button type="button" class="smm-dsb-item" data-sup-only="1" data-dsb-action="agenda" onclick="if(typeof sectionUnlocked!=='undefined'&&sectionUnlocked){abrirModalAgendaV46();setTimeout(sincronizarEstadoNavV51,30);}else{navegarSidebarSecaoV51('secao122');}" title="Agenda Exclusiva CH-12.2">${icoSvg('calendar')}<span class="smm-dsb-lbl">Agenda CH-12.2</span><span id="dsbBadgeAgenda" class="badge badge-warn smm-dsb-badge" style="display:none;">0</span></button>
 
         <div class="smm-dsb-group" data-sup-only="1">SGQ &amp; Análises</div>
         <button type="button" class="smm-dsb-item" data-sup-only="1" data-dsb-sec="arquivos" onclick="navegarSidebarSecaoV51('arquivos')" title="Arquivos, Pastas & Planilhas Geradas">${icoSvg('folder')}<span class="smm-dsb-lbl">Arquivos</span><span id="dsbBadgeArquivos" class="badge badge-info smm-dsb-badge">0</span></button>
@@ -350,7 +423,7 @@
         <button type="button" class="smm-dsb-item" data-sup-only="1" data-dsb-sec="historico" onclick="navegarSidebarSecaoV51('historico')" title="Histórico Permanente de Rodadas">${icoSvg('database')}<span class="smm-dsb-lbl">Histórico</span></button>
       </div>
       <div class="smm-dsb-foot">
-        <button type="button" class="smm-dsb-item" onclick="if(typeof sectionUnlocked!=='undefined'&&sectionUnlocked){abrirModalConfigSecaoV47();}else{abrirModalConfig();}" title="Configurações & Google Drive 5 TB">${icoSvg('settings')}<span class="smm-dsb-lbl">Configurações</span></button>
+        <button type="button" class="smm-dsb-item" data-dsb-action="config" onclick="if(typeof sectionUnlocked!=='undefined'&&sectionUnlocked){abrirModalConfigSecaoV47();}else{abrirModalConfig();}setTimeout(sincronizarEstadoNavV51,30);" title="Configurações & Google Drive 5 TB">${icoSvg('settings')}<span class="smm-dsb-lbl">Configurações</span></button>
         <button id="dsbLockBtnV51" type="button" class="smm-dsb-item" data-sup-only="1" onclick="if(typeof sectionUnlocked!=='undefined'&&sectionUnlocked){fecharAreaSecao();}else{abrirLoginSecao();}" title="Entrar ou Sair da Área Exclusiva">${icoSvg('lock')}<span class="smm-dsb-lbl">Entrar na Seção</span></button>
         <button id="dsbLogoutBtnV58" type="button" class="smm-dsb-item smm-dsb-logout" onclick="sairContaSupabaseAuth()" title="Encerrar conta atual, trancar travas e trocar de usuário">${icoSvg('logout')}<span class="smm-dsb-lbl">Sair da Conta</span></button>
       </div>`;
@@ -466,7 +539,8 @@
           ${info.nextTask ? `<button type="button" class="btn btn-xs btn-primary" onclick="marcarTarefaAgendada('${escHtml(info.nextTask.id)}','done')">✓ Concluir ${escHtml(info.nextTask.time)}</button>` : ''}
           <button type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="abrirModalContingenciaMeteoroSMM()" title="Abrir Central de Contingência do Meteoromarinha">🛟 Contingência MM</button>
           <button type="button" class="btn btn-xs" onclick="trocarAbaPrincipal('transmissoes')">📡 Transm.</button>
-          <button type="button" class="btn btn-xs" onclick="abrirModalIniciarTurno()">⚓ Turno</button>
+          <button type="button" class="btn btn-xs btn-success" data-lock-allow="1" style="font-weight:800;" onclick="iniciarNovoDiaTrabalhoSMM()" title="Salvar tudo do dia anterior e zerar para iniciar novo dia de trabalho">☀️ Novo Dia</button>
+          <button type="button" class="btn btn-xs" data-lock-allow="1" onclick="abrirModalIniciarTurno()">⚓ Turno</button>
         </div>`;
     }
 
@@ -753,6 +827,7 @@
       </div>
 
       <div class="smm-mob-carousel" data-no-swipe="1">
+        <button type="button" class="smm-mob-qchip" data-lock-allow="1" onclick="iniciarNovoDiaTrabalhoSMM()"><span>☀️</span><span>Novo Dia</span></button>
         <button type="button" class="smm-mob-qchip" onclick="abrirModalIniciarTurno()"><span>⚓</span><span>Turno</span></button>
         <button type="button" class="smm-mob-qchip" onclick="definirAbaMobileV51('transm','bpmes')"><span>🚢</span><span>BPMEs</span></button>
         <button type="button" class="smm-mob-qchip" onclick="definirAbaMobileV51('transm','port')"><span>📡</span><span>Transm.</span></button>
@@ -979,6 +1054,7 @@
       <div class="smm-mob-list-title">Serviço &amp; Apoio ao Plantão</div>
       <div class="smm-mob-list-group">
         <button type="button" class="smm-mob-list-row" onclick="abrirModalContingenciaMeteoroSMM()"><div class="smm-mob-list-row-left"><span>🛟</span><div><strong>Contingência Meteoromarinha</strong><small>Gerar MIKE, SISGEODEF, PORT, Satélites, DATAMETE e Site</small></div></div><span>›</span></button>
+        <button type="button" class="smm-mob-list-row" onclick="abrirModalAlertasPopupSMM()"><div class="smm-mob-list-row-left"><span>🔔</span><div><strong>Criar Aviso com Horário</strong><small>Programar recado na tela e prazos PORT</small></div></div><span>›</span></button>
         <button type="button" class="smm-mob-list-row" onclick="abrirModalIniciarTurno()"><div class="smm-mob-list-row-left"><span>⚓</span><div><strong>Iniciar / Assumir Turno</strong><small>Diurno (07:30) ou Noturno (19:00)</small></div></div><span>›</span></button>
         <button type="button" class="smm-mob-list-row" onclick="trocarAbaPrincipal('passagem')"><div class="smm-mob-list-row-left"><span>📋</span><div><strong>Passagem de Serviço</strong><small>Livro de passagem A4 &amp; escala</small></div></div><span>›</span></button>
         <button type="button" class="smm-mob-list-row" onclick="abrirModalApoioMeteo()"><div class="smm-mob-list-row-left"><span>🛰️</span><div><strong>Apoio Meteo (METAR / Boias / GOES)</strong><small>Consultas rápidas em tempo real</small></div></div><span>›</span></button>
@@ -987,6 +1063,7 @@
         <button type="button" class="smm-mob-list-row" onclick="trocarAbaPrincipal('limpeza')"><div class="smm-mob-list-row-left"><span>🧹</span><div><strong>Escala de Limpeza</strong><small>Divisão semanal</small></div></div><span>›</span></button>
         <button type="button" class="smm-mob-list-row" onclick="trocarAbaPrincipal('senhas')"><div class="smm-mob-list-row-left"><span>🔑</span><div><strong>Senhas do Plantão</strong><small>PCs, celular de serviço e softwares</small></div></div><span>›</span></button>
         <button type="button" class="smm-mob-list-row" onclick="trocarAbaPrincipal('bpme')"><div class="smm-mob-list-row-left"><span>🚢</span><div><strong>Central de Gestão BPME</strong><small>Papeletas, Planilha Portal .XLSX e Estatísticas</small></div></div><span>›</span></button>
+        <button type="button" class="smm-mob-list-row" onclick="trocarAbaPrincipal('sinotica')"><div class="smm-mob-list-row-left"><span>🗺️</span><div><strong>Carta Sinótica (Minuta &amp; VGF)</strong><small>Crossfade de cartas anteriores, Guia Didático e .VGF 7.5.1</small></div></div><span>›</span></button>
         <button type="button" class="smm-mob-list-row" onclick="abrirModalBizu()"><div class="smm-mob-list-row-left"><span>📖</span><div><strong>Bizu &amp; Regras Rápidas</strong><small>Procedimentos do SMM</small></div></div><span>›</span></button>
       </div>
 
@@ -1111,12 +1188,12 @@
     if (global.__smmShellHooksV51) return;
     global.__smmShellHooksV51 = true;
 
-    ['trocarAbaPrincipal', 'trocarSubAbaSecao', 'abrirWorkspaceSecao', 'minimizarAreaSecao', 'fecharAreaSecao'].forEach(fn => {
+    ['trocarAbaPrincipal', 'trocarSubAbaSecao', 'abrirWorkspaceSecao', 'minimizarAreaSecao', 'fecharAreaSecao', 'fecharModal', 'abrirModalContingenciaMeteoroSMM', 'fecharModalContingenciaMeteoroSMM', 'abrirModalAlertasPopupSMM', 'abrirModalAgendaV46', 'abrirModalConfigSecaoV47', 'abrirModalConfig'].forEach(fn => {
       const orig = global[fn];
       if (typeof orig !== 'function') return;
       global[fn] = function (...args) {
         const res = orig.apply(this, args);
-        if (fn === 'trocarAbaPrincipal' && isMobileViewportV51() && ['passagem', 'bandeiras', 'ramais', 'limpeza', 'senhas', 'bpme'].includes(args[0]) && !args[1]) {
+        if (fn === 'trocarAbaPrincipal' && isMobileViewportV51() && ['passagem', 'bandeiras', 'ramais', 'limpeza', 'senhas', 'bpme', 'sinotica'].includes(args[0]) && !args[1]) {
           ['smmMobHomeView', 'smmMobEquipeView', 'smmMobSecaoHubView', 'smmMobMaisView'].forEach(id => {
             document.getElementById(id)?.classList.remove('active');
           });
@@ -1154,7 +1231,7 @@
       if (typeof orig !== 'function') return;
       global[fn] = function (...args) {
         const res = orig.apply(this, args);
-        if (fn === 'trocarAbaPrincipal' && isMobileViewportV51() && ['passagem', 'bandeiras', 'ramais', 'limpeza', 'senhas', 'bpme'].includes(args[0]) && !args[1]) {
+        if (fn === 'trocarAbaPrincipal' && isMobileViewportV51() && ['passagem', 'bandeiras', 'ramais', 'limpeza', 'senhas', 'bpme', 'sinotica'].includes(args[0]) && !args[1]) {
           ['smmMobHomeView', 'smmMobEquipeView', 'smmMobSecaoHubView', 'smmMobMaisView'].forEach(id => {
             document.getElementById(id)?.classList.remove('active');
           });

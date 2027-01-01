@@ -7753,6 +7753,9 @@
       window.getAdestDataV46 = () => adestData;
     }
     let adestLoadedFromCloud = false;
+    if (typeof window !== 'undefined' && typeof window._smmBridgeLexicalGlobal === 'function') {
+      window._smmBridgeLexicalGlobal('adestLoadedFromCloud', () => adestLoadedFromCloud, (v) => { adestLoadedFromCloud = Boolean(v); });
+    }
     let adestInnerTab = 'smm';
     let adestSelectedTplId = 'tpl_supervisor';
     let adestModalPhotoDataUrl = '';
@@ -7948,10 +7951,43 @@
       });
     }
 
-    async function salvarAdestNuvem() {
+    async function salvarAdestNuvem(opts = {}) {
+      if (!adestLoadedFromCloud && !opts?.forceBeforeLoad) {
+        return false;
+      }
+      if (!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey) {
+        adestData.updatedAt = new Date().toISOString();
+        salvarAdestLocal();
+        return false;
+      }
+      const peopleArr = Array.isArray(adestData?.people) ? adestData.people : [];
+      if (peopleArr.length === 0 && !opts?.allowEmptyPeople) {
+        try {
+          const chkUrl = `${cloudSyncCfg.url}/rest/v1/smm_sync_rooms?room_id=eq.${encodeURIComponent(ADEST_ROOM_ID)}&select=state_json`;
+          const chkFetch = typeof smmFetchComTimeoutIntegral === 'function' ? smmFetchComTimeoutIntegral : fetch;
+          const rChk = await chkFetch(chkUrl, {
+            headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Accept': 'application/json' })
+          }, 8000);
+          if (!rChk || !rChk.ok) {
+            return false;
+          }
+          const rowsChk = await rChk.json();
+          const remotePeople = rowsChk?.[0]?.state_json?.people;
+          if (Array.isArray(remotePeople) && remotePeople.length > 0) {
+            if (typeof mostrarToast === 'function') {
+              mostrarToast('🛡️ Gravação vazia bloqueada para proteger o efetivo na nuvem.', { force: true });
+            }
+            if (typeof sincronizarAdestramentoNuvem === 'function') {
+              sincronizarAdestramentoNuvem(false).catch(() => {});
+            }
+            return false;
+          }
+        } catch (e) {
+          return false;
+        }
+      }
       adestData.updatedAt = new Date().toISOString();
       salvarAdestLocal();
-      if (!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey) return false;
       try {
         const toCloud = (typeof prepararAdestDataParaNuvem === 'function')
           ? await prepararAdestDataParaNuvem(adestData)
@@ -8548,7 +8584,7 @@
           enviarParaLixeiraSMM({ tipo: 'MILITAR', titulo: `${p.rank} ${p.nomeGuerra}`, detalhe: `${p.circle}${p.isSectionMember ? ' • Seção CH-12.2' : ' • SMM'}`, payload: p });
         }
         adestData.people = adestData.people.filter(x => x.id !== personId);
-        await salvarAdestNuvem();
+        await salvarAdestNuvem({ allowEmptyPeople: (adestData.people || []).length === 0 });
         renderizarPainelAdestramento();
         if (typeof renderizarPainelSecaoCH122 === 'function') renderizarPainelSecaoCH122();
         mostrarToast('🗑️ Militar movido para a Lixeira (recuperável).');

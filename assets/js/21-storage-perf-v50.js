@@ -130,15 +130,59 @@
     return (url, opts, hdrs) => fetch(url, { ...(opts || {}), headers: mkHdrs(cfg?.anonKey, hdrs) });
   }
 
-  async function fetchPostgrestPaginadoV50(relUrl, pageSize = 1000, maxPages = 20) {
+  async function fetchPostgrestPaginadoV50(relUrl, pageSize = 1000, maxPages = 60) {
     const cfg = getCloudCfgV50();
     if (!cfg?.url || !cfg?.anonKey) return { ok: false, rows: [] };
     const supaFetch = getSupaFetchFn();
-    const out = [];
-    for (let page = 0; page < maxPages; page++) {
+    const fullUrl = `${cfg.url.replace(/\/+$/, '')}/rest/v1/${relUrl}`;
+    const firstRes = await supaFetch(fullUrl, {}, {
+      Accept: 'application/json',
+      Prefer: 'count=exact',
+      Range: `0-${pageSize - 1}`,
+      'Range-Unit': 'items'
+    });
+    if (!firstRes.ok) return { ok: false, status: firstRes.status, rows: [] };
+    const firstChunk = await firstRes.json();
+    if (!Array.isArray(firstChunk) || !firstChunk.length) return { ok: true, rows: [] };
+    if (firstChunk.length < pageSize) return { ok: true, rows: firstChunk };
+
+    const cr = String(firstRes.headers?.get?.('Content-Range') || '');
+    const mTot = cr.match(/\/(\d+)$/);
+    if (mTot) {
+      const totalRows = Math.min(Number(mTot[1]), maxPages * pageSize);
+      const totalPages = Math.ceil(totalRows / pageSize);
+      const pagesData = new Array(totalPages);
+      pagesData[0] = firstChunk;
+      const pending = [];
+      for (let p = 1; p < totalPages; p++) pending.push(p);
+      let cursor = 0;
+      let failedStatus = 0;
+      const workerCount = Math.min(4, pending.length);
+      await Promise.all(Array.from({ length: workerCount }, async () => {
+        while (!failedStatus) {
+          const idx = cursor++;
+          if (idx >= pending.length) break;
+          const p = pending[idx];
+          const from = p * pageSize;
+          const to = from + pageSize - 1;
+          const r = await supaFetch(fullUrl, {}, {
+            Accept: 'application/json',
+            Range: `${from}-${to}`,
+            'Range-Unit': 'items'
+          });
+          if (!r.ok) { failedStatus = r.status; return; }
+          const chunk = await r.json();
+          pagesData[p] = Array.isArray(chunk) ? chunk : [];
+        }
+      }));
+      if (failedStatus) return { ok: false, status: failedStatus, rows: pagesData.flat().filter(Boolean) };
+      return { ok: true, rows: pagesData.flat() };
+    }
+
+    const out = [...firstChunk];
+    for (let page = 1; page < maxPages; page++) {
       const from = page * pageSize;
       const to = from + pageSize - 1;
-      const fullUrl = `${cfg.url.replace(/\/+$/, '')}/rest/v1/${relUrl}`;
       const r = await supaFetch(fullUrl, {}, {
         Accept: 'application/json',
         Range: `${from}-${to}`,
@@ -215,7 +259,7 @@
       const [runsRes, auditRes, filesRes] = await Promise.all([
         fetchPostgrestPaginadoV50('smm_comp_runs?select=run_key,tipo,periodo,origem,engine_version,created_at,executado_em,executado_por,folder_hash,ship_count,row_count,rows_json,receipt_json&order=periodo.desc', 200, 10),
         fetchPostgrestPaginadoV50('smm_auditoria_items?select=id,modulo,periodo,run_id,status_atual,payload_json&order=id.asc', 1000, 15),
-        fetchPostgrestPaginadoV50('smm_files_index?select=doc_key,file_id,category,ref_date,file_name,original_name,target_folder,source_subfolder,detected_meta,num_aviso,tipo_aviso,areas_detectadas,is_template,mime_type,size_bytes,content_hash,storage_provider,storage_path,cloud_saved,text_preview,uploaded_by,uploaded_at&order=uploaded_at.desc', 1000, 30)
+        fetchPostgrestPaginadoV50('smm_files_index?select=doc_key,file_id,category,ref_date,file_name,original_name,target_folder,source_subfolder,detected_meta,num_aviso,tipo_aviso,areas_detectadas,is_template,mime_type,size_bytes,content_hash,storage_provider,storage_path,cloud_saved,text_preview,uploaded_by,uploaded_at&order=uploaded_at.desc', 1000, 60)
       ]);
 
       if (!runsRes.ok || !auditRes.ok || !filesRes.ok) {
@@ -254,9 +298,13 @@
         const fnForDate = String(row.file_name || row.original_name || '');
         let effRd = rawRd;
         const mShip = fnForDate.match(/SHIP[_-]?(20\d{2})-(\d{2})-(\d{2})/i);
-        const mMet = fnForDate.match(/^[MC](\d{2})(\d{2})(\d{2})(?:00|12)\b/i);
+        const mMet = fnForDate.match(/^M(?:(20\d{2})|(\d{2}))(\d{2})(\d{2})(?:00|06|12|18)\b/i);
+        const mCartaCs = fnForDate.match(/^(?:CS_|carta_)(20\d{2})(\d{2})(\d{2})\b/i);
+        const mCarta = fnForDate.match(/^C(\d{2})(\d{2})(\d{2})(?:00|06|12|18)\b/i);
         if (mShip) effRd = `${mShip[1]}-${mShip[2]}-${mShip[3]}`;
-        else if (mMet) effRd = `20${mMet[1]}-${mMet[2]}-${mMet[3]}`;
+        else if (mMet) effRd = `${mMet[1] || ('20' + mMet[2])}-${mMet[3]}-${mMet[4]}`;
+        else if (mCartaCs) effRd = `${mCartaCs[1]}-${mCartaCs[2]}-${mCartaCs[3]}`;
+        else if (mCarta) effRd = `20${mCarta[1]}-${mCarta[2]}-${mCarta[3]}`;
         const stPath = String(row.storage_path || '');
         const f = {
           id: row.file_id || `sf_sql_${row.doc_key}`,

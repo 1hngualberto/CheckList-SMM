@@ -950,7 +950,7 @@
     return { bytes, blob: new Blob([bytes], { type: 'application/vnd.oasis.opendocument.text' }) };
   }
 
-  function resolverTokenDdhhmmMais12h(ddhhmmStr, refUtcDate) {
+  function resolverTokenDdhhmmMaisHoras(ddhhmmStr, refUtcDate, deltaHoras = 12) {
     const dia = parseInt(ddhhmmStr.slice(0, 2), 10);
     const hora = parseInt(ddhhmmStr.slice(2, 4), 10);
     const min = parseInt(ddhhmmStr.slice(4, 6), 10);
@@ -972,7 +972,7 @@
         menorDist = dist;
       }
     }
-    const somado = new Date(melhor.getTime() + 12 * 3600000);
+    const somado = new Date(melhor.getTime() + Number(deltaHoras || 12) * 3600000);
     return (
       String(somado.getUTCDate()).padStart(2, '0') +
       String(somado.getUTCHours()).padStart(2, '0') +
@@ -980,9 +980,14 @@
     );
   }
 
+  function resolverTokenDdhhmmMais12h(ddhhmmStr, refUtcDate) {
+    return resolverTokenDdhhmmMaisHoras(ddhhmmStr, refUtcDate, 12);
+  }
+
   function gerarLinhasMinutaMais12h(parsed) {
     const { allLines } = montarParagrafosCompletosDeParsed(parsed);
     const meta = parsed.meta || extrairMetadadosDataHoraBoletim(allLines);
+    const deltaHoras = String(meta.horaZ || '').padStart(2, '0') === '00' ? 36 : 12;
     const refUtc = new Date(Date.UTC(
       parseInt(meta.ano, 10),
       parseInt(meta.mesNum, 10) - 1,
@@ -999,10 +1004,10 @@
         const m = up.match(/(\d{2})\/([A-ZÇ]{3})\/(\d{4})\s*[-–—]?\s*(\d{2})(\d{2})Z?/);
         if (m) {
           const dt = new Date(Date.UTC(parseInt(m[3], 10), converterMesParaInt(m[2]) - 1, parseInt(m[1], 10), parseInt(m[4], 10), parseInt(m[5], 10), 0));
-          const dt12 = new Date(dt.getTime() + 12 * 3600000);
-          const mesStr = obterMesAbreviado(dt12.getUTCMonth() + 1, isEn);
-          const dStr = `${String(dt12.getUTCDate()).padStart(2, '0')}/${mesStr}/${dt12.getUTCFullYear()}`;
-          const hStr = `${String(dt12.getUTCHours()).padStart(2, '0')}${String(dt12.getUTCMinutes()).padStart(2, '0')}Z`;
+          const dtAlvo = new Date(dt.getTime() + deltaHoras * 3600000);
+          const mesStr = obterMesAbreviado(dtAlvo.getUTCMonth() + 1, isEn);
+          const dStr = `${String(dtAlvo.getUTCDate()).padStart(2, '0')}/${mesStr}/${dtAlvo.getUTCFullYear()}`;
+          const hStr = `${String(dtAlvo.getUTCHours()).padStart(2, '0')}${String(dtAlvo.getUTCMinutes()).padStart(2, '0')}Z`;
           return isEn
             ? `WEATHER AND SEA BULLETIN ISSUED ${dStr} – ${hStr}`
             : `METEOROMARINHA DE ${dStr} - ${hStr}`;
@@ -1017,7 +1022,7 @@
         up.includes('WEATHER FCST VALID FM') ||
         up.includes('WEATHER FORECAST VALID FROM')
       ) {
-        return linha.replace(/\b(\d{6})\b/g, tok => resolverTokenDdhhmmMais12h(tok, refUtc));
+        return linha.replace(/\b(\d{6})\b/g, tok => resolverTokenDdhhmmMaisHoras(tok, refUtc, deltaHoras));
       }
 
       return linha;
@@ -2560,6 +2565,7 @@ ${fragmento}</body>
       gerarTxtSatelite24h,
       gerarTxtDatamete,
       gerarBlobOdtDeLinhas,
+      resolverTokenDdhhmmMaisHoras,
       gerarLinhasMinutaMais12h,
       gerarSiteFragmentoEPhp,
       gerarTodosProdutosTextoECatalogo,

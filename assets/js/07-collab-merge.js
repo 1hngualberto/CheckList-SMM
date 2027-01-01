@@ -144,11 +144,38 @@ function merge3WaySMM(base, local, remote, path = '', conflicts = []) {
     return res;
   }
 
+  // Sem base sincronizada ainda (ex.: boot antes do pull): preserva conclusão/dados preenchidos no remoto
+  if (base === undefined) {
+    if (typeof local === 'boolean' && typeof remote === 'boolean' && /\.done$/i.test(path)) {
+      return local || remote;
+    }
+    if (local === null && remote !== null) {
+      return smmDeepCloneSafe(remote);
+    }
+    if (typeof local === 'string' && typeof remote === 'string' && local.trim() === '' && remote.trim() !== '') {
+      return remote;
+    }
+    if (/\.status$/i.test(path) && local === 'pending' && (remote === 'done' || remote === 'na')) {
+      return remote;
+    }
+  }
+
   // Conflito real no mesmo campo primitivo: mantém a alteração mais recente (local) e registra o aviso
   if (path && !/updatedAt|savedAt|lastSync/i.test(path)) {
     conflicts.push(path);
   }
   return smmDeepCloneSafe(local);
+}
+
+function resetarBaseCacheSalaSMM(roomId) {
+  if (roomId) {
+    delete smmRoomBaseCache[roomId];
+  } else {
+    Object.keys(smmRoomBaseCache).forEach(k => delete smmRoomBaseCache[k]);
+  }
+}
+if (typeof window !== 'undefined') {
+  window.resetarBaseCacheSalaSMM = resetarBaseCacheSalaSMM;
 }
 
 function registrarBaseSnapshotSalaSMM(roomId, snapshotObj, updatedAt) {
@@ -177,7 +204,7 @@ async function verificarEMesclarAntesDeSalvarSMM(roomId, localObj, applyMergedFn
 
     const ehProprio = String(meta.updated_by || '').startsWith(`${SYNC_CLIENT_ID}|`);
     const mesmoTs = baseEntry && baseEntry.updatedAt && meta.updated_at === baseEntry.updatedAt;
-    if (ehProprio || mesmoTs) {
+    if (mesmoTs || (ehProprio && baseEntry)) {
       return { merged: localObj, hadRemoteChange: false, conflicts: [], remoteActor: '' };
     }
 
@@ -198,7 +225,8 @@ async function verificarEMesclarAntesDeSalvarSMM(roomId, localObj, applyMergedFn
 
     const remoteActor = String(fullRows?.[0]?.updated_by || '').split('|')[1] || 'outro usuário';
     const conflicts = [];
-    const merged = merge3WaySMM(baseEntry?.snapshot || {}, localObj, remoteJson, '', conflicts);
+    const baseSnapshot = (baseEntry && baseEntry.snapshot && typeof baseEntry.snapshot === 'object') ? baseEntry.snapshot : undefined;
+    const merged = merge3WaySMM(baseSnapshot, localObj, remoteJson, '', conflicts);
     if (typeof applyMergedFn === 'function') applyMergedFn(merged);
 
     if (conflicts.length) {
@@ -262,13 +290,15 @@ function instalarMotorMergeColaborativoSMM() {
       const rid = cloudSyncCfg?.roomId || 'smm-chm-principal';
       return enfileirarSalvamentoSalaSMM(rid, async () => {
         if (cloudSyncApplyingRemote) return;
-        const mRes = await verificarEMesclarAntesDeSalvarSMM(rid, state, (merged) => {
-          state = typeof normalizarEstado === 'function'
-            ? normalizarEstado(merged)
-            : { ...(typeof criarEstadoInicial === 'function' ? criarEstadoInicial(null) : {}), ...merged };
-          if (typeof garantirPortDualDataSMM === 'function') garantirPortDualDataSMM();
-          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
-        });
+        const mRes = opts?.skipMerge
+          ? { merged: state, hadRemoteChange: false, conflicts: [], remoteActor: '' }
+          : await verificarEMesclarAntesDeSalvarSMM(rid, state, (merged) => {
+              state = typeof normalizarEstado === 'function'
+                ? normalizarEstado(merged)
+                : { ...(typeof criarEstadoInicial === 'function' ? criarEstadoInicial(null) : {}), ...merged };
+              if (typeof garantirPortDualDataSMM === 'function') garantirPortDualDataSMM();
+              try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+            });
         const r = await origEnviarComum.call(this, avisar, opts);
         registrarBaseSnapshotSalaSMM(rid, state, cloudSyncLastUpdatedAt || new Date().toISOString());
         if (mRes.hadRemoteChange && typeof renderizarTudo === 'function') {
@@ -377,8 +407,12 @@ function instalarMotorMergeColaborativoSMM() {
 
   const origSalvarAdest = window.salvarAdestNuvem;
   if (typeof origSalvarAdest === 'function' && !origSalvarAdest.__smmCollabWrapped) {
-    const wrappedSaveAdest = function () {
+    const wrappedSaveAdest = function (opts = {}) {
+      if (!window.adestLoadedFromCloud && !opts?.forceBeforeLoad) {
+        return Promise.resolve(false);
+      }
       return enfileirarSalvamentoSalaSMM(ADEST_ROOM_ID, async () => {
+        if (!window.adestLoadedFromCloud && !opts?.forceBeforeLoad) return false;
         const localById = new Map();
         (Array.isArray(adestData?.people) ? adestData.people : []).forEach(p => {
           if (p && p.id) localById.set(p.id, p);
@@ -431,7 +465,7 @@ function instalarMotorMergeColaborativoSMM() {
             if (typeof salvarAdestLocal === 'function') salvarAdestLocal();
           }
         }, transformRemote);
-        const ok = await origSalvarAdest.call(this);
+        const ok = await origSalvarAdest.call(this, opts);
         if (ok) registrarBaseSnapshotSalaSMM(ADEST_ROOM_ID, adestData, adestData.updatedAt);
         if (mRes.hadRemoteChange) {
           if (document.getElementById('secSubSecao122')?.classList.contains('active') && typeof renderizarPainelSecaoCH122 === 'function') renderizarPainelSecaoCH122();

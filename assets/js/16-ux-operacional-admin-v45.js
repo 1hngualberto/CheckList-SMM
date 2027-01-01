@@ -669,7 +669,7 @@
 
     const mime = resMime && resMime !== 'application/octet-stream' ? detectarMimeArquivoV45({ ...f, mimeType: resMime }, bytes) : detectarMimeArquivoV45(f, bytes);
     const lowName = String(fName || '').toLowerCase();
-    const isRichDoc = /\.(odt|docx|doc|ods|xlsx|xls|rtf|html|htm)$/i.test(lowName) || /oasis\.opendocument|wordprocessing|msword|spreadsheetml|rtf/i.test(mime);
+    const isRichDoc = /\.(odt|docx|doc|dot|ods|xlsx|xls|rtf|html|htm)$/i.test(lowName) || /oasis\.opendocument|wordprocessing|msword|spreadsheetml|rtf/i.test(mime);
     if (metaEl && mime) {
       metaEl.textContent = `${f.category || 'ARQUIVO'} · ${fYear}/${fMonth} · ${fSize ? Math.round(fSize / 1024) + ' KB · ' : (bytes ? Math.round(bytes.length / 1024) + ' KB · ' : '')}${resSource ? resSource.toUpperCase() + ' · ' : ''}${mime}`;
     }

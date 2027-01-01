@@ -201,14 +201,16 @@ const SMM_V44_MARCOS_COSTEIROS = [
   ['UBATUBA', -23.43, -45.07, 'CHARLIE'], ['PARATY', -23.22, -44.71, 'CHARLIE'],
   ['PARATI', -23.22, -44.71, 'CHARLIE'], ['ILHA GRANDE', -23.14, -44.23, 'CHARLIE'],
   ['ANGRA DOS REIS', -23.00, -44.31, 'CHARLIE'], ['MANGARATIBA', -22.96, -44.04, 'CHARLIE'],
-  ['MARAMBAIA', -23.05, -43.95, 'CHARLIE'], ['RIO DE JANEIRO', -22.95, -43.17, 'CHARLIE'],
+  ['ITAGUAI', -22.92, -43.78, 'CHARLIE'], ['MARAMBAIA', -23.05, -43.95, 'CHARLIE'],
+  ['RIO DE JANEIRO', -22.95, -43.17, 'CHARLIE'], ['NITEROI', -22.89, -43.12, 'CHARLIE'],
   ['GUANABARA', -22.95, -43.15, 'CHARLIE'], ['MARICA', -22.92, -42.82, 'CHARLIE'],
   ['SAQUAREMA', -22.93, -42.50, 'CHARLIE'], ['ARARUAMA', -22.87, -42.34, 'CHARLIE'],
   ['ARRAIAL DO CABO', -22.96, -42.02, 'CHARLIE'], ['CABO FRIO', -22.88, -42.01, 'DELTA'],
   ['BUZIOS', -22.75, -41.88, 'DELTA'], ['RIO DAS OSTRAS', -22.52, -41.94, 'DELTA'],
   ['MACAE', -22.37, -41.78, 'DELTA'], ['SAO TOME', -22.04, -41.05, 'DELTA'],
   ['CAMPOS DOS GOYTACAZES', -21.75, -41.32, 'DELTA'], ['SAO JOAO DA BARRA', -21.64, -41.05, 'DELTA'],
-  ['ITAPEMIRIM', -21.01, -40.80, 'DELTA'], ['ANCHIETA', -20.80, -40.64, 'DELTA'],
+  ['SAO FRANCISCO DE ITABAPOANA', -21.47, -41.10, 'DELTA'], ['MARATAIZES', -21.04, -40.82, 'DELTA'],
+  ['ITAOCA', -20.91, -40.76, 'DELTA'], ['ITAPEMIRIM', -21.01, -40.80, 'DELTA'], ['ANCHIETA', -20.80, -40.64, 'DELTA'],
   ['GUARAPARI', -20.67, -40.50, 'DELTA'], ['VILA VELHA', -20.33, -40.29, 'DELTA'],
   ['VITORIA', -20.31, -40.29, 'DELTA'], ['TUBARAO', -20.28, -40.24, 'DELTA'],
   ['ARACRUZ', -19.82, -40.27, 'DELTA'], ['REGENCIA', -19.65, -39.82, 'DELTA'],
@@ -219,7 +221,7 @@ const SMM_V44_MARCOS_COSTEIROS = [
   ['PORTO SEGURO', -16.45, -39.06, 'ECHO'], ['SANTA CRUZ CABRALIA', -16.28, -39.02, 'ECHO'],
   ['BELMONTE', -15.86, -38.88, 'ECHO'], ['CANAVIEIRAS', -15.67, -38.94, 'ECHO'],
   ['ILHEUS', -14.79, -39.03, 'ECHO'], ['ITACARE', -14.28, -38.99, 'ECHO'],
-  ['CAMAMU', -13.94, -39.00, 'ECHO'], ['VALENCA', -13.37, -39.07, 'ECHO'],
+  ['MARAU', -14.10, -38.94, 'ECHO'], ['CAMAMU', -13.94, -39.00, 'ECHO'], ['VALENCA', -13.37, -39.07, 'ECHO'],
   ['MORRO DE SAO PAULO', -13.38, -38.91, 'ECHO'], ['SALVADOR', -13.01, -38.53, 'ECHO'],
   ['ITAPUA', -12.95, -38.35, 'FOXTROT'], ['CAMACARI', -12.70, -38.32, 'FOXTROT'],
   ["GARCIA D'AVILA", -12.57, -38.00, 'FOXTROT'], ['ESTANCIA', -11.27, -37.44, 'FOXTROT'],
@@ -2127,14 +2129,14 @@ function _v44ExtrairCoordenadasPoligono(txtNorm) {
 
 function _v44IsolarCorpoAvisoParaMarcos(ptTxt) {
   let s = _v44Norm(ptTxt);
-  s = s.split(/VALIDO\s+ATE|VALID\s+UNTIL|EMITIDO\s+(?:AS|EM)|ISSUED\s+AT|PREVISOR(?:\(A\))?\s+DE\s+SERVICO|WWW\.MARINHA\.MIL\.BR/)[0] || s;
+  s = s.split(/VALID[OA]\s+AT[ÉE]|VALID\s+UNTIL|PREVISOR(?:\(A\))?\s+DE\s+SERVICO|WWW\.MARINHA\.MIL\.BR|ESTE\s+AVISO\s+SUBSTITUI|THIS\s+WARNING\s+REPLACES/)[0] || s;
   const mHdr = s.match(/\b(?:AVISO(?:\s+DE\s+[A-Z\s\/]{2,38})?(?:\s*NR|\s*N[º°O.])?\s*\d{1,4}\/\d{2,4}|CANCELAMENTO)\b/);
   if (mHdr && mHdr.index > 0 && /MARINHA DO BRASIL|HIDROGRAFIA|SERVICO METEOROLOGICO|CHM/.test(s.slice(0, mHdr.index))) {
     s = s.slice(mHdr.index);
   }
   s = s
+    .replace(/(?:EMITIDO\s+(?:AS|EM)|ISSUED\s+AT)[^\n]{0,65}(?:\n|$)/g, ' ')
     .replace(/(?:DIRETORIA|CENTRO|SERVICO)\s+(?:DE\s+)?(?:HIDROGRAFIA|METEOROLOGICO)[^\n]{0,90}?(?:RIO DE JANEIRO|NITEROI)(?:\s*[-\/,]\s*RJ)?/g, ' ')
-    .replace(/(?:NITEROI|RIO DE JANEIRO)\s*[-\/,]\s*RJ\b/g, ' ')
     .replace(/\bPONTA DA ARMACAO\b/g, ' ');
   return s.replace(/\s+/g, ' ').trim();
 }
@@ -2619,6 +2621,32 @@ function _v44ParseCurtoDataNaval(ddS, hhS, mmS, base) {
 function _v44ParseTokenDataAviso(frag, baseRef, anoFallback) {
   const s = _v44Norm(frag).replace(/\s+/g, ' ').trim();
   if (!s) return null;
+  // Formato de emissão antigo/atual: "1300Z - SEG - 03/JAN/2022", "1700 - TER- 17/MAI/2022", "0000 Z - TER - 17/MAI/2022", "1240Z - SEX - 24/MAR/2023AREA"
+  const mEmFmt = s.match(/\b(\d{2})(\d{2})\s*(?:Z|UTC|HMG)?\s*[-–—,\s]+(?:[A-Z]{3}\s*[-–—,\s]+)?(\d{1,2})\s*[\/\-]?\s*(JAN|FEV|FEB|MAR|ABR|APR|MAI|MAY|JUN|JUL|AGO|AUG|SET|SEP|OUT|OCT|NOV|DEZ|DEC)\s*[\/\-]?\s*(\d{2,4})(?!\d)/);
+  if (mEmFmt && (mEmFmt[4] in SMM_V44_MESES_SIG)) {
+    const mo0 = SMM_V44_MESES_SIG[mEmFmt[4]] - 1;
+    let y = parseInt(mEmFmt[5], 10);
+    if (y < 100) y += 2000;
+    const d = Math.min(parseInt(mEmFmt[3], 10), _v44UltimoDiaMes(y, mo0 + 1));
+    return {
+      date: new Date(Date.UTC(y, mo0, d, parseInt(mEmFmt[1], 10), parseInt(mEmFmt[2], 10))),
+      hasExplicitMonth: true,
+      hasExplicitYear: true
+    };
+  }
+  const mDmyTxt = s.match(/\b(\d{1,2})\s*[\/\-]?\s*(JAN|FEV|FEB|MAR|ABR|APR|MAI|MAY|JUN|JUL|AGO|AUG|SET|SEP|OUT|OCT|NOV|DEZ|DEC)\s*[\/\-]?\s*(\d{2,4})(?!\d)/);
+  if (mDmyTxt && (mDmyTxt[2] in SMM_V44_MESES_SIG)) {
+    const mo0 = SMM_V44_MESES_SIG[mDmyTxt[2]] - 1;
+    let y = parseInt(mDmyTxt[3], 10);
+    if (y < 100) y += 2000;
+    const d = Math.min(parseInt(mDmyTxt[1], 10), _v44UltimoDiaMes(y, mo0 + 1));
+    const mHr = s.match(/\b(\d{2})(\d{2})\s*(?:Z|UTC|HMG)\b/);
+    return {
+      date: new Date(Date.UTC(y, mo0, d, mHr ? parseInt(mHr[1], 10) : 0, mHr ? parseInt(mHr[2], 10) : 0)),
+      hasExplicitMonth: true,
+      hasExplicitYear: true
+    };
+  }
   const mFull = s.match(/\b(\d{2})(\d{2})(\d{2})\s*(?:Z|UTC)\s*[\/\-\s]?\s*(JAN|FEV|FEB|MAR|ABR|APR|MAI|MAY|JUN|JUL|AGO|AUG|SET|SEP|OUT|OCT|NOV|DEZ|DEC)(?:\s*[\/\-\s]?\s*(\d{2,4}))?\b/);
   if (mFull && (mFull[4] in SMM_V44_MESES_SIG)) {
     const mo0 = SMM_V44_MESES_SIG[mFull[4]] - 1;
@@ -2635,6 +2663,14 @@ function _v44ParseTokenDataAviso(frag, baseRef, anoFallback) {
   if (mCurto) {
     return {
       date: _v44ParseCurtoDataNaval(mCurto[1], mCurto[2], mCurto[3], baseRef),
+      hasExplicitMonth: false,
+      hasExplicitYear: false
+    };
+  }
+  const mCurto5 = s.match(/\b([0-3]\d)([0-2]\d)([0-5])\s*(?:Z|UTC)\b/);
+  if (mCurto5) {
+    return {
+      date: _v44ParseCurtoDataNaval(mCurto5[1], mCurto5[2], mCurto5[3] + '0', baseRef),
       hasExplicitMonth: false,
       hasExplicitYear: false
     };
@@ -2667,6 +2703,18 @@ function _v44ParseTokenDataAviso(frag, baseRef, anoFallback) {
       hasExplicitMonth: true,
       hasExplicitYear: Boolean(mExt[3])
     };
+  }
+  // 6 dígitos DDHHMM sem Z/UTC (ex: TXT antigos de 2022)
+  const m6NoZ = s.match(/\b([0-3]\d)([0-2]\d)([0-5]\d)\b/);
+  if (m6NoZ) {
+    const dd = parseInt(m6NoZ[1], 10), hh = parseInt(m6NoZ[2], 10), mi = parseInt(m6NoZ[3], 10);
+    if (dd >= 1 && dd <= 31 && hh <= 23 && mi <= 59) {
+      return {
+        date: _v44ParseCurtoDataNaval(m6NoZ[1], m6NoZ[2], m6NoZ[3], baseRef),
+        hasExplicitMonth: false,
+        hasExplicitYear: false
+      };
+    }
   }
   return null;
 }
@@ -2717,9 +2765,10 @@ function _v44ExtrairVigenciaAviso(ptTxt, refIso, fullNorm = '') {
   const flat = _v44Norm(ptTxt).replace(/\s+/g, ' ');
   const fullFlat = _v44Norm(fullNorm || ptTxt).replace(/\s+/g, ' ');
 
-  // 1) Emissão explícita (sem nunca ser usada como dtIni)
+  // 1) Emissão explícita (usada como âncora mensal e fallback de início quando aviso entra em vigor na emissão)
   let dtEmissao = null;
-  const mEm = fullFlat.match(/(?:EMITIDO\s+(?:AS|EM)|ISSUED\s+AT)\s+([^.\n]{4,48}?)(?=\s+(?:A\s+PARTIR|INICIO|VALIDO|AVISO|METAREA)|$)/);
+  const mEm = flat.match(/(?:EMITIDO\s+(?:AS|EM)|ISSUED\s+AT)\s+([^.\n]{4,58}?)(?=[.\n]|\s*(?:AREA|COASTAL|OCEANIC|A\s+PARTIR|INICIO|VALID[OA]|RESSACA|BAIXA|POSSIVEL|TEMPESTADE|CICLONE|DEPRESSAO|AVISO|METAREA)|$)/)
+    || fullFlat.match(/(?:EMITIDO\s+(?:AS|EM)|ISSUED\s+AT)\s+([^.\n]{4,58}?)(?=[.\n]|\s*(?:AREA|COASTAL|OCEANIC|A\s+PARTIR|INICIO|VALID[OA]|RESSACA|BAIXA|POSSIVEL|TEMPESTADE|CICLONE|DEPRESSAO|AVISO|METAREA)|$)/);
   if (mEm) {
     const emTok = _v44ParseTokenDataAviso(mEm[1], basePadrao, anoRef);
     if (emTok?.date) dtEmissao = emTok.date;
@@ -2735,19 +2784,19 @@ function _v44ExtrairVigenciaAviso(ptTxt, refIso, fullNorm = '') {
   const baseEm = dtEmissao || basePadrao;
   const anoBase = baseEm.getUTCFullYear();
 
-  // 2) Início real explícito (A PARTIR DE/DAS, INICIO EM, VALIDO DE)
+  // 2) Início real explícito (A PARTIR [DE/DAS], INICIO EM, VALIDO DE)
   let iniInfo = null;
-  const mIni = flat.match(/(?:A\s+PARTIR\s+D[EA]S?|INICIO\s+EM)\s+([^.\n]{5,44}?)(?=\s+(?:VALIDO|ATE\b|VALID\s+UNTIL|EMITIDO|$)|$)/)
-    || flat.match(/VALID[OA]\s+DE\s+([^.\n]{5,36}?)(?=\s+(?:A|ATE)\s+)/);
+  const mIni = flat.match(/(?:A\s+PARTIR(?:\s+D[EA]S?)?|INICIO\s+EM|STARTING\s+AT)\s+([^.,;\n]{5,44}?)(?=[.,;\n]|\s+(?:VALID[OA]|ATE\b|VALID\s+UNTIL|EMITIDO|VENTO|ONDAS|WIND|WAVES|VISIBILIDADE|COM\s+PRESSAO)|$)/)
+    || flat.match(/VALID[OA]\s+DE\s+([^.,;\n]{5,36}?)(?=\s+(?:A|ATE)\s+)/);
   if (mIni) {
     iniInfo = _v44ParseTokenDataAviso(mIni[1], baseEm, anoBase);
   }
 
-  // 3) Término real explícito (VALIDO ATE, VALID UNTIL, A ... após VALIDO DE)
+  // 3) Término real explícito (VALIDO ATE[colado ou espaco], VALID UNTIL, A ... após VALIDO DE)
   let fimInfo = null;
   const baseFim = iniInfo?.date || baseEm;
-  const mFim = flat.match(/(?:VALID[OA]\s+ATE|VALID\s+UNTIL)\s+([^.\n]{5,44}?)(?=\s+(?:EMITIDO|METAREA|PREVISOR|$)|$)/)
-    || flat.match(/VALID[OA]\s+DE\s+[^.\n]{5,36}?\s+(?:A|ATE)\s+([^.\n]{5,44}?)(?=\s+(?:EMITIDO|METAREA|PREVISOR|$)|$)/);
+  const mFim = flat.match(/(?:VALID[OA]\s+AT[ÉE]\s*|VALID\s+UNTIL\s+)([^.,;\n]{5,44}?)(?=[.,;\n]|\s+(?:EMITIDO|METAREA|PREVISOR|ESTE\s+AVISO|THIS\s+WARNING)|$)/)
+    || flat.match(/VALID[OA]\s+DE\s+[^.\n]{5,36}?\s+(?:A|ATE)\s+([^.,;\n]{5,44}?)(?=[.,;\n]|\s+(?:EMITIDO|METAREA|PREVISOR)|$)/);
   if (mFim) {
     fimInfo = _v44ParseTokenDataAviso(mFim[1], baseFim, baseFim.getUTCFullYear());
   }
@@ -2782,7 +2831,7 @@ function _v44ExtrairVigenciaAviso(ptTxt, refIso, fullNorm = '') {
     else if (!fimInfo && extra[0] && iniInfo && extra[0].date > iniInfo.date) fimInfo = extra[0];
   }
 
-  let dtIni = iniInfo?.date || new Date(Date.UTC(anoRef, mesRef0, diaRef, 0, 0));
+  let dtIni = iniInfo?.date || dtEmissao || new Date(Date.UTC(anoRef, mesRef0, diaRef, 0, 0));
   let dtFim = fimInfo?.date || null;
 
   // Virada de ano DEZ -> JAN sem reduzir validade para 24h fixas
@@ -2808,8 +2857,20 @@ function _v44ExtrairVigenciaAviso(ptTxt, refIso, fullNorm = '') {
 function parsearAvisoColabV44(fileObj, detalheMap = null) {
   const raw = String(fileObj?.text || '');
   const fullNorm = _v44Norm(raw);
-  const cutEng = fullNorm.search(/METAREA\s+V\s+WARNING|GALE\s+WARNING|SEVERE\s+WEATHER|SEA\s+WARNING|ROUGH\s+SEA|HIGH\s+SEAS/);
-  const ptTxt = cutEng > 80 ? fullNorm.slice(0, cutEng) : fullNorm;
+  const ptTxt = (typeof extrairBlocoPortuguesAvisoSMM === 'function')
+    ? extrairBlocoPortuguesAvisoSMM(fullNorm)
+    : (() => {
+      const idxEng = fullNorm.search(/\b(?:METAREA\s+V\s+WARNING|WARNING\s+NR|NEAR\s+GALE|GALE\s+WARNING|SEVERE\s+WEATHER|SEA\s+WARNING|ROUGH(?:\s*\/\s*VERY\s+ROUGH)?\s+SEA|HIGH\s+SEAS|STORM\s+WARNING|FOG\s+WARNING|SWELL\s+WARNING|CANCELLATION\s+OF\s+WARNING)\b/);
+      const idxPt = fullNorm.search(/\b(?:METAREA\s+V\s+AVISO|AVISO\s+(?:NR|N[º°O.]|NUMERO)\s*[:.\-]?\s*\d|AVISO\s+DE\s+(?:VENTO|MAR|RESSACA|TEMPESTADE|NEVOEIRO|BAIXA\s+VISIBILIDADE|CICLONE|DEPRESSAO)|AVISO\s+ESPECIAL\b|CANCELAMENTO\s+(?:DE\s+)?AVISO|EMITIDO\s+(?:AS|EM)\b)/);
+      if (idxEng >= 0 && idxPt >= 0) {
+        if (idxPt < idxEng) return fullNorm.slice(0, idxEng);
+        const before = fullNorm.slice(Math.max(0, idxPt - 40), idxPt);
+        const mMet = before.match(/METAREA\s+V\s*$/);
+        const out = fullNorm.slice(mMet ? (idxPt - mMet[0].length) : idxPt);
+        if (out.trim().length >= 90) return out;
+      }
+      return fullNorm;
+    })();
   const origName = fileObj?.originalName || fileObj?.fileName || '';
 
   const meta = (typeof extrairMetadadosAvisoCompletos === 'function')
@@ -3268,34 +3329,42 @@ function auditarAvisoColabV44(item, ctx = {}) {
 // -----------------------------------------------------------------------------
 function _v44ObterBloco24h(texto, dtAlvo, opts = {}) {
   if (!texto) return null;
-  const dStr = `${_v44Pad2(dtAlvo.getUTCDate())}0000`;
-  const reIni = new RegExp(`PREVIS[ÃA]O\\s+DO\\s+TEMPO[\\s\\r\\n]+V[ÁA]LIDA\\s+DE\\s+${dStr}`, 'i');
+  const dd = _v44Pad2(dtAlvo.getUTCDate());
+  const reIni = new RegExp(`PREVIS[ÃA]O\\s+DO\\s+TEMPO[\\s\\r\\n]+V[ÁA]LID[AO]\\s+(?:DE|DAS?)\\s+${dd}(?:0000|000|1200)`, 'i');
   let mIni = texto.match(reIni);
   if (!mIni && !opts?.strictDate) {
-    const mP3 = texto.match(/PARTE TR[ÊE]S\s*-\s*PREVIS[ÃA]O\s+DO\s+TEMPO/i);
+    const mP3 = texto.match(/PARTE\s+TR[ÊE]S(?:\s*[-–—:]\s*|\s+)PREVIS[ÃA]O\s+DO\s+TEMPO/i);
     if (mP3) {
       const trechoP3 = texto.slice(mP3.index, mP3.index + 160);
-      const mValOutro = trechoP3.match(/V[ÁA]LIDA\s+DE\s+(\d{2})0000/i);
-      if (!mValOutro || mValOutro[1] === _v44Pad2(dtAlvo.getUTCDate())) {
+      const mValOutro = trechoP3.match(/V[ÁA]LID[AO]\s+(?:DE|DAS?)\s+(\d{2})(?:0000|000|1200)/i);
+      if (!mValOutro || mValOutro[1] === dd) {
         mIni = mP3;
       }
     }
   }
   if (!mIni) return null;
-  const next = new Date(dtAlvo.getTime() + 86400000);
-  const dNext = `${_v44Pad2(next.getUTCDate())}0000`;
   const rest = texto.slice(mIni.index);
-  const mFim = rest.match(new RegExp(`PREVIS[ÃA]O\\s+DO\\s+TEMPO[\\s\\r\\n]+V[ÁA]LIDA\\s+DE\\s+${dNext}`, 'i'));
-  return (mFim && mFim.index > 30) ? rest.slice(0, mFim.index).trim() : rest.trim();
+  const next = new Date(dtAlvo.getTime() + 86400000);
+  const dNext = `${_v44Pad2(next.getUTCDate())}`;
+  const mFimExato = rest.slice(40).match(new RegExp(`PREVIS[ÃA]O\\s+DO\\s+TEMPO[\\s\\r\\n]+V[ÁA]LID[AO]\\s+(?:DE|DAS?)\\s+${dNext}(?:0000|000|1200)`, 'i'));
+  if (mFimExato) return rest.slice(0, 40 + mFimExato.index).trim();
+  const mFimAny = rest.slice(60).match(/PREVIS[ÃA]O\s+DO\s+TEMPO[\s\r\n]+V[ÁA]LID[AO]\s+(?:DE|DAS?)\s+\d{4,6}/i);
+  if (mFimAny) return rest.slice(0, 60 + mFimAny.index).trim();
+  return rest.trim();
 }
 
 function _v44ObterBloco48h(texto, dtAlvo) {
   if (!texto) return null;
-  const dStr = `${_v44Pad2(dtAlvo.getUTCDate())}0000`;
-  const re = new RegExp(`PREVIS[ÃA]O\\s+DO\\s+TEMPO[\\s\\r\\n]+V[ÁA]LIDA\\s+DE\\s+${dStr}`, 'gi');
+  const dd = _v44Pad2(dtAlvo.getUTCDate());
+  const re = new RegExp(`PREVIS[ÃA]O\\s+DO\\s+TEMPO[\\s\\r\\n]+V[ÁA]LID[AO]\\s+(?:DE|DAS?)\\s+${dd}(?:0000|000|1200)`, 'gi');
   let last = null, m;
   while ((m = re.exec(texto)) !== null) last = m;
   if (last) return texto.slice(last.index).trim();
+  const reAny = /PREVIS[ÃA]O\s+DO\s+TEMPO[\s\r\n]+V[ÁA]LID[AO]\s+(?:DE|DAS?)\s+\d{4,6}/gi;
+  const all = [];
+  let ma;
+  while ((ma = reAny.exec(texto)) !== null) all.push(ma);
+  if (all.length >= 2) return texto.slice(all[all.length - 1].index).trim();
   return null;
 }
 
@@ -3309,18 +3378,18 @@ function _v44LimparDatasDeFraseMeteoro(frase) {
 
 function _v44HoraBoletimMeteoro(b) {
   const nm = _v44Norm(b?.fileName || b?.originalName || '');
-  const mName = nm.match(/\bM\d{6}(00|12)\b/) || nm.match(/\b(00|12)Z\b/);
+  const mName = nm.match(/\bM(?:20)?\d{6}(00|12)\b/) || nm.match(/\b(00|12)Z\b/);
   if (mName) return parseInt(mName[1], 10);
   const txtHead = _v44Norm(String(b?.text || '').slice(0, 700));
-  const mTxt = txtHead.match(/METEOROMARINHA[\s\S]{0,80}?\b(00|12)00\s*(?:Z|UTC)\b/)
-    || txtHead.match(/\bEMITID[OA]\s+AS\s+(?:\d{2})?(00|12)00\s*(?:Z|UTC)\b/)
-    || txtHead.match(/\b(00|12)00\s*(?:Z|UTC)\b/);
+  const mTxt = txtHead.match(/METEOROMARINHA[\s\S]{0,80}?\b(00|12)00\s*(?:Z|UTC|HMG)?\b/)
+    || txtHead.match(/\bEMITID[OA]\s+AS\s+(?:\d{2})?(00|12)00\s*(?:Z|UTC|HMG)\b/)
+    || txtHead.match(/\b(00|12)00\s*(?:Z|UTC|HMG)\b/);
   if (mTxt) return parseInt(mTxt[1], 10);
   return -1;
 }
 
 function _v44NormalizarLinhasBoletim(texto) {
-  const lines = String(texto || '').split(/\r?\n/);
+  const lines = String(texto || '').split(/\r\n|\r|\n/);
   const blocos = [];
   let buf = [];
   lines.forEach(raw => {
@@ -3333,7 +3402,8 @@ function _v44NormalizarLinhasBoletim(texto) {
       || up.includes('PREVISÃO DO TEMPO') || up.includes('PREVISAO DO TEMPO')
       || l.startsWith('=')
       || ((up.startsWith('ÁREA') || up.startsWith('AREA')) && !up.startsWith('ÁREA.') && !up.startsWith('AREA.'))
-      || up.startsWith('SUL DE 30') || up.startsWith('ENTRE 30') || up.startsWith('NORTE DE 25');
+      || up.startsWith('SUL DE 30') || up.startsWith('ENTRE 30') || up.startsWith('NORTE DE 25')
+      || up.includes('OCEÂNICA)') || up.includes('OCEANICA)');
     if (isHdr) {
       if (buf.length) { blocos.push(buf.join(' ')); buf = []; }
       blocos.push(l);

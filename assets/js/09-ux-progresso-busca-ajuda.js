@@ -1188,6 +1188,18 @@ var SMM_CAPABILITIES_CATALOG = [
     run: () => { if (typeof abrirModalBizu === 'function') abrirModalBizu(); }
   },
   {
+    id: 'com_novo_dia',
+    scope: 'common',
+    cat: 'Operação Diária',
+    icon: '☀️',
+    title: 'Iniciar Novo Dia de Trabalho (Salvar dia anterior e zerar)',
+    breadcrumb: 'Topo ▸ ☀️ Novo Dia',
+    keywords: 'novo dia trabalho zerar limpar resetar salvar historico dia anterior iniciar preenchimento',
+    howItWorks: 'Salva o serviço anterior no Histórico Local e Permanente na nuvem e zera todas as marcações diárias (Checklist, Meteoromarinha, Contingência MM, Transmissões, BPMEs e Passagem do dia), mantendo BPMEs em vigor, Escalas, Avarias, Ordens Permanentes, Ramais, Senhas e Mural.',
+    steps: ['Clique em ☀️ Novo Dia na barra superior ou no topo do Checklist.', 'Confirme o salvamento e o reinício do painel para o novo dia.'],
+    run: () => { if (typeof iniciarNovoDiaTrabalhoSMM === 'function') iniciarNovoDiaTrabalhoSMM(); }
+  },
+  {
     id: 'com_turno',
     scope: 'common',
     cat: 'Operação Diária',

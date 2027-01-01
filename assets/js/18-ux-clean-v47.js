@@ -67,6 +67,7 @@
     if (typeof document === 'undefined') return 0;
     let count = 0;
     const bindings = [
+      { id: 'btnTopbarAttachDayV58', cat: 'avisos', fromSection: false },
       { id: 'btnCommonAttachDayV47', cat: 'avisos', fromSection: false },
       { id: 'btnTxAttachCompV47', cat: 'auto', fromSection: false },
       { id: 'btnSecAttachHereV47', cat: 'auto', fromSection: true },
