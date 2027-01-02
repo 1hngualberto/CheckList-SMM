@@ -459,7 +459,24 @@
       }
     }
 
+    let _smmPullInFlightV65 = null;
+    let _smmPushInFlightV65 = null;
+    let _smmPushQueuedAfterV65 = null;
+    let _smmCloudMotorInFlightV65 = null;
+    let _smmCloudMotorRoomV65 = '';
+    let _smmDeferredSecLoadTimerV65 = null;
+
     async function buscarEstadoDaNuvem(avisar = false) {
+      if (!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey) return null;
+      if (!avisar && _smmPullInFlightV65) return _smmPullInFlightV65;
+      const runPull = _buscarEstadoDaNuvemCoreV65(avisar).finally(() => {
+        if (_smmPullInFlightV65 === runPull) _smmPullInFlightV65 = null;
+      });
+      if (!avisar) _smmPullInFlightV65 = runPull;
+      return runPull;
+    }
+
+    async function _buscarEstadoDaNuvemCoreV65(avisar = false) {
       if (!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey) return null;
       try {
         // Polling ultraleve: quando já sincronizado e não for consulta manual, checa apenas updated_at / updated_by (~120 bytes)
@@ -547,6 +564,25 @@
     async function enviarEstadoParaNuvem(avisar = false, opts = {}) {
       if (!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey || cloudSyncApplyingRemote) return;
       if (!_smmCloudInitialPullDone && !opts?.allowInitialSeed) return;
+      if (_smmPushInFlightV65 && !opts?.keepalive) {
+        _smmPushQueuedAfterV65 = { avisar: Boolean(avisar), opts: { ...(opts || {}) } };
+        return _smmPushInFlightV65;
+      }
+      const runPush = _enviarEstadoParaNuvemCoreV65(avisar, opts).finally(() => {
+        if (_smmPushInFlightV65 === runPush) _smmPushInFlightV65 = null;
+        if (_smmPushQueuedAfterV65) {
+          const next = _smmPushQueuedAfterV65;
+          _smmPushQueuedAfterV65 = null;
+          setTimeout(() => enviarEstadoParaNuvem(next.avisar, next.opts), 60);
+        }
+      });
+      if (!opts?.keepalive) _smmPushInFlightV65 = runPush;
+      return runPush;
+    }
+
+    async function _enviarEstadoParaNuvemCoreV65(avisar = false, opts = {}) {
+      if (!cloudSyncCfg?.url || !cloudSyncCfg?.anonKey || cloudSyncApplyingRemote) return;
+      if (!_smmCloudInitialPullDone && !opts?.allowInitialSeed) return;
       _smmPendingPushDirty = false;
       atualizarIndicadorCloudSyncUI('syncing', 'Enviando alterações para a equipe...');
       try {
@@ -575,24 +611,32 @@
         const r = typeof fetchSupabaseComAuthRetrySMM === 'function'
           ? await fetchSupabaseComAuthRetrySMM(postUrl, fetchOpts, postHdrs)
           : await fetch(postUrl, { ...fetchOpts, headers: montarHeadersSupabase(cloudSyncCfg.anonKey, postHdrs) });
+        const pushExtraRoom = (roomId, cnpaPayload, histPayload) => {
+          const exBody = JSON.stringify({
+            room_id: roomId,
+            state_json: {},
+            cnpa_json: cnpaPayload,
+            history_json: histPayload,
+            updated_by: `${SYNC_CLIENT_ID}|${cloudSyncCfg.terminal}`,
+            updated_at: nowIso
+          });
+          const exOpts = { method: 'POST', body: exBody };
+          if (opts?.keepalive && exBody.length < 60000) exOpts.keepalive = true;
+          return (typeof fetchSupabaseComAuthRetrySMM === 'function'
+            ? fetchSupabaseComAuthRetrySMM(postUrl, exOpts, postHdrs)
+            : fetch(postUrl, { ...exOpts, headers: montarHeadersSupabase(cloudSyncCfg.anonKey, postHdrs) })
+          ).catch(() => {});
+        };
         // Só envia salas permanentes quando CNPA ou Histórico realmente mudarem (poupando 2 POSTs por clique!)
         if (avisar || !_lastPushedCnpaSig || cnpaSig !== _lastPushedCnpaSig) {
           _lastPushedCnpaSig = cnpaSig;
-          fetch(`${cloudSyncCfg.url}/rest/v1/smm_sync_rooms?on_conflict=room_id`, {
-            method: 'POST',
-            headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates,return=minimal' }),
-            body: JSON.stringify({ room_id: PERM_CNPA_ROOM_ID, state_json: {}, cnpa_json: cnpaDesid, history_json: {}, updated_by: `${SYNC_CLIENT_ID}|${cloudSyncCfg.terminal}`, updated_at: nowIso })
-          }).catch(() => {});
+          pushExtraRoom(PERM_CNPA_ROOM_ID, cnpaDesid, {});
         } else if (typeof smmPerfStats === 'object' && smmPerfStats) {
           smmPerfStats.postsAvoided++;
         }
         if (avisar || _lastPushedHistVer === -1 || histVer !== _lastPushedHistVer) {
           _lastPushedHistVer = histVer;
-          fetch(`${cloudSyncCfg.url}/rest/v1/smm_sync_rooms?on_conflict=room_id`, {
-            method: 'POST',
-            headers: montarHeadersSupabase(cloudSyncCfg.anonKey, { 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates,return=minimal' }),
-            body: JSON.stringify({ room_id: PERM_HISTORY_ROOM_ID, state_json: {}, cnpa_json: {}, history_json: histMap, updated_by: `${SYNC_CLIENT_ID}|${cloudSyncCfg.terminal}`, updated_at: nowIso })
-          }).catch(() => {});
+          pushExtraRoom(PERM_HISTORY_ROOM_ID, {}, histMap);
         } else if (typeof smmPerfStats === 'object' && smmPerfStats) {
           smmPerfStats.postsAvoided++;
         }
@@ -635,6 +679,27 @@
     }
 
     async function iniciarMotorCloudSync(avisar = false) {
+      cloudSyncCfg = carregarConfigCloudSync();
+      if (!cloudSyncCfg.url || !cloudSyncCfg.anonKey) {
+        pararMotorCloudSync();
+        atualizarIndicadorCloudSyncUI('local');
+        return;
+      }
+      if (!avisar && _smmCloudMotorInFlightV65 && _smmCloudMotorRoomV65 === cloudSyncCfg.roomId) {
+        return _smmCloudMotorInFlightV65;
+      }
+      if (!avisar && cloudSyncRealtimeConnected && cloudSyncPollTimer && _smmCloudMotorRoomV65 === cloudSyncCfg.roomId) {
+        return;
+      }
+      const runMotor = _iniciarMotorCloudSyncCoreV65(avisar).finally(() => {
+        if (_smmCloudMotorInFlightV65 === runMotor) _smmCloudMotorInFlightV65 = null;
+      });
+      _smmCloudMotorRoomV65 = cloudSyncCfg.roomId;
+      _smmCloudMotorInFlightV65 = runMotor;
+      return runMotor;
+    }
+
+    async function _iniciarMotorCloudSyncCoreV65(avisar = false) {
       pararMotorCloudSync();
       cloudSyncCfg = carregarConfigCloudSync();
       if (!cloudSyncCfg.url || !cloudSyncCfg.anonKey) {
@@ -645,18 +710,37 @@
       if (typeof renovarTokenSupabaseAuthSePreciso === 'function') {
         await renovarTokenSupabaseAuthSePreciso(false).catch(() => false);
       }
+      const secNeedsNow = Boolean(
+        avisar
+        || document.getElementById('sectionWorkspaceBackdrop')?.classList.contains('open')
+        || document.getElementById('viewSinotica')?.classList.contains('active')
+      );
       await Promise.allSettled([
         buscarEstadoDaNuvem(avisar),
-        carregarDadosSecaoNuvem(false),
+        secNeedsNow ? carregarDadosSecaoNuvem(false) : Promise.resolve(),
         buscarPdfEscalaDaNuvem(false),
         carregarMensagensChat(false),
-        (sectionUnlocked && typeof sincronizarAdestramentoNuvem === 'function') ? sincronizarAdestramentoNuvem(false) : Promise.resolve()
+        (sectionUnlocked && secNeedsNow && typeof sincronizarAdestramentoNuvem === 'function') ? sincronizarAdestramentoNuvem(false) : Promise.resolve()
       ]);
+      if (!secNeedsNow) {
+        if (_smmDeferredSecLoadTimerV65) clearTimeout(_smmDeferredSecLoadTimerV65);
+        _smmDeferredSecLoadTimerV65 = setTimeout(() => {
+          _smmDeferredSecLoadTimerV65 = null;
+          if (!document.hidden && (sectionUnlocked || smmAuthSession?.isSupervisor)) {
+            if (!window.__smmSectionCloudLoaded && typeof carregarDadosSecaoNuvem === 'function') {
+              carregarDadosSecaoNuvem(false).catch(() => {});
+            }
+            if (typeof sincronizarAdestramentoNuvem === 'function') {
+              sincronizarAdestramentoNuvem(false).catch(() => {});
+            }
+          }
+        }, 2200);
+      }
 
-      // Polling adaptativo e leve (12s quando WebSocket ativo; 5s em contingência)
+      // Polling adaptativo e leve (60s quando WebSocket Realtime ativo; 8s em contingência)
       let pollCycleCount = 0;
       const agendarProximoPollNuvem = () => {
-        const intervaloMs = cloudSyncRealtimeConnected ? 12000 : 5000;
+        const intervaloMs = cloudSyncRealtimeConnected ? 60000 : 8000;
         cloudSyncPollTimer = setTimeout(async () => {
           cloudSyncPollTimer = null;
           if (!document.hidden && cloudSyncCfg?.url && cloudSyncCfg?.anonKey) {
@@ -664,12 +748,15 @@
               await renovarTokenSupabaseAuthSePreciso(false).catch(() => false);
             }
             await buscarEstadoDaNuvem(false);
-            await carregarMensagensChat(false);
             pollCycleCount++;
+            const chatOpen = Boolean(document.getElementById('chatDrawerBackdrop')?.classList.contains('open') || document.getElementById('chatPanel')?.classList.contains('open'));
+            if (!cloudSyncRealtimeConnected || chatOpen || pollCycleCount % 3 === 0) {
+              await carregarMensagensChat(false);
+            }
             if (pollCycleCount % 2 === 0 && typeof sincronizarSitrepNuvem === 'function' && (sectionUnlocked && adestLoadedFromCloud)) {
               sincronizarSitrepNuvem(formatDateISO(new Date()), true);
             }
-            if (pollCycleCount % 3 === 0) verificarAtualizacaoSecaoNuvem();
+            if (pollCycleCount % 3 === 0 && window.__smmSectionCloudLoaded) verificarAtualizacaoSecaoNuvem();
           }
           if (cloudSyncCfg?.url && cloudSyncCfg?.anonKey) agendarProximoPollNuvem();
         }, intervaloMs);
@@ -1960,13 +2047,13 @@
               atualizarBotaoSecaoUI();
               if (typeof renderizarBarraRevisorAuditoria === 'function') renderizarBarraRevisorAuditoria();
               if (typeof sincronizarRespostasPesquisaAtendimentoV53 === 'function') {
-                setTimeout(() => sincronizarRespostasPesquisaAtendimentoV53(true).catch(() => {}), 2000);
+                setTimeout(() => sincronizarRespostasPesquisaAtendimentoV53(true).catch(() => {}), 3500);
                 if (!window._smmPesqAutoSyncTimerV53) {
                   window._smmPesqAutoSyncTimerV53 = setInterval(() => {
-                    if (sectionUnlocked && typeof sincronizarRespostasPesquisaAtendimentoV53 === 'function') {
+                    if (!document.hidden && sectionUnlocked && typeof sincronizarRespostasPesquisaAtendimentoV53 === 'function') {
                       sincronizarRespostasPesquisaAtendimentoV53(true).catch(() => {});
                     }
-                  }, 20000);
+                  }, 90000);
                 }
               }
             }
@@ -2070,13 +2157,13 @@
         resetarEstadoSyncSalaComumSMM();
         iniciarMotorCloudSync(false);
         if (isSup && typeof sincronizarRespostasPesquisaAtendimentoV53 === 'function') {
-          setTimeout(() => sincronizarRespostasPesquisaAtendimentoV53(true).catch(() => {}), 2000);
+          setTimeout(() => sincronizarRespostasPesquisaAtendimentoV53(true).catch(() => {}), 3500);
           if (!window._smmPesqAutoSyncTimerV53) {
             window._smmPesqAutoSyncTimerV53 = setInterval(() => {
-              if (sectionUnlocked && typeof sincronizarRespostasPesquisaAtendimentoV53 === 'function') {
+              if (!document.hidden && sectionUnlocked && typeof sincronizarRespostasPesquisaAtendimentoV53 === 'function') {
                 sincronizarRespostasPesquisaAtendimentoV53(true).catch(() => {});
               }
-            }, 20000);
+            }, 90000);
           }
         }
         if (typeof atualizarPresencaTelaAtualSMM === 'function') atualizarPresencaTelaAtualSMM();
@@ -5865,25 +5952,42 @@
         mostrarToast('⚠️ Selecione pelo menos um arquivo de Aviso ou Meteoromarinha para comparar.');
         return;
       }
-      const chosen = (sectionData.files || []).filter(f => selIds.includes(f.id));
-      const avSel = chosen.filter(f => f.category === 'avisos' && !f.isTemplate);
-      const mmSel = chosen.filter(f => f.category === 'meteoromarinha' && !f.isTemplate);
+      const chosen = (sectionData.files || []).filter(f => selIds.includes(f.id) && !f.isTemplate);
+      const avSel = chosen.filter(f => f.category === 'avisos');
+      const mmSel = chosen.filter(f => f.category === 'meteoromarinha');
       if (!avSel.length && !mmSel.length) {
         mostrarToast('⚠️ Os arquivos selecionados não são Avisos nem Meteoromarinha. Selecione ao menos um boletim ou aviso.');
         return;
       }
-      if (avSel.length >= mmSel.length) {
-        const per = String(avSel[0].refDate || '').slice(0, 7);
-        const inp = document.getElementById('secAvisosPeriod');
-        if (inp && per) inp.value = per;
-        trocarSubAbaSecao('avisos');
-        await executarComparacaoAvisosWeb(false, { periodo: per, selectedIds: avSel.map(x => x.id), forceFull: true });
+      const targetTipo = avSel.length >= mmSel.length ? 'AVISOS' : 'METEOROMARINHA';
+      const targetArr = targetTipo === 'AVISOS' ? avSel : mmSel;
+      const targetIds = targetArr.map(x => x.id);
+
+      if (typeof globalThis.coletarPacoteAutoComparacaoV66 === 'function' && globalThis.compMultiStateV49?.[targetTipo]) {
+        const pkg = globalThis.coletarPacoteAutoComparacaoV66(targetTipo, { fileIds: targetIds });
+        const mst = globalThis.compMultiStateV49[targetTipo];
+        mst.selectedMonths = new Set();
+        mst.selectedDays = new Set(pkg.days || []);
+        mst.selectedFileIds = new Set(targetIds);
+        const perTop = (pkg.months && pkg.months.length) ? [...pkg.months].sort().reverse()[0] : String(targetArr[0].refDate || '').slice(0, 7);
+        const inp = document.getElementById(targetTipo === 'AVISOS' ? 'secAvisosPeriod' : 'secMeteoroPeriod');
+        if (inp && perTop) inp.value = perTop;
+        trocarSubAbaSecao(targetTipo === 'AVISOS' ? 'avisos' : 'meteoro');
+        if (typeof globalThis.renderizarSeletorArquivosCompV48 === 'function') globalThis.renderizarSeletorArquivosCompV48(targetTipo);
+        if (typeof globalThis.executarLoteComparacaoColabV49 === 'function') {
+          await globalThis.executarLoteComparacaoColabV49(targetTipo);
+          return;
+        }
+      }
+
+      const per = String(targetArr[0].refDate || '').slice(0, 7);
+      const inp = document.getElementById(targetTipo === 'AVISOS' ? 'secAvisosPeriod' : 'secMeteoroPeriod');
+      if (inp && per) inp.value = per;
+      trocarSubAbaSecao(targetTipo === 'AVISOS' ? 'avisos' : 'meteoro');
+      if (targetTipo === 'AVISOS') {
+        await executarComparacaoAvisosWeb(false, { periodo: per, selectedIds: targetIds, confirmedPartial: true, forceFull: true });
       } else {
-        const per = String(mmSel[0].refDate || '').slice(0, 7);
-        const inp = document.getElementById('secMeteoroPeriod');
-        if (inp && per) inp.value = per;
-        trocarSubAbaSecao('meteoro');
-        await executarComparacaoMeteoroWeb(false, { periodo: per, selectedIds: mmSel.map(x => x.id), forceFull: true });
+        await executarComparacaoMeteoroWeb(false, { periodo: per, selectedIds: targetIds, confirmedPartial: true, forceFull: true });
       }
     }
 
@@ -5899,9 +6003,9 @@
       renderizarArquivosSecao();
     }
 
-    async function visualizarTextoAnexoSecao(id) {
+    async function visualizarTextoAnexoSecao(id, opts = {}) {
       if (typeof abrirVisualizadorArquivoSecaoV45 === 'function') {
-        return await abrirVisualizadorArquivoSecaoV45(id);
+        return await abrirVisualizadorArquivoSecaoV45(id, opts);
       }
       const f = (sectionData.files || []).find(x => x.id === id);
       if (!f) return;
@@ -6655,11 +6759,16 @@
       const totObs = inSitu + cont;
       const coberturaInSituPct = totObs > 0 ? Math.round((inSitu / totObs) * 100) : 0;
       const alertasConfianca = [];
+      if (pront?.grupo2?.status === 'MISSING') {
+        alertasConfianca.push('Rodada executada sem mensagens SHIP neste período — validação realizada com METAR, PNBOIA CH-11, Plataformas, SiMCosta e ERA5.');
+      } else if (pront?.grupo2?.missingDays?.length) {
+        alertasConfianca.push(`Faltam ${pront.grupo2.missingDays.length} dia(s) de mensagens SHIP neste mês.`);
+      }
+      if (pront?.grupo3?.status === 'MISSING') {
+        alertasConfianca.push('Rodada executada sem Detalhe de Serviço anexado neste mês — Previsores obtidos da assinatura do documento ou escala disponível.');
+      }
       if (totObs > 0 && coberturaInSituPct < 50) {
         alertasConfianca.push(`Cobertura in situ de ${coberturaInSituPct}% (${cont} avaliação(ões) via contingência ERA5/Open-Meteo — mais dados SHIP/CH-11 elevam a precisão).`);
-      }
-      if (pront?.grupo2?.missingDays?.length) {
-        alertasConfianca.push(`Faltam ${pront.grupo2.missingDays.length} dia(s) de mensagens SHIP neste mês.`);
       }
       const ch11Enabled = typeof obterConfigApiCh11V52 === 'function' && Boolean(obterConfigApiCh11V52()?.enabled);
       if (!ch11Enabled && !ch11Count) {
@@ -6706,7 +6815,7 @@
         }
         return { ok: false, blocked: true, reasons: pront.blockingReasons || [], periodo: per };
       }
-      if (pront?.isPartial && !opts.confirmedPartial && !silencioso && typeof abrirConfirmacao === 'function') {
+      if (pront?.isPartial && !opts.confirmedPartial && !opts.partialDaysMerge && !silencioso && typeof abrirConfirmacao === 'function') {
         abrirConfirmacao(
           `⚠️ Mês parcial detectado (${perBr})`,
           `Todos os 3 grupos existem em ${perBr}, mas há dias incompletos:\n\n• ${pront.partialWarnings.join('\n• ')}\n\nDeseja rodar a comparação de ${perBr} mesmo assim com os arquivos disponíveis?`,
@@ -6945,6 +7054,15 @@
           });
         }
 
+        const selectedDaysSetMm = Array.isArray(opts.selectedDays) && opts.selectedDays.length
+          ? new Set(opts.selectedDays.map(d => String(d || '').slice(0, 10)))
+          : null;
+        if (selectedDaysSetMm && linhasProcessadas.length) {
+          linhasProcessadas = linhasProcessadas.filter(rw => {
+            const isoRw = normalizarDataIsoQualquer(rw.dtAlvoISO || rw.data || '');
+            return !isoRw || selectedDaysSetMm.has(isoRw);
+          });
+        }
         shipHidratados.forEach(sf => arquivosUsados.push({ cat: 'SHIP', fileName: sf.fileName, refDate: sf.refDate || '' }));
         (detInfo?.sourceFiles || []).forEach(df => arquivosUsados.push({ cat: 'DETALHE', fileName: df.fileName, refDate: df.refDate || '' }));
 
@@ -7200,6 +7318,27 @@
           revisoesPreservadas: 0
         };
 
+        let linhasFinaisSaveAv = linhasProcessadas;
+        if (opts.partialDaysMerge) {
+          const prevMesAv = (sectionData.runs || []).find(r => r && r.tipo === 'AVISOS' && r.periodo === per);
+          if (prevMesAv && Array.isArray(prevMesAv.rows) && prevMesAv.rows.length) {
+            const procKeysAv = new Set(linhasProcessadas.map(rw => (typeof gerarChaveUnicaLinhaAvisoSMM === 'function'
+              ? gerarChaveUnicaLinhaAvisoSMM(rw, per)
+              : `${rw.numAviso || ''}|${rw.area || ''}|${rw.inicio || rw.emissao || ''}`)));
+            const procFilesAv = new Set(avisosFiles.map(f => String(f.fileName || '').trim()));
+            const keptOldAv = prevMesAv.rows.filter(oldRw => {
+              const okKey = typeof gerarChaveUnicaLinhaAvisoSMM === 'function'
+                ? gerarChaveUnicaLinhaAvisoSMM(oldRw, per)
+                : `${oldRw.numAviso || ''}|${oldRw.area || ''}|${oldRw.inicio || oldRw.emissao || ''}`;
+              if (procKeysAv.has(okKey)) return false;
+              const src = String(oldRw.srcFileName || oldRw.arquivoOrigem || '').trim();
+              if (src && src.split(' + ').some(part => procFilesAv.has(part.trim()))) return false;
+              return true;
+            });
+            linhasFinaisSaveAv = [...linhasProcessadas, ...keptOldAv];
+          }
+        }
+
         const feidActiveAv = typeof obterFeidAtivaV55 === 'function' ? obterFeidAtivaV55('IAAMT') : null;
         const runTemp = {
           id: 'run_av_' + Date.now(),
@@ -7211,11 +7350,11 @@
           executadoEm: nowIso,
           executadoPor: executor,
           shipCount: shipObs.length,
-          rows: linhasProcessadas,
-          bundleSig: curBundleSigAv,
+          rows: linhasFinaisSaveAv,
+          bundleSig: opts.partialDaysMerge ? '' : curBundleSigAv,
           shipSig: curShipSig,
           detSig: curDetSig,
-          fileSigs: curFileSigs,
+          fileSigs: opts.partialDaysMerge ? {} : curFileSigs,
           ...(feidActiveAv ? {
             feidStampV55: {
               controlNo: feidActiveAv.numeroControle,
@@ -7251,7 +7390,7 @@
           sectionData.runs = [runTemp, ...(sectionData.runs || []).filter(r => !(r.tipo === 'AVISOS' && r.periodo === per))];
         }
 
-        if (typeof marcarArquivosComoAvaliadosSMM === 'function' && (!smmCompCancelRequested || avalCount === linhas.length)) {
+        if (!opts.partialDaysMerge && typeof marcarArquivosComoAvaliadosSMM === 'function' && (!smmCompCancelRequested || avalCount === linhas.length)) {
           marcarArquivosComoAvaliadosSMM('AVISOS', avisosFiles);
         }
         if (sectionData.autoCompareMeta) {
@@ -7265,7 +7404,7 @@
         if (typeof globalThis !== 'undefined' && globalThis.smmLiveCompRun) {
           globalThis.smmLiveCompRun.AVISOS = null;
         }
-        if ((!smmCompCancelRequested || avalCount === linhas.length) && typeof calcularHashPastaCompV49 === 'function') {
+        if (!opts.partialDaysMerge && (!smmCompCancelRequested || avalCount === linhas.length) && typeof calcularHashPastaCompV49 === 'function') {
           const hashAvV49 = calcularHashPastaCompV49('AVISOS', per);
           if (currentAvisosRun) currentAvisosRun.folderHashV49 = hashAvV49;
           if (typeof salvarHashPastaCompV49 === 'function') salvarHashPastaCompV49('AVISOS', per, hashAvV49);
@@ -7582,7 +7721,7 @@
         }
         return { ok: false, blocked: true, reasons: pront.blockingReasons || [], periodo: per };
       }
-      if (pront?.isPartial && !opts.confirmedPartial && !silencioso && typeof abrirConfirmacao === 'function') {
+      if (pront?.isPartial && !opts.confirmedPartial && !opts.partialDaysMerge && !silencioso && typeof abrirConfirmacao === 'function') {
         abrirConfirmacao(
           `⚠️ Mês parcial detectado (${perBr})`,
           `Todos os 3 grupos existem em ${perBr}, mas há dias incompletos:\n\n• ${pront.partialWarnings.join('\n• ')}\n\nDeseja rodar a comparação Meteoromarinha de ${perBr} mesmo assim?`,
@@ -7594,6 +7733,7 @@
       }
 
       const selIdSetMm = Array.isArray(opts.selectedIds) && opts.selectedIds.length ? new Set(opts.selectedIds) : null;
+      const ctxIdSetMm = Array.isArray(opts.contextIds) && opts.contextIds.length ? new Set(opts.contextIds) : null;
       const metFilesAll = (sectionData.files || []).filter(f => f && f.category === 'meteoromarinha' && !f.isTemplate && refDateEfetivoArquivoSMM(f).startsWith(per));
       const metFiles = selIdSetMm ? metFilesAll.filter(f => selIdSetMm.has(f.id)) : metFilesAll;
       if (!metFiles.length) {
@@ -7617,7 +7757,7 @@
           return { ...(currentMeteoroRun || {}), ok: true, fromCache: true, periodo: per, run: currentMeteoroRun };
         }
       }
-      // Inclui últimos 2 dias do mês anterior para montar pares 24H (D-1) e 48H (D-2) nos dias 01 e 02
+      // Inclui últimos 2 dias do mês anterior (ou D-1/D-2 da seleção por dia) para montar pares 24H (D-1) e 48H (D-2)
       const [yyM, mmM] = per.split('-').map(n => parseInt(n, 10));
       const dtMPrev1 = new Date(Date.UTC(yyM, mmM - 1, 0)).toISOString().slice(0, 10);
       const dtMPrev2 = new Date(Date.UTC(yyM, mmM - 1, -1)).toISOString().slice(0, 10);
@@ -7629,6 +7769,7 @@
       });
       const metFilesContext = (sectionData.files || []).filter(f => {
         if (!f || f.category !== 'meteoromarinha' || f.isTemplate) return false;
+        if (ctxIdSetMm && ctxIdSetMm.has(f.id)) return true;
         const eff = refDateEfetivoArquivoSMM(f);
         if (eff.startsWith(per)) return selIdSetMm ? selIdSetMm.has(f.id) : true;
         if (eff === dtMPrev1 || eff === dtMPrev2) {
@@ -7876,6 +8017,15 @@
           });
           linhasProcessadas = linhas;
         }
+        const selectedDaysSetMm = Array.isArray(opts.selectedDays) && opts.selectedDays.length
+          ? new Set(opts.selectedDays.map(d => String(d || '').slice(0, 10)))
+          : null;
+        if (selectedDaysSetMm && linhasProcessadas.length) {
+          linhasProcessadas = linhasProcessadas.filter(rw => {
+            const isoRw = normalizarDataIsoQualquer(rw.dtAlvoISO || rw.data || '');
+            return !isoRw || selectedDaysSetMm.has(isoRw);
+          });
+        }
         shipHidratados.forEach(sf => arquivosUsados.push({ cat: 'SHIP', fileName: sf.fileName, refDate: sf.refDate || '' }));
         (detInfo?.sourceFiles || []).forEach(df => arquivosUsados.push({ cat: 'DETALHE', fileName: df.fileName, refDate: df.refDate || '' }));
 
@@ -7934,6 +8084,25 @@
           revisoesPreservadas: 0
         };
 
+        let linhasFinaisSaveMm = linhasProcessadas;
+        if (opts.partialDaysMerge) {
+          const prevMesMm = (sectionData.runs || []).find(r => r && r.tipo === 'METEOROMARINHA' && r.periodo === per);
+          if (prevMesMm && Array.isArray(prevMesMm.rows) && prevMesMm.rows.length) {
+            const procKeysMm = new Set(linhasProcessadas.map(rw => (typeof gerarChaveUnicaLinhaMeteoroSMM === 'function'
+              ? gerarChaveUnicaLinhaMeteoroSMM(rw, per)
+              : `${rw.data || ''}|${rw.prazo || ''}|${rw.area || ''}`)));
+            const keptOldMm = prevMesMm.rows.filter(oldRw => {
+              const isoOld = normalizarDataIsoQualquer(oldRw.dtAlvoISO || oldRw.data || '');
+              if (selectedDaysSetMm && isoOld && selectedDaysSetMm.has(isoOld)) return false;
+              const okKey = typeof gerarChaveUnicaLinhaMeteoroSMM === 'function'
+                ? gerarChaveUnicaLinhaMeteoroSMM(oldRw, per)
+                : `${oldRw.data || ''}|${oldRw.prazo || ''}|${oldRw.area || ''}`;
+              return !procKeysMm.has(okKey);
+            });
+            linhasFinaisSaveMm = [...linhasProcessadas, ...keptOldMm];
+          }
+        }
+
         const feid24Mm = typeof obterFeidAtivaV55 === 'function' ? obterFeidAtivaV55('IAMET24') : null;
         const feid48Mm = typeof obterFeidAtivaV55 === 'function' ? obterFeidAtivaV55('IAMET48') : null;
         const runTemp = {
@@ -7946,8 +8115,8 @@
           executadoEm: nowIso,
           executadoPor: executor,
           shipCount: shipObs.length,
-          rows: linhasProcessadas,
-          bundleSig: curBundleSigMm,
+          rows: linhasFinaisSaveMm,
+          bundleSig: opts.partialDaysMerge ? '' : curBundleSigMm,
           ...(feid24Mm && feid48Mm ? {
             feidStampV55: {
               m24: {
@@ -7989,7 +8158,7 @@
           sectionData.runs = [runTemp, ...(sectionData.runs || []).filter(r => !(r.tipo === 'METEOROMARINHA' && r.periodo === per))];
         }
 
-        if (typeof marcarArquivosComoAvaliadosSMM === 'function' && !smmCompCancelRequested && !wasCancelledMm) {
+        if (!opts.partialDaysMerge && typeof marcarArquivosComoAvaliadosSMM === 'function' && !smmCompCancelRequested && !wasCancelledMm) {
           marcarArquivosComoAvaliadosSMM('METEOROMARINHA', metFiles);
         }
         if (sectionData.autoCompareMeta) {
@@ -8003,7 +8172,7 @@
         if (typeof globalThis !== 'undefined' && globalThis.smmLiveCompRun) {
           globalThis.smmLiveCompRun.METEOROMARINHA = null;
         }
-        if (!smmCompCancelRequested && !wasCancelledMm && typeof calcularHashPastaCompV49 === 'function') {
+        if (!opts.partialDaysMerge && !smmCompCancelRequested && !wasCancelledMm && typeof calcularHashPastaCompV49 === 'function') {
           const hashMmV49 = calcularHashPastaCompV49('METEOROMARINHA', per);
           if (currentMeteoroRun) currentMeteoroRun.folderHashV49 = hashMmV49;
           if (typeof salvarHashPastaCompV49 === 'function') salvarHashPastaCompV49('METEOROMARINHA', per, hashMmV49);

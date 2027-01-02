@@ -765,7 +765,20 @@
       crumbs.push(`<span class="smm-exp-sep">›</span><span class="smm-exp-crumb is-current">${esc(triRaw)}</span>`);
     }
 
-    box.innerHTML = crumbs.join('');
+    const hasAvInScope = files.some(f => f && f.category === 'avisos' && !ehArquivoModeloOuTesteV49(f) && (!yrSel || yrSel === 'ALL' || String(f.refDate || '').startsWith(yrSel)) && (!monSel || monSel === 'ALL' || String(f.refDate || '').startsWith(monSel)));
+    const hasMmInScope = files.some(f => f && f.category === 'meteoromarinha' && !ehArquivoModeloOuTesteV49(f) && (!yrSel || yrSel === 'ALL' || String(f.refDate || '').startsWith(yrSel)) && (!monSel || monSel === 'ALL' || String(f.refDate || '').startsWith(monSel)));
+    let quickCompBtns = '';
+    if (catSel === 'avisos' && hasAvInScope) {
+      quickCompBtns = `<button type="button" class="btn btn-xs btn-primary" style="margin-left:auto;font-weight:800;" onclick="compararPastaAtualArquivosV66('AVISOS')">⚡ Comparar esta pasta (auto-coleta SHIP/Detalhe)</button>`;
+    } else if (catSel === 'meteoromarinha' && hasMmInScope) {
+      quickCompBtns = `<button type="button" class="btn btn-xs btn-primary" style="margin-left:auto;font-weight:800;" onclick="compararPastaAtualArquivosV66('METEOROMARINHA')">⚡ Comparar esta pasta (auto-coleta SHIP/Detalhe)</button>`;
+    } else if ((!catSel || catSel === 'ALL') && (yrSel || monSel || (triRaw && triRaw !== 'ALL'))) {
+      const b1 = hasAvInScope ? `<button type="button" class="btn btn-xs btn-primary" onclick="compararPastaAtualArquivosV66('AVISOS')">⚡ Comp. Avisos desta pasta</button>` : '';
+      const b2 = hasMmInScope ? `<button type="button" class="btn btn-xs btn-info" onclick="compararPastaAtualArquivosV66('METEOROMARINHA')">⚡ Comp. Meteoro desta pasta</button>` : '';
+      if (b1 || b2) quickCompBtns = `<span style="margin-left:auto;display:inline-flex;gap:5px;flex-wrap:wrap;">${b1}${b2}</span>`;
+    }
+
+    box.innerHTML = crumbs.join('') + quickCompBtns;
   }
 
   async function removerLoteArquivosSecaoV48(listaParaRemover, descTitulo = '') {
@@ -1332,7 +1345,13 @@
     if (!treeBox) return;
     const esc = getEscV48();
     const rawFiles = Array.isArray(getSecDataV48().files) ? getSecDataV48().files : [];
-    const files = rawFiles.filter(f => f && !ehArquivoModeloOuTesteV49(f) && !['detalhe', 'cnpa', 'alerta_cnpa', 'ship', 'planilhas'].includes(f.category));
+    const files = rawFiles.filter(f =>
+      f &&
+      !ehArquivoModeloOuTesteV49(f) &&
+      ['avisos', 'meteoromarinha', 'carta_sinotica'].includes(String(f.category || '').toLowerCase()) &&
+      !/\.vgf$/i.test(String(f.fileName || f.originalName || '')) &&
+      !(f.storageProvider === 'legacy_db' && !Number(f.size || f.sizeBytes || 0) && !f.storagePath)
+    );
     const anosMap = {};
     const allItems = [];
     const seenAt = new Set();
@@ -1419,11 +1438,12 @@
      -------------------------------------------------------------------------- */
   const SMM_COMP_HASHES_KEY_V49 = 'smm_comp_folder_hashes_v49';
   const compMultiStateV49 = {
-    AVISOS: { selectedMonths: new Set(), fastMode: true, forceReprocess: false, lastDiag: null, expandedMonths: new Set() },
-    METEOROMARINHA: { selectedMonths: new Set(), fastMode: true, forceReprocess: false, lastDiag: null, expandedMonths: new Set() }
+    AVISOS: { selectedMonths: new Set(), selectedDays: new Set(), selectedFileIds: new Set(), fastMode: true, forceReprocess: false, lastDiag: null, expandedMonths: new Set(), expandedDays: new Set() },
+    METEOROMARINHA: { selectedMonths: new Set(), selectedDays: new Set(), selectedFileIds: new Set(), fastMode: true, forceReprocess: false, lastDiag: null, expandedMonths: new Set(), expandedDays: new Set() }
   };
   let compModalTipoV49 = 'AVISOS';
   let compModalDraftMonthsV49 = new Set();
+  let compModalDraftDaysV66 = new Set();
   let compModalDraftFilesV49 = new Set();
 
   function lerHashesPastasCompV49() {
@@ -1634,16 +1654,189 @@
     return { curHash, storedHash, savedRun, cached: false, reason: 'divergente', ...feidCheck };
   }
 
+  function _ehDiaIsoValidoV66(s) {
+    return /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
+  }
+
+  function _deslocarDiaIsoV66(dayIso, deltaDays) {
+    if (!_ehDiaIsoValidoV66(dayIso)) return '';
+    const [yy, mm, dd] = dayIso.split('-').map(n => parseInt(n, 10));
+    return new Date(Date.UTC(yy, mm - 1, dd + Number(deltaDays || 0))).toISOString().slice(0, 10);
+  }
+
+  function coletarPacoteAutoComparacaoV66(tipo, opts = {}) {
+    const key = tipo === 'METEOROMARINHA' ? 'METEOROMARINHA' : 'AVISOS';
+    const mainCat = key === 'METEOROMARINHA' ? 'meteoromarinha' : 'avisos';
+    const rawFiles = Array.isArray(opts.filesOverride) ? opts.filesOverride : (getSecDataV48().files || []);
+    const files = rawFiles.filter(f => f && !ehArquivoModeloOuTesteV49(f) && !f.isTemplate);
+
+    const monthsSet = new Set(Array.from(opts.months || []).filter(ym => /^\d{4}-\d{2}$/.test(String(ym || ''))).map(ym => String(ym).slice(0, 7)));
+    const daysInputSet = new Set(Array.from(opts.days || []).map(d => String(d || '').slice(0, 10)).filter(_ehDiaIsoValidoV66));
+    const fileIdsInputSet = new Set(Array.from(opts.fileIds || []).filter(Boolean));
+
+    const bucketsMap = new Map();
+    const ensureBucket = (ym, isFull) => {
+      if (!/^\d{4}-\d{2}$/.test(ym)) return null;
+      if (!bucketsMap.has(ym)) {
+        bucketsMap.set(ym, {
+          ym,
+          isFullMonth: Boolean(isFull),
+          selectedDays: new Set(),
+          selectedMainIds: new Set()
+        });
+      } else if (isFull) {
+        bucketsMap.get(ym).isFullMonth = true;
+      }
+      return bucketsMap.get(ym);
+    };
+
+    monthsSet.forEach(ym => ensureBucket(ym, true));
+    daysInputSet.forEach(d => {
+      const ym = d.slice(0, 7);
+      const b = ensureBucket(ym, false);
+      if (b && !b.isFullMonth) b.selectedDays.add(d);
+    });
+    if (fileIdsInputSet.size) {
+      files.forEach(f => {
+        if (!fileIdsInputSet.has(f.id) || f.category !== mainCat) return;
+        const rd = _effDateV49(f).slice(0, 10);
+        const ym = rd.slice(0, 7);
+        const b = ensureBucket(ym, false);
+        if (!b || b.isFullMonth) return;
+        b.selectedMainIds.add(f.id);
+        if (_ehDiaIsoValidoV66(rd)) b.selectedDays.add(rd);
+      });
+    }
+
+    const allMainMap = new Map();
+    const allContextMetMap = new Map();
+    const allShipMap = new Map();
+    const allDetMap = new Map();
+    const allPnboiaMap = new Map();
+    const buckets = [];
+
+    Array.from(bucketsMap.keys()).sort().forEach(ym => {
+      const b = bucketsMap.get(ym);
+      const [yy, mm] = ym.split('-').map(n => parseInt(n, 10));
+      const dtPrev1 = new Date(Date.UTC(yy, mm - 1, 0)).toISOString().slice(0, 10);
+      const dtPrev2 = new Date(Date.UTC(yy, mm - 1, -1)).toISOString().slice(0, 10);
+      const dtNext1 = new Date(Date.UTC(yy, mm, 1)).toISOString().slice(0, 10);
+
+      let mainFiles = [];
+      const contextMetFiles = [];
+      const shipDatesNeeded = new Set();
+      const detMonthsNeeded = new Set([ym]);
+      const pnboiaYearsNeeded = new Set([ym.slice(0, 4)]);
+
+      if (b.isFullMonth) {
+        mainFiles = files.filter(f => f.category === mainCat && _effDateV49(f).startsWith(ym));
+        if (key === 'METEOROMARINHA') {
+          files.forEach(f => {
+            if (f.category !== 'meteoromarinha') return;
+            const rd = _effDateV49(f).slice(0, 10);
+            if (rd === dtPrev1 || rd === dtPrev2) contextMetFiles.push(f);
+          });
+        }
+        shipDatesNeeded.add(dtPrev1);
+        shipDatesNeeded.add(dtNext1);
+      } else {
+        mainFiles = files.filter(f => {
+          if (f.category !== mainCat) return false;
+          const rd = _effDateV49(f).slice(0, 10);
+          if (!rd.startsWith(ym)) return false;
+          if (b.selectedMainIds.size && b.selectedMainIds.has(f.id)) return true;
+          if (b.selectedDays.has(rd)) {
+            if (!b.selectedMainIds.size) return true;
+            // Se houver IDs específicos apenas em outro dia, respeita o dia inteiro selecionado sem filtro de ID
+            const hasExplicitOnDay = files.some(x => x.category === mainCat && _effDateV49(x).slice(0, 10) === rd && b.selectedMainIds.has(x.id));
+            return !hasExplicitOnDay;
+          }
+          return false;
+        });
+
+        const dayContextDates = new Set();
+        b.selectedDays.forEach(d => {
+          shipDatesNeeded.add(d);
+          const dM1 = _deslocarDiaIsoV66(d, -1);
+          const dM2 = _deslocarDiaIsoV66(d, -2);
+          const dP1 = _deslocarDiaIsoV66(d, 1);
+          if (dM1) { shipDatesNeeded.add(dM1); dayContextDates.add(dM1); detMonthsNeeded.add(dM1.slice(0, 7)); pnboiaYearsNeeded.add(dM1.slice(0, 4)); }
+          if (dM2) { dayContextDates.add(dM2); detMonthsNeeded.add(dM2.slice(0, 7)); pnboiaYearsNeeded.add(dM2.slice(0, 4)); }
+          if (dP1) { shipDatesNeeded.add(dP1); detMonthsNeeded.add(dP1.slice(0, 7)); pnboiaYearsNeeded.add(dP1.slice(0, 4)); }
+        });
+
+        if (key === 'METEOROMARINHA' && dayContextDates.size) {
+          const mainIdsSet = new Set(mainFiles.map(x => x.id));
+          files.forEach(f => {
+            if (f.category !== 'meteoromarinha' || mainIdsSet.has(f.id)) return;
+            const rd = _effDateV49(f).slice(0, 10);
+            if (dayContextDates.has(rd)) contextMetFiles.push(f);
+          });
+        }
+      }
+
+      const shipFiles = files.filter(f => {
+        if (f.category !== 'ship') return false;
+        const rd = _effDateV49(f).slice(0, 10);
+        if (b.isFullMonth && rd.startsWith(ym)) return true;
+        return shipDatesNeeded.has(rd);
+      });
+
+      const detMapLocal = new Map();
+      detMonthsNeeded.forEach(dym => {
+        _filtrarDetalhesMesV52(files, dym).forEach(df => detMapLocal.set(df.id, df));
+      });
+      const detFiles = Array.from(detMapLocal.values());
+
+      const pnboiaFiles = files.filter(f => {
+        if (!_ehArquivoPnboiaV49(f)) return false;
+        const fym = _effDateV49(f).slice(0, 7);
+        return !fym || fym.startsWith(ym) || pnboiaYearsNeeded.has(fym.slice(0, 4));
+      });
+
+      mainFiles.forEach(f => allMainMap.set(f.id, f));
+      contextMetFiles.forEach(f => allContextMetMap.set(f.id, f));
+      shipFiles.forEach(f => allShipMap.set(f.id, f));
+      detFiles.forEach(f => allDetMap.set(f.id, f));
+      pnboiaFiles.forEach(f => allPnboiaMap.set(f.id, f));
+
+      buckets.push({
+        ym,
+        isFullMonth: b.isFullMonth,
+        selectedDays: Array.from(b.selectedDays).sort(),
+        mainFiles,
+        contextMetFiles,
+        shipFiles,
+        detFiles,
+        pnboiaFiles
+      });
+    });
+
+    return {
+      tipo: key,
+      mainCat,
+      buckets,
+      months: buckets.map(b => b.ym),
+      days: Array.from(new Set(buckets.flatMap(b => b.selectedDays))).sort(),
+      mainFiles: Array.from(allMainMap.values()),
+      contextMetFiles: Array.from(allContextMetMap.values()),
+      shipFiles: Array.from(allShipMap.values()),
+      detFiles: Array.from(allDetMap.values()),
+      pnboiaFiles: Array.from(allPnboiaMap.values())
+    };
+  }
+
   function abrirModalSelecaoLivreCompV49(tipo) {
     compModalTipoV49 = tipo === 'METEOROMARINHA' ? 'METEOROMARINHA' : 'AVISOS';
     const mst = compMultiStateV49[compModalTipoV49];
     const st = activeCompStateV48[compModalTipoV49];
-    compModalDraftMonthsV49 = new Set(mst.selectedMonths.size ? mst.selectedMonths : (st.period ? [st.period] : []));
-    compModalDraftFilesV49 = new Set([...st.selectedIds, ...st.shipIds, ...st.detIds]);
+    compModalDraftMonthsV49 = new Set(mst.selectedMonths.size ? mst.selectedMonths : ((st.period && !(mst.selectedDays?.size || mst.selectedFileIds?.size)) ? [st.period] : []));
+    compModalDraftDaysV66 = new Set(mst.selectedDays || []);
+    compModalDraftFilesV49 = new Set(mst.selectedFileIds || []);
     const tit = document.getElementById('secCompFreeSelectorTitleV49');
     if (tit) tit.textContent = compModalTipoV49 === 'METEOROMARINHA'
-      ? '🌊 Escolher Pastas / Arquivos — Comp. Meteoromarinha (24h/48h)'
-      : '⚠️ Escolher Pastas / Arquivos — Comp. Avisos de Mau Tempo';
+      ? '🌊 Escolher Ano / Mês / Dia — Comp. Meteoromarinha (Auto-coleta)'
+      : '⚠️ Escolher Ano / Mês / Dia — Comp. Avisos (Auto-coleta)';
     renderizarModalSelecaoLivreCompV49();
     const bd = document.getElementById('secCompFreeSelectorBackdropV49');
     if (bd) bd.classList.add('open');
@@ -1654,13 +1847,58 @@
     meses.forEach(ym => {
       if (checked) compModalDraftMonthsV49.add(ym);
       else compModalDraftMonthsV49.delete(ym);
+      Array.from(compModalDraftDaysV66).forEach(d => {
+        if (d.startsWith(ym + '-')) compModalDraftDaysV66.delete(d);
+      });
     });
+    if (!checked) {
+      const files = getSecDataV48().files || [];
+      files.forEach(f => {
+        if (f && _effDateV49(f).startsWith(ano + '-')) compModalDraftFilesV49.delete(f.id);
+      });
+    }
     renderizarModalSelecaoLivreCompV49();
   }
 
   function alternarMesModalCompV49(ym, checked) {
     if (checked) compModalDraftMonthsV49.add(ym);
     else compModalDraftMonthsV49.delete(ym);
+    Array.from(compModalDraftDaysV66).forEach(d => {
+      if (d.startsWith(ym + '-')) compModalDraftDaysV66.delete(d);
+    });
+    if (!checked) {
+      const files = getSecDataV48().files || [];
+      files.forEach(f => {
+        if (f && _effDateV49(f).startsWith(ym + '-')) compModalDraftFilesV49.delete(f.id);
+      });
+    }
+    renderizarModalSelecaoLivreCompV49();
+  }
+
+  function alternarDiaModalCompV66(ym, dayIso, checked) {
+    const files = (getSecDataV48().files || []).filter(f => f && !ehArquivoModeloOuTesteV49(f) && !f.isTemplate);
+    const mainCat = compModalTipoV49 === 'METEOROMARINHA' ? 'meteoromarinha' : 'avisos';
+    const allDaysInMonth = Array.from(new Set(
+      files.filter(f => f.category === mainCat && _effDateV49(f).startsWith(ym)).map(f => _effDateV49(f).slice(0, 10)).filter(_ehDiaIsoValidoV66)
+    )).sort();
+
+    if (compModalDraftMonthsV49.has(ym)) {
+      compModalDraftMonthsV49.delete(ym);
+      allDaysInMonth.forEach(d => { if (d !== dayIso) compModalDraftDaysV66.add(d); });
+      if (checked) compModalDraftDaysV66.add(dayIso);
+    } else if (checked) {
+      compModalDraftDaysV66.add(dayIso);
+    } else {
+      compModalDraftDaysV66.delete(dayIso);
+      files.forEach(f => {
+        if (f.category === mainCat && _effDateV49(f).startsWith(dayIso)) compModalDraftFilesV49.delete(f.id);
+      });
+    }
+
+    if (allDaysInMonth.length > 0 && allDaysInMonth.every(d => compModalDraftDaysV66.has(d))) {
+      compModalDraftMonthsV49.add(ym);
+      allDaysInMonth.forEach(d => compModalDraftDaysV66.delete(d));
+    }
     renderizarModalSelecaoLivreCompV49();
   }
 
@@ -1670,15 +1908,52 @@
     renderizarModalSelecaoLivreCompV49();
   }
 
-  function alternarArquivoModalCompV49(fileId, ym, checked) {
+  function alternarExpandirDiaModalCompV66(dayIso) {
+    const exp = compMultiStateV49[compModalTipoV49].expandedDays;
+    if (exp.has(dayIso)) exp.delete(dayIso); else exp.add(dayIso);
+    renderizarModalSelecaoLivreCompV49();
+  }
+
+  function alternarArquivoModalCompV49(fileId, ym, dayOrChecked, optChecked) {
+    const isFourArgs = typeof optChecked === 'boolean';
+    const dayIso = isFourArgs ? String(dayOrChecked || '') : '';
+    const checked = isFourArgs ? optChecked : Boolean(dayOrChecked);
+    const files = (getSecDataV48().files || []).filter(f => f && !ehArquivoModeloOuTesteV49(f) && !f.isTemplate);
+    const mainCat = compModalTipoV49 === 'METEOROMARINHA' ? 'meteoromarinha' : 'avisos';
+
     if (checked) {
       compModalDraftFilesV49.add(fileId);
-      compModalDraftMonthsV49.add(ym);
+      if (!compModalDraftMonthsV49.has(ym) && _ehDiaIsoValidoV66(dayIso)) {
+        compModalDraftDaysV66.add(dayIso);
+      }
     } else {
-      compModalDraftFilesV49.delete(fileId);
+      if (compModalDraftMonthsV49.has(ym)) {
+        compModalDraftMonthsV49.delete(ym);
+        files.filter(f => f.category === mainCat && _effDateV49(f).startsWith(ym)).forEach(f => {
+          const d = _effDateV49(f).slice(0, 10);
+          if (d !== dayIso) compModalDraftDaysV66.add(d);
+          else if (f.id !== fileId) compModalDraftFilesV49.add(f.id);
+        });
+      } else if (_ehDiaIsoValidoV66(dayIso) && compModalDraftDaysV66.has(dayIso) && compModalDraftFilesV49.size === 0) {
+        files.filter(f => f.category === mainCat && _effDateV49(f).startsWith(dayIso)).forEach(f => {
+          if (f.id !== fileId) compModalDraftFilesV49.add(f.id);
+        });
+      } else {
+        compModalDraftFilesV49.delete(fileId);
+        if (_ehDiaIsoValidoV66(dayIso)) {
+          const anyLeftOnDay = files.some(f => f.category === mainCat && _effDateV49(f).startsWith(dayIso) && compModalDraftFilesV49.has(f.id));
+          if (!anyLeftOnDay) compModalDraftDaysV66.delete(dayIso);
+        }
+      }
     }
+    const pkgDraft = coletarPacoteAutoComparacaoV66(compModalTipoV49, {
+      months: compModalDraftMonthsV49,
+      days: compModalDraftDaysV66,
+      fileIds: compModalDraftFilesV49,
+      filesOverride: files
+    });
     const sum = document.getElementById('secCompFreeSelSummaryV49');
-    if (sum) sum.textContent = `${compModalDraftMonthsV49.size} pasta(s) • ${compModalDraftFilesV49.size} arq. marcados`;
+    if (sum) sum.textContent = `${pkgDraft.mainFiles.length} ${mainCat === 'avisos' ? 'aviso(s)' : 'bol.'} • Auto: ${pkgDraft.shipFiles.length} SHIP, ${pkgDraft.detFiles.length} Det.`;
   }
 
   function renderizarModalSelecaoLivreCompV49() {
@@ -1686,10 +1961,11 @@
     const sumEl = document.getElementById('secCompFreeSelSummaryV49');
     if (!body) return;
     const esc = getEscV48();
-    const files = (getSecDataV48().files || []).filter(f => f && !ehArquivoModeloOuTesteV49(f));
+    const files = (getSecDataV48().files || []).filter(f => f && !ehArquivoModeloOuTesteV49(f) && !f.isTemplate);
     const mainCat = compModalTipoV49 === 'METEOROMARINHA' ? 'meteoromarinha' : 'avisos';
     const meses = listarMesesDisponiveisCompV48();
     const exp = compMultiStateV49[compModalTipoV49].expandedMonths;
+    const expDays = compMultiStateV49[compModalTipoV49].expandedDays || new Set();
 
     const byYear = {};
     meses.forEach(ym => {
@@ -1698,9 +1974,21 @@
       byYear[y].push(ym);
     });
     const anos = Object.keys(byYear).sort((a, b) => Number(b) - Number(a));
-    if (sumEl) sumEl.textContent = `${compModalDraftMonthsV49.size} pasta(s) selecionada(s)`;
+    const pkgDraft = coletarPacoteAutoComparacaoV66(compModalTipoV49, {
+      months: compModalDraftMonthsV49,
+      days: compModalDraftDaysV66,
+      fileIds: compModalDraftFilesV49,
+      filesOverride: files
+    });
+    if (sumEl) {
+      sumEl.textContent = `${compModalDraftMonthsV49.size} mês(es) • ${compModalDraftDaysV66.size} dia(s) • ${pkgDraft.mainFiles.length} ${mainCat === 'avisos' ? 'aviso(s)' : 'bol.'} • Auto: ${pkgDraft.shipFiles.length} SHIP, ${pkgDraft.detFiles.length} Det.`;
+    }
 
-    body.innerHTML = anos.length ? `<div class="smm-comp-modal-tree-v49">${anos.map(y => {
+    const bannerAuto = `<div style="padding:8px 10px;border-radius:8px;background:rgba(14,165,233,0.10);border:1px solid rgba(56,189,248,0.35);font-size:0.75rem;line-height:1.4;margin-bottom:8px;">
+      🤖 <strong>Auto-coleta ativa por Ano, Mês ou Dia:</strong> selecione apenas o(s) Ano(s), Mês(es) ou Dia(s) desejados; o sistema coleta automaticamente <strong>Mensagens SHIP (incluindo D-1/D+1)</strong>, <strong>Detalhes de Serviço</strong>, <strong>boias PNBOIA</strong> e boletins <strong>D-1/D-2</strong>. Períodos sem SHIP ou Detalhe ainda podem ser comparados usando METAR/PNBOIA/ERA5.
+    </div>`;
+
+    body.innerHTML = anos.length ? `${bannerAuto}<div class="smm-comp-modal-tree-v49">${anos.map(y => {
       const yMonths = byYear[y];
       const allYChecked = yMonths.every(ym => compModalDraftMonthsV49.has(ym));
       return `<div class="smm-comp-year-group-v49">
@@ -1710,37 +1998,83 @@
         </label>
         ${yMonths.map(ym => {
           const mMain = files.filter(f => f.category === mainCat && _effDateV49(f).startsWith(ym));
-          const mShip = files.filter(f => f.category === 'ship' && _effDateV49(f).startsWith(ym));
-          const mDet = _filtrarDetalhesMesV52(files, ym);
+          const pkgMes = coletarPacoteAutoComparacaoV66(compModalTipoV49, { months: [ym], filesOverride: files });
           const cacheInfo = obterInfoCachePastaCompV49(compModalTipoV49, ym, files);
           const dot = cacheInfo.cached ? '🟢 Em cache v44' : (mMain.length ? '🟡 Novo/Alterado' : '⚪ Sem base');
           const feidBadge = cacheInfo.feidOutdated ? `<span class="badge badge-warn" title="Comparada sob ${esc(cacheInfo.feidRunLabel)}. Marque Forçar p/ recalcular pela nova FEID.">📜 FEID ant.</span>` : '';
           const isExp = exp.has(ym);
           const pLbl = PASTAS_MESES_V48[ym.slice(5, 7)] || ym;
+          const mesFullChecked = compModalDraftMonthsV49.has(ym);
+          const daysMarkedInMonth = Array.from(compModalDraftDaysV66).filter(d => d.startsWith(ym + '-')).length;
+
+          // Agrupa arquivos primários por dia para seleção granular Ano -> Mês -> Dia
+          let daysHtml = '';
+          if (isExp) {
+            const byDay = new Map();
+            mMain.forEach(f => {
+              const dIso = _effDateV49(f).slice(0, 10) || `${ym}-01`;
+              if (!byDay.has(dIso)) byDay.set(dIso, []);
+              byDay.get(dIso).push(f);
+            });
+            const dayKeys = Array.from(byDay.keys()).sort();
+            daysHtml = dayKeys.length ? `<div style="display:flex;flex-direction:column;gap:5px;margin-top:7px;padding-left:14px;border-left:2px solid rgba(56,189,248,0.28);">
+              ${dayKeys.map(dIso => {
+                const dFiles = byDay.get(dIso);
+                const pkgDia = coletarPacoteAutoComparacaoV66(compModalTipoV49, { days: [dIso], filesOverride: files });
+                const dayChecked = mesFullChecked || compModalDraftDaysV66.has(dIso);
+                const isDayExp = expDays.has(dIso);
+                const dBr = `${dIso.slice(8, 10)}/${dIso.slice(5, 7)}/${dIso.slice(0, 4)}`;
+                return `<div style="background:rgba(15,23,42,0.38);border:1px solid rgba(148,163,184,0.18);border-radius:6px;padding:5px 8px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:0.75rem;font-weight:700;">
+                      <input type="checkbox" ${dayChecked ? 'checked' : ''} onchange="alternarDiaModalCompV66('${esc(ym)}','${esc(dIso)}',this.checked)" />
+                      <span>📅 Dia ${esc(dBr)}</span>
+                      <span class="badge badge-info" style="font-size:0.65rem;">${dFiles.length} ${mainCat === 'avisos' ? 'aviso(s)' : 'bol.'}</span>
+                    </label>
+                    <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:0.68rem;">
+                      <span class="badge badge-muted" title="Coletado automaticamente ao selecionar este dia">🚢 ${pkgDia.shipFiles.length} SHIP</span>
+                      <span class="badge badge-muted" title="Detalhe de Serviço do período">📋 ${pkgDia.detFiles.length} Det.</span>
+                      ${keySafeButton(dIso, isDayExp)}
+                    </div>
+                  </div>
+                  ${isDayExp ? `<div style="margin-top:5px;padding-top:5px;border-top:1px dashed rgba(148,163,184,0.2);display:flex;flex-direction:column;gap:2px;">
+                    ${dFiles.map(f => {
+                      const hasExplicitDayFiles = dFiles.some(df => compModalDraftFilesV49.has(df.id));
+                      const fChecked = mesFullChecked || (compModalDraftDaysV66.has(dIso) && (!hasExplicitDayFiles || compModalDraftFilesV49.has(f.id))) || compModalDraftFilesV49.has(f.id);
+                      return `<label class="smm-comp-chk-row"><input type="checkbox" ${fChecked ? 'checked' : ''} onchange="alternarArquivoModalCompV49('${esc(f.id)}','${esc(ym)}','${esc(dIso)}',this.checked)" /><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(f.fileName)}</span></label>`;
+                    }).join('')}
+                    <div style="font-size:0.67rem;color:#94a3b8;margin-top:2px;">Auto-coletados: ${pkgDia.shipFiles.length} SHIP (D-1/D/D+1), ${pkgDia.detFiles.length} Detalhe(s)${compModalTipoV49 === 'METEOROMARINHA' ? `, ${pkgDia.contextMetFiles.length} bol. D-1/D-2` : ''}.</div>
+                  </div>` : ''}
+                </div>`;
+              }).join('')}
+            </div>` : `<div style="font-size:0.71rem;color:#94a3b8;padding:6px 12px;">Nenhum arquivo de ${mainCat === 'avisos' ? 'Avisos' : 'Meteoromarinha'} neste mês.</div>`;
+          }
+
           return `<div class="smm-comp-month-card-v49">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
               <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-weight:700;font-size:0.78rem;">
-                <input type="checkbox" ${compModalDraftMonthsV49.has(ym) ? 'checked' : ''} onchange="alternarMesModalCompV49('${esc(ym)}',this.checked)" />
+                <input type="checkbox" ${mesFullChecked ? 'checked' : ''} onchange="alternarMesModalCompV49('${esc(ym)}',this.checked)" />
                 <span>${esc(ym.split('-').reverse().join('/'))} — ${esc(pLbl.replace(/^\d+_/, ''))}</span>
+                ${!mesFullChecked && daysMarkedInMonth > 0 ? `<span class="badge badge-info" style="font-size:0.65rem;">${daysMarkedInMonth} dia(s)</span>` : ''}
               </label>
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:0.71rem;">
                 <span class="badge ${cacheInfo.cached ? 'badge-success' : 'badge-muted'}">${dot}</span>
                 ${feidBadge}
                 <span class="badge badge-info">${mainCat === 'avisos' ? 'Av' : 'MM'}: ${mMain.length}</span>
-                <span class="badge badge-muted">SHIP: ${mShip.length}</span>
-                <span class="badge badge-muted">Det: ${mDet.length}</span>
-                <button type="button" class="btn btn-xs btn-ghost" onclick="alternarExpandirMesModalCompV49('${esc(ym)}')">${isExp ? '▾ Ocultar arq.' : '▸ Arquivos'}</button>
+                <span class="badge badge-muted" title="Coletado automaticamente ao escolher o mês">SHIP: ${pkgMes.shipFiles.length}</span>
+                <span class="badge badge-muted" title="Coletado automaticamente ao escolher o mês">Det: ${pkgMes.detFiles.length}</span>
+                <button type="button" class="btn btn-xs btn-ghost" onclick="alternarExpandirMesModalCompV49('${esc(ym)}')">${isExp ? '▾ Ocultar dias' : '▸ Dias / Arq.'}</button>
               </div>
             </div>
-            ${isExp ? `<div class="smm-comp-files-grid-v49">
-              <div><div style="font-size:0.69rem;font-weight:800;color:#94a3b8;margin-bottom:3px;">${mainCat === 'avisos' ? 'Avisos' : 'Meteoromarinha'} (${mMain.length})</div><div style="max-height:140px;overflow:auto;">${mMain.slice(0, 120).map(f => `<label class="smm-comp-chk-row"><input type="checkbox" ${compModalDraftFilesV49.has(f.id) || compModalDraftMonthsV49.has(ym) ? 'checked' : ''} onchange="alternarArquivoModalCompV49('${esc(f.id)}','${esc(ym)}',this.checked)" /><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(f.fileName)}</span></label>`).join('') || '<span style="font-size:0.68rem;color:#64748b;">—</span>'}</div></div>
-              <div><div style="font-size:0.69rem;font-weight:800;color:#94a3b8;margin-bottom:3px;">SHIP (${mShip.length})</div><div style="max-height:140px;overflow:auto;">${mShip.slice(0, 120).map(f => `<label class="smm-comp-chk-row"><input type="checkbox" ${compModalDraftFilesV49.has(f.id) || compModalDraftMonthsV49.has(ym) ? 'checked' : ''} onchange="alternarArquivoModalCompV49('${esc(f.id)}','${esc(ym)}',this.checked)" /><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(f.fileName)}</span></label>`).join('') || '<span style="font-size:0.68rem;color:#64748b;">—</span>'}</div></div>
-              <div><div style="font-size:0.69rem;font-weight:800;color:#94a3b8;margin-bottom:3px;">Detalhe (${mDet.length})</div><div style="max-height:140px;overflow:auto;">${mDet.slice(0, 60).map(f => `<label class="smm-comp-chk-row"><input type="checkbox" ${compModalDraftFilesV49.has(f.id) || compModalDraftMonthsV49.has(ym) ? 'checked' : ''} onchange="alternarArquivoModalCompV49('${esc(f.id)}','${esc(ym)}',this.checked)" /><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(f.fileName)}</span></label>`).join('') || '<span style="font-size:0.68rem;color:#64748b;">—</span>'}</div></div>
-            </div>` : ''}
+            ${daysHtml}
           </div>`;
         }).join('')}
       </div>`;
     }).join('')}</div>` : '<div class="empty-state" style="padding:20px;">Nenhum arquivo no acervo ainda. Clique em "📁 + Subir Pasta do PC" abaixo.</div>';
+
+    function keySafeButton(dIso, isDayExp) {
+      return `<button type="button" class="btn btn-xs btn-ghost" style="padding:1px 6px;" onclick="alternarExpandirDiaModalCompV66('${esc(dIso)}')">${isDayExp ? '▾ Arq.' : '▸ Arq.'}</button>`;
+    }
   }
 
   function confirmarSelecaoLivreCompV49() {
@@ -1748,15 +2082,31 @@
     const mst = compMultiStateV49[key];
     const st = activeCompStateV48[key];
     mst.selectedMonths = new Set(Array.from(compModalDraftMonthsV49).sort());
-    if (mst.selectedMonths.size) {
-      const firstYm = Array.from(mst.selectedMonths).sort().reverse()[0];
-      selecionarPeriodoCompV48(key, firstYm);
-      if (typeof global.fecharModal === 'function') global.fecharModal('secCompFreeSelectorBackdropV49');
-      renderizarSeletorArquivosCompV48(key);
-      return;
+    mst.selectedDays = new Set(Array.from(compModalDraftDaysV66).sort());
+    mst.selectedFileIds = new Set(Array.from(compModalDraftFilesV49));
+
+    const pkg = coletarPacoteAutoComparacaoV66(key, {
+      months: mst.selectedMonths,
+      days: mst.selectedDays,
+      fileIds: mst.selectedFileIds
+    });
+
+    if (pkg.months.length) {
+      const firstYm = [...pkg.months].sort().reverse()[0];
+      st.period = firstYm;
+      const perInp = document.getElementById(key === 'METEOROMARINHA' ? 'secMeteoroPeriod' : 'secAvisosPeriod');
+      if (perInp) perInp.value = firstYm;
+      st.selectedIds = new Set([...pkg.mainFiles, ...pkg.contextMetFiles].map(f => f.id));
+      st.shipIds = new Set(pkg.shipFiles.map(f => f.id));
+      st.detIds = new Set(pkg.detFiles.map(f => f.id));
+    } else {
+      st.period = '';
+      st.selectedIds = new Set();
+      st.shipIds = new Set();
+      st.detIds = new Set();
     }
-    st.period = '';
     if (typeof global.fecharModal === 'function') global.fecharModal('secCompFreeSelectorBackdropV49');
+    if (typeof global.renderizarPreflightComparacaoSMM === 'function') global.renderizarPreflightComparacaoSMM(key);
     renderizarSeletorArquivosCompV48(key);
   }
 
@@ -1778,17 +2128,31 @@
       return { ok: false, skippedBusy: true };
     }
     const mst = compMultiStateV49[key];
-    const months = mst.selectedMonths.size ? Array.from(mst.selectedMonths).sort() : (st.period ? [st.period] : []);
-    if (!months.length) {
+    const hasGranular = (mst.selectedDays && mst.selectedDays.size > 0) || (mst.selectedFileIds && mst.selectedFileIds.size > 0);
+    const monthsInput = (mst.selectedMonths.size || hasGranular)
+      ? Array.from(mst.selectedMonths).sort()
+      : (st.period ? [st.period] : []);
+    if (!monthsInput.length && !hasGranular) {
       abrirModalSelecaoLivreCompV49(key);
       return { ok: false, blocked: true, reason: 'no_months' };
     }
-    const files = (getSecDataV48().files || []).filter(f => f && !ehArquivoModeloOuTesteV49(f));
+    const pkgAll = coletarPacoteAutoComparacaoV66(key, {
+      months: monthsInput,
+      days: mst.selectedDays || [],
+      fileIds: mst.selectedFileIds || []
+    });
+    const buckets = pkgAll.buckets || [];
+    if (!buckets.length) {
+      abrirModalSelecaoLivreCompV49(key);
+      return { ok: false, blocked: true, reason: 'no_months' };
+    }
     const mainCat = key === 'METEOROMARINHA' ? 'meteoromarinha' : 'avisos';
     const skipped = [], processed = [], pending = [];
-    const monthsBr = months.map(m => m.split('-').reverse().join('/'));
+    const monthsBr = buckets.map(b => b.isFullMonth
+      ? b.ym.split('-').reverse().join('/')
+      : `${b.ym.split('-').reverse().join('/')} (${b.selectedDays.length}d)`);
     st.running = true; st.pct = 5;
-    st.log = `Preparando ${months.length} pasta(s) (${mst.fastMode && !mst.forceReprocess ? 'Modo Rápido Colab' : 'Reprocessamento Completo'})...`;
+    st.log = `Auto-coleta concluída (${pkgAll.mainFiles.length} ${mainCat}, ${pkgAll.shipFiles.length} SHIP, ${pkgAll.detFiles.length} Det.). Processando ${buckets.length} período(s)...`;
     mst.lastDiag = { skipped: [], processed: [], pending: [], ranAt: 'em andamento...', currentFolder: monthsBr[0] || '' };
 
     if (typeof global.obterOuCriarCompAbortControllerSMM === 'function') {
@@ -1798,17 +2162,17 @@
     }
 
     if (typeof global.iniciarLoteStatsKpiV50 === 'function') {
-      global.iniciarLoteStatsKpiV50(key, months.length);
+      global.iniciarLoteStatsKpiV50(key, buckets.length);
     }
     if (typeof global.iniciarMonitorComparacaoV50 === 'function') {
       global.iniciarMonitorComparacaoV50({
         tipo: key,
         titulo: key === 'METEOROMARINHA'
-          ? `🌊 Comparação Meteoromarinha (${months.length} pasta(s))`
-          : `⚠️ Comparação de Avisos (${months.length} pasta(s))`,
+          ? `🌊 Comparação Meteoromarinha (${buckets.length} período(s))`
+          : `⚠️ Comparação de Avisos (${buckets.length} período(s))`,
         step: st.log,
         pct: 5,
-        totalFolders: months.length,
+        totalFolders: buckets.length,
         folderLabel: monthsBr[0] || '',
         foldersList: monthsBr
       });
@@ -1817,31 +2181,24 @@
 
     let wasCancelled = false;
     try {
-      for (let i = 0; i < months.length; i++) {
+      for (let i = 0; i < buckets.length; i++) {
         const cancelNow = (typeof global.estaComparacaoCanceladaSMM === 'function' && global.estaComparacaoCanceladaSMM())
           || (typeof smmCompCancelRequested !== 'undefined' && smmCompCancelRequested)
           || Boolean(global.smmCompCancelRequested);
         if (cancelNow) {
           wasCancelled = true;
-          months.slice(i).forEach(rem => pending.push(`${rem.split('-').reverse().join('/')} (não iniciada)`));
+          monthsBr.slice(i).forEach(rem => pending.push(`${rem} (não iniciada)`));
           break;
         }
 
-        const ym = months[i];
-        const ymBr = ym.split('-').reverse().join('/');
-        const pctBase = Math.round((i / Math.max(1, months.length)) * 90) + 5;
-        const cacheInfo = obterInfoCachePastaCompV49(key, ym, files);
-        const [yyC, mmC] = /^\d{4}-\d{2}$/.test(ym) ? ym.split('-').map(n => parseInt(n, 10)) : [0, 0];
-        const dPrev1 = yyC ? new Date(Date.UTC(yyC, mmC - 1, 0)).toISOString().slice(0, 10) : '';
-        const dPrev2 = yyC ? new Date(Date.UTC(yyC, mmC - 1, -1)).toISOString().slice(0, 10) : '';
-        const dNext1 = yyC ? new Date(Date.UTC(yyC, mmC, 1)).toISOString().slice(0, 10) : '';
-        const mMain = files.filter(f => f.category === mainCat && _effDateV49(f).startsWith(ym));
-        const mShip = files.filter(f => {
-          if (f.category !== 'ship') return false;
-          const rd = _effDateV49(f);
-          return rd.startsWith(ym) || (dPrev1 && rd === dPrev1) || (dNext1 && rd === dNext1);
-        });
-        const mDet = _filtrarDetalhesMesV52(files, ym);
+        const bucket = buckets[i];
+        const ym = bucket.ym;
+        const ymBr = monthsBr[i];
+        const pctBase = Math.round((i / Math.max(1, buckets.length)) * 90) + 5;
+        const mMain = bucket.mainFiles || [];
+        const contextMet = bucket.contextMetFiles || [];
+        const mShip = bucket.shipFiles || [];
+        const mDet = bucket.detFiles || [];
 
         if (!mMain.length) {
           pending.push(`${ymBr} (sem ${mainCat})`);
@@ -1851,7 +2208,11 @@
           }
           continue;
         }
-        if (mst.fastMode && !mst.forceReprocess && cacheInfo.cached) {
+
+        const cacheInfo = bucket.isFullMonth
+          ? obterInfoCachePastaCompV49(key, ym)
+          : { cached: false, curHash: '' };
+        if (bucket.isFullMonth && mst.fastMode && !mst.forceReprocess && cacheInfo.cached) {
           skipped.push(cacheInfo.feidOutdated ? `${ymBr} (cache • FEID anterior)` : `${ymBr} (sem divergência)`);
           mst.lastDiag = { skipped: [...skipped], processed: [...processed], pending: [...pending], ranAt: 'em andamento...', currentFolder: ymBr };
           if (typeof global.registrarMesConcluidoLoteStatsV50 === 'function' && cacheInfo.savedRun?.rows) {
@@ -1867,15 +2228,15 @@
           }
           if (typeof global.atualizarProgressoComparacaoV50 === 'function') {
             global.atualizarProgressoComparacaoV50({
-              pct: Math.round(((i + 1) / Math.max(1, months.length)) * 95),
+              pct: Math.round(((i + 1) / Math.max(1, buckets.length)) * 95),
               folderIdx: i + 1,
-              folderTotal: months.length,
+              folderTotal: buckets.length,
               folderLabel: ymBr,
-              step: `Pasta ${ymBr} em cache (${i + 1}/${months.length})`,
+              step: `Pasta ${ymBr} em cache (${i + 1}/${buckets.length})`,
               diagPatch: { skipped: [...skipped], processed: [...processed], pending: [...pending], currentFolder: '' }
             });
           }
-          if (i === months.length - 1 && cacheInfo.savedRun) {
+          if (i === buckets.length - 1 && cacheInfo.savedRun) {
             if (key === 'AVISOS' && typeof global.renderizarResultadoAvisos === 'function') global.renderizarResultadoAvisos(cacheInfo.savedRun);
             if (key === 'METEOROMARINHA' && typeof global.renderizarResultadoMeteoro === 'function') global.renderizarResultadoMeteoro(cacheInfo.savedRun);
           }
@@ -1883,50 +2244,45 @@
         }
 
         st.pct = pctBase;
-        st.log = `Processando ${ymBr} (${i + 1}/${months.length}): ${mMain.length} ${mainCat}, ${mShip.length} SHIP, ${mDet.length} det...`;
-        mst.lastDiag = { skipped: [...skipped], processed: [...processed], pending: [...pending], ranAt: 'em andamento...', currentFolder: `${ymBr} (${i + 1}/${months.length})` };
+        st.log = `Processando ${ymBr} (${i + 1}/${buckets.length}): ${mMain.length} ${mainCat}, ${mShip.length} SHIP auto, ${mDet.length} Det. auto...`;
+        mst.lastDiag = { skipped: [...skipped], processed: [...processed], pending: [...pending], ranAt: 'em andamento...', currentFolder: `${ymBr} (${i + 1}/${buckets.length})` };
         if (typeof global.atualizarProgressoComparacaoV50 === 'function') {
           global.atualizarProgressoComparacaoV50({
             pct: pctBase,
             folderIdx: i + 1,
-            folderTotal: months.length,
+            folderTotal: buckets.length,
             folderLabel: ymBr,
             step: st.log,
-            diagPatch: { skipped: [...skipped], processed: [...processed], pending: [...pending], currentFolder: `${ymBr} (${i + 1}/${months.length})` }
+            diagPatch: { skipped: [...skipped], processed: [...processed], pending: [...pending], currentFolder: `${ymBr} (${i + 1}/${buckets.length})` }
           });
         }
         renderizarSeletorArquivosCompV48(key);
 
-        let contextMet = [];
-        if (key === 'METEOROMARINHA' && dPrev1) {
-          contextMet = files.filter(f => {
-            if (f.category !== 'meteoromarinha') return false;
-            const rd = _effDateV49(f);
-            return rd === dPrev1 || rd === dPrev2;
-          });
-        }
-        const opts = {
+        const optsRun = {
           periodo: ym,
-          selectedIds: [...mMain, ...contextMet].map(f => f.id),
+          selectedIds: mMain.map(f => f.id),
+          contextIds: contextMet.map(f => f.id),
           shipIds: mShip.map(f => f.id),
           detIds: mDet.map(f => f.id),
+          selectedDays: bucket.isFullMonth ? null : bucket.selectedDays,
+          partialDaysMerge: !bucket.isFullMonth,
           confirmedPartial: true,
-          forceFull: Boolean(mst.forceReprocess || !mst.fastMode),
+          forceFull: Boolean(!bucket.isFullMonth || mst.forceReprocess || !mst.fastMode),
           _fromBatchV49: true,
           folderIdx: i + 1,
-          folderTotal: months.length
+          folderTotal: buckets.length
         };
         try {
           let resRun = null;
           if (key === 'AVISOS' && typeof global.executarComparacaoAvisosWeb === 'function') {
-            resRun = await global.executarComparacaoAvisosWeb(false, opts);
+            resRun = await global.executarComparacaoAvisosWeb(false, optsRun);
           } else if (key === 'METEOROMARINHA' && typeof global.executarComparacaoMeteoroWeb === 'function') {
-            resRun = await global.executarComparacaoMeteoroWeb(false, opts);
+            resRun = await global.executarComparacaoMeteoroWeb(false, optsRun);
           }
           if (resRun?.cancelled) {
             wasCancelled = true;
             pending.push(`${ymBr} (interrompida)`);
-            months.slice(i + 1).forEach(rem => pending.push(`${rem.split('-').reverse().join('/')} (não iniciada)`));
+            monthsBr.slice(i + 1).forEach(rem => pending.push(`${rem} (não iniciada)`));
             break;
           }
           if (!resRun || resRun.ok !== true) {
@@ -1940,12 +2296,14 @@
               global.registrarLogComparacaoV50(`⚠️ [${ymBr}] Não concluída (${motivo}) — hash não gravado.`, 'warn');
             }
           } else {
-            salvarHashPastaCompV49(key, ym, cacheInfo.curHash);
-            const runRef = (getSecDataV48().runs || []).find(r => r && r.tipo === key && String(r.periodo || '').startsWith(ym));
-            if (runRef) runRef.folderHashV49 = cacheInfo.curHash;
+            if (bucket.isFullMonth && cacheInfo.curHash) {
+              salvarHashPastaCompV49(key, ym, cacheInfo.curHash);
+              const runRef = (getSecDataV48().runs || []).find(r => r && r.tipo === key && String(r.periodo || '').startsWith(ym));
+              if (runRef) runRef.folderHashV49 = cacheInfo.curHash;
+            }
             processed.push(`${ymBr} (${mMain.length} arq.)`);
             if (typeof global.registrarLogComparacaoV50 === 'function') {
-              global.registrarLogComparacaoV50(`✅ [${ymBr}] Concluída (${mMain.length} arquivo(s)).`, 'ok');
+              global.registrarLogComparacaoV50(`✅ [${ymBr}] Concluída (${mMain.length} arquivo(s) • SHIP: ${mShip.length} • Detalhe: ${mDet.length}).`, 'ok');
             }
           }
         } catch (e) {
@@ -1961,7 +2319,7 @@
         global.finalizarLoteStatsKpiV50(key);
       }
       mst.lastDiag = { skipped, processed, pending, ranAt: new Date().toLocaleTimeString('pt-BR'), currentFolder: '' };
-      st.pct = wasCancelled ? Math.round(((processed.length + skipped.length) / Math.max(1, months.length)) * 100) : 100;
+      st.pct = wasCancelled ? Math.round(((processed.length + skipped.length) / Math.max(1, buckets.length)) * 100) : 100;
       st.running = false;
       st.log = wasCancelled
         ? `⏹ Interrompido: ${processed.length} processada(s) • ${skipped.length} em cache • ${pending.length} restante(s).`
@@ -2434,19 +2792,27 @@
 
     const files = (Array.isArray(getSecDataV48().files) ? getSecDataV48().files : []).filter(f => f && !ehArquivoModeloOuTesteV49(f));
     const mainCat = key === 'METEOROMARINHA' ? 'meteoromarinha' : 'avisos';
-    const selMonths = mst.selectedMonths.size ? Array.from(mst.selectedMonths).sort() : (st.period ? [st.period] : []);
-    const inSelMonths = f => !selMonths.length || selMonths.some(ym => _effDateV49(f).startsWith(ym));
-    const mainFiles = files.filter(f => f.category === mainCat && inSelMonths(f));
-    const shipFiles = files.filter(f => f.category === 'ship' && inSelMonths(f));
-    const detFiles = selMonths.length
-      ? files.filter(f => f.category === 'detalhe' && selMonths.some(ym => _filtrarDetalhesMesV52([f], ym).length > 0))
-      : files.filter(f => f.category === 'detalhe');
+    const hasGranularSel = (mst.selectedDays && mst.selectedDays.size > 0) || (mst.selectedFileIds && mst.selectedFileIds.size > 0);
+    const pkgVis = coletarPacoteAutoComparacaoV66(key, {
+      months: (mst.selectedMonths.size || hasGranularSel) ? Array.from(mst.selectedMonths).sort() : (st.period ? [st.period] : []),
+      days: mst.selectedDays || [],
+      fileIds: mst.selectedFileIds || [],
+      filesOverride: files
+    });
+    const selMonths = pkgVis.months || [];
+    const mainFiles = pkgVis.mainFiles || [];
+    const shipFiles = pkgVis.shipFiles || [];
+    const detFiles = pkgVis.detFiles || [];
+    const pnboiaFiles = pkgVis.pnboiaFiles || [];
     const pref = key === 'METEOROMARINHA' ? 'meteoro' : 'avisos';
     const menuId = `secCompMenu_${pref}_V49`;
 
-    const pillsLabel = selMonths.length
-      ? `${selMonths.length} pasta${selMonths.length > 1 ? 's' : ''}: ${selMonths.slice(0, 4).map(m => m.split('-').reverse().join('/')).join(', ')}${selMonths.length > 4 ? ` +${selMonths.length - 4}` : ''}`
-      : 'Nenhuma pasta selecionada';
+    const selDaysArr = Array.from(mst.selectedDays || []).sort();
+    const pillsLabel = (selDaysArr.length && !mst.selectedMonths.size)
+      ? `${selDaysArr.length} dia(s): ${selDaysArr.slice(0, 3).map(d => `${d.slice(8, 10)}/${d.slice(5, 7)}`).join(', ')}${selDaysArr.length > 3 ? ` +${selDaysArr.length - 3}` : ''}`
+      : (selMonths.length
+        ? `${selMonths.length} pasta${selMonths.length > 1 ? 's' : ''}: ${selMonths.slice(0, 4).map(m => m.split('-').reverse().join('/')).join(', ')}${selMonths.length > 4 ? ` +${selMonths.length - 4}` : ''}`
+        : 'Nenhuma pasta selecionada');
     const liveMon = typeof global.obterEstadoDiagnosticoVivoV50 === 'function' ? global.obterEstadoDiagnosticoVivoV50() : null;
     const isLiveThis = Boolean(liveMon && liveMon.active && liveMon.tipo === key && liveMon.status === 'running');
     const canShowLoading = typeof global.ehLoginMembroSecao122SMM === 'function' ? global.ehLoginMembroSecao122SMM() : true;
@@ -2454,13 +2820,14 @@
     let diag = (isLiveThis && liveMon?.diag) ? { ...liveMon.diag, ranAt: 'em andamento' } : mst.lastDiag;
     if (!diag && canShowLoading) {
       const prevSkip = [], prevProc = [], prevPend = [];
-      selMonths.forEach(ym => {
-        const ymBr = ym.split('-').reverse().join('/');
-        const mHas = files.some(f => f.category === mainCat && _effDateV49(f).startsWith(ym));
-        if (!mHas) {
+      (pkgVis.buckets || []).forEach(b => {
+        const ymBr = b.isFullMonth
+          ? b.ym.split('-').reverse().join('/')
+          : `${b.ym.split('-').reverse().join('/')} (${b.selectedDays.length}d)`;
+        if (!b.mainFiles.length) {
           prevPend.push(`${ymBr} (sem ${mainCat})`);
         } else {
-          const cInfo = obterInfoCachePastaCompV49(key, ym, files);
+          const cInfo = b.isFullMonth ? obterInfoCachePastaCompV49(key, b.ym, files) : { cached: false };
           if (cInfo.cached && mst.fastMode && !mst.forceReprocess) prevSkip.push(`${ymBr} (cache v44)`);
           else prevProc.push(`${ymBr} (pronta p/ rodar)`);
         }
@@ -2525,9 +2892,10 @@
           ${st.running ? `<button type="button" class="btn btn-sm btn-danger" onclick="solicitarParadaComparacaoV50()">⏹ Parar</button>` : ''}
           ${canShowLoading ? `<button type="button" class="btn btn-xs btn-info" onclick="abrirMonitorComparacaoFlutuanteV50()" title="Abrir janela flutuante arrastável OUTPUT LOGS (acompanhamento ao vivo)">🖥️ OUTPUT LOGS</button>` : ''}
           <span class="badge badge-info" style="font-weight:700;">${esc(pillsLabel)}</span>
-          <span class="badge ${mainFiles.length ? 'badge-success' : 'badge-muted'}" title="${mainCat === 'avisos' ? 'Avisos de Mau Tempo' : 'Boletins Meteoromarinha'}">${mainCat === 'avisos' ? 'Avisos' : 'Boletins'}: ${mainFiles.length}</span>
-          <span class="badge ${shipFiles.length ? 'badge-success' : 'badge-muted'}" title="Mensagens SHIP">SHIP: ${shipFiles.length}</span>
-          <span class="badge ${detFiles.length ? 'badge-success' : 'badge-muted'}" title="Detalhes de Serviço">Detalhe: ${detFiles.length}</span>
+          <span class="badge ${mainFiles.length ? 'badge-success' : 'badge-muted'}" title="${mainCat === 'avisos' ? 'Avisos de Mau Tempo selecionados' : 'Boletins Meteoromarinha selecionados'}">${mainCat === 'avisos' ? 'Avisos' : 'Boletins'}: ${mainFiles.length}</span>
+          <span class="badge ${shipFiles.length ? 'badge-success' : 'badge-warn'}" title="Mensagens SHIP auto-coletadas (incl. D-1/D+1)">SHIP (auto): ${shipFiles.length}</span>
+          <span class="badge ${detFiles.length ? 'badge-success' : 'badge-warn'}" title="Detalhes de Serviço auto-coletados">Detalhe (auto): ${detFiles.length}</span>
+          ${pnboiaFiles.length ? `<span class="badge badge-success" title="Boias PNBOIA / CH-11 no acervo">PNBOIA: ${pnboiaFiles.length}</span>` : ''}
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.71rem;color:#cbd5e1;cursor:pointer;" title="Pula instantaneamente pastas já processadas no Motor v44 sem alteração">
@@ -2727,6 +3095,71 @@
     return true;
   }
 
+  async function compararPastaAtualArquivosV66(tipoForcado = '') {
+    const files = (Array.isArray(getSecDataV48().files) ? getSecDataV48().files : []).filter(f => f && !ehArquivoModeloOuTesteV49(f) && !f.isTemplate);
+    const yrSel = secExplorerPathV48.year || (typeof global.secFilesSelectedYear !== 'undefined' && global.secFilesSelectedYear !== 'ALL' ? global.secFilesSelectedYear : '');
+    const monRaw = document.getElementById('secFilterMonth')?.value || 'ALL';
+    const triRaw = document.getElementById('secFilterTri')?.value || 'ALL';
+    const catRaw = document.getElementById('secFilterCat')?.value || 'ALL';
+    const monSel = secExplorerPathV48.month || (monRaw !== 'ALL' ? monRaw : '');
+    const catSel = secExplorerPathV48.category || (catRaw !== 'ALL' ? catRaw : '');
+
+    const key = tipoForcado
+      ? (tipoForcado === 'METEOROMARINHA' ? 'METEOROMARINHA' : 'AVISOS')
+      : (catSel === 'meteoromarinha' ? 'METEOROMARINHA' : 'AVISOS');
+    const mainCat = key === 'METEOROMARINHA' ? 'meteoromarinha' : 'avisos';
+
+    const matched = files.filter(f => {
+      if (f.category !== mainCat) return false;
+      const rd = _effDateV49(f).slice(0, 10);
+      if (yrSel && yrSel !== 'ALL' && !rd.startsWith(yrSel)) return false;
+      if (monSel && monSel !== 'ALL' && !rd.startsWith(monSel)) return false;
+      if (triRaw && triRaw !== 'ALL') {
+        const triFile = typeof global.classificarTrimestreSGQV53 === 'function'
+          ? global.classificarTrimestreSGQV53(rd)
+          : (typeof global.classificarTrimestreSGQ === 'function' ? global.classificarTrimestreSGQ(rd) : '');
+        if (triFile !== triRaw) return false;
+      }
+      return true;
+    });
+
+    if (!matched.length) {
+      if (typeof global.mostrarToast === 'function') global.mostrarToast(`⚠️ Nenhum arquivo de ${key === 'AVISOS' ? 'Avisos' : 'Meteoromarinha'} encontrado nesta pasta.`);
+      return false;
+    }
+
+    const mst = compMultiStateV49[key];
+    const st = activeCompStateV48[key];
+    mst.selectedMonths = new Set();
+    mst.selectedDays = new Set();
+    mst.selectedFileIds = new Set();
+    if (monSel && monSel !== 'ALL') {
+      mst.selectedMonths.add(monSel.slice(0, 7));
+    } else {
+      const mSet = new Set(matched.map(f => _effDateV49(f).slice(0, 7)).filter(ym => /^\d{4}-\d{2}$/.test(ym)));
+      mst.selectedMonths = mSet;
+    }
+    const pkg = coletarPacoteAutoComparacaoV66(key, {
+      months: mst.selectedMonths,
+      days: mst.selectedDays,
+      fileIds: mst.selectedFileIds,
+      filesOverride: files
+    });
+    if (pkg.months.length) {
+      const firstYm = [...pkg.months].sort().reverse()[0];
+      st.period = firstYm;
+      const perInp = document.getElementById(key === 'METEOROMARINHA' ? 'secMeteoroPeriod' : 'secAvisosPeriod');
+      if (perInp) perInp.value = firstYm;
+    }
+    st.selectedIds = new Set([...pkg.mainFiles, ...pkg.contextMetFiles].map(f => f.id));
+    st.shipIds = new Set(pkg.shipFiles.map(f => f.id));
+    st.detIds = new Set(pkg.detFiles.map(f => f.id));
+
+    if (typeof global.trocarSubAbaSecao === 'function') global.trocarSubAbaSecao(key === 'METEOROMARINHA' ? 'meteoro' : 'avisos');
+    renderizarSeletorArquivosCompV48(key);
+    return await executarLoteComparacaoColabV49(key);
+  }
+
   // Exportações globais v48.0
   global.SMM_GRAD_EXTENSO_MB_V48 = SMM_GRAD_EXTENSO_MB_V48;
   global.obterChaveDismissedAlertV48 = obterChaveDismissedAlertV48;
@@ -2795,6 +3228,11 @@
   global.selecionarItemArvoreAtendimentoV49 = selecionarItemArvoreAtendimentoV49;
   global.renderizarArvoreAtendimentoV49 = renderizarArvoreAtendimentoV49;
   global.calcularHashPastaCompV49 = calcularHashPastaCompV49;
+  global.coletarPacoteAutoComparacaoV66 = coletarPacoteAutoComparacaoV66;
+  global.compararPastaAtualArquivosV66 = compararPastaAtualArquivosV66;
+  global.alternarDiaModalCompV66 = alternarDiaModalCompV66;
+  global.alternarExpandirDiaModalCompV66 = alternarExpandirDiaModalCompV66;
+  global.compMultiStateV49 = compMultiStateV49;
   global.invalidarHashPastaCompV49 = invalidarHashPastaCompV49;
   global.sincronizarHashBackfillPastaCompV49 = sincronizarHashBackfillPastaCompV49;
   global.salvarHashPastaCompV49 = salvarHashPastaCompV49;

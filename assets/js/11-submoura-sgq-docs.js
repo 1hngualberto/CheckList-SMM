@@ -95,28 +95,30 @@ const SMM_SGQ_INDICADORES_OFICIAIS = [
   },
   {
     key: 'ITREC',
-    nome: 'Indicador do Tempo de Resposta dos e-mails de clientes',
+    nome: 'Indicador do Tempo de Resposta de e-mails de Clientes',
     sigla: 'ITREC',
     fileSlug: 'ITREC',
+    responsavelFicha: 'Relacionamento do Cliente – CH-10',
     metaPct: 98,
     metaLabel: '≥ 98%',
     tipo: 'ITREC',
     chartTitle: 'ITREC',
-    legendPos: 'bottom',
+    legendPos: 'none',
     seriesLabels: ['ITREC (≤ 2 dias úteis)'],
-    trimLabelStyle: '4TRIM'
+    trimLabelStyle: 'ORD_TRIM'
   },
   {
     key: 'IGSC',
     nome: 'Indicador do Grau de Satisfação do Cliente do CH-10',
     sigla: 'IGSC',
     fileSlug: 'IGSC',
+    responsavelFicha: 'Relacionamento do Cliente – CH-10',
     metaPct: 90,
     metaLabel: '≥ 90%',
     tipo: 'IGSC',
     periodicidadeFicha: 'ANUAL',
-    chartTitle: 'IGSC — Grau de Satisfação do Cliente',
-    legendPos: 'bottom',
+    chartTitle: '',
+    legendPos: 'right',
     seriesLabels: ['Ótimo + Regular', 'Ruim'],
     trimLabelStyle: 'ANUAL'
   }
@@ -351,6 +353,9 @@ const SMM_FEID_TEMPLATES_V55 = {
     orgao: 'MARINHA DO BRASIL',
     om: 'CENTRO DE HIDROGRAFIA DA MARINHA',
     divisao: 'DIVISÃO DE PREVISÕES METEOCEANOGRÁFICAS',
+    cabecalhoRef: '(FEID nº 10-02/2016, do CH-10..........................................................................)',
+    singlePage: true,
+    ocultarTabelaCriterios: true,
     numeroControle: '10-02/2016',
     titulo: 'Indicador do Tempo de Resposta dos e-mails de clientes',
     proposito: 'Avaliar o tempo de resposta aos e-mails enviados por clientes que entram em contato através da conta chm.meteorologia-oceanografia@marinha.mil.br.',
@@ -363,11 +368,11 @@ const SMM_FEID_TEMPLATES_V55 = {
     processo: 'Respostas aos e-mails recebidos.',
     criterioDesdobramento: 'Não se aplica.',
     metodologiaIntro: 'A avaliação baseia-se na razão entre o número de e-mails recebidos com o tempo de resposta ≤ 2 dias úteis sobre o número total de e-mails no trimestre.',
-    metodologiaNotas: 'Consideram-se dias úteis de segunda a sexta-feira, excluindo os feriados e licenças (LIC) cadastrados na tabela Feriados e LIC.',
-    caminhoServidor: '//departamentos/CHM-10/CHM-12/chm-12/SGQ/POLÍTICA DE RELACIONAMENTO COM O CLIENTE/AAAA',
+    metodologiaNotas: '',
+    caminhoServidor: '',
     publicoAlvo: 'CH-10',
     responsavel: 'Gerente do Relacionamento com o Cliente do CH-10',
-    observacoes: 'FEID oficial nº 10-02/2016, do CH-10 (Política de Relacionamento com o Cliente).',
+    observacoes: '',
     proponenteNome: 'Fellipe ROMÃO Sousa Correia',
     proponentePosto: 'Primeiro-Tenente (T)',
     proponenteCargo: 'Gerente do Relacionamento com o Cliente do CH-10',
@@ -391,32 +396,35 @@ const SMM_FEID_TEMPLATES_V55 = {
     orgao: 'MARINHA DO BRASIL',
     om: 'CENTRO DE HIDROGRAFIA DA MARINHA',
     divisao: 'DIVISÃO DE PREVISÕES METEOCEANOGRÁFICAS',
-    numeroControle: '10-01/2021',
+    cabecalhoRef: '(FEID nº 10-01/2021, do CH-10..........................................................................)',
+    singlePage: true,
+    ocultarTabelaCriterios: true,
+    numeroControle: '10-01/2016',
     titulo: 'Indicador do Grau de Satisfação do Cliente do CH-10',
     proposito: 'Avaliar a satisfação do cliente com relação ao atendimento recebido através do contato com a conta chm.meteorologia-oceanografia@marinha.mil.br.',
     abreviatura: 'IGSC',
     unidade: '%',
     periodicidade: 'Anual (dezembro)',
-    dataEmissao: '14/12/2021',
+    dataEmissao: '09/11/2016',
     quantificacaoTexto: '',
     fonteDados: 'Questionário disponibilizado ao final do atendimento ao cliente via e-mail',
     processo: 'Avaliação da satisfação do cliente',
     criterioDesdobramento: 'O questionário é composto por 5 (cinco) questões que versam sobre o tempo de resposta, clareza e objetividade, adequação do produto, satisfação geral e um espaço reservado a sugestões, críticas ou comentários.',
-    metodologiaIntro: 'A avaliação baseia-se na razão entre o somatório de respostas "Ótimo" e "Regular" em relação ao número total de respostas recebidas. Após o preenchimento, as respostas são recebidas na conta do relacionamento com o cliente do CH-10 e contabilizadas.',
-    metodologiaNotas: 'Padrão vigente dos conceitos do Questionário de Satisfação do Cliente (2026): Ótimo, Regular e Ruim.',
-    caminhoServidor: '//departamentos/CHM-10/CHM-12/chm-12/SGQ/POLÍTICA DE RELACIONAMENTO COM O CLIENTE/AAAA',
+    metodologiaIntro: 'A avaliação baseia-se na razão entre o somatório de respostas “Ótimo” e “Bom” em relação ao número total de respostas recebidas. Após o preenchimento, as respostas são recebidas na conta do relacionamento com o cliente do CH-10 e contabilizadas.',
+    metodologiaNotas: '',
+    caminhoServidor: '',
     publicoAlvo: 'CH-10',
     responsavel: 'Gerente do Relacionamento com o Cliente do CH-10',
     observacoes: 'O questionário elaborado consta no Anexo E da Política de Relacionamento com o Cliente.',
     proponenteNome: 'Fellipe ROMÃO Sousa Correia',
     proponentePosto: 'Primeiro-Tenente (T)',
-    proponenteCargo: 'Ajudante da Seção de Previsão / Gerente do Relacionamento com o Cliente do CH-10',
+    proponenteCargo: 'Ajudante da Seção de Previsão\nGerente do Relacionamento com o Cliente do CH-10',
     proponenteData: '14/12/2021',
     chefeNome: 'César Henrique de Oliveira BORBA',
     chefePosto: 'Capitão de Corveta (T)',
     chefeCargo: 'Superintendente de Meteorologia e Oceanografia',
     chefeData: '14/12/2021',
-    chefeAssinadoDigitalmente: true,
+    chefeAssinadoDigitalmente: false,
     observacoesChefe: '',
     revisionNumber: 1,
     publishedAt: '2021-12-14T00:00:00Z',
@@ -516,6 +524,9 @@ function normalizarFeidItemV55(feidKey, raw = {}) {
   const tpl = SMM_FEID_TEMPLATES_V55[feidKey] || SMM_FEID_TEMPLATES_V55.IAAMT;
   const src = (raw && typeof raw === 'object') ? raw : {};
   const merged = { ..._cloneObjFeidV55(tpl), ...src, key: tpl.key };
+  if (tpl.singlePage !== undefined && src.singlePage === undefined) merged.singlePage = Boolean(tpl.singlePage);
+  if (tpl.ocultarTabelaCriterios !== undefined && src.ocultarTabelaCriterios === undefined) merged.ocultarTabelaCriterios = Boolean(tpl.ocultarTabelaCriterios);
+  if (tpl.cabecalhoRef && (src.cabecalhoRef === undefined || src.cabecalhoRef === null)) merged.cabecalhoRef = tpl.cabecalhoRef;
   merged.params = _normalizarParamsFeidV55(tpl.key, src.params || {}, tpl.params);
   merged.revisionNumber = Math.max(1, parseInt(merged.revisionNumber || 1, 10) || 1);
   merged.paramsSignature = calcularAssinaturaParamsFeidV55(merged);
@@ -557,6 +568,20 @@ function garantirCatalogoFeidV55(secObj = null) {
     orderedActive[k] = normalizarFeidItemV55(k, prev || {});
   });
   sec.feidCatalogV55.active = orderedActive;
+
+  // Migração v64.0 idempotente: atualiza FEIDs ITREC e IGSC padrão ainda em Rev.1 para layout oficial de 1 página
+  if (!sec.feidCatalogV55.migratedCh10OfficialV64) {
+    ['ITREC', 'IGSC'].forEach(fk => {
+      const curItem = sec.feidCatalogV55.active[fk];
+      const pubBy = String(curItem?.publishedBy || '').trim();
+      const rev = Number(curItem?.revisionNumber || 1);
+      if (rev <= 1 && (!pubBy || pubBy === 'Padrão Oficial CH-10 / CHM')) {
+        const preservedParams = curItem?.params ? { ...curItem.params } : {};
+        sec.feidCatalogV55.active[fk] = normalizarFeidItemV55(fk, { params: preservedParams });
+      }
+    });
+    sec.feidCatalogV55.migratedCh10OfficialV64 = true;
+  }
 
   // Migração inicial suave caso houvesse configuração prévia em sgqFeidConfig ou atendSlaDiasUteis antes da v55
   if (!hasExistingCatalog) {
@@ -690,7 +715,7 @@ function montarFormulaQuantificacaoFeidV55(feidObj) {
   return {
     isCustom: false,
     lhs: f.abreviatura || 'IGSC',
-    numerador: p.incluirRegularNoIndice ? 'Total de respostas "Ótimo" e "Regular"' : 'Total de respostas "Ótimo"',
+    numerador: p.incluirRegularNoIndice ? 'Total de respostas “Ótimo” e “Bom”' : 'Total de respostas “Ótimo”',
     denominador: 'Total de respostas recebidas',
     mult: '* 100'
   };
@@ -1064,13 +1089,17 @@ function obterRefsFeidSMM(secObj = null) {
   const feidRefAv = hasCat && cat.active.IAAMT?.numeroControle
     ? `FEID ${cat.active.IAAMT.numeroControle}`
     : (String(raw.feidRef || SMM_FEID_DEFAULTS_V54.feidRef).trim() || SMM_FEID_DEFAULTS_V54.feidRef);
+  const igscHeadMatch = hasCat ? String(cat.active.IGSC?.cabecalhoRef || '').match(/FEID\s*n[º°]?\s*([0-9]+\-[0-9]+\/[0-9]+)/i) : null;
+  const igscRefDisp = igscHeadMatch
+    ? `FEID ${igscHeadMatch[1]}`
+    : (hasCat ? `FEID ${cat.active.IGSC.numeroControle}` : 'FEID 10-01/2021');
   return hasCat ? {
     IAAMT: `FEID ${cat.active.IAAMT.numeroControle}`,
     IAMET24: `FEID ${cat.active.IAMET24.numeroControle}`,
     IAMET48: `FEID ${cat.active.IAMET48.numeroControle}`,
     ITRMET: `FEID ${cat.active.ITRMET.numeroControle}`,
     ITREC: `FEID ${cat.active.ITREC.numeroControle}`,
-    IGSC: `FEID ${cat.active.IGSC.numeroControle}`
+    IGSC: igscRefDisp
   } : {
     IAAMT: feidRefAv,
     IAMET24: 'FEID 12-01/2009',
@@ -2291,7 +2320,8 @@ function renderizarModalPlanilhasSubMoura(scrollToToday = false) {
       const clsTd = (r.status === 'A' && idx === 1) ? 'status-a' : (r.status === 'X' && idx === 1 ? 'status-x' : '');
       const editable = idx > 0 && (r.isAvisoRow || idx !== 3);
       if (editable) {
-        return `<td class="${clsTd}" style="padding:2px 3px;"><input class="sm-inline-cell" type="text" value="${esc(val)}" title="Edição direta — salva ao sair do campo" onchange="salvarCelulaInlineSubMouraV45('${r.iso}','${r.slotKind}',${idx},this.value)" /></td>`;
+        const isTimeCol = (idx === 1 || idx === 2) ? '1' : '0';
+        return `<td class="${clsTd} sm-cell-editable-v65" data-sm-iso="${r.iso}" data-sm-slot="${r.slotKind}" data-sm-col="${idx}" data-sm-time-col="${isTimeCol}" data-sm-val="${esc(val)}" tabindex="0" title="Clique ou pressione Enter para editar">${esc(val)}</td>`;
       }
       return `<td class="${clsTd}">${esc(val)}${isTodayMatch && idx === 0 ? ' <span class="badge badge-info" style="font-size:0.58rem;">HOJE</span>' : ''}</td>`;
     }).join('');
@@ -2342,12 +2372,83 @@ function renderizarModalPlanilhasSubMoura(scrollToToday = false) {
       </table>
     </div>`;
   renderizarLotesAvisosTransmissoes();
+  _vincularEdicaoDelegadaSubMouraV65(document.getElementById('smSubMouraTableScroll'));
   if (scrollToToday) {
     setTimeout(() => document.getElementById('smSubMouraTodayRow')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60);
   } else if (prevScrollTop > 0) {
     const scEl = document.getElementById('smSubMouraTableScroll');
     if (scEl) scEl.scrollTop = prevScrollTop;
   }
+}
+
+function _ativarEditorCelulaSubMouraV65(td) {
+  if (!td || td.dataset.editing === '1') return;
+  const iso = td.getAttribute('data-sm-iso') || '';
+  const slot = td.getAttribute('data-sm-slot') || '';
+  const col = Number(td.getAttribute('data-sm-col'));
+  if (!iso || !slot || !Number.isFinite(col)) return;
+  const oldVal = td.getAttribute('data-sm-val') ?? td.textContent ?? '';
+  const isTimeCol = td.getAttribute('data-sm-time-col') === '1';
+
+  td.dataset.editing = '1';
+  td.style.padding = '2px 3px';
+  const inp = document.createElement('input');
+  inp.className = 'sm-inline-cell';
+  inp.type = 'text';
+  inp.value = oldVal;
+  if (isTimeCol) {
+    inp.setAttribute('data-smm-time', 'hhmm');
+    inp.setAttribute('inputmode', 'numeric');
+    inp.maxLength = 5;
+  }
+  td.textContent = '';
+  td.appendChild(inp);
+
+  let finished = false;
+  const finish = (commit) => {
+    if (finished) return;
+    finished = true;
+    const nextVal = String(inp.value || '').trim();
+    delete td.dataset.editing;
+    td.style.padding = '';
+    if (commit && nextVal !== String(oldVal || '').trim()) {
+      salvarCelulaInlineSubMouraV45(iso, slot, col, nextVal);
+    } else {
+      td.setAttribute('data-sm-val', oldVal);
+      td.textContent = oldVal;
+    }
+  };
+  inp.addEventListener('blur', () => finish(true));
+  inp.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter') {
+      ev.preventDefault();
+      finish(true);
+    } else if (ev.key === 'Escape') {
+      ev.preventDefault();
+      finish(false);
+    }
+  });
+  inp.focus();
+  try { inp.select(); } catch (_) {}
+}
+
+function _vincularEdicaoDelegadaSubMouraV65(wrap) {
+  if (!wrap || wrap.dataset.v65CellEditBound === '1') return;
+  wrap.dataset.v65CellEditBound = '1';
+  wrap.addEventListener('click', (ev) => {
+    if (ev.target?.tagName === 'INPUT') return;
+    const td = ev.target?.closest?.('td.sm-cell-editable-v65');
+    if (td) _ativarEditorCelulaSubMouraV65(td);
+  });
+  wrap.addEventListener('keydown', (ev) => {
+    if (ev.target?.tagName === 'INPUT') return;
+    if (ev.key !== 'Enter' && ev.key !== ' ') return;
+    const td = ev.target?.closest?.('td.sm-cell-editable-v65');
+    if (td) {
+      ev.preventDefault();
+      _ativarEditorCelulaSubMouraV65(td);
+    }
+  });
 }
 
 // -----------------------------------------------------------------------------
@@ -2389,6 +2490,7 @@ function listarJanela4TrimestresSMM(cicloAno, triFinalNum) {
 
 function rotularTrimestreFichaIdSMM(style, ciclo, triNum) {
   if (style === 'ANUAL') return String(ciclo);
+  if (style === 'ORD_TRIM') return `${triNum}°TRIM ${ciclo}`;
   if (style === '4TRI') return `${triNum}TRI${ciclo}`;
   return `${triNum}TRIM${ciclo}`;
 }
@@ -2727,6 +2829,240 @@ function renderizarGraficoIdCanvasDataUrlSMM(indCfg, points) {
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
+  const isItrec = indCfg.tipo === 'ITREC';
+  const isIgsc = indCfg.tipo === 'IGSC';
+
+  // Moldura externa sutil para ITREC e IGSC idêntica aos .odt oficiais
+  if (isItrec || isIgsc) {
+    ctx.strokeStyle = '#D1D5DB';
+    ctx.lineWidth = 1.6;
+    ctx.strokeRect(8, 8, canvas.width - 16, canvas.height - 16);
+  }
+
+  // Ramo fiel oficial: ITREC (ITREC-4TRI 2026)
+  if (isItrec) {
+    const lastPt = points[points.length - 1];
+    const tituloItrec = lastPt ? `ITREC-${lastPt.tri}TRI ${lastPt.ciclo}` : 'ITREC';
+    const padL = 108;
+    const padR = 46;
+    const padT = 92;
+    const padB = 64;
+    const plotW = canvas.width - padL - padR;
+    const plotH = canvas.height - padT - padB;
+
+    ctx.fillStyle = '#111111';
+    ctx.font = 'bold 28px Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(tituloItrec, canvas.width / 2, 42);
+
+    const minValItrec = (points.some(pt => pt.s1 != null && Number(pt.s1) < 80) || indCfg.metaPct < 80) ? 0 : 80;
+    const spanPct = 100 - minValItrec;
+    const stepPct = minValItrec === 80 ? 5 : 10;
+    const yPctPx = pVal => padT + plotH - ((Math.max(minValItrec, Math.min(100, Number(pVal))) - minValItrec) / (spanPct || 1)) * plotH;
+
+    ctx.lineWidth = 1.4;
+    ctx.font = 'bold 19px Arial, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    for (let p = minValItrec; p <= 100; p += stepPct) {
+      const y = yPctPx(p);
+      ctx.strokeStyle = '#B3B3B3';
+      ctx.beginPath();
+      ctx.moveTo(padL - 6, y);
+      ctx.lineTo(padL + plotW, y);
+      ctx.stroke();
+      ctx.fillStyle = '#222222';
+      ctx.fillText(`${p}%`, padL - 14, y);
+    }
+
+    // Caixa do plot fechada à esquerda e direita
+    ctx.strokeStyle = '#B3B3B3';
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(padL, padT, plotW, plotH);
+
+    const nCats = points.length || 4;
+    const catW = plotW / nCats;
+    const barW = Math.min(116, catW * 0.44);
+
+    // Ticks verticais curtos separando categorias no eixo X
+    for (let i = 0; i <= nCats; i++) {
+      const tx = padL + i * catW;
+      ctx.strokeStyle = '#B3B3B3';
+      ctx.beginPath();
+      ctx.moveTo(tx, padT + plotH);
+      ctx.lineTo(tx, padT + plotH + 8);
+      ctx.stroke();
+    }
+
+    points.forEach((pt, idx) => {
+      const cx = padL + idx * catW + catW / 2;
+      const bx = cx - barW / 2;
+      if (pt.s1 !== null && pt.s1 !== undefined && Number.isFinite(Number(pt.s1))) {
+        const valNum = Number(pt.s1);
+        const pct = Math.max(minValItrec, Math.min(100, valNum));
+        const by = yPctPx(pct);
+        const bh = Math.max(0, padT + plotH - by);
+        ctx.fillStyle = '#004586';
+        if (bh > 0) ctx.fillRect(bx, by, barW, bh);
+
+        const lbl = Math.abs(valNum - Math.round(valNum)) < 0.05
+          ? `${Math.round(valNum)}%`
+          : `${valNum.toFixed(1).replace('.', ',')}%`;
+        ctx.font = '20px Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        ctx.fillStyle = '#333333';
+        ctx.fillText(lbl, cx, Math.max(padT - 8, by - 7));
+      }
+      ctx.fillStyle = '#111111';
+      ctx.font = 'bold 19px Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillText(pt.label, cx, padT + plotH + 14);
+    });
+
+    // Linha vermelha da meta (ex.: 98%) sem legenda inferior
+    const yMeta = yPctPx(indCfg.metaPct);
+    ctx.strokeStyle = '#DC2626';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(padL, yMeta);
+    ctx.lineTo(padL + plotW, yMeta);
+    ctx.stroke();
+
+    return canvas.toDataURL('image/png');
+  }
+
+  // Ramo fiel oficial: IGSC (sem título, empilhado Ótimo+Regular / Ruim, legenda à direita)
+  if (isIgsc) {
+    const padL = 94;
+    const padR = 260;
+    const padT = 44;
+    const padB = 66;
+    const plotW = canvas.width - padL - padR;
+    const plotH = canvas.height - padT - padB;
+    const yPctPx = pVal => padT + plotH - (Math.max(0, Math.min(100, Number(pVal))) / 100) * plotH;
+
+    ctx.lineWidth = 1.4;
+    ctx.font = 'bold 19px Arial, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    for (let p = 0; p <= 100; p += 10) {
+      const y = yPctPx(p);
+      ctx.strokeStyle = '#B3B3B3';
+      ctx.beginPath();
+      ctx.moveTo(padL - 6, y);
+      ctx.lineTo(padL + plotW, y);
+      ctx.stroke();
+      ctx.fillStyle = '#444444';
+      ctx.fillText(p === 0 ? '%' : `${p}%`, padL - 14, y);
+    }
+
+    // Moldura completa da área de plotagem
+    ctx.strokeStyle = '#B3B3B3';
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(padL, padT, plotW, plotH);
+
+    const igscParamsCanvas = obterCriteriosFeidAtivosSMM('IGSC');
+    const okLabel = igscParamsCanvas?.incluirRegularNoIndice === false ? 'Ótimo' : 'Ótimo + Regular';
+    const nCats = points.length || 4;
+    const catW = plotW / nCats;
+    const barW = Math.min(106, catW * 0.46);
+
+    for (let i = 0; i <= nCats; i++) {
+      const tx = padL + i * catW;
+      ctx.strokeStyle = '#B3B3B3';
+      ctx.beginPath();
+      ctx.moveTo(tx, padT + plotH);
+      ctx.lineTo(tx, padT + plotH + 8);
+      ctx.stroke();
+    }
+
+    points.forEach((pt, idx) => {
+      const cx = padL + idx * catW + catW / 2;
+      const xStart = cx - barW / 2;
+      if (pt.s1 !== null && pt.s1 !== undefined && Number.isFinite(Number(pt.s1))) {
+        const okRaw = Math.max(0, Math.min(100, Number(pt.s1)));
+        const okDisp = Math.round(okRaw);
+        const rmDisp = Math.max(0, 100 - okDisp);
+        const yOk = yPctPx(okRaw);
+        const hOk = Math.max(0, padT + plotH - yOk);
+        const yTop = yPctPx(100);
+        const hRm = Math.max(0, yOk - yTop);
+
+        if (hOk > 0) {
+          ctx.fillStyle = '#004586';
+          ctx.fillRect(xStart, yOk, barW, hOk);
+          ctx.font = 'bold 21px Arial, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillText(`${okDisp}%`, cx, yOk + hOk / 2);
+        }
+        if (hRm > 0.5) {
+          ctx.fillStyle = '#FF420E';
+          ctx.fillRect(xStart, yTop, barW, hRm);
+        }
+
+        // Rótulo da parcela Ruim (exibe também 0% no topo da barra conforme oficial)
+        ctx.font = 'bold 19px Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const lblRm = `${rmDisp}%`;
+        if (rmDisp > 0 && hRm >= 22) {
+          ctx.fillStyle = '#111111';
+          ctx.fillText(lblRm, cx, yTop + hRm / 2);
+        } else {
+          const lyRm = yTop + Math.min(12, Math.max(0, hRm / 2));
+          ctx.save();
+          ctx.strokeStyle = 'rgba(255,255,255,0.88)';
+          ctx.lineWidth = 4;
+          ctx.lineJoin = 'round';
+          ctx.strokeText(lblRm, cx, lyRm);
+          ctx.fillStyle = '#111111';
+          ctx.fillText(lblRm, cx, lyRm);
+          ctx.restore();
+        }
+      }
+
+      ctx.fillStyle = '#111111';
+      ctx.font = 'bold 23px Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillText(pt.label, cx, padT + plotH + 14);
+    });
+
+    // Linha vermelha da meta (90%) espessa sobre o gráfico
+    const yMeta = yPctPx(indCfg.metaPct);
+    ctx.strokeStyle = '#FF3B00';
+    ctx.lineWidth = 4.2;
+    ctx.beginPath();
+    ctx.moveTo(padL - 4, yMeta);
+    ctx.lineTo(padL + plotW + 4, yMeta);
+    ctx.stroke();
+
+    // Legenda à DIREITA na ordem oficial: Ruim acima, Ótimo + Regular abaixo
+    const lx = padL + plotW + 26;
+    const lyBase = padT + plotH * 0.45;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = '20px Arial, sans-serif';
+    const igscLegend = [
+      { color: '#FF420E', label: 'Ruim' },
+      { color: '#004586', label: okLabel }
+    ];
+    igscLegend.forEach((item, i) => {
+      const yy = lyBase + i * 38;
+      ctx.fillStyle = item.color;
+      ctx.fillRect(lx, yy - 8, 16, 16);
+      ctx.fillStyle = '#111111';
+      ctx.fillText(item.label, lx + 24, yy);
+    });
+
+    return canvas.toDataURL('image/png');
+  }
+
   const hasTitle = Boolean(indCfg.chartTitle);
   const legendRight = indCfg.legendPos === 'right';
   const padL = 104;
@@ -2743,23 +3079,17 @@ function renderizarGraficoIdCanvasDataUrlSMM(indCfg, points) {
     ctx.fillText(indCfg.chartTitle, canvas.width / 2, 42);
   }
 
-  // Grade Y (80%–100% para ITREC quando >=80%, 0%–100% para demais)
-  const isItrec = indCfg.tipo === 'ITREC';
-  const isIgsc = indCfg.tipo === 'IGSC';
-  const minValItrec = isItrec
-    ? (points.some(pt => pt.s1 != null && Number(pt.s1) < 80) || indCfg.metaPct < 80 ? 0 : 80)
-    : 0;
-  const spanPct = 100 - minValItrec;
-  const stepPct = minValItrec === 80 ? 5 : 10;
-  const yPctPx = pVal => padT + plotH - ((Math.max(minValItrec, Math.min(100, Number(pVal))) - minValItrec) / (spanPct || 1)) * plotH;
+  const spanPct = 100;
+  const stepPct = 10;
+  const yPctPx = pVal => padT + plotH - (Math.max(0, Math.min(100, Number(pVal))) / spanPct) * plotH;
 
   ctx.lineWidth = 1.4;
   ctx.font = '20px Arial, sans-serif';
   ctx.textAlign = 'right';
   ctx.textBaseline = 'middle';
-  for (let p = minValItrec; p <= 100; p += stepPct) {
+  for (let p = 0; p <= 100; p += stepPct) {
     const y = yPctPx(p);
-    ctx.strokeStyle = p === minValItrec ? '#666666' : '#B3B3B3';
+    ctx.strokeStyle = p === 0 ? '#666666' : '#B3B3B3';
     ctx.beginPath();
     ctx.moveTo(padL, y);
     ctx.lineTo(padL + plotW, y);
@@ -2775,82 +3105,42 @@ function renderizarGraficoIdCanvasDataUrlSMM(indCfg, points) {
   ctx.lineTo(padL, padT + plotH);
   ctx.stroke();
 
-  const igscParamsCanvas = isIgsc ? obterCriteriosFeidAtivosSMM('IGSC') : {};
-  const legendLabels = isIgsc
-    ? [igscParamsCanvas?.incluirRegularNoIndice === false ? 'Ótimo' : 'Ótimo + Regular', 'Ruim']
-    : (isItrec ? [`ITREC (≤ ${obterCriteriosFeidAtivosSMM('ITREC')?.slaDiasUteis || 2} d.u.)`] : indCfg.seriesLabels);
-
+  const legendLabels = indCfg.seriesLabels;
   const colors = ['#004586', '#FF420E', '#FFD320'];
-  const nSeries = isItrec ? 1 : (isIgsc ? 1 : (indCfg.tipo === 'TRANSMISSAO' ? 3 : 2));
+  const nSeries = indCfg.tipo === 'TRANSMISSAO' ? 3 : 2;
   const nCats = points.length || 4;
   const catW = plotW / nCats;
-  const barW = isItrec || isIgsc ? Math.min(105, catW * 0.48) : (nSeries === 3 ? Math.min(54, catW * 0.24) : Math.min(72, catW * 0.34));
-  const gap = nSeries === 3 ? 8 : (nSeries === 1 ? 0 : 6);
+  const barW = nSeries === 3 ? Math.min(54, catW * 0.24) : Math.min(72, catW * 0.34);
+  const gap = nSeries === 3 ? 8 : 6;
   const groupW = nSeries * barW + (nSeries - 1) * gap;
 
   points.forEach((pt, idx) => {
     const cx = padL + idx * catW + catW / 2;
     const xStart = cx - groupW / 2;
-    if (isIgsc) {
-      if (pt.s1 !== null && pt.s1 !== undefined && Number.isFinite(Number(pt.s1))) {
-        const okV = Math.max(0, Math.min(100, Number(pt.s1)));
-        const rmV = Math.max(0, Math.min(100 - okV, Number(pt.s2 || 0)));
-        const yOk = yPctPx(okV);
-        const hOk = Math.max(0, padT + plotH - yOk);
-        const yTop = yPctPx(okV + rmV);
-        const hRm = Math.max(0, yOk - yTop);
-        if (hOk > 0) {
-          ctx.fillStyle = '#004586';
-          ctx.fillRect(xStart, yOk, barW, hOk);
-          ctx.font = 'bold 21px Arial, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillStyle = '#FFFFFF';
-          ctx.fillText(`${okV.toFixed(1).replace('.', ',')}%`, xStart + barW / 2, yOk + hOk / 2);
-        }
-        if (hRm > 1) {
-          ctx.fillStyle = '#FF420E';
-          ctx.fillRect(xStart, yTop, barW, hRm);
-          ctx.font = 'bold 18px Arial, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'bottom';
-          ctx.save();
-          ctx.strokeStyle = '#FFFFFF';
-          ctx.lineWidth = 5;
-          ctx.lineJoin = 'round';
-          const lblR = `${rmV.toFixed(1).replace('.', ',')}%`;
-          ctx.strokeText(lblR, xStart + barW / 2, Math.max(padT + 20, yTop - 4));
-          ctx.fillStyle = '#FF420E';
-          ctx.fillText(lblR, xStart + barW / 2, Math.max(padT + 20, yTop - 4));
-          ctx.restore();
-        }
-      }
-    } else {
-      const vals = isItrec ? [pt.s1] : (nSeries === 3 ? [pt.s1, pt.s2, pt.s3] : [pt.s1, pt.s2]);
-      vals.forEach((v, sIdx) => {
-        if (v === null || v === undefined || !Number.isFinite(Number(v))) return;
-        const pct = Math.max(minValItrec, Math.min(100, Number(v)));
-        const bx = xStart + sIdx * (barW + gap);
-        const by = yPctPx(pct);
-        const bh = Math.max(0, padT + plotH - by);
-        ctx.fillStyle = colors[sIdx];
-        if (bh > 0) ctx.fillRect(bx, by, barW, bh);
+    const vals = nSeries === 3 ? [pt.s1, pt.s2, pt.s3] : [pt.s1, pt.s2];
+    vals.forEach((v, sIdx) => {
+      if (v === null || v === undefined || !Number.isFinite(Number(v))) return;
+      const pct = Math.max(0, Math.min(100, Number(v)));
+      const bx = xStart + sIdx * (barW + gap);
+      const by = yPctPx(pct);
+      const bh = Math.max(0, padT + plotH - by);
+      ctx.fillStyle = colors[sIdx];
+      if (bh > 0) ctx.fillRect(bx, by, barW, bh);
 
-        ctx.font = nSeries === 3 ? 'bold 17px Arial, sans-serif' : 'bold 20px Arial, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'bottom';
-        const lbl = `${Number(v).toFixed(1).replace('.', ',')}%`;
-        const ly = Math.max(padT - 8, bh > 1 ? (by - 6) : (padT + plotH - 5));
-        ctx.save();
-        ctx.strokeStyle = '#FFFFFF';
-        ctx.lineWidth = 5;
-        ctx.lineJoin = 'round';
-        ctx.strokeText(lbl, bx + barW / 2, ly);
-        ctx.fillStyle = '#111111';
-        ctx.fillText(lbl, bx + barW / 2, ly);
-        ctx.restore();
-      });
-    }
+      ctx.font = nSeries === 3 ? 'bold 17px Arial, sans-serif' : 'bold 20px Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      const lbl = `${Number(v).toFixed(1).replace('.', ',')}%`;
+      const ly = Math.max(padT - 8, bh > 1 ? (by - 6) : (padT + plotH - 5));
+      ctx.save();
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 5;
+      ctx.lineJoin = 'round';
+      ctx.strokeText(lbl, bx + barW / 2, ly);
+      ctx.fillStyle = '#111111';
+      ctx.fillText(lbl, bx + barW / 2, ly);
+      ctx.restore();
+    });
 
     // Rótulo do eixo X
     ctx.fillStyle = '#111111';
@@ -2899,6 +3189,13 @@ function renderizarGraficoIdCanvasDataUrlSMM(indCfg, points) {
   return canvas.toDataURL('image/png');
 }
 
+function formatarIndiceObtidoFichaIdSMM(indKey, val) {
+  if (val === null || val === undefined || !Number.isFinite(Number(val))) return '—';
+  if (indKey === 'ITREC') return `${Number(val).toFixed(2)}%`;
+  if (indKey === 'IGSC') return `${Math.round(Number(val))}%`;
+  return formatarPctBrSMM(val, indKey === 'IAAMT' ? 2 : 1);
+}
+
 function montarHtmlFichaIdOficialA4SMM(indKey, cicloAno, triNum, chartDataUrl = '') {
   const esc = s => (typeof escapeHtml === 'function' ? escapeHtml(s) : String(s || ''));
   const cfg = obterCfgFichasIdSGQ();
@@ -2909,45 +3206,8 @@ function montarHtmlFichaIdOficialA4SMM(indKey, cicloAno, triNum, chartDataUrl = 
     ? BRASAO_CHM_SGQ_DATA_URL : ((typeof BRASAO_CH122_DATA_URL === 'string') ? BRASAO_CH122_DATA_URL : '');
   const selo = (typeof SELO_Q_SGQ_DATA_URL === 'string' && SELO_Q_SGQ_DATA_URL) ? SELO_Q_SGQ_DATA_URL : '';
   const dataTxt = formatarDataFichaIdExtensoAbrSMM(cfg.reportDateIso);
-  const idxObtidoTxt = currentPt?.main != null ? formatarPctBrSMM(currentPt.main, indKey === 'IAAMT' ? 2 : 1) : '—';
-  const itrecCfgF = obterCriteriosFeidAtivosSMM('ITREC');
-  const slaDiasF = Math.max(1, Math.round(Number(itrecCfgF?.slaDiasUteis) || 2));
-  let atendTableHtml = '';
-  if (indCfg.tipo === 'ITREC') {
-    atendTableHtml = `
-    <table style="width:100%;border-collapse:collapse;font-family:'Liberation Sans',Arial,sans-serif;font-size:8.5pt;color:#000;margin-top:8px;">
-      <thead>
-        <tr style="background:#e5e7eb;font-weight:700;">
-          <th style="border:1px solid #000;padding:3px 6px;text-align:left;">RESUMO ITREC — TEMPO DE RESPOSTA (4 TRIMESTRES)</th>
-          ${points.map(pt => `<th style="border:1px solid #000;padding:3px 6px;text-align:center;">${esc(pt.label)}</th>`).join('')}
-        </tr>
-      </thead>
-      <tbody>
-        <tr><td style="border:1px solid #000;padding:3px 6px;">Total de e-mails respondidos</td>${points.map(pt => `<td style="border:1px solid #000;padding:3px 6px;text-align:center;">${pt.itrecStats?.total ? pt.itrecStats.total : '—'}</td>`).join('')}</tr>
-        <tr><td style="border:1px solid #000;padding:3px 6px;">Mesmo dia (0 d.u.)</td>${points.map(pt => `<td style="border:1px solid #000;padding:3px 6px;text-align:center;">${pt.itrecStats?.total ? pt.itrecStats.mesmoDia : '—'}</td>`).join('')}</tr>
-        <tr><td style="border:1px solid #000;padding:3px 6px;">Entre 1 e ${slaDiasF} dias úteis</td>${points.map(pt => `<td style="border:1px solid #000;padding:3px 6px;text-align:center;">${pt.itrecStats?.total ? pt.itrecStats.ate2Dias : '—'}</td>`).join('')}</tr>
-        <tr><td style="border:1px solid #000;padding:3px 6px;">Maior que ${slaDiasF} dias úteis</td>${points.map(pt => `<td style="border:1px solid #000;padding:3px 6px;text-align:center;">${pt.itrecStats?.total ? pt.itrecStats.maior2Dias : '—'}</td>`).join('')}</tr>
-        <tr><td style="border:1px solid #000;padding:3px 6px;font-weight:700;">ITREC (%)</td>${points.map(pt => `<td style="border:1px solid #000;padding:3px 6px;text-align:center;font-weight:700;">${pt.s1 != null ? esc(formatarPctBrSMM(pt.s1, 1)) : '—'}</td>`).join('')}</tr>
-      </tbody>
-    </table>`;
-  } else if (indCfg.tipo === 'IGSC') {
-    atendTableHtml = `
-    <table style="width:100%;border-collapse:collapse;font-family:'Liberation Sans',Arial,sans-serif;font-size:8.5pt;color:#000;margin-top:8px;">
-      <thead>
-        <tr style="background:#e5e7eb;font-weight:700;">
-          <th style="border:1px solid #000;padding:3px 6px;text-align:left;">RESUMO IGSC — GRAU DE SATISFAÇÃO DO CLIENTE (ANUAL)</th>
-          ${points.map(pt => `<th style="border:1px solid #000;padding:3px 6px;text-align:center;">${esc(pt.label)}</th>`).join('')}
-        </tr>
-      </thead>
-      <tbody>
-        <tr><td style="border:1px solid #000;padding:3px 6px;">Respostas "Ótimo"</td>${points.map(pt => `<td style="border:1px solid #000;padding:3px 6px;text-align:center;">${pt.igscStats?.totalResp ? pt.igscStats.otimo : '—'}</td>`).join('')}</tr>
-        <tr><td style="border:1px solid #000;padding:3px 6px;">Respostas "Regular"</td>${points.map(pt => `<td style="border:1px solid #000;padding:3px 6px;text-align:center;">${pt.igscStats?.totalResp ? pt.igscStats.regular : '—'}</td>`).join('')}</tr>
-        <tr><td style="border:1px solid #000;padding:3px 6px;">Respostas "Ruim"</td>${points.map(pt => `<td style="border:1px solid #000;padding:3px 6px;text-align:center;">${pt.igscStats?.totalResp ? pt.igscStats.ruim : '—'}</td>`).join('')}</tr>
-        <tr><td style="border:1px solid #000;padding:3px 6px;">Total de Respostas</td>${points.map(pt => `<td style="border:1px solid #000;padding:3px 6px;text-align:center;">${pt.igscStats?.totalResp ? pt.igscStats.totalResp : '—'}</td>`).join('')}</tr>
-        <tr><td style="border:1px solid #000;padding:3px 6px;font-weight:700;">IGSC (%)</td>${points.map(pt => `<td style="border:1px solid #000;padding:3px 6px;text-align:center;font-weight:700;">${pt.s1 != null ? esc(formatarPctBrSMM(pt.s1, 1)) : '—'}</td>`).join('')}</tr>
-      </tbody>
-    </table>`;
-  }
+  const responsavelTxt = indCfg.responsavelFicha || cfg.responsavel;
+  const idxObtidoTxt = formatarIndiceObtidoFichaIdSMM(indKey, currentPt?.main);
 
   return `
     <div class="sgq-id-print-page">
@@ -2970,7 +3230,7 @@ function montarHtmlFichaIdOficialA4SMM(indKey, cicloAno, triNum, chartDataUrl = 
         <tr><td style="border:1px solid #000;padding:4px 7px;">NOME DO INDICADOR: ${esc(indCfg.nome)}</td></tr>
         <tr><td style="border:1px solid #000;padding:4px 7px;">SIGLA DO INDICADOR: ${esc(indCfg.sigla)}</td></tr>
         <tr><td style="border:1px solid #000;padding:4px 7px;">DATA: ${esc(dataTxt)}</td></tr>
-        <tr><td style="border:1px solid #000;padding:4px 7px;">RESPONSÁVEL: ${esc(cfg.responsavel)}</td></tr>
+        <tr><td style="border:1px solid #000;padding:4px 7px;">RESPONSÁVEL: ${esc(responsavelTxt)}</td></tr>
       </table>
 
       <table style="width:100%;border-collapse:collapse;font-family:'Liberation Sans',Arial,sans-serif;font-size:10pt;color:#000;margin-bottom:26px;">
@@ -2992,7 +3252,6 @@ function montarHtmlFichaIdOficialA4SMM(indKey, cicloAno, triNum, chartDataUrl = 
             <div style="text-align:center;">
               ${chartUrl ? `<img src="${chartUrl}" alt="Gráfico ${esc(indCfg.sigla)}" style="width:100%;max-width:16.2cm;height:auto;display:inline-block;" />` : ''}
             </div>
-            ${atendTableHtml}
           </td>
         </tr>
         <tr><td colspan="4" style="border:1px solid #000;padding:4px 7px;">Análise Crítica: ${esc(texts.analise)}</td></tr>
@@ -3031,7 +3290,8 @@ function gerarBlobOdtFichaIdNativoSMM(indKey, cicloAno, triNum, chartDataUrlOver
   const texts = obterTextosAnaliseFichaIdSMM(indKey, effectiveCiclo, effectiveTri);
   const chartUrl = chartDataUrlOverride || renderizarGraficoIdCanvasDataUrlSMM(indCfg, points);
   const dataTxt = formatarDataFichaIdExtensoAbrSMM(cfg.reportDateIso);
-  const idxObtidoTxt = currentPt?.main != null ? formatarPctBrSMM(currentPt.main, indKey === 'IAAMT' ? 2 : 1) : '—';
+  const responsavelTxt = indCfg.responsavelFicha || cfg.responsavel;
+  const idxObtidoTxt = formatarIndiceObtidoFichaIdSMM(indKey, currentPt?.main);
 
   const brasaoBytes = base64ParaUint8SMM(typeof BRASAO_CHM_SGQ_DATA_URL === 'string' ? BRASAO_CHM_SGQ_DATA_URL : '');
   const seloBytes = base64ParaUint8SMM(typeof SELO_Q_SGQ_DATA_URL === 'string' ? SELO_Q_SGQ_DATA_URL : '');
@@ -3083,7 +3343,7 @@ function gerarBlobOdtFichaIdNativoSMM(indKey, cicloAno, triNum, chartDataUrlOver
     `NOME DO INDICADOR: ${indCfg.nome}`,
     `SIGLA DO INDICADOR: ${indCfg.sigla}`,
     `DATA: ${dataTxt}`,
-    `RESPONSÁVEL: ${cfg.responsavel}`
+    `RESPONSÁVEL: ${responsavelTxt}`
   ].map(line => `<table:table-row><table:table-cell table:style-name="CeBox"><text:p text:style-name="PBox">${escapeXmlOdfSMM(line)}</text:p></table:table-cell></table:table-row>`).join('');
 
   const t2FootRows = [
@@ -3092,75 +3352,6 @@ function gerarBlobOdtFichaIdNativoSMM(indKey, cicloAno, triNum, chartDataUrlOver
     `Ações Decorrentes (AP ou AC): ${texts.acoes}`,
     `Andamento das Ações Anteriormente Propostas: ${texts.andamento}`
   ].map(line => `<table:table-row><table:table-cell table:style-name="CeBox" table:number-columns-spanned="4"><text:p text:style-name="PBox">${escapeXmlOdfSMM(line)}</text:p></table:table-cell><table:covered-table-cell/><table:covered-table-cell/><table:covered-table-cell/></table:table-row>`).join('');
-
-  const itrecCfgOdt = obterCriteriosFeidAtivosSMM('ITREC');
-  const slaDiasOdt = Math.max(1, Math.round(Number(itrecCfgOdt?.slaDiasUteis) || 2));
-  let atendOdtTbl = '';
-  if (indCfg.tipo === 'ITREC') {
-    atendOdtTbl = `
-      <text:p text:style-name="PSpacer"/>
-      <table:table table:name="TabelaItrec4Tri" table:style-name="TblFull">
-        <table:table-column table:style-name="C4Col3"/>
-        <table:table-column table:style-name="C4Col2"/><table:table-column table:style-name="C4Col2"/>
-        <table:table-column table:style-name="C4Col2"/><table:table-column table:style-name="C4Col2"/>
-        <table:table-row>
-          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PBoxBold">RESUMO ITREC (4 TRIMESTRES)</text:p></table:table-cell>
-          ${points.map(pt => `<table:table-cell table:style-name="CeBox"><text:p text:style-name="PBoxBold">${escapeXmlOdfSMM(pt.label)}</text:p></table:table-cell>`).join('')}
-        </table:table-row>
-        <table:table-row>
-          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PBox">Total de e-mails respondidos</text:p></table:table-cell>
-          ${points.map(pt => `<table:table-cell table:style-name="CeBox"><text:p text:style-name="PBox">${escapeXmlOdfSMM(pt.itrecStats?.total ? String(pt.itrecStats.total) : '—')}</text:p></table:table-cell>`).join('')}
-        </table:table-row>
-        <table:table-row>
-          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PBox">Mesmo dia (0 d.u.)</text:p></table:table-cell>
-          ${points.map(pt => `<table:table-cell table:style-name="CeBox"><text:p text:style-name="PBox">${escapeXmlOdfSMM(pt.itrecStats?.total ? String(pt.itrecStats.mesmoDia) : '—')}</text:p></table:table-cell>`).join('')}
-        </table:table-row>
-        <table:table-row>
-          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PBox">Entre 1 e ${slaDiasOdt} dias úteis</text:p></table:table-cell>
-          ${points.map(pt => `<table:table-cell table:style-name="CeBox"><text:p text:style-name="PBox">${escapeXmlOdfSMM(pt.itrecStats?.total ? String(pt.itrecStats.ate2Dias) : '—')}</text:p></table:table-cell>`).join('')}
-        </table:table-row>
-        <table:table-row>
-          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PBox">Maior que ${slaDiasOdt} dias úteis</text:p></table:table-cell>
-          ${points.map(pt => `<table:table-cell table:style-name="CeBox"><text:p text:style-name="PBox">${escapeXmlOdfSMM(pt.itrecStats?.total ? String(pt.itrecStats.maior2Dias) : '—')}</text:p></table:table-cell>`).join('')}
-        </table:table-row>
-        <table:table-row>
-          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PBoxBold">ITREC (%)</text:p></table:table-cell>
-          ${points.map(pt => `<table:table-cell table:style-name="CeBox"><text:p text:style-name="PBoxBold">${escapeXmlOdfSMM(pt.s1 != null ? formatarPctBrSMM(pt.s1, 1) : '—')}</text:p></table:table-cell>`).join('')}
-        </table:table-row>
-      </table:table>`;
-  } else if (indCfg.tipo === 'IGSC') {
-    atendOdtTbl = `
-      <text:p text:style-name="PSpacer"/>
-      <table:table table:name="TabelaIgscAnual" table:style-name="TblFull">
-        <table:table-column table:style-name="C4Col3"/>
-        <table:table-column table:style-name="C4Col2"/><table:table-column table:style-name="C4Col2"/>
-        <table:table-column table:style-name="C4Col2"/><table:table-column table:style-name="C4Col2"/>
-        <table:table-row>
-          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PBoxBold">RESUMO IGSC (EVOLUÇÃO ANUAL)</text:p></table:table-cell>
-          ${points.map(pt => `<table:table-cell table:style-name="CeBox"><text:p text:style-name="PBoxBold">${escapeXmlOdfSMM(pt.label)}</text:p></table:table-cell>`).join('')}
-        </table:table-row>
-        <table:table-row>
-          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PBox">Respostas &quot;Ótimo&quot;</text:p></table:table-cell>
-          ${points.map(pt => `<table:table-cell table:style-name="CeBox"><text:p text:style-name="PBox">${escapeXmlOdfSMM(pt.igscStats?.totalResp ? String(pt.igscStats.otimo) : '—')}</text:p></table:table-cell>`).join('')}
-        </table:table-row>
-        <table:table-row>
-          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PBox">Respostas &quot;Regular&quot;</text:p></table:table-cell>
-          ${points.map(pt => `<table:table-cell table:style-name="CeBox"><text:p text:style-name="PBox">${escapeXmlOdfSMM(pt.igscStats?.totalResp ? String(pt.igscStats.regular) : '—')}</text:p></table:table-cell>`).join('')}
-        </table:table-row>
-        <table:table-row>
-          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PBox">Respostas &quot;Ruim&quot;</text:p></table:table-cell>
-          ${points.map(pt => `<table:table-cell table:style-name="CeBox"><text:p text:style-name="PBox">${escapeXmlOdfSMM(pt.igscStats?.totalResp ? String(pt.igscStats.ruim) : '—')}</text:p></table:table-cell>`).join('')}
-        </table:table-row>
-        <table:table-row>
-          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PBox">Total de Respostas</text:p></table:table-cell>
-          ${points.map(pt => `<table:table-cell table:style-name="CeBox"><text:p text:style-name="PBox">${escapeXmlOdfSMM(pt.igscStats?.totalResp ? String(pt.igscStats.totalResp) : '—')}</text:p></table:table-cell>`).join('')}
-        </table:table-row>
-        <table:table-row>
-          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PBoxBold">IGSC (%)</text:p></table:table-cell>
-          ${points.map(pt => `<table:table-cell table:style-name="CeBox"><text:p text:style-name="PBoxBold">${escapeXmlOdfSMM(pt.s1 != null ? formatarPctBrSMM(pt.s1, 1) : '—')}</text:p></table:table-cell>`).join('')}
-        </table:table-row>
-      </table:table>`;
-  }
 
   const contentXml = `<?xml version="1.0" encoding="UTF-8"?>
 <office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.2">
@@ -3215,7 +3406,6 @@ function gerarBlobOdtFichaIdNativoSMM(indKey, cicloAno, triNum, chartDataUrlOver
         </table:table-row>
         ${t2FootRows}
       </table:table>
-      ${atendOdtTbl}
       <text:p text:style-name="PSpacer"/>
       <text:p text:style-name="PSpacer"/>
       <text:p text:style-name="PSign">${escapeXmlOdfSMM(cfg.signatoryName)}</text:p>
@@ -3358,6 +3548,7 @@ function montarHtmlFeidOficialA4V55(feidKey, opts = {}) {
   const metaTxt = Number.isInteger(Number(p.metaPct)) ? String(p.metaPct) : String(p.metaPct).replace('.', ',');
   const form = montarFormulaQuantificacaoFeidV55(f);
   const crit = montarTabelaCriteriosFeidV55(f);
+  const isSinglePage = Boolean(f.singlePage || fk === 'ITREC' || fk === 'IGSC');
 
   const formulaHtml = form.isCustom
     ? `<div class="feid-formula-box">${_nl2brEscFeidV55(form.textoCompleto)}</div>`
@@ -3370,7 +3561,7 @@ function montarHtmlFeidOficialA4V55(feidKey, opts = {}) {
         <span class="feid-formula-mult">${esc(form.mult)}</span>
       </div>`;
 
-  const critTblHtml = crit.rows.length ? `
+  const critTblHtml = (!f.ocultarTabelaCriterios && !isSinglePage && crit.rows.length) ? `
     <table class="feid-crit-table">
       <thead>
         <tr>
@@ -3391,6 +3582,150 @@ function montarHtmlFeidOficialA4V55(feidKey, opts = {}) {
   const signSealHtml = f.chefeAssinadoDigitalmente
     ? `<div class="feid-digital-seal">ASSINADO DIGITALMENTE</div>`
     : '';
+
+  if (isSinglePage) {
+    const refTop = f.cabecalhoRef || `(FEID nº ${f.numeroControle}, do CH-10..........................................................................)`;
+    return `
+      <div class="sgq-id-print-page feid-print-page feid-single-page">
+        <div class="feid-top-ref">${esc(refTop)}</div>
+        <div class="feid-top-dash"></div>
+        <div class="feid-doc-header">
+          <div class="feid-doc-org">${esc(f.orgao)}</div>
+          <div class="feid-doc-om">${esc(f.om)}</div>
+          <div class="feid-doc-div">${esc(f.divisao)}</div>
+        </div>
+
+        <div class="feid-ctrl-row">
+          <div class="feid-ctrl-box">
+            <div class="feid-ctrl-lbl">Nº de controle</div>
+            <div class="feid-ctrl-val">${esc(f.numeroControle)}</div>
+          </div>
+        </div>
+
+        <table class="feid-main-table">
+          <tr>
+            <td colspan="4">
+              <div class="feid-lbl">Título (nome do indicador):</div>
+              <div class="feid-val">${_nl2brEscFeidV55(f.titulo)}</div>
+            </td>
+          </tr>
+          <tr>
+            <td colspan="4">
+              <div class="feid-lbl">Propósito (para que o indicador se destina):</div>
+              <div class="feid-val">${_nl2brEscFeidV55(f.proposito)}</div>
+            </td>
+          </tr>
+          <tr class="feid-4col-row">
+            <td style="width:25%;text-align:center;">
+              <div class="feid-lbl">Abreviatura:</div>
+              <div class="feid-val">${esc(f.abreviatura)}</div>
+            </td>
+            <td style="width:25%;text-align:center;">
+              <div class="feid-lbl">Unidade de medida:</div>
+              <div class="feid-val">${esc(f.unidade)}</div>
+            </td>
+            <td style="width:25%;text-align:center;">
+              <div class="feid-lbl">Periodicidade:</div>
+              <div class="feid-val">${esc(f.periodicidade)}</div>
+            </td>
+            <td style="width:25%;text-align:center;">
+              <div class="feid-lbl">Data:</div>
+              <div class="feid-val">${esc(f.dataEmissao)}</div>
+            </td>
+          </tr>
+          <tr>
+            <td colspan="4">
+              <div class="feid-lbl">Quantificação do indicador (cálculo expresso por uma relação matemática):</div>
+              ${formulaHtml}
+            </td>
+          </tr>
+          <tr>
+            <td colspan="4">
+              <div class="feid-lbl">Fonte dos dados (onde foram obtidos os dados):</div>
+              <div class="feid-val">${_nl2brEscFeidV55(f.fonteDados)}</div>
+            </td>
+          </tr>
+          <tr>
+            <td colspan="4">
+              <div class="feid-lbl">Processo (onde se aplica):</div>
+              <div class="feid-val">${_nl2brEscFeidV55(f.processo)}</div>
+            </td>
+          </tr>
+          <tr>
+            <td colspan="4">
+              <div class="feid-lbl">Meta (valor desejável a ser atingido):</div>
+              <div class="feid-val">${esc(f.abreviatura)} ≥ ${esc(metaTxt)} %</div>
+            </td>
+          </tr>
+          <tr>
+            <td colspan="4">
+              <div class="feid-lbl">Critério para desdobramento da meta (tabela com subníveis para a meta, se aplicável):</div>
+              <div class="feid-val">${_nl2brEscFeidV55(f.criterioDesdobramento)}</div>
+            </td>
+          </tr>
+          <tr>
+            <td colspan="4">
+              <div class="feid-lbl">Metodologia de análise (metodologia adotada para a análise dos dados ou resultados):</div>
+              <div class="feid-val">${_nl2brEscFeidV55(f.metodologiaIntro)}</div>
+              ${f.metodologiaNotas ? `<div class="feid-val" style="margin-top:4px;">${_nl2brEscFeidV55(f.metodologiaNotas)}</div>` : ''}
+            </td>
+          </tr>
+          <tr>
+            <td colspan="4">
+              <div class="feid-lbl">Público-alvo (pessoas ou setores que utilizam os resultados):</div>
+              <div class="feid-val">${_nl2brEscFeidV55(f.publicoAlvo)}</div>
+            </td>
+          </tr>
+          <tr>
+            <td colspan="4">
+              <div class="feid-lbl">Responsável pelo indicador:</div>
+              <div class="feid-val">${_nl2brEscFeidV55(f.responsavel)}</div>
+            </td>
+          </tr>
+          <tr>
+            <td colspan="4">
+              <div class="feid-lbl">Observações:</div>
+              <div class="feid-val">${_nl2brEscFeidV55(f.observacoes)}</div>
+            </td>
+          </tr>
+          <tr>
+            <td colspan="2" style="width:52%;vertical-align:top;">
+              <div class="feid-lbl">Assinatura do proponente:</div>
+              <div class="feid-sign-box">
+                <div>${esc(f.proponenteNome)}</div>
+                <div>${esc(f.proponentePosto)}</div>
+                <div>${_nl2brEscFeidV55(f.proponenteCargo)}</div>
+              </div>
+            </td>
+            <td colspan="2" style="width:48%;vertical-align:top;">
+              <div class="feid-lbl">Data: <span style="font-weight:400;">${esc(f.proponenteData)}</span></div>
+            </td>
+          </tr>
+          <tr>
+            <td colspan="2" style="width:52%;vertical-align:top;">
+              <div class="feid-lbl">Assinatura do Chefe Imediato:</div>
+              <div class="feid-sign-box">
+                <div><strong>${esc(f.chefeNome)}</strong></div>
+                <div>${esc(f.chefePosto)}</div>
+                <div>${_nl2brEscFeidV55(f.chefeCargo)}</div>
+                ${signSealHtml}
+              </div>
+            </td>
+            <td colspan="2" style="width:48%;vertical-align:top;">
+              <div class="feid-lbl">Data: <span style="font-weight:400;">${esc(f.chefeData)}</span></div>
+            </td>
+          </tr>
+          <tr>
+            <td colspan="4" style="vertical-align:top;">
+              <div class="feid-lbl">Observações do Chefe Imediato:</div>
+              ${f.observacoesChefe ? `<div class="feid-val">${_nl2brEscFeidV55(f.observacoesChefe)}</div>` : ''}
+            </td>
+          </tr>
+        </table>
+
+        <div class="feid-page-foot">1 de 1</div>
+      </div>`;
+  }
 
   return `
     <div class="sgq-id-print-page feid-print-page">
@@ -3510,7 +3845,7 @@ function montarHtmlFeidOficialA4V55(feidKey, opts = {}) {
             <div class="feid-sign-box">
               <div>${esc(f.proponenteNome)}</div>
               <div>${esc(f.proponentePosto)}</div>
-              <div>${esc(f.proponenteCargo)}</div>
+              <div>${_nl2brEscFeidV55(f.proponenteCargo)}</div>
             </div>
           </td>
           <td style="width:48%;vertical-align:top;">
@@ -3523,7 +3858,7 @@ function montarHtmlFeidOficialA4V55(feidKey, opts = {}) {
             <div class="feid-sign-box">
               <div><strong>${esc(f.chefeNome)}</strong></div>
               <div>${esc(f.chefePosto)}</div>
-              <div>${esc(f.chefeCargo)}</div>
+              <div>${_nl2brEscFeidV55(f.chefeCargo)}</div>
               ${signSealHtml}
             </div>
           </td>
@@ -3553,6 +3888,7 @@ function gerarBlobOdtFeidNativoV55(feidKey, feidOverride = null) {
   const metaTxt = Number.isInteger(Number(p.metaPct)) ? String(p.metaPct) : String(p.metaPct).replace('.', ',');
   const form = montarFormulaQuantificacaoFeidV55(f);
   const crit = montarTabelaCriteriosFeidV55(f);
+  const isSinglePage = Boolean(f.singlePage || fk === 'ITREC' || fk === 'IGSC');
   const escX = s => escapeXmlOdfSMM(s);
   const linesToParas = (txt, stName = 'PVal') => String(txt || '').split(/\r?\n/).map(ln => `<text:p text:style-name="${stName}">${escX(ln)}</text:p>`).join('');
 
@@ -3563,12 +3899,12 @@ function gerarBlobOdtFeidNativoV55(feidKey, feidOverride = null) {
   </office:font-face-decls>
   <office:styles>
     <style:style style:name="Standard" style:family="paragraph" style:class="text">
-      <style:text-properties style:font-name="Liberation Sans" fo:font-size="10pt" fo:color="#000000"/>
+      <style:text-properties style:font-name="Liberation Sans" fo:font-size="${isSinglePage ? '9pt' : '10pt'}" fo:color="#000000"/>
     </style:style>
   </office:styles>
   <office:automatic-styles>
     <style:page-layout style:name="MpmFeid">
-      <style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm" fo:margin-top="1.5cm" fo:margin-bottom="1.5cm" fo:margin-left="1.8cm" fo:margin-right="1.8cm"/>
+      <style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm" fo:margin-top="${isSinglePage ? '1.1cm' : '1.5cm'}" fo:margin-bottom="${isSinglePage ? '1.1cm' : '1.5cm'}" fo:margin-left="${isSinglePage ? '1.5cm' : '1.8cm'}" fo:margin-right="${isSinglePage ? '1.5cm' : '1.8cm'}"/>
     </style:page-layout>
   </office:automatic-styles>
   <office:master-styles>
@@ -3580,7 +3916,7 @@ function gerarBlobOdtFeidNativoV55(feidKey, feidOverride = null) {
     ? linesToParas(form.textoCompleto, 'PForm')
     : `<text:p text:style-name="PForm">${escX(form.lhs)} = (${escX(form.numerador)}) / (${escX(form.denominador)}) ${escX(form.mult)}</text:p>`;
 
-  const critOdt = crit.rows.length ? `
+  const critOdt = (!f.ocultarTabelaCriterios && !isSinglePage && crit.rows.length) ? `
     <table:table table:name="TblCrit" table:style-name="TblSub">
       <table:table-column table:style-name="CSub1"/><table:table-column table:style-name="CSub2"/><table:table-column table:style-name="CSub2"/><table:table-column table:style-name="CSub2"/>
       <table:table-row>
@@ -3595,36 +3931,49 @@ function gerarBlobOdtFeidNativoV55(feidKey, feidOverride = null) {
       </table:table-row>`).join('')}
     </table:table>` : '';
 
-  const contentXml = `<?xml version="1.0" encoding="UTF-8"?>
-<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.2">
-  <office:font-face-decls>
-    <style:font-face style:name="Liberation Sans" svg:font-family="&apos;Liberation Sans&apos;" style:font-family-generic="swiss" style:font-pitch="variable"/>
-  </office:font-face-decls>
-  <office:automatic-styles>
-    <style:style style:name="TblMain" style:family="table"><style:table-properties style:width="17.4cm" table:align="center" table:border-model="collapsing"/></style:style>
-    <style:style style:name="TblCtrl" style:family="table"><style:table-properties style:width="4.2cm" table:align="right" table:border-model="collapsing"/></style:style>
-    <style:style style:name="TblSub" style:family="table"><style:table-properties style:width="16.4cm" table:align="center" table:border-model="collapsing"/></style:style>
-    <style:style style:name="C4" style:family="table-column"><style:table-column-properties style:column-width="4.35cm"/></style:style>
-    <style:style style:name="C2A" style:family="table-column"><style:table-column-properties style:column-width="9.1cm"/></style:style>
-    <style:style style:name="C2B" style:family="table-column"><style:table-column-properties style:column-width="8.3cm"/></style:style>
-    <style:style style:name="CCtrl" style:family="table-column"><style:table-column-properties style:column-width="4.2cm"/></style:style>
-    <style:style style:name="CSub1" style:family="table-column"><style:table-column-properties style:column-width="4.4cm"/></style:style>
-    <style:style style:name="CSub2" style:family="table-column"><style:table-column-properties style:column-width="4.0cm"/></style:style>
-    <style:style style:name="CeBox" style:family="table-cell"><style:table-cell-properties fo:border="0.5pt solid #000000" fo:padding="0.14cm" style:vertical-align="top"/></style:style>
-    <style:style style:name="CeClean" style:family="table-cell"><style:table-cell-properties fo:border="none" fo:padding="0.08cm" style:vertical-align="middle"/></style:style>
-    <style:style style:name="PHdr" style:family="paragraph"><style:paragraph-properties fo:text-align="center"/><style:text-properties style:font-name="Liberation Sans" fo:font-size="11pt" fo:font-weight="bold"/></style:style>
-    <style:style style:name="PLbl" style:family="paragraph"><style:text-properties style:font-name="Liberation Sans" fo:font-size="9.5pt" fo:font-weight="bold"/></style:style>
-    <style:style style:name="PVal" style:family="paragraph"><style:text-properties style:font-name="Liberation Sans" fo:font-size="9.5pt"/></style:style>
-    <style:style style:name="PValBold" style:family="paragraph"><style:text-properties style:font-name="Liberation Sans" fo:font-size="9.5pt" fo:font-weight="bold"/></style:style>
-    <style:style style:name="PValCenter" style:family="paragraph"><style:paragraph-properties fo:text-align="center"/><style:text-properties style:font-name="Liberation Sans" fo:font-size="9.5pt"/></style:style>
-    <style:style style:name="PValCenterBold" style:family="paragraph"><style:paragraph-properties fo:text-align="center"/><style:text-properties style:font-name="Liberation Sans" fo:font-size="9.5pt" fo:font-weight="bold"/></style:style>
-    <style:style style:name="PForm" style:family="paragraph"><style:paragraph-properties fo:text-align="center" fo:margin-top="0.15cm" fo:margin-bottom="0.15cm"/><style:text-properties style:font-name="Liberation Sans" fo:font-size="9.5pt"/></style:style>
-    <style:style style:name="PRight" style:family="paragraph"><style:paragraph-properties fo:text-align="right" fo:margin-bottom="0.15cm"/><style:text-properties style:font-name="Liberation Sans" fo:font-size="9.5pt"/></style:style>
-    <style:style style:name="PFoot" style:family="paragraph"><style:paragraph-properties fo:text-align="center" fo:margin-top="0.25cm"/><style:text-properties style:font-name="Liberation Sans" fo:font-size="9.5pt"/></style:style>
-    <style:style style:name="PBreak" style:family="paragraph"><style:paragraph-properties fo:break-before="page" fo:text-align="right" fo:margin-bottom="0.2cm"/><style:text-properties style:font-name="Liberation Sans" fo:font-size="9.5pt"/></style:style>
-  </office:automatic-styles>
-  <office:body>
-    <office:text>
+  const singleRefLine = f.cabecalhoRef || `(FEID nº ${f.numeroControle}, do CH-10..........................................................................)`;
+  const singleBodyOdt = `
+      <text:p text:style-name="PRefTop">${escX(singleRefLine)}</text:p>
+      <text:p text:style-name="PDash">------------------------------------------------------------------------------------------------------------------------------------------------------------</text:p>
+      <text:p text:style-name="PHdr">${escX(f.orgao)}</text:p>
+      <text:p text:style-name="PHdr">${escX(f.om)}</text:p>
+      <text:p text:style-name="PHdr">${escX(f.divisao)}</text:p>
+      <table:table table:name="TblCtrl" table:style-name="TblCtrl">
+        <table:table-column table:style-name="CCtrl"/>
+        <table:table-row><table:table-cell table:style-name="CeBox"><text:p text:style-name="PValCenterBold">Nº de controle</text:p><text:p text:style-name="PValCenter">${escX(f.numeroControle)}</text:p></table:table-cell></table:table-row>
+      </table:table>
+      <table:table table:name="TblFeidSingle" table:style-name="TblMain">
+        <table:table-column table:style-name="C4"/><table:table-column table:style-name="C4"/><table:table-column table:style-name="C4"/><table:table-column table:style-name="C4"/>
+        <table:table-row><table:table-cell table:style-name="CeBox" table:number-columns-spanned="4"><text:p text:style-name="PLbl">Título (nome do indicador):</text:p>${linesToParas(f.titulo)}</table:table-cell><table:covered-table-cell/><table:covered-table-cell/><table:covered-table-cell/></table:table-row>
+        <table:table-row><table:table-cell table:style-name="CeBox" table:number-columns-spanned="4"><text:p text:style-name="PLbl">Propósito (para que o indicador se destina):</text:p>${linesToParas(f.proposito)}</table:table-cell><table:covered-table-cell/><table:covered-table-cell/><table:covered-table-cell/></table:table-row>
+        <table:table-row>
+          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PValCenterBold">Abreviatura:</text:p><text:p text:style-name="PValCenter">${escX(f.abreviatura)}</text:p></table:table-cell>
+          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PValCenterBold">Unidade de medida:</text:p><text:p text:style-name="PValCenter">${escX(f.unidade)}</text:p></table:table-cell>
+          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PValCenterBold">Periodicidade:</text:p><text:p text:style-name="PValCenter">${escX(f.periodicidade)}</text:p></table:table-cell>
+          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PValCenterBold">Data:</text:p><text:p text:style-name="PValCenter">${escX(f.dataEmissao)}</text:p></table:table-cell>
+        </table:table-row>
+        <table:table-row><table:table-cell table:style-name="CeBox" table:number-columns-spanned="4"><text:p text:style-name="PLbl">Quantificação do indicador (cálculo expresso por uma relação matemática):</text:p>${formulaOdt}</table:table-cell><table:covered-table-cell/><table:covered-table-cell/><table:covered-table-cell/></table:table-row>
+        <table:table-row><table:table-cell table:style-name="CeBox" table:number-columns-spanned="4"><text:p text:style-name="PLbl">Fonte dos dados (onde foram obtidos os dados):</text:p>${linesToParas(f.fonteDados)}</table:table-cell><table:covered-table-cell/><table:covered-table-cell/><table:covered-table-cell/></table:table-row>
+        <table:table-row><table:table-cell table:style-name="CeBox" table:number-columns-spanned="4"><text:p text:style-name="PLbl">Processo (onde se aplica):</text:p>${linesToParas(f.processo)}</table:table-cell><table:covered-table-cell/><table:covered-table-cell/><table:covered-table-cell/></table:table-row>
+        <table:table-row><table:table-cell table:style-name="CeBox" table:number-columns-spanned="4"><text:p text:style-name="PLbl">Meta (valor desejável a ser atingido):</text:p><text:p text:style-name="PVal">${escX(f.abreviatura)} ≥ ${escX(metaTxt)} %</text:p></table:table-cell><table:covered-table-cell/><table:covered-table-cell/><table:covered-table-cell/></table:table-row>
+        <table:table-row><table:table-cell table:style-name="CeBox" table:number-columns-spanned="4"><text:p text:style-name="PLbl">Critério para desdobramento da meta (tabela com subníveis para a meta, se aplicável):</text:p>${linesToParas(f.criterioDesdobramento)}</table:table-cell><table:covered-table-cell/><table:covered-table-cell/><table:covered-table-cell/></table:table-row>
+        <table:table-row><table:table-cell table:style-name="CeBox" table:number-columns-spanned="4"><text:p text:style-name="PLbl">Metodologia de análise (metodologia adotada para a análise dos dados ou resultados):</text:p>${linesToParas(f.metodologiaIntro)}${f.metodologiaNotas ? linesToParas(f.metodologiaNotas) : ''}</table:table-cell><table:covered-table-cell/><table:covered-table-cell/><table:covered-table-cell/></table:table-row>
+        <table:table-row><table:table-cell table:style-name="CeBox" table:number-columns-spanned="4"><text:p text:style-name="PLbl">Público-alvo (pessoas ou setores que utilizam os resultados):</text:p>${linesToParas(f.publicoAlvo)}</table:table-cell><table:covered-table-cell/><table:covered-table-cell/><table:covered-table-cell/></table:table-row>
+        <table:table-row><table:table-cell table:style-name="CeBox" table:number-columns-spanned="4"><text:p text:style-name="PLbl">Responsável pelo indicador:</text:p>${linesToParas(f.responsavel)}</table:table-cell><table:covered-table-cell/><table:covered-table-cell/><table:covered-table-cell/></table:table-row>
+        <table:table-row><table:table-cell table:style-name="CeBox" table:number-columns-spanned="4"><text:p text:style-name="PLbl">Observações:</text:p>${f.observacoes ? linesToParas(f.observacoes) : '<text:p text:style-name="PVal"/>'}</table:table-cell><table:covered-table-cell/><table:covered-table-cell/><table:covered-table-cell/></table:table-row>
+        <table:table-row>
+          <table:table-cell table:style-name="CeBox" table:number-columns-spanned="2"><text:p text:style-name="PLbl">Assinatura do proponente:</text:p><text:p text:style-name="PValCenter">${escX(f.proponenteNome)}</text:p><text:p text:style-name="PValCenter">${escX(f.proponentePosto)}</text:p>${linesToParas(f.proponenteCargo, 'PValCenter')}</table:table-cell><table:covered-table-cell/>
+          <table:table-cell table:style-name="CeBox" table:number-columns-spanned="2"><text:p text:style-name="PLbl">Data: ${escX(f.proponenteData)}</text:p></table:table-cell><table:covered-table-cell/>
+        </table:table-row>
+        <table:table-row>
+          <table:table-cell table:style-name="CeBox" table:number-columns-spanned="2"><text:p text:style-name="PLbl">Assinatura do Chefe Imediato:</text:p><text:p text:style-name="PValCenterBold">${escX(f.chefeNome)}</text:p><text:p text:style-name="PValCenter">${escX(f.chefePosto)}</text:p>${linesToParas(f.chefeCargo, 'PValCenter')}${f.chefeAssinadoDigitalmente ? '<text:p text:style-name="PValCenterBold">[ASSINADO DIGITALMENTE]</text:p>' : ''}</table:table-cell><table:covered-table-cell/>
+          <table:table-cell table:style-name="CeBox" table:number-columns-spanned="2"><text:p text:style-name="PLbl">Data: ${escX(f.chefeData)}</text:p></table:table-cell><table:covered-table-cell/>
+        </table:table-row>
+        <table:table-row><table:table-cell table:style-name="CeBox" table:number-columns-spanned="4"><text:p text:style-name="PLbl">Observações do Chefe Imediato:</text:p>${f.observacoesChefe ? linesToParas(f.observacoesChefe) : '<text:p text:style-name="PVal"/>'}</table:table-cell><table:covered-table-cell/><table:covered-table-cell/><table:covered-table-cell/></table:table-row>
+      </table:table>
+      <text:p text:style-name="PFoot">1 de 1</text:p>`;
+
+  const multiBodyOdt = `
       <text:p text:style-name="PHdr">${escX(f.orgao)}</text:p>
       <text:p text:style-name="PHdr">${escX(f.om)}</text:p>
       <text:p text:style-name="PHdr">${escX(f.divisao)}</text:p>
@@ -3658,16 +4007,50 @@ function gerarBlobOdtFeidNativoV55(feidKey, feidOverride = null) {
         <table:table-row><table:table-cell table:style-name="CeBox" table:number-columns-spanned="2"><text:p text:style-name="PLbl">Responsável pelo indicador:</text:p>${linesToParas(f.responsavel)}</table:table-cell><table:covered-table-cell/></table:table-row>
         <table:table-row><table:table-cell table:style-name="CeBox" table:number-columns-spanned="2"><text:p text:style-name="PLbl">Observações:</text:p>${linesToParas(f.observacoes)}</table:table-cell><table:covered-table-cell/></table:table-row>
         <table:table-row>
-          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PLbl">Assinatura do proponente:</text:p><text:p text:style-name="PValCenter">${escX(f.proponenteNome)}</text:p><text:p text:style-name="PValCenter">${escX(f.proponentePosto)}</text:p><text:p text:style-name="PValCenter">${escX(f.proponenteCargo)}</text:p></table:table-cell>
+          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PLbl">Assinatura do proponente:</text:p><text:p text:style-name="PValCenter">${escX(f.proponenteNome)}</text:p><text:p text:style-name="PValCenter">${escX(f.proponentePosto)}</text:p>${linesToParas(f.proponenteCargo, 'PValCenter')}</table:table-cell>
           <table:table-cell table:style-name="CeBox"><text:p text:style-name="PLbl">Data: ${escX(f.proponenteData)}</text:p></table:table-cell>
         </table:table-row>
         <table:table-row>
-          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PLbl">Assinatura do Chefe Imediato:</text:p><text:p text:style-name="PValCenterBold">${escX(f.chefeNome)}</text:p><text:p text:style-name="PValCenter">${escX(f.chefePosto)}</text:p><text:p text:style-name="PValCenter">${escX(f.chefeCargo)}</text:p>${f.chefeAssinadoDigitalmente ? '<text:p text:style-name="PValCenterBold">[ASSINADO DIGITALMENTE]</text:p>' : ''}</table:table-cell>
+          <table:table-cell table:style-name="CeBox"><text:p text:style-name="PLbl">Assinatura do Chefe Imediato:</text:p><text:p text:style-name="PValCenterBold">${escX(f.chefeNome)}</text:p><text:p text:style-name="PValCenter">${escX(f.chefePosto)}</text:p>${linesToParas(f.chefeCargo, 'PValCenter')}${f.chefeAssinadoDigitalmente ? '<text:p text:style-name="PValCenterBold">[ASSINADO DIGITALMENTE]</text:p>' : ''}</table:table-cell>
           <table:table-cell table:style-name="CeBox"><text:p text:style-name="PLbl">Data: ${escX(f.chefeData)}</text:p></table:table-cell>
         </table:table-row>
         <table:table-row><table:table-cell table:style-name="CeBox" table:number-columns-spanned="2"><text:p text:style-name="PLbl">Observações do Chefe Imediato:</text:p>${f.observacoesChefe ? linesToParas(f.observacoesChefe) : '<text:p text:style-name="PVal"/>'}</table:table-cell><table:covered-table-cell/></table:table-row>
       </table:table>
-      <text:p text:style-name="PFoot">2 de 2</text:p>
+      <text:p text:style-name="PFoot">2 de 2</text:p>`;
+
+  const contentXml = `<?xml version="1.0" encoding="UTF-8"?>
+<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.2">
+  <office:font-face-decls>
+    <style:font-face style:name="Liberation Sans" svg:font-family="&apos;Liberation Sans&apos;" style:font-family-generic="swiss" style:font-pitch="variable"/>
+  </office:font-face-decls>
+  <office:automatic-styles>
+    <style:style style:name="TblMain" style:family="table"><style:table-properties style:width="17.8cm" table:align="center" table:border-model="collapsing"/></style:style>
+    <style:style style:name="TblCtrl" style:family="table"><style:table-properties style:width="4.2cm" table:align="right" table:border-model="collapsing"/></style:style>
+    <style:style style:name="TblSub" style:family="table"><style:table-properties style:width="16.4cm" table:align="center" table:border-model="collapsing"/></style:style>
+    <style:style style:name="C4" style:family="table-column"><style:table-column-properties style:column-width="4.45cm"/></style:style>
+    <style:style style:name="C2A" style:family="table-column"><style:table-column-properties style:column-width="9.1cm"/></style:style>
+    <style:style style:name="C2B" style:family="table-column"><style:table-column-properties style:column-width="8.7cm"/></style:style>
+    <style:style style:name="CCtrl" style:family="table-column"><style:table-column-properties style:column-width="4.2cm"/></style:style>
+    <style:style style:name="CSub1" style:family="table-column"><style:table-column-properties style:column-width="4.4cm"/></style:style>
+    <style:style style:name="CSub2" style:family="table-column"><style:table-column-properties style:column-width="4.0cm"/></style:style>
+    <style:style style:name="CeBox" style:family="table-cell"><style:table-cell-properties fo:border="0.5pt solid #000000" fo:padding="${isSinglePage ? '0.09cm' : '0.14cm'}" style:vertical-align="top"/></style:style>
+    <style:style style:name="CeClean" style:family="table-cell"><style:table-cell-properties fo:border="none" fo:padding="0.08cm" style:vertical-align="middle"/></style:style>
+    <style:style style:name="PRefTop" style:family="paragraph"><style:paragraph-properties fo:margin-bottom="0.06cm"/><style:text-properties style:font-name="Liberation Sans" fo:font-size="9pt"/></style:style>
+    <style:style style:name="PDash" style:family="paragraph"><style:paragraph-properties fo:margin-bottom="0.12cm"/><style:text-properties style:font-name="Liberation Sans" fo:font-size="7.5pt"/></style:style>
+    <style:style style:name="PHdr" style:family="paragraph"><style:paragraph-properties fo:text-align="center"/><style:text-properties style:font-name="Liberation Sans" fo:font-size="${isSinglePage ? '10pt' : '11pt'}" fo:font-weight="bold"/></style:style>
+    <style:style style:name="PLbl" style:family="paragraph"><style:text-properties style:font-name="Liberation Sans" fo:font-size="${isSinglePage ? '8.5pt' : '9.5pt'}" fo:font-weight="bold"/></style:style>
+    <style:style style:name="PVal" style:family="paragraph"><style:text-properties style:font-name="Liberation Sans" fo:font-size="${isSinglePage ? '8.5pt' : '9.5pt'}"/></style:style>
+    <style:style style:name="PValBold" style:family="paragraph"><style:text-properties style:font-name="Liberation Sans" fo:font-size="${isSinglePage ? '8.5pt' : '9.5pt'}" fo:font-weight="bold"/></style:style>
+    <style:style style:name="PValCenter" style:family="paragraph"><style:paragraph-properties fo:text-align="center"/><style:text-properties style:font-name="Liberation Sans" fo:font-size="${isSinglePage ? '8.5pt' : '9.5pt'}"/></style:style>
+    <style:style style:name="PValCenterBold" style:family="paragraph"><style:paragraph-properties fo:text-align="center"/><style:text-properties style:font-name="Liberation Sans" fo:font-size="${isSinglePage ? '8.5pt' : '9.5pt'}" fo:font-weight="bold"/></style:style>
+    <style:style style:name="PForm" style:family="paragraph"><style:paragraph-properties fo:text-align="center" fo:margin-top="${isSinglePage ? '0.08cm' : '0.15cm'}" fo:margin-bottom="${isSinglePage ? '0.08cm' : '0.15cm'}"/><style:text-properties style:font-name="Liberation Sans" fo:font-size="${isSinglePage ? '8.5pt' : '9.5pt'}"/></style:style>
+    <style:style style:name="PRight" style:family="paragraph"><style:paragraph-properties fo:text-align="right" fo:margin-bottom="0.15cm"/><style:text-properties style:font-name="Liberation Sans" fo:font-size="9.5pt"/></style:style>
+    <style:style style:name="PFoot" style:family="paragraph"><style:paragraph-properties fo:text-align="center" fo:margin-top="${isSinglePage ? '0.14cm' : '0.25cm'}"/><style:text-properties style:font-name="Liberation Sans" fo:font-size="9pt"/></style:style>
+    <style:style style:name="PBreak" style:family="paragraph"><style:paragraph-properties fo:break-before="page" fo:text-align="right" fo:margin-bottom="0.2cm"/><style:text-properties style:font-name="Liberation Sans" fo:font-size="9.5pt"/></style:style>
+  </office:automatic-styles>
+  <office:body>
+    <office:text>
+      ${isSinglePage ? singleBodyOdt : multiBodyOdt}
     </office:text>
   </office:body>
 </office:document-content>`;
@@ -3732,7 +4115,8 @@ function abrirPreviaFeidOficialA4V55(feidKey, feidOverride = null, extraTag = ''
   const f = feidOverride ? normalizarFeidItemV55(fk, feidOverride) : obterFeidAtivaV55(fk);
   window.__smmFeidPreviewOverrideV55 = feidOverride ? _cloneObjFeidV55(f) : null;
   const zoomPctId = obterZoomSubMouraV54();
-  const tit = `📜 FEID ${fk} (${f.numeroControle}) • Rev.${f.revisionNumber}${extraTag ? ' — ' + extraTag : ''} — Prévia A4 (2 páginas)`;
+  const isSinglePage = Boolean(f.singlePage || fk === 'ITREC' || fk === 'IGSC');
+  const tit = `📜 FEID ${fk} (${f.numeroControle}) • Rev.${f.revisionNumber}${extraTag ? ' — ' + extraTag : ''} — Prévia A4 (${isSinglePage ? '1 página' : '2 páginas'})`;
   const tEl = document.getElementById('sgqIdPreviewTitle');
   const bEl = document.getElementById('sgqIdPreviewBody');
   const fEl = document.getElementById('sgqIdPreviewFoot');
@@ -3851,6 +4235,17 @@ function salvarOverrideFichaIdSMM(indKey, cicloAno, triNum, rawVal) {
   }
   if (typeof salvarDadosSecaoNuvem === 'function') salvarDadosSecaoNuvem();
   renderizarCentralApresentacaoSgqSubMoura();
+  if (indKey === 'ITREC' || indKey === 'IATEND' || indKey === 'IGSC') {
+    if (typeof renderizarGraficosSgq === 'function' && document.getElementById('secSubGraficos')?.classList.contains('active')) {
+      renderizarGraficosSgq();
+    }
+    if (typeof renderizarEstatisticasAtendimento === 'function' && document.getElementById('secSubAtendimento')?.classList.contains('active')) {
+      renderizarEstatisticasAtendimento();
+    }
+    if (typeof renderizarPainelComando === 'function' && document.getElementById('secSubComando')?.classList.contains('active')) {
+      renderizarPainelComando();
+    }
+  }
 }
 
 function detectarCicloTriSgqPadraoSMM() {
@@ -3938,7 +4333,7 @@ function renderizarCentralApresentacaoSgqSubMoura(targetId = 'sgqFichasIdModalBo
             <div style="font-size:0.71rem;color:var(--text-muted);">${esc(ind.nome)}</div>
           </div>
           <span class="badge ${val == null ? 'badge-muted' : (okMeta ? 'badge-success' : 'badge-danger')}" style="font-size:0.76rem;">
-            ${formatarPctBrSMM(val, ind.key === 'IAAMT' ? 2 : 1)} <small style="opacity:0.85;">(${esc(ind.metaLabel)})</small>
+            ${formatarIndiceObtidoFichaIdSMM(ind.key, val)} <small style="opacity:0.85;">(${esc(ind.metaLabel)})</small>
           </span>
         </div>
         ${recuoBanner}
@@ -4708,6 +5103,117 @@ async function importarPlanilhaSubMouraUiV54() {
     if (typeof mostrarToast === 'function') mostrarToast(`❌ Falha ao importar planilha: ${e?.message || e}`, 'error');
     return null;
   }
+}
+
+function alternarPainelImportPlanilhasSubV64(forceState) {
+  const panel = document.getElementById('subMouraQuickImportPanelV64');
+  if (!panel) return false;
+  const willOpen = forceState !== undefined ? Boolean(forceState) : (panel.style.display === 'none' || !panel.style.display);
+  panel.style.display = willOpen ? 'block' : 'none';
+  if (willOpen) {
+    const diag = document.getElementById('subMouraQuickImpDiagV64');
+    if (diag && /❌|⚠️/.test(diag.textContent || '')) {
+      diag.style.display = 'none';
+      diag.textContent = '';
+    }
+  }
+  return willOpen;
+}
+
+function validarPlanilhaTransmissaoSubV64(parsed, fileName = '') {
+  if (!parsed || !parsed.diasComLinha) {
+    throw new Error(`"${fileName || 'Arquivo'}" não possui linhas diárias reconhecíveis de SafetyNET ou SafetyCast-Iridium.`);
+  }
+  const recs = parsed.records || {};
+  const temSlotsTransm = Object.values(recs).some(r =>
+    r && (Array.isArray(r.sn07) || Array.isArray(r.sn19) || Array.isArray(r.ir07) || Array.isArray(r.ir19) || (Array.isArray(r.av) && r.av.length))
+  );
+  if (!temSlotsTransm) {
+    throw new Error(`"${fileName || 'Arquivo'}" não contém horários válidos das planilhas SafetyNET (INMARSAT) ou SafetyCast (IRIDIUM).`);
+  }
+  return true;
+}
+
+async function importarPlanilhasVigentesModalSubV64() {
+  const fileEl = document.getElementById('subMouraQuickImpFilesV64');
+  const mode = document.getElementById('subMouraQuickImpModeV64')?.value || 'overwrite';
+  const diagEl = document.getElementById('subMouraQuickImpDiagV64');
+  const files = fileEl?.files ? Array.from(fileEl.files) : [];
+  if (!files.length) {
+    if (typeof mostrarToast === 'function') mostrarToast('⚠️ Selecione 1 ou os 2 arquivos vigentes (.ODS/.XLSX): SafetyNET e/ou SafetyCast-Iridium.', 'warn');
+    return null;
+  }
+  if (diagEl) {
+    diagEl.style.display = 'block';
+    diagEl.style.color = 'var(--text-muted)';
+    diagEl.textContent = `⏳ Lendo ${files.length} planilha(s) vigente(s)...`;
+  }
+
+  const resultados = [];
+  const erros = [];
+  for (const file of files) {
+    try {
+      const buf = typeof file.arrayBuffer === 'function' ? await file.arrayBuffer() : file;
+      const entries = await lerEntradasZipPlanilhaSubMouraV54(buf);
+      const isOds = /\.ods$/i.test(file.name) || entries.has('content.xml');
+      const sheets = isOds
+        ? extrairMatrizesOdsXmlV54(entries.get('content.xml') || '')
+        : extrairMatrizesXlsxEntriesV54(entries);
+      if (!sheets.length) throw new Error(`Nenhuma aba legível em "${file.name}".`);
+      const parsed = parsearMatrizesPlanilhaSubMouraV54(sheets, 'AUTO', file.name);
+      validarPlanilhaTransmissaoSubV64(parsed, file.name);
+      const stats = mesclarDadosImportadosSubMouraV54(parsed, mode);
+      resultados.push({
+        fileName: file.name,
+        ...stats,
+        sheetsCount: parsed.sheetsCount,
+        diasComLinha: parsed.diasComLinha
+      });
+    } catch (e) {
+      erros.push(`${file.name}: ${e?.message || e}`);
+    }
+  }
+
+  if (resultados.length) {
+    if (typeof salvarDadosSecaoNuvem === 'function') await salvarDadosSecaoNuvem().catch(() => {});
+    if (resultados.length === 1 && (resultados[0].canal === 'INMARSAT' || resultados[0].canal === 'IRIDIUM')) {
+      subMouraModalCanal = resultados[0].canal;
+    }
+    if (document.getElementById('subMouraSheetsBackdrop')?.classList.contains('open')) {
+      renderizarModalPlanilhasSubMoura(false);
+    }
+    if (typeof renderizarGraficosSgq === 'function') {
+      try { renderizarGraficosSgq(); } catch (_) {}
+    }
+    if (typeof renderizarCentralApresentacaoSgqSubMoura === 'function') {
+      try { renderizarCentralApresentacaoSgqSubMoura(); } catch (_) {}
+    }
+    if (typeof renderizarTransmissoes === 'function') {
+      try { renderizarTransmissoes(); } catch (_) {}
+    }
+  }
+
+  if (diagEl) {
+    diagEl.style.display = 'block';
+    const okParts = resultados.map(r => `✅ ${r.fileName} (${r.canal}: ${r.sheetsCount} aba(s), ${r.insertedDays} dia(s) novo(s), ${r.updatedDays} atualizado(s))`);
+    const errParts = erros.map(e => `❌ ${e}`);
+    diagEl.style.color = erros.length && !resultados.length ? 'var(--danger, #f87171)' : (erros.length ? 'var(--warn, #fbbf24)' : 'var(--success, #10b981)');
+    diagEl.textContent = [...okParts, ...errParts].join(' • ');
+  }
+  if (fileEl && resultados.length) fileEl.value = '';
+  if (resultados.length && typeof mostrarToast === 'function') {
+    mostrarToast(`✅ ${resultados.length} planilha(s) vigente(s) do Sub importada(s) e sistema atualizado!`, 'success');
+  } else if (erros.length && typeof mostrarToast === 'function') {
+    mostrarToast(`❌ Falha ao anexar planilha vigente: ${erros[0]}`, 'error');
+  }
+  return { resultados, erros };
+}
+
+if (typeof window !== 'undefined') {
+  window.alternarPainelImportPlanilhasSubV64 = alternarPainelImportPlanilhasSubV64;
+  window.validarPlanilhaTransmissaoSubV64 = validarPlanilhaTransmissaoSubV64;
+  window.importarPlanilhasVigentesModalSubV64 = importarPlanilhasVigentesModalSubV64;
+  window.formatarIndiceObtidoFichaIdSMM = formatarIndiceObtidoFichaIdSMM;
 }
 
 if (typeof renderizarLotesAvisosTransmissoes === 'function') renderizarLotesAvisosTransmissoes();

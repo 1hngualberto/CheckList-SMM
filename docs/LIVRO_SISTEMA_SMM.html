@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Livro Completo do Sistema SMM / CH-12.2 (CHM)</title>
+  <style>
+    :root {
+      --bg: #0b1322;
+      --bg-card: #111c30;
+      --bg-soft: #16233b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-strong: #0284c7;
+      --gold: #facc15;
+      --border: rgba(148, 163, 184, 0.22);
+      --code-bg: rgba(15, 23, 42, 0.85);
+    }
+    body.theme-light {
+      --bg: #f4f6fa;
+      --bg-card: #ffffff;
+      --bg-soft: #eef3fa;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #004586;
+      --accent-strong: #003366;
+      --gold: #b45309;
+      --border: #cbd5e1;
+      --code-bg: #e2e8f0;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    .book-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 10px 18px;
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+    }
+    .book-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 0.95rem;
+      color: var(--accent);
+    }
+    .book-tools {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      flex: 1;
+      justify-content: flex-end;
+    }
+    .book-search {
+      min-width: 240px;
+      max-width: 360px;
+      width: 100%;
+      padding: 6px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-soft);
+      color: var(--text);
+      font-size: 0.85rem;
+    }
+    .btn-book {
+      border: 1px solid var(--border);
+      background: var(--bg-soft);
+      color: var(--text);
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 0.80rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .btn-book:hover { border-color: var(--accent); }
+    .btn-book.is-primary {
+      background: var(--accent-strong);
+      color: #ffffff;
+      border-color: transparent;
+    }
+    .book-layout {
+      display: grid;
+      grid-template-columns: 310px 1fr;
+      min-height: calc(100vh - 54px);
+    }
+    .book-sidebar {
+      position: sticky;
+      top: 54px;
+      height: calc(100vh - 54px);
+      overflow-y: auto;
+      padding: 14px;
+      background: var(--bg-card);
+      border-right: 1px solid var(--border);
+    }
+    .area-filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .area-pill {
+      border: 1px solid var(--border);
+      background: var(--bg-soft);
+      color: var(--muted);
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .area-pill.is-active {
+      background: var(--accent-strong);
+      color: #ffffff;
+      border-color: transparent;
+    }
+    .toc-list {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .toc-link {
+      display: block;
+      text-decoration: none;
+      color: var(--muted);
+      padding: 5px 8px;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      line-height: 1.35;
+    }
+    .toc-link.is-part {
+      margin-top: 8px;
+      font-weight: 800;
+      color: var(--accent);
+      background: var(--bg-soft);
+    }
+    .toc-link.is-chap {
+      padding-left: 14px;
+    }
+    .toc-link:hover, .toc-link.is-active {
+      color: var(--text);
+      background: rgba(56, 189, 248, 0.16);
+    }
+    .book-main {
+      max-width: 960px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 24px 28px 60px;
+    }
+    .book-cover {
+      background: linear-gradient(135deg, #002b59 0%, #0a3c6e 60%, #102a47 100%);
+      color: #f8fafc;
+      border-radius: 14px;
+      padding: 36px 34px;
+      margin-bottom: 24px;
+      border: 2px solid #eab308;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.25);
+    }
+    .cover-kicker {
+      color: #fde047;
+      font-weight: 800;
+      font-size: 0.80rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .cover-title {
+      margin: 10px 0 8px;
+      font-size: 1.85rem;
+      line-height: 1.2;
+    }
+    .cover-sub {
+      margin: 0;
+      color: #cbd5e1;
+      font-size: 0.96rem;
+    }
+    .cover-badges {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 16px;
+    }
+    .cover-badge {
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+    }
+    .book-section {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 22px 26px;
+      margin-bottom: 18px;
+      scroll-margin-top: 70px;
+    }
+    .book-section.is-part-intro {
+      border-left: 5px solid var(--accent);
+      background: var(--bg-soft);
+    }
+    .sec-kicker {
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+    .sec-title {
+      margin: 0 0 12px;
+      font-size: 1.32rem;
+      line-height: 1.28;
+    }
+    .sec-body h2 { font-size: 1.08rem; margin: 16px 0 8px; color: var(--accent); }
+    .sec-body h3 { font-size: 0.96rem; margin: 14px 0 6px; color: var(--gold); }
+    .sec-body p { margin: 8px 0; }
+    .sec-body code {
+      background: var(--code-bg);
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 0.84em;
+    }
+    .book-ol, .book-ul { margin: 8px 0 10px; padding-left: 22px; }
+    .book-ol li, .book-ul li { margin: 5px 0; }
+    .book-sublist { margin: 4px 0 6px; padding-left: 18px; }
+    .book-callout {
+      margin: 10px 0;
+      padding: 10px 14px;
+      border-left: 4px solid var(--gold);
+      background: var(--bg-soft);
+      border-radius: 0 8px 8px 0;
+      font-size: 0.92rem;
+    }
+    .book-table-wrap { overflow-x: auto; margin: 12px 0; }
+    .book-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+    }
+    .book-table th, .book-table td {
+      border: 1px solid var(--border);
+      padding: 7px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+    .book-table th {
+      background: var(--bg-soft);
+      color: var(--accent);
+      font-weight: 800;
+    }
+    .book-hr { border: 0; border-top: 1px solid var(--border); margin: 16px 0; }
+    .sec-pager {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 18px;
+      padding-top: 12px;
+      border-top: 1px dashed var(--border);
+    }
+    .pager-btn {
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+    .pager-btn:hover { text-decoration: underline; }
+    .book-empty {
+      display: none;
+      text-align: center;
+      padding: 36px 20px;
+      background: var(--bg-card);
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      color: var(--muted);
+    }
+    @media (max-width: 900px) {
+      .book-layout { grid-template-columns: 1fr; }
+      .book-sidebar { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--border); }
+      .book-main { padding: 16px 14px 40px; }
+    }
+    @media print {
+      body, body.theme-light {
+        background: #ffffff !important;
+        color: #111827 !important;
+        --bg: #ffffff;
+        --bg-card: #ffffff;
+        --bg-soft: #f1f5f9;
+        --text: #111827;
+        --muted: #334155;
+        --accent: #003366;
+        --gold: #92400e;
+        --border: #cbd5e1;
+        --code-bg: #f1f5f9;
+      }
+      .book-topbar, .book-sidebar, .sec-pager { display: none !important; }
+      .book-layout { display: block !important; }
+      .book-main { max-width: 100% !important; padding: 0 !important; }
+      .book-cover { break-after: page; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .part-break { break-before: page; }
+      .book-section { border: 1px solid #cbd5e1; break-inside: avoid-page; padding: 14px 18px; margin-bottom: 12px; }
+      h1, h2, h3 { break-after: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <header class="book-topbar">
+    <div class="book-brand">
+      <span>📖</span>
+      <span>Livro Completo do Sistema — SMM / CH-12.2 (v66.0)</span>
+    </div>
+    <div class="book-tools">
+      <input id="bookSearch" class="book-search" type="search" placeholder="Buscar faina, botão, norma ou sigla (ex.: VGF, ITREC, CH-11, BPME)..." aria-label="Buscar no Livro Completo" />
+      <span id="bookCountLbl" class="btn-book">23 capítulos</span>
+      <button id="btnToggleTheme" class="btn-book" type="button">☀️ Claro / Grafite</button>
+      <button id="btnPrintPdf" class="btn-book is-primary" type="button">🖨️ Imprimir / Salvar em PDF</button>
+      <a class="btn-book" href="../index.html">← Voltar ao Sistema</a>
+    </div>
+  </header>
+
+  <div class="book-layout">
+    <aside class="book-sidebar" aria-label="Sumário do Livro">
+      <div class="area-filters" id="areaFilters">
+        <button type="button" class="area-pill is-active" data-area="ALL">Tudo</button>
+        <button type="button" class="area-pill" data-area="intro">Introdução</button>
+        <button type="button" class="area-pill" data-area="plantao">Plantão 24h</button>
+        <button type="button" class="area-pill" data-area="secao">Seção CH-12.2</button>
+        <button type="button" class="area-pill" data-area="sgq">SGQ &amp; Atend.</button>
+        <button type="button" class="area-pill" data-area="config">Config &amp; Portais</button>
+      </div>
+      <nav class="toc-list" id="tocList">
+        <a class="toc-link is-part is-active" href="#intro-geral" data-target-id="intro-geral" data-area="intro">Apresentação &amp; Sumário</a>
+<a class="toc-link is-part" href="#introducao-visao-geral-perfis-de-acesso-interface" data-target-id="introducao-visao-geral-perfis-de-acesso-interface" data-area="intro">Introdução — Visão Geral, Perfis de Acesso &amp; Interface</a>
+<a class="toc-link is-chap" href="#arquitetura-em-duas-areas" data-target-id="arquitetura-em-duas-areas" data-area="intro">Arquitetura em Duas Áreas</a>
+<a class="toc-link is-chap" href="#barra-superior-menu-lateral-controles-globais" data-target-id="barra-superior-menu-lateral-controles-globais" data-area="intro">Barra Superior, Menu Lateral &amp; Controles Globais</a>
+<a class="toc-link is-chap" href="#facilidades-universais-de-preenchimento" data-target-id="facilidades-universais-de-preenchimento" data-area="intro">Facilidades Universais de Preenchimento</a>
+<a class="toc-link is-part" href="#parte-i-plantao-24h-area-comum" data-target-id="parte-i-plantao-24h-area-comum" data-area="plantao">Parte I — Plantão 24h (Área Comum)</a>
+<a class="toc-link is-chap" href="#capitulo-1-checklist-24h-trava-undo-ctrl-z-novo-dia-mural-alerta" data-target-id="capitulo-1-checklist-24h-trava-undo-ctrl-z-novo-dia-mural-alerta" data-area="plantao">Capítulo 1 — Checklist 24h, Trava, Undo (`Ctrl+Z`), Novo Dia, Mural &amp; Alertas Pop-up</a>
+<a class="toc-link is-chap" href="#capitulo-2-controle-de-transmissoes-safetynet-safetycast-iridium" data-target-id="capitulo-2-controle-de-transmissoes-safetynet-safetycast-iridium" data-area="plantao">Capítulo 2 — Controle de Transmissões (SafetyNET, SafetyCast-Iridium, Rádio &amp; ITRMET)</a>
+<a class="toc-link is-chap" href="#capitulo-3-central-de-contingencia-do-meteoromarinha" data-target-id="capitulo-3-central-de-contingencia-do-meteoromarinha" data-area="plantao">Capítulo 3 — Central de Contingência do Meteoromarinha</a>
+<a class="toc-link is-chap" href="#capitulo-4-carta-sinotica-pp-12-218-d-crossfade-gfs-prancheta-pg" data-target-id="capitulo-4-carta-sinotica-pp-12-218-d-crossfade-gfs-prancheta-pg" data-area="plantao">Capítulo 4 — Carta Sinótica (`PP 12-218-D`), Crossfade, GFS, Prancheta PGEN &amp; `.VGF`</a>
+<a class="toc-link is-chap" href="#capitulo-5-criar-aviso-apoio-meteo-alertas-cnpa-baia-de-guanabar" data-target-id="capitulo-5-criar-aviso-apoio-meteo-alertas-cnpa-baia-de-guanabar" data-area="plantao">Capítulo 5 — Criar Aviso, Apoio Meteo &amp; Alertas CNPA (Baía de Guanabara)</a>
+<a class="toc-link is-chap" href="#capitulo-6-passagem-de-servico-a4-resumo-da-passagem-leitura-de-" data-target-id="capitulo-6-passagem-de-servico-a4-resumo-da-passagem-leitura-de-" data-area="plantao">Capítulo 6 — Passagem de Serviço A4, Resumo da Passagem &amp; Leitura de Escala PDF</a>
+<a class="toc-link is-chap" href="#capitulo-7-bandeiras-cis-ramais-chm-limpeza-senhas-operacionais" data-target-id="capitulo-7-bandeiras-cis-ramais-chm-limpeza-senhas-operacionais" data-area="plantao">Capítulo 7 — Bandeiras CIS, Ramais CHM, Limpeza &amp; Senhas Operacionais</a>
+<a class="toc-link is-chap" href="#capitulo-8-gestao-bpme-papeletas-de-rede-digitalizador-planilha-" data-target-id="capitulo-8-gestao-bpme-papeletas-de-rede-digitalizador-planilha-" data-area="plantao">Capítulo 8 — Gestão BPME (Papeletas de Rede, Digitalizador &amp; Planilha `.XLSX`)</a>
+<a class="toc-link is-chap" href="#capitulo-9-chat-da-equipe-em-tempo-real-presenca-online" data-target-id="capitulo-9-chat-da-equipe-em-tempo-real-presenca-online" data-area="plantao">Capítulo 9 — Chat da Equipe em Tempo Real &amp; Presença Online</a>
+<a class="toc-link is-part" href="#parte-ii-gestao-da-secao-ch-12-2-area-exclusiva" data-target-id="parte-ii-gestao-da-secao-ch-12-2-area-exclusiva" data-area="secao">Parte II — Gestão da Seção CH-12.2 (Área Exclusiva)</a>
+<a class="toc-link is-chap" href="#capitulo-10-painel-da-secao-ch-12-2-efetivo-card-completo-ferias" data-target-id="capitulo-10-painel-da-secao-ch-12-2-efetivo-card-completo-ferias" data-area="secao">Capítulo 10 — Painel da Seção CH-12.2, Efetivo, Card Completo, Férias `.ODT` &amp; SITREP 09:30</a>
+<a class="toc-link is-chap" href="#capitulo-11-capacitacao-smm-oi-40-03d-links-exclusivos-ordens-de" data-target-id="capitulo-11-capacitacao-smm-oi-40-03d-links-exclusivos-ordens-de" data-area="secao">Capítulo 11 — Capacitação &amp; SMM (OI 40-03D), Links Exclusivos &amp; Ordens de Serviço (OS/OCR)</a>
+<a class="toc-link is-chap" href="#capitulo-12-controle-permanente-de-alertas-cnpa-acervo-3-anos" data-target-id="capitulo-12-controle-permanente-de-alertas-cnpa-acervo-3-anos" data-area="secao">Capítulo 12 — Controle Permanente de Alertas CNPA (Acervo 3 Anos)</a>
+<a class="toc-link is-chap" href="#capitulo-13-agenda-ch-12-2-tarefas-delegacao-aprovacoes" data-target-id="capitulo-13-agenda-ch-12-2-tarefas-delegacao-aprovacoes" data-area="secao">Capítulo 13 — Agenda CH-12.2, Tarefas, Delegação &amp; Aprovações</a>
+<a class="toc-link is-part" href="#parte-iii-sgq-comparacoes-analises-atendimento-ao-cliente" data-target-id="parte-iii-sgq-comparacoes-analises-atendimento-ao-cliente" data-area="sgq">Parte III — SGQ, Comparações, Análises &amp; Atendimento ao Cliente</a>
+<a class="toc-link is-chap" href="#capitulo-14-arquivos-planilhas-explorer-importacao-visualizador-" data-target-id="capitulo-14-arquivos-planilhas-explorer-importacao-visualizador-" data-area="sgq">Capítulo 14 — Arquivos &amp; Planilhas (Explorer, Importação, Visualizador &amp; Deduplicação)</a>
+<a class="toc-link is-chap" href="#capitulo-15-comparacoes-automaticas-avisos-meteoromarinha-auto-c" data-target-id="capitulo-15-comparacoes-automaticas-avisos-meteoromarinha-auto-c" data-area="sgq">Capítulo 15 — Comparações Automáticas (Avisos &amp; Meteoromarinha): Auto-Coleta, NAVEMARINST 10-11A &amp; CH-11</a>
+<a class="toc-link is-chap" href="#capitulo-16-auditoria-sgq-de-incorretos-sugestao-ia-reprocessame" data-target-id="capitulo-16-auditoria-sgq-de-incorretos-sugestao-ia-reprocessame" data-area="sgq">Capítulo 16 — Auditoria SGQ de Incorretos, Sugestão IA &amp; Reprocessamento</a>
+<a class="toc-link is-chap" href="#capitulo-17-graficos-sgq-planilhas-do-sub-fichas-oficiais-id-cen" data-target-id="capitulo-17-graficos-sgq-planilhas-do-sub-fichas-oficiais-id-cen" data-area="sgq">Capítulo 17 — Gráficos SGQ, Planilhas do Sub, Fichas Oficiais ID &amp; Central das 6 FEIDs</a>
+<a class="toc-link is-chap" href="#capitulo-18-painel-comando-projecao-preditiva-apresentacao-trime" data-target-id="capitulo-18-painel-comando-projecao-preditiva-apresentacao-trime" data-area="sgq">Capítulo 18 — Painel Comando, Projeção Preditiva &amp; Apresentação Trimestral</a>
+<a class="toc-link is-chap" href="#capitulo-19-atendimento-ao-cliente-ch-10-entrega-em-pdf-oficial-" data-target-id="capitulo-19-atendimento-ao-cliente-ch-10-entrega-em-pdf-oficial-" data-area="sgq">Capítulo 19 — Atendimento ao Cliente CH-10 (Entrega em `.PDF` Oficial, `.ZIP`, `ITREC` &amp; `IGSC`)</a>
+<a class="toc-link is-chap" href="#capitulo-20-historico-de-rodadas-lixeira-recuperacao-da-nuvem" data-target-id="capitulo-20-historico-de-rodadas-lixeira-recuperacao-da-nuvem" data-area="sgq">Capítulo 20 — Histórico de Rodadas, Lixeira &amp; Recuperação da Nuvem</a>
+<a class="toc-link is-part" href="#parte-iv-configuracoes-centralizadas-portais-auxiliares-roteiros" data-target-id="parte-iv-configuracoes-centralizadas-portais-auxiliares-roteiros" data-area="config">Parte IV — Configurações Centralizadas, Portais Auxiliares &amp; Roteiros de Bolso</a>
+<a class="toc-link is-chap" href="#capitulo-21-configuracoes-centralizadas-area-comum-area-exclusiv" data-target-id="capitulo-21-configuracoes-centralizadas-area-comum-area-exclusiv" data-area="config">Capítulo 21 — Configurações Centralizadas (Área Comum × Área Exclusiva CH-12.2)</a>
+<a class="toc-link is-chap" href="#capitulo-22-portais-web-auxiliares-infraestrutura-tecnica" data-target-id="capitulo-22-portais-web-auxiliares-infraestrutura-tecnica" data-area="config">Capítulo 22 — Portais Web Auxiliares &amp; Infraestrutura Técnica</a>
+<a class="toc-link is-chap" href="#capitulo-23-roteiros-praticos-de-bolso-solucao-de-problemas-comu" data-target-id="capitulo-23-roteiros-praticos-de-bolso-solucao-de-problemas-comu" data-area="config">Capítulo 23 — Roteiros Práticos de Bolso &amp; Solução de Problemas Comuns</a>
+      </nav>
+    </aside>
+
+    <main class="book-main">
+      <section class="book-cover">
+        <div class="cover-kicker">Marinha do Brasil • Centro de Hidrografia da Marinha (CHM)</div>
+        <h1 class="cover-title">Livro Completo do Sistema de Gestão Operacional — SMM / CH-12.2</h1>
+        <p class="cover-sub">Guia completo de estudo e referência operacional: Plantão 24h, Carta Sinótica (.VGF/GEMPAK), Gestão da Seção CH-12.2, Comparações Automáticas (NAVEMARINST 10-11A / CH-11), Fichas SGQ, Atendimento CH-10 (.PDF/.ZIP) e Portais Auxiliares.</p>
+        <div class="cover-badges">
+          <span class="cover-badge">Edição v66.0</span>
+          <span class="cover-badge">4 Partes • 23 Capítulos</span>
+          <span class="cover-badge">Área Comum + Exclusiva CH-12.2</span>
+          <span class="cover-badge">Imprimível em PDF (A4)</span>
+        </div>
+      </section>
+
+      <div id="bookEmptyState" class="book-empty">
+        Nenhum capítulo corresponde à busca atual. Limpe o filtro ou tente termos mais curtos (ex.: <code>carta</code>, <code>pdf</code>, <code>ship</code>, <code>sitrep</code>).
+      </div>
+
+      <article id="intro-geral" class="book-section is-part-intro part-break" data-area="intro">
+    <div class="sec-kicker">Introdução</div>
+    <h1 class="sec-title">Apresentação &amp; Sumário</h1>
+    <div class="sec-body"><blockquote class="book-callout"><strong>Marinha do Brasil • Centro de Hidrografia da Marinha (CHM)</strong><br /><strong>Serviço Meteorológico Marinho (SMM) — Seção de Previsão (CH-12.2)</strong><br /><strong>Edição Atualizada:</strong> <code>v66.0</code> • Guia Completo de Estudo, Operação Diária, Normas Técnicas e SGQ</blockquote>
+<hr class="book-hr" />
+<h2>Como Usar Este Livro</h2>
+<p>Este livro reúne <strong>todas as funcionalidades existentes</strong> no Sistema de Gestão Operacional SMM / CH-12.2 — da rotina do Plantão 24h às análises estatísticas de SGQ, Carta Sinótica, Atendimento ao Cliente CH-10, Gestão de Pessoal, Portais Móveis e Configurações Centralizadas.</p>
+<ul class="book-ul"><li><strong>Se você é Previsor ou Operador recém-chegado:</strong> comece pela <strong>Introdução</strong> e pela <strong>Parte I (Plantão 24h)</strong>, usando a <strong>Parte IV (Roteiros de Bolso)</strong> durante o serviço.</li><li><strong>Se você é Supervisor / Auxiliar da Seção CH-12.2 / Encarregado:</strong> aprofunde-se nas <strong>Partes II, III e IV</strong> para dominar comparações automáticas, auditoria, Fichas Oficiais ID, FEIDs, Planilhas do Sub e atendimento externo.</li><li><strong>Dica de consulta rápida dentro do sistema:</strong> no próprio aplicativo, pressione <strong><code>Ctrl+K</code></strong> (Busca Rápida) ou clique em <strong><code>Manual</code></strong> (rodapé do menu lateral) / <strong><code>Ajuda</code></strong> (barra superior). Dentro do Manual há o botão <strong><code>📖 Livro Completo</code></strong> para abrir a versão interativa e imprimível deste material.</li></ul>
+<hr class="book-hr" />
+<h2>Sumário Geral</h2>
+<ul class="book-ul"><li><strong>Introdução — Visão Geral, Perfis de Acesso &amp; Interface</strong><ul class="book-sublist"><li>Arquitetura em Duas Áreas (Área Comum × Área Exclusiva CH-12.2)</li><li>Barra Superior, Menu Lateral, Relógios P/Z, Busca Rápida, Chat, Temas e PWA</li><li>Atalhos Produtivos Universais (Máscara Automática <code>:</code>, Drag &amp; Drop, Modo Guia e Modo TV 42&quot;)</li></ul></li><li><strong>Parte I — Plantão 24h (Área Comum)</strong><ul class="book-sublist"><li>Capítulo 1 — Checklist 24h, Trava, Undo (<code>Ctrl+Z</code>), Novo Dia, Mural &amp; Alertas Pop-up</li><li>Capítulo 2 — Controle de Transmissões (SafetyNET, SafetyCast-Iridium, Rádio &amp; ITRMET)</li><li>Capítulo 3 — Central de Contingência do Meteoromarinha</li><li>Capítulo 4 — Carta Sinótica (<code>PP 12-218-D</code>), Crossfade, GFS (NOMADS/Open-Meteo), Prancheta PGEN &amp; <code>.VGF</code></li><li>Capítulo 5 — Criar Aviso, Apoio Meteo em Tempo Real &amp; Alertas CNPA (Baía de Guanabara)</li><li>Capítulo 6 — Passagem de Serviço A4, Resumo da Passagem &amp; Leitura de Escala PDF</li><li>Capítulo 7 — Bandeiras CIS, Ramais CHM, Escala de Limpeza &amp; Senhas Operacionais</li><li>Capítulo 8 — Gestão BPME (Papeletas de Rede, Digitalizador, Planilha Portal <code>.XLSX</code> &amp; Prazos)</li><li>Capítulo 9 — Chat da Equipe em Tempo Real &amp; Presença Online</li></ul></li><li><strong>Parte II — Gestão da Seção CH-12.2 (Área Exclusiva)</strong><ul class="book-sublist"><li>Capítulo 10 — Painel da Seção CH-12.2, Efetivo, Card Completo, Férias <code>.ODT</code>/SIGAD &amp; SITREP 09:30</li><li>Capítulo 11 — Capacitação &amp; SMM (OI 40-03D), Antiguidade por Arrastar &amp; Ordens de Serviço (OS/OCR)</li><li>Capítulo 12 — Controle Permanente de Alertas CNPA (Acervo 3 Anos &amp; Conferência)</li><li>Capítulo 13 — Agenda CH-12.2, Tarefas, Delegação (<em>Olho Atento</em>) &amp; Aprovações</li></ul></li><li><strong>Parte III — SGQ, Comparações, Análises &amp; Atendimento ao Cliente</strong><ul class="book-sublist"><li>Capítulo 14 — Arquivos &amp; Planilhas (Explorer Ano/Mês/Trimestre, Importação, Visualizador &amp; Deduplicação)</li><li>Capítulo 15 — Comparações Automáticas (Avisos &amp; Meteoromarinha): Auto-Coleta Ano/Mês/Dia, NAVEMARINST 10-11A &amp; CH-11</li><li>Capítulo 16 — Auditoria SGQ de Incorretos, Sugestão IA &amp; Reprocessamento</li><li>Capítulo 17 — Gráficos SGQ (3D em Tela / 2D Word), Planilhas do Sub (<code>Anexar vigentes</code>), 8 Fichas ID &amp; 6 FEIDs</li><li>Capítulo 18 — Painel Comando, Projeção Preditiva, Alertas Verificáveis &amp; Apresentação Trimestral</li><li>Capítulo 19 — Atendimento ao Cliente CH-10 (Entrega em <code>.PDF</code> Oficial, Pacote <code>.ZIP</code>, ITREC &amp; IGSC)</li><li>Capítulo 20 — Histórico de Rodadas, Lixeira &amp; Recuperação da Nuvem</li></ul></li><li><strong>Parte IV — Configurações Centralizadas, Portais Auxiliares &amp; Roteiros de Bolso</strong><ul class="book-sublist"><li>Capítulo 21 — Configurações Centralizadas (Aparência, Ponte Google Drive 5 TB, API CH-11, IA &amp; Backup)</li><li>Capítulo 22 — Portais Auxiliares (<code>sitrep/</code>, <code>cadastro/</code>, <code>ficha/</code>, <code>capacitacao/</code>, <code>pesquisa/</code>, <code>checklist/</code>) &amp; Infraestrutura</li><li>Capítulo 23 — Roteiros Práticos de Bolso &amp; Solução de Problemas Comuns</li></ul></li></ul>
+<hr class="book-hr" /></div>
+    <div class="sec-pager">
+      <span></span>
+      <a class="pager-btn is-next" href="#introducao-visao-geral-perfis-de-acesso-interface">Introdução — Visão Geral, Perfis de Acesso &amp; Interface →</a>
+    </div>
+  </article>
+<article id="introducao-visao-geral-perfis-de-acesso-interface" class="book-section is-part-intro part-break" data-area="intro">
+    <div class="sec-kicker">Introdução</div>
+    <h1 class="sec-title">Introdução — Visão Geral, Perfis de Acesso &amp; Interface</h1>
+    <div class="sec-body"></div>
+    <div class="sec-pager">
+      <a class="pager-btn" href="#intro-geral">← Apresentação &amp; Sumário</a>
+      <a class="pager-btn is-next" href="#arquitetura-em-duas-areas">Arquitetura em Duas Áreas →</a>
+    </div>
+  </article>
+<article id="arquitetura-em-duas-areas" class="book-section is-chapter" data-area="intro">
+    <div class="sec-kicker">Introdução</div>
+    <h2 class="sec-title">Arquitetura em Duas Áreas</h2>
+    <div class="sec-body"><p>O sistema foi projetado para operar simultaneamente como console diário do plantão operacional e plataforma administrativa/SGQ da Seção CH-12.2:</p>
+<ol class="book-ol"><li><strong>Área Comum (<code>Plantão 24h</code>):</strong> acessível por qualquer militar autenticado de serviço (Previsor, Auxiliar/Analista, Operador). Fica aberta diretamente na tela principal ao entrar no sistema e contém as ferramentas de execução do serviço de 24 horas.</li><li><strong>Área Exclusiva (<code>Seção CH-12.2</code> &amp; <code>SGQ &amp; Análises</code>):</strong> restrita a contas autorizadas de Supervisão/Chefia. Engloba gestão de pessoal, SITREP diário, acervo histórico na nuvem, motores de comparação meteorológica, gráficos SGQ, fichas oficiais, painel do comando e atendimento a clientes externos.</li></ol></div>
+    <div class="sec-pager">
+      <a class="pager-btn" href="#introducao-visao-geral-perfis-de-acesso-interface">← Introdução — Visão Geral, Perfis de Acesso &amp; Interface</a>
+      <a class="pager-btn is-next" href="#barra-superior-menu-lateral-controles-globais">Barra Superior, Menu Lateral &amp; Controles Globais →</a>
+    </div>
+  </article>
+<article id="barra-superior-menu-lateral-controles-globais" class="book-section is-chapter" data-area="intro">
+    <div class="sec-kicker">Introdução</div>
+    <h2 class="sec-title">Barra Superior, Menu Lateral &amp; Controles Globais</h2>
+    <div class="sec-body"><ul class="book-ul"><li><strong>Barra Lateral Esquerda:</strong> dividida em três blocos claros — <strong>Plantão 24h</strong>, <strong>Seção CH-12.2</strong> e <strong>SGQ &amp; Análises</strong> — mais os botões fixos de rodapé (<strong>Manual</strong>, <strong>Configurações</strong>, <strong>Bloquear Seção</strong> e <strong>Sair da Conta</strong>). O item selecionado permanece destacado em azul para indicar exatamente em qual módulo você está.</li><li><strong>Relógios e Data (<code>#smmClocksWrap</code>):</strong> exibem lado a lado a <strong>data corrente</strong>, a <strong>hora Local (<code>P</code> — Papa)</strong> e a <strong>hora UTC (<code>Z</code> — Zulu)</strong>.</li><li><strong>☀️ Novo Dia (<code>#btnTopbarNewDayV58</code>):</strong> salva o serviço anterior no Histórico e zera somente as marcações diárias para iniciar um novo dia de trabalho.</li><li><strong>📎 Anexar Arquivos do Dia (<code>#btnTopbarAttachDayV58</code>):</strong> atalho direto para enviar Avisos, Boletins Meteoromarinha, mensagens SHIP ou arquivos de boias PNBOIA produzidos no plantão. Também aceita arrastar e soltar arquivos diretamente sobre o botão.</li><li><strong>🛟 Contingência MM:</strong> abre de qualquer tela a Central de Contingência do Meteoromarinha.</li><li><strong>🔍 Buscar (<code>Ctrl+K</code>):</strong> abre a Busca Rápida Universal para localizar telas, fainas, ramais, BPMEs, avisos, arquivos do acervo ou militares do efetivo.</li><li><strong>⭐ Meus Atalhos:</strong> aparece no topo sempre que você fixa fainas favoritas pelo Manual ou Busca Rápida.</li><li><strong>Ajuda / Manual (<code>#btnAiHelpTop</code>):</strong> abre o Manual Interativo do Sistema com passo a passo e acesso a este Livro Completo.</li><li><strong>🟢 Presença Online:</strong> indica com ponto verde nominal quais usuários estão conectados ao sistema no momento.</li><li><strong>💬 Chat &amp; 📌 Mural:</strong> comunicação em tempo real e quadro de recados persistentes entre turnos.</li><li><strong>Temas (<code>Claro</code> / <code>Grafite</code>) &amp; Modo TV 42&quot;:</strong> alternam a paleta visual conforme a iluminação da sala e ampliam cards essenciais para exibição em painel mural.</li><li><strong>App PWA Offline:</strong> instalável no computador ou celular via menu <code>⋯ → Instalar Aplicativo PWA</code>, mantendo interface em cache via Service Worker (<code>sw.js</code>).</li></ul></div>
+    <div class="sec-pager">
+      <a class="pager-btn" href="#arquitetura-em-duas-areas">← Arquitetura em Duas Áreas</a>
+      <a class="pager-btn is-next" href="#facilidades-universais-de-preenchimento">Facilidades Universais de Preenchimento →</a>
+    </div>
+  </article>
+<article id="facilidades-universais-de-preenchimento" class="book-section is-chapter" data-area="intro">
+    <div class="sec-kicker">Introdução</div>
+    <h2 class="sec-title">Facilidades Universais de Preenchimento</h2>
+    <div class="sec-body"><ol class="book-ol"><li><strong>Inserção Automática de <code>:</code> nos Horários (e Data/Hora no BPME):</strong> nenhum campo de horário depende de seletor nativo travado do navegador. Basta digitar os 4 dígitos (<code>1230</code> → <strong><code>12:30</code></strong>; nos campos UTC de BPME digite 12 dígitos <code>150420261230</code> → <strong><code>15/04/2026 12:30</code></strong>; em horários múltiplos separe por vírgula). Ao sair do campo após digitar apenas a hora (<code>12:</code>), o sistema completa automaticamente para <code>12:00</code>. Pressionar <code>Backspace</code> após os dois pontos remove <code>:</code> naturalmente.</li><li><strong>Drag &amp; Drop Universal em Anexos:</strong> qualquer botão ou campo de anexar arquivo do sistema (incluindo <em>Anexar Arquivos do Dia</em>, <em>Anexar vigentes</em>, upload de arquivos, importação de backup e Carta Sinótica) aceita <strong>arrastar o arquivo do computador e soltar</strong> diretamente sobre o controle, respeitando automaticamente os formatos permitidos (<code>accept</code>).</li><li><strong>Modo Guia (<code>❓</code>):</strong> quando ativado nas configurações ou menu superior, exibe explicações contextuais sobre campos e botões ao passar o mouse.</li></ol>
+<hr class="book-hr" /></div>
+    <div class="sec-pager">
+      <a class="pager-btn" href="#barra-superior-menu-lateral-controles-globais">← Barra Superior, Menu Lateral &amp; Controles Globais</a>
+      <a class="pager-btn is-next" href="#parte-i-plantao-24h-area-comum">Parte I — Plantão 24h (Área Comum) →</a>
+    </div>
+  </article>
+<article id="parte-i-plantao-24h-area-comum" class="book-section is-part-intro part-break" data-area="plantao">
+    <div class="sec-kicker">Parte I — Plantão 24h</div>
+    <h1 class="sec-title">Parte I — Plantão 24h (Área Comum)</h1>
+    <div class="sec-body"></div>
+    <div class="sec-pager">
+      <a class="pager-btn" href="#facilidades-universais-de-preenchimento">← Facilidades Universais de Preenchimento</a>
+      <a class="pager-btn is-next" href="#capitulo-1-checklist-24h-trava-undo-ctrl-z-novo-dia-mural-alerta">Capítulo 1 — Checklist 24h, Trava, Undo (`Ctrl+Z`), Novo Dia, Mural &amp; Alertas Pop-up →</a>
+    </div>
+  </article>
+<article id="capitulo-1-checklist-24h-trava-undo-ctrl-z-novo-dia-mural-alerta" class="book-section is-chapter" data-area="plantao">
+    <div class="sec-kicker">Parte I — Plantão 24h</div>
+    <h2 class="sec-title">Capítulo 1 — Checklist 24h, Trava, Undo (`Ctrl+Z`), Novo Dia, Mural &amp; Alertas Pop-up</h2>
+    <div class="sec-body"><p><strong>Para que serve:</strong> garantir que nenhuma rotina horária do turno Diurno (<code>07:30</code>) ou Noturno (<code>19:00</code>) seja esquecida, controlar justificativas de atraso e proteger o histórico do dia anterior.</p>
+<p><strong>Onde encontrar:</strong> <code>Barra Lateral ▸ Plantão 24h ▸ Checklist 24h</code> (tela inicial padrão).</p>
+<p><strong>Passo a passo operacional:</strong></p>
+<ol class="book-ol"><li>*<em>Card </em>Agora no Plantão<em> (<code>#smmNowHeroDesktop</code>) e Turno:<strong> no topo, acompanhe a faina em curso, percentual concluído e avisos/BPMEs ativos. Use </strong>⚓ Turno</em>* (menu <code>⋯</code>) para abrir o briefing de passagem de serviço ao assumir o diurno (<code>07:30</code>) ou noturno (<code>19:00</code>), com opção de leitura em voz alta das avarias, BPMEs e Ordens Permanentes.</li><li><strong>Marcação de Fainas:</strong> marque cada tarefa horária como <strong>Concluída (✅)</strong> ou <strong>N/A</strong>. Se o horário limite já tiver sido ultrapassado, o sistema registra o atraso e permite lançar a justificativa correspondente.</li><li><strong>Incluir Faina Extra:</strong> clique em <strong><code>+ Faina</code></strong> para inserir tarefa avulsa do dia com horário com máscara automática <code>:</code>.</li><li><strong>Trava do Checklist &amp; Histórico de Desfazer (<code>Ctrl+Z</code>):</strong> você pode travar edições acidentais do checklist ou desfazer até 10 ações recentes com <strong><code>Ctrl+Z</code></strong>.</li><li><strong>Mural de Recados (<code>📌 Mural</code>) &amp; Ordens Permanentes:</strong> fixe instruções válidas para vários turnos consecutivos no Mural para que toda a guarnição visualize logo ao abrir o plantão.</li><li><strong>Iniciar Novo Dia (<code>☀️ Novo Dia</code>):</strong> ao fim do ciclo diário, clique em <strong><code>☀️ Novo Dia</code></strong> na barra superior. O sistema salva integralmente o serviço que se encerra (no Histórico Local e na Nuvem) e zera apenas as marcações diárias, <strong>preservando</strong> BPMEs em vigor, Escalas, Avarias, Ordens Permanentes, Ramais, Senhas e Mural.</li></ol>
+<hr class="book-hr" /></div>
+    <div class="sec-pager">
+      <a class="pager-btn" href="#parte-i-plantao-24h-area-comum">← Parte I — Plantão 24h (Área Comum)</a>
+      <a class="pager-btn is-next" href="#capitulo-2-controle-de-transmissoes-safetynet-safetycast-iridium">Capítulo 2 — Controle de Transmissões (SafetyNET, SafetyCast-Iridium, Rádio &amp; ITRMET) →</a>
+    </div>
+  </article>
+<article id="capitulo-2-controle-de-transmissoes-safetynet-safetycast-iridium" class="book-section is-chapter" data-area="plantao">
+    <div class="sec-kicker">Parte I — Plantão 24h</div>
+    <h2 class="sec-title">Capítulo 2 — Controle de Transmissões (SafetyNET, SafetyCast-Iridium, Rádio &amp; ITRMET)</h2>
+    <div class="sec-body"><p><strong>Para que serve:</strong> registrar os horários exatos de inserção (<code>INS Z</code>), transmissão efetiva (<code>TRM Z</code>), referência (<code>Ref SN</code>) e identificadores (<code>EGC</code>, tamanho <code>KB</code>) das rotinas de <code>07:30Z</code>, <code>19:30Z</code> e lotes extras de Avisos de Mau Tempo, alimentando automaticamente o indicador <strong>ITRMET</strong> e as <strong>Planilhas do Sub</strong>.</p>
+<p><strong>Onde encontrar:</strong> <code>Barra Lateral ▸ Plantão 24h ▸ Transmissões</code>.</p>
+<p><strong>Passo a passo operacional:</strong></p>
+<ol class="book-ol"><li>Selecione a aba ou bloco correspondente ao canal (<strong>Inmarsat / SafetyNET</strong>, <strong>SafetyCast / Iridium</strong>, <strong>Rádio / Rio Rádio</strong>, <strong>PORT / SECOM</strong>).</li><li>Digite os horários em <code>INS Z</code> e <code>TRM Z</code> apenas com números (<code>0725</code> vira <code>07:25</code>).</li><li>Para Avisos extras emitidos fora das rotinas fixas de <code>07:25Z</code> e <code>19:25Z</code>, utilize o botão de adicionar lote (<code>+ Lote</code>) informando número do aviso, horários Z, Reference Number e EGC ID.</li><li>O indicador <strong>Normal (<code>N</code>) / Atrasado (<code>A</code>) / Não Transmitido (<code>X</code>)</strong> é calculado automaticamente segundo a tolerância oficial.</li><li>Pelo botão <strong><code>📊 Planilhas do Sub</code></strong> dentro de Transmissões (ou em Gráficos SGQ), visualize a grade mensal completa e exporte em <code>.ODS</code> / <code>.XLSX</code>.</li></ol>
+<hr class="book-hr" /></div>
+    <div class="sec-pager">
+      <a class="pager-btn" href="#capitulo-1-checklist-24h-trava-undo-ctrl-z-novo-dia-mural-alerta">← Capítulo 1 — Checklist 24h, Trava, Undo (`Ctrl+Z`), Novo Dia, Mural &amp; Alertas Pop-up</a>
+      <a class="pager-btn is-next" href="#capitulo-3-central-de-contingencia-do-meteoromarinha">Capítulo 3 — Central de Contingência do Meteoromarinha →</a>
+    </div>
+  </article>
+<article id="capitulo-3-central-de-contingencia-do-meteoromarinha" class="book-section is-chapter" data-area="plantao">
+    <div class="sec-kicker">Parte I — Plantão 24h</div>
+    <h2 class="sec-title">Capítulo 3 — Central de Contingência do Meteoromarinha</h2>
+    <div class="sec-body"><p><strong>Para que serve:</strong> gerar instantaneamente, sem retrabalho manual, os textos formatados para cada canal de difusão quando um sistema padrão estiver indisponível ou em contingência.</p>
+<p><strong>Onde encontrar:</strong> <code>Barra Lateral ▸ Contingência MM</code> ou botão amarelo <strong><code>🛟 Contingência MM</code></strong> na barra superior.</p>
+<p><strong>Canais e saídas suportados:</strong></p>
+<ul class="book-ul"><li><strong>MIKE</strong>, <strong>SISGEODEF</strong>, <strong>PORT</strong>, <strong>SafetyCast / Iridium</strong>, <strong>SafetyNET</strong>, <strong>DATAMETE</strong>, <strong>Rio Rádio</strong>, <strong>Minuta +12h</strong> e <strong>Página Web (Site)</strong>.</li></ul>
+<p><strong>Passo a passo operacional:</strong></p>
+<ol class="book-ol"><li>Carregue ou arraste o arquivo do boletim (<code>M...odt</code> / <code>.pdf</code> / <code>.txt</code>) ou cole o texto na área principal (este módulo é carregado sob demanda na primeira abertura para manter o boot rápido).</li><li>Escolha a rodada (<code>00Z</code> ou <code>12Z</code>) e revise os blocos extraídos automaticamente.</li><li>Clique na aba do canal desejado para visualizar o texto recortado e padronizado para aquele meio e copie ou baixe com um clique.</li></ol>
+<hr class="book-hr" /></div>
+    <div class="sec-pager">
+      <a class="pager-btn" href="#capitulo-2-controle-de-transmissoes-safetynet-safetycast-iridium">← Capítulo 2 — Controle de Transmissões (SafetyNET, SafetyCast-Iridium, Rádio &amp; ITRMET)</a>
+      <a class="pager-btn is-next" href="#capitulo-4-carta-sinotica-pp-12-218-d-crossfade-gfs-prancheta-pg">Capítulo 4 — Carta Sinótica (`PP 12-218-D`), Crossfade, GFS, Prancheta PGEN &amp; `.VGF` →</a>
+    </div>
+  </article>
+<article id="capitulo-4-carta-sinotica-pp-12-218-d-crossfade-gfs-prancheta-pg" class="book-section is-chapter" data-area="plantao">
+    <div class="sec-kicker">Parte I — Plantão 24h</div>
+    <h2 class="sec-title">Capítulo 4 — Carta Sinótica (`PP 12-218-D`), Crossfade, GFS, Prancheta PGEN &amp; `.VGF`</h2>
+    <div class="sec-body"><p><strong>Para que serve:</strong> apoiar a confecção das duas cartas sinóticas diárias de pressão à superfície (<strong><code>00Z</code> e <code>12Z</code></strong>), preservando a continuidade dos sistemas meteorológicos, aplicando a regra oficial de rodadas do Procedimento Padrão <code>12-218-D</code> e gerando arquivo <strong><code>.VGF</code></strong> compatível com <strong>GEMPAK / NMAP2 7.5.1</strong>.</p>
+<p><strong>Onde encontrar:</strong> <code>Barra Lateral ▸ Plantão 24h ▸ Carta Sinótica</code>.</p>
+<p><strong>Recursos principais e regras aplicadas:</strong></p>
+<ol class="book-ol"><li><strong>Regra de Rodadas (<code>PP 12-218-D</code>):</strong><ul class="book-sublist"><li>Carta das <strong><code>12Z</code></strong> → utiliza automaticamente a rodada GFS das <strong><code>06Z</code> (<code>f006</code>)</strong> do mesmo dia;</li><li>Carta das <strong><code>00Z</code></strong> → utiliza automaticamente a rodada GFS das <strong><code>18Z</code> (<code>f006</code>)</strong> do dia anterior;</li><li>Fonte primária via Worker proxy <strong><code>NOAA NOMADS</code></strong> (<code>Auto: NOMADS → Open-Meteo</code> ou seleção manual), com fallback automático para <strong><code>Open-Meteo</code></strong>. O cabeçalho (<code>#sinCycleRunBadge</code> e barra em Tela Inteira <code>#sinFsRunBadge</code>) sempre mostra exatamente qual fonte e rodada estão exibidas.</li><li>Horários aproximados de publicação no NOMADS: rodada <strong><code>06Z</code></strong> costuma ficar disponível entre <strong>09:30 e 10:30 UTC</strong>; rodada <strong><code>18Z</code></strong> entre <strong>21:30 e 22:30 UTC</strong>. Antes disso, o sistema sinaliza se utilizou previsão prévia.</li></ul></li><li><strong>Transição Suave (Crossfade) das Últimas Cartas:</strong><ul class="book-sublist"><li>Carrega automaticamente as últimas cartas do acervo R2 (padrão <code>5 cartas</code>, configurável entre 3 e 10) ou cartas locais arrastadas/coladas (<code>Ctrl+V</code>) e executa a sobreposição transparente lenta (como no PowerPoint) através dos controles <strong><code>◀ -12h</code></strong>, <strong><code>▶ Reproduzir Crossfade</code></strong> e seletor de velocidade (<strong>Muito Lenta</strong>, <strong>Lenta</strong>, <strong>Normal</strong>).</li></ul></li><li><strong>Sombra <code>-12h</code> no Fundo:</strong> ative <strong><code>👁️ Sombra -12h: ON</code></strong> para visualizar a carta sinótica imediatamente anterior em marca d’água sob a nova minuta em branco, garantindo continuidade sem deslocamentos irreais de frentes, centros e cavados.</li><li><strong>Isóbaras Completas, Fundo Branco e Marcações:</strong> traçado completo a cada <code>4 hPa</code> sobre fundo branco padrão CHM, sem brasão para fidelidade ao GEMPAK, rótulos nas bordas com recorte limpo da linha sob o número, e exibição das delimitações da <strong>METAREA V</strong> e suas Subáreas (<code>ALFA</code> a <code>HOTEL</code>, <code>N</code> e <code>S</code>).</li><li><strong>Prancheta PGEN estilo GEMPAK (<code>nmap2</code>) &amp; Tela Inteira:</strong><ul class="book-sublist"><li>Clique em <strong><code>⛶ Tela Inteira</code></strong> para expandir a carta na tela toda com paleta estreita flutuante e arrastável apenas com ícones (<strong>Frente Fria</strong>, <strong>Quente</strong>, <strong>Oclusa</strong>, <strong>Estacionária</strong>, <strong>Cavado</strong>, <strong>ZCIT</strong>, <strong>ZCAS</strong>, centros <strong>A / B</strong>, textos, linhas e ferramenta <strong><code>Modify</code></strong> com alças quadradas brancas somente na edição).</li><li>Clique esquerdo adiciona vértices (sem poluição de bolinhas amarelas); duplo clique, clique do meio ou <code>Enter</code> finaliza; <code>Esc</code> cancela o desenho atual.</li></ul></li><li><strong>Importação e Exportação <code>.VGF</code> (<code>GEMPAK / NMAP2 7.5.1</code>):</strong><ul class="book-sublist"><li><strong><code>📂 Abrir .VGF na Prancheta</code></strong> (também disponível em Tela Inteira e via arrastar/soltar): lê qualquer <code>.vgf</code> para conferência ou edição visual.</li><li><strong><code>📐 Exportar .VGF Completo</code></strong>: exporta isóbaras + todos os sistemas desenhados e textos prontos para abrir no NMAP2.</li><li><strong><code>📐 Exportar .VGF Somente Sistemas</code></strong>: exporta apenas frentes, cavados, ZCIT, ZCAS e centros caso as isóbaras já venham carregadas por script no GEMPAK.</li><li><strong><code>📐 Mesclar com .VGF do GEMPAK</code></strong>: injeta os sistemas desenhados dentro de um <code>.vgf</code> base existente sem perder camadas originais.</li></ul></li></ol>
+<hr class="book-hr" /></div>
+    <div class="sec-pager">
+      <a class="pager-btn" href="#capitulo-3-central-de-contingencia-do-meteoromarinha">← Capítulo 3 — Central de Contingência do Meteoromarinha</a>
+      <a class="pager-btn is-next" href="#capitulo-5-criar-aviso-apoio-meteo-alertas-cnpa-baia-de-guanabar">Capítulo 5 — Criar Aviso, Apoio Meteo &amp; Alertas CNPA (Baía de Guanabara) →</a>
+    </div>
+  </article>
+<article id="capitulo-5-criar-aviso-apoio-meteo-alertas-cnpa-baia-de-guanabar" class="book-section is-chapter" data-area="plantao">
+    <div class="sec-kicker">Parte I — Plantão 24h</div>
+    <h2 class="sec-title">Capítulo 5 — Criar Aviso, Apoio Meteo &amp; Alertas CNPA (Baía de Guanabara)</h2>
+    <div class="sec-body"><p><strong>Para que serve:</strong> criar lembretes programados com alarme na tela, consultar observações meteorológicas e oceanográficas em tempo real e emitir Alertas CNPA da Baía de Guanabara.</p>
+<p><strong>Onde encontrar:</strong></p>
+<ul class="book-ul"><li>Lembretes Programados: <code>Barra Lateral ▸ Plantão 24h ▸ Criar Aviso</code> (ou Configurações → <em>Alertas Pop-up &amp; Prazos PORT</em>).</li><li>Apoio Meteo: menu superior <code>⋯</code> → <strong><code>🛰️ Apoio Meteo</code></strong>.</li><li>Emitir Alerta CNPA: <code>Checklist 24h ▸ 🚨 + Alerta CNPA</code>.</li></ul>
+<p><strong>Funcionalidades:</strong></p>
+<ul class="book-ul"><li><strong>Lembretes Programados (inclusive PORT 18 às 17h e horários personalizados):</strong> configuram título, horário com máscara <code>:</code> e alerta visual/sonoro em todos os terminais ativos.</li><li><strong>Apoio Meteo:</strong> agrega <strong>METAR/SPECI e TAF</strong> (SBRJ, SBGL, etc.), <strong>boias SiMCosta RJ</strong> (com velocidade de vento e altura de onda), <strong>tábuas de maré</strong>, alertas da <strong>Defesa Civil</strong> e links de imagem de satélite <strong>GOES</strong>.</li><li><strong>Alertas CNPA:</strong> preenche tipo de fenômeno, severidade/cor, horário de emissão/validade, gera automaticamente a <strong>arte oficial 960×720 px</strong> para envio e alimenta o acervo permanente de 3 anos para conferência posterior.</li></ul>
+<hr class="book-hr" /></div>
+    <div class="sec-pager">
+      <a class="pager-btn" href="#capitulo-4-carta-sinotica-pp-12-218-d-crossfade-gfs-prancheta-pg">← Capítulo 4 — Carta Sinótica (`PP 12-218-D`), Crossfade, GFS, Prancheta PGEN &amp; `.VGF`</a>
+      <a class="pager-btn is-next" href="#capitulo-6-passagem-de-servico-a4-resumo-da-passagem-leitura-de-">Capítulo 6 — Passagem de Serviço A4, Resumo da Passagem &amp; Leitura de Escala PDF →</a>
+    </div>
+  </article>
+<article id="capitulo-6-passagem-de-servico-a4-resumo-da-passagem-leitura-de-" class="book-section is-chapter" data-area="plantao">
+    <div class="sec-kicker">Parte I — Plantão 24h</div>
+    <h2 class="sec-title">Capítulo 6 — Passagem de Serviço A4, Resumo da Passagem &amp; Leitura de Escala PDF</h2>
+    <div class="sec-body"><p><strong>Para que serve:</strong> gerar a folha formal de Passagem de Serviço A4 consolidando o serviço de 24h e ler automaticamente escalas mensais em PDF para atualizar plantões, passagens e comparações.</p>
+<p><strong>Onde encontrar:</strong> <code>Barra Lateral ▸ Plantão 24h ▸ Passagem Serviço</code> (e menu <code>⋯ ▸ 📢 Resumo</code>).</p>
+<p><strong>Passo a passo operacional:</strong></p>
+<ol class="book-ol"><li>Confira nos blocos da Passagem as condições dos sistemas, BPMEs vigentes, avisos emitidos, avarias e militares escalados (Previsor, Analista Dia, Analista Noite, Operador).</li><li>Para importar uma escala mensal em PDF (<code>Detalhe de Serviço</code>), anexe o PDF no painel de Escala — o motor extrai tanto a página em texto (Praças/Analistas) quanto páginas digitalizadas/imagem (Previsores via OCR/IA quando configurado) e sincroniza com Passagem, SITREP e Comparações SGQ.</li><li>Clique em <strong>Imprimir / Salvar PDF</strong> para gerar o documento A4 limpo, ou em <strong>📢 Resumo da Passagem</strong> para copiar o texto pronto (com opção de síntese auxiliada por IA).</li></ol>
+<hr class="book-hr" /></div>
+    <div class="sec-pager">
+      <a class="pager-btn" href="#capitulo-5-criar-aviso-apoio-meteo-alertas-cnpa-baia-de-guanabar">← Capítulo 5 — Criar Aviso, Apoio Meteo &amp; Alertas CNPA (Baía de Guanabara)</a>
+      <a class="pager-btn is-next" href="#capitulo-7-bandeiras-cis-ramais-chm-limpeza-senhas-operacionais">Capítulo 7 — Bandeiras CIS, Ramais CHM, Limpeza &amp; Senhas Operacionais →</a>
+    </div>
+  </article>
+<article id="capitulo-7-bandeiras-cis-ramais-chm-limpeza-senhas-operacionais" class="book-section is-chapter" data-area="plantao">
+    <div class="sec-kicker">Parte I — Plantão 24h</div>
+    <h2 class="sec-title">Capítulo 7 — Bandeiras CIS, Ramais CHM, Limpeza &amp; Senhas Operacionais</h2>
+    <div class="sec-body"><p><strong>Para que serve:</strong> manter sempre acessíveis e sincronizados entre os terminais os quadros operacionais diários do plantão.</p>
+<p><strong>Onde encontrar:</strong> <code>Barra Lateral ▸ Plantão 24h ▸ Bandeiras CIS</code>, <code>Ramais</code>, <code>Limpeza</code> e <code>Senhas</code>.</p>
+<ul class="book-ul"><li><strong>🚩 Bandeiras CIS:</strong> define os sinais vigentes do dia, calcula a formatação regulamentar e permite baixar documento <strong><code>.ODT</code></strong>.</li><li><strong>📞 Ramais:</strong> tabela editável e pesquisável de ramais do CHM/SMM/OSP com cópia para a área de transferência em 1 clique.</li><li><strong>🧹 Limpeza:</strong> escala semanal compartilhada de limpeza do andar (<code>CH-12</code>, <code>CH-13</code>, <code>CH-30</code> — tabela da geladeira).</li><li><strong>🔑 Senhas:</strong> Central Mestre de Senhas Operacionais do Plantão (computadores, celular funcional e softwares), com histórico auditável sempre que alguém atualiza uma credencial em <strong>🔄 Trocar</strong>.</li></ul>
+<hr class="book-hr" /></div>
+    <div class="sec-pager">
+      <a class="pager-btn" href="#capitulo-6-passagem-de-servico-a4-resumo-da-passagem-leitura-de-">← Capítulo 6 — Passagem de Serviço A4, Resumo da Passagem &amp; Leitura de Escala PDF</a>
+      <a class="pager-btn is-next" href="#capitulo-8-gestao-bpme-papeletas-de-rede-digitalizador-planilha-">Capítulo 8 — Gestão BPME (Papeletas de Rede, Digitalizador &amp; Planilha `.XLSX`) →</a>
+    </div>
+  </article>
+<article id="capitulo-8-gestao-bpme-papeletas-de-rede-digitalizador-planilha-" class="book-section is-chapter" data-area="plantao">
+    <div class="sec-kicker">Parte I — Plantão 24h</div>
+    <h2 class="sec-title">Capítulo 8 — Gestão BPME (Papeletas de Rede, Digitalizador &amp; Planilha `.XLSX`)</h2>
+    <div class="sec-body"><p><strong>Para que serve:</strong> centralizar o ciclo completo dos <strong>Boletins de Previsão Meteorológica Especial (BPME)</strong> — Especial, SAR e Fixa — desde a chegada do pedido até o controle de vencimento (<code>≤ 48h</code>) e exportação oficial para o Portal do Comandante.</p>
+<p><strong>Onde encontrar:</strong></p>
+<ul class="book-ul"><li>Criação rápida no turno: <code>Checklist 24h ▸ ➕ Nova BPME</code>.</li><li>Central completa: <code>Barra Lateral ▸ Plantão 24h ▸ Gestão BPME</code>.</li></ul>
+<p><strong>Recursos incluídos:</strong></p>
+<ul class="book-ul"><li><strong>Papeletas da Pasta de Rede (.ODT/.DOCX):</strong> monitora e puxa papeletas salvas pelo Suboficial em pasta compartilhada configurável (em <em>Configurações Centralizadas</em>) com intervalo ajustável (<code>Off</code>, <code>2m</code>, <code>5m</code>, <code>10m</code>, <code>15m</code>, <code>30m</code>, <code>60m</code>).</li><li><strong>Digitalizador Híbrido:</strong> lê pedidos recebidos por E-mail, WhatsApp ou SIGAD (ou arquivo arrastado para a dropzone dedicada), extrai solicitante, derrota/coordenadas, período de início/fim em UTC e cria o registro pronto.</li><li><strong>Máscara <code>DD/MM/AAAA HH:MM</code> nos campos UTC:</strong> basta digitar os 12 dígitos contínuos (<code>150420261230</code> → <code>15/04/2026 12:30</code>).</li><li><strong>Alertas Automáticos:</strong> o sistema destaca na contagem lateral e no Painel Comando BPMEs <em>Aguardando Início</em> e BPMEs vencendo ou vencidas em <code>≤ 48h</code>.</li><li><strong>Exportação <code>.XLSX</code> do Portal:</strong> gera a planilha consolidada pronta para envio, além de gráficos e estatísticas na sub-aba interna.</li></ul>
+<hr class="book-hr" /></div>
+    <div class="sec-pager">
+      <a class="pager-btn" href="#capitulo-7-bandeiras-cis-ramais-chm-limpeza-senhas-operacionais">← Capítulo 7 — Bandeiras CIS, Ramais CHM, Limpeza &amp; Senhas Operacionais</a>
+      <a class="pager-btn is-next" href="#capitulo-9-chat-da-equipe-em-tempo-real-presenca-online">Capítulo 9 — Chat da Equipe em Tempo Real &amp; Presença Online →</a>
+    </div>
+  </article>
+<article id="capitulo-9-chat-da-equipe-em-tempo-real-presenca-online" class="book-section is-chapter" data-area="plantao">
+    <div class="sec-kicker">Parte I — Plantão 24h</div>
+    <h2 class="sec-title">Capítulo 9 — Chat da Equipe em Tempo Real &amp; Presença Online</h2>
+    <div class="sec-body"><p><strong>Para que serve:</strong> manter comunicação instantânea entre os postos do plantão e supervisores sem depender de aplicativos externos.</p>
+<p><strong>Onde encontrar:</strong> barra superior direito (<strong><code>💬 Chat</code></strong> e <strong><code>🟢 Online</code></strong>).</p>
+<p><strong>Funcionalidades:</strong></p>
+<ul class="book-ul"><li>Envio de mensagens em tempo real (com som configurável para avisos urgentes), resposta citada (<code>reply</code>), edição/exclusão das próprias mensagens, reações, fixação de recado no topo, envio de anexos/áudio e visualização nominal de quem está online em cada terminal.</li></ul>
+<hr class="book-hr" /></div>
+    <div class="sec-pager">
+      <a class="pager-btn" href="#capitulo-8-gestao-bpme-papeletas-de-rede-digitalizador-planilha-">← Capítulo 8 — Gestão BPME (Papeletas de Rede, Digitalizador &amp; Planilha `.XLSX`)</a>
+      <a class="pager-btn is-next" href="#parte-ii-gestao-da-secao-ch-12-2-area-exclusiva">Parte II — Gestão da Seção CH-12.2 (Área Exclusiva) →</a>
+    </div>
+  </article>
+<article id="parte-ii-gestao-da-secao-ch-12-2-area-exclusiva" class="book-section is-part-intro part-break" data-area="secao">
+    <div class="sec-kicker">Parte II — Seção CH-12.2</div>
+    <h1 class="sec-title">Parte II — Gestão da Seção CH-12.2 (Área Exclusiva)</h1>
+    <div class="sec-body"><blockquote class="book-callout">O acesso à <strong>Área Exclusiva</strong> é feito clicando em qualquer item dos blocos <strong>Seção CH-12.2</strong> ou <strong>SGQ &amp; Análises</strong> na barra lateral (ou no botão de entrada da Seção) com conta autorizada de Supervisão/Chefia.</blockquote></div>
+    <div class="sec-pager">
+      <a class="pager-btn" href="#capitulo-9-chat-da-equipe-em-tempo-real-presenca-online">← Capítulo 9 — Chat da Equipe em Tempo Real &amp; Presença Online</a>
+      <a class="pager-btn is-next" href="#capitulo-10-painel-da-secao-ch-12-2-efetivo-card-completo-ferias">Capítulo 10 — Painel da Seção CH-12.2, Efetivo, Card Completo, Férias `.ODT` &amp; SITREP 09:30 →</a>
+    </div>
+  </article>
+<article id="capitulo-10-painel-da-secao-ch-12-2-efetivo-card-completo-ferias" class="book-section is-chapter" data-area="secao">
+    <div class="sec-kicker">Parte II — Seção CH-12.2</div>
+    <h2 class="sec-title">Capítulo 10 — Painel da Seção CH-12.2, Efetivo, Card Completo, Férias `.ODT` &amp; SITREP 09:30</h2>
+    <div class="sec-body"><p><strong>Para que serve:</strong> administrar o efetivo orgânico da Seção CH-12.2, manter os dados individuais atualizados e gerar o <strong>SITREP Diário das 09:30</strong>.</p>
+<p><strong>Onde encontrar:</strong> <code>Barra Lateral ▸ Seção CH-12.2 ▸ Seção CH-12.2</code>.</p>
+<p><strong>Sub-abas e ferramentas:</strong></p>
+<ol class="book-ol"><li><strong>Efetivo da Seção:</strong><ul class="book-sublist"><li>Lista ordenada por antiguidade (permite <strong>arrastar e soltar linhas</strong> para ajustar a ordem de antiguidade com sincronização automática em todas as telas e OS).</li><li>Clicar em um militar abre o <strong>Card Completo (Dossiê)</strong> com foto, posto/graduação, NIP, contatos, cursos, histórico de férias, validade de <strong>Inspeção de Saúde (IS)</strong> e <strong>CNH</strong>, anexos e situação no SITREP.</li><li><strong>Caixa Alta Automática nas Fichas:</strong> todas as fichas cadastrais padronizam automaticamente textos em MAIÚSCULAS, mantendo campos de e-mail em minúsculas.</li><li><strong>Requerimento de Férias (<code>.ODT</code> / SIGAD):</strong> a partir do cadastro de férias do militar, gera prévia oficial, documento editável <strong><code>.ODT</code></strong> com autoridade configurável (<em>&quot;Por ordem:&quot;</em>) e texto formatado pronto para colar no <strong>SIGAD</strong>.</li></ul></li><li><strong>SITREP 09:30 (<code>sitrep/</code>):</strong><ul class="book-sublist"><li>Tabela diária com situação de cada militar (<em>A bordo</em>, <em>Serviço</em>, <em>Folga</em>, <em>Férias</em>, <em>Recesso</em>, <em>Licença</em>, etc.), cálculo automático de dias úteis / TFM (Seg/Qua/Sex) e leitura do último <strong>METAR/SPECI</strong> (<code>SBRJ</code>).</li><li>Botão <strong>Copiar Texto WhatsApp</strong> e botão <strong>🖼️ Cartão SITREP com Brasão (PNG)</strong> para copiar/baixar a imagem pronta com a marca d’água institucional.</li><li>Aceita confirmações enviadas diretamente pelos militares através do portal mobile <code>sitrep/</code>.</li></ul></li><li><strong>Aprovação de Fichas Móveis &amp; Matriz de Cursos:</strong><ul class="book-sublist"><li>Recebe cadastros e atualizações enviados pelo celular (<code>ficha/</code> e <code>cadastro/</code>) em fila para aprovação do Supervisor e exibe matriz completa de cursos e qualificações da Seção.</li></ul></li></ol>
+<hr class="book-hr" /></div>
+    <div class="sec-pager">
+      <a class="pager-btn" href="#parte-ii-gestao-da-secao-ch-12-2-area-exclusiva">← Parte II — Gestão da Seção CH-12.2 (Área Exclusiva)</a>
+      <a class="pager-btn is-next" href="#capitulo-11-capacitacao-smm-oi-40-03d-links-exclusivos-ordens-de">Capítulo 11 — Capacitação &amp; SMM (OI 40-03D), Links Exclusivos &amp; Ordens de Serviço (OS/OCR) →</a>
+    </div>
+  </article>
+<article id="capitulo-11-capacitacao-smm-oi-40-03d-links-exclusivos-ordens-de" class="book-section is-chapter" data-area="secao">
+    <div class="sec-kicker">Parte II — Seção CH-12.2</div>
+    <h2 class="sec-title">Capítulo 11 — Capacitação &amp; SMM (OI 40-03D), Links Exclusivos &amp; Ordens de Serviço (OS/OCR)</h2>
+    <div class="sec-body"><p><strong>Para que serve:</strong> acompanhar a qualificação técnica para o serviço SMM e formalizar funções operacionais em Ordem de Serviço.</p>
+<p><strong>Onde encontrar:</strong> <code>Barra Lateral ▸ Seção CH-12.2 ▸ Capacitação &amp; SMM</code>.</p>
+<p><strong>Funcionalidades:</strong></p>
+<ul class="book-ul"><li><strong>Papeletas de Capacitação (OI 40-03D):</strong> acompanha os requisitos de Previsores, Analistas e Operadores em adestramento; gera <strong>Papeletas em <code>.ODT</code></strong> e <strong>links exclusivos com foto</strong> para preenchimento no celular (<code>capacitacao/</code>).</li><li><strong>Ordens de Serviço (OS):</strong> gera minutas de designação/dispensa de função e realiza leitura automática via <strong>OCR</strong> ao arrastar PDFs de OS já assinadas sobre o banner de importação, vinculando diretamente ao dossiê de cada militar.</li></ul>
+<hr class="book-hr" /></div>
+    <div class="sec-pager">
+      <a class="pager-btn" href="#capitulo-10-painel-da-secao-ch-12-2-efetivo-card-completo-ferias">← Capítulo 10 — Painel da Seção CH-12.2, Efetivo, Card Completo, Férias `.ODT` &amp; SITREP 09:30</a>
+      <a class="pager-btn is-next" href="#capitulo-12-controle-permanente-de-alertas-cnpa-acervo-3-anos">Capítulo 12 — Controle Permanente de Alertas CNPA (Acervo 3 Anos) →</a>
+    </div>
+  </article>
+<article id="capitulo-12-controle-permanente-de-alertas-cnpa-acervo-3-anos" class="book-section is-chapter" data-area="secao">
+    <div class="sec-kicker">Parte II — Seção CH-12.2</div>
+    <h2 class="sec-title">Capítulo 12 — Controle Permanente de Alertas CNPA (Acervo 3 Anos)</h2>
+    <div class="sec-body"><p><strong>Para que serve:</strong> manter histórico contínuo dos Alertas CNPA emitidos para a Baía de Guanabara e verificar se cada fenômeno previsto realmente ocorreu.</p>
+<p><strong>Onde encontrar:</strong> <code>Barra Lateral ▸ Seção CH-12.2 ▸ Alertas CNPA</code>.</p>
+<p><strong>Funcionalidades:</strong></p>
+<ul class="book-ul"><li>Galeria de artes emitidas (<code>960×720 px</code>), histórico completo dos últimos <strong>3 anos</strong>, status de verificação (<code>PENDENTE</code>, <code>SIM</code>, <code>PARCIAL</code>, <code>NÃO</code>) confrontado contra METAR (<code>SBRJ</code>/<code>SBGL</code>) e boias SiMCosta, com integração direta de pendências no Painel Comando.</li></ul>
+<hr class="book-hr" /></div>
+    <div class="sec-pager">
+      <a class="pager-btn" href="#capitulo-11-capacitacao-smm-oi-40-03d-links-exclusivos-ordens-de">← Capítulo 11 — Capacitação &amp; SMM (OI 40-03D), Links Exclusivos &amp; Ordens de Serviço (OS/OCR)</a>
+      <a class="pager-btn is-next" href="#capitulo-13-agenda-ch-12-2-tarefas-delegacao-aprovacoes">Capítulo 13 — Agenda CH-12.2, Tarefas, Delegação &amp; Aprovações →</a>
+    </div>
+  </article>
+<article id="capitulo-13-agenda-ch-12-2-tarefas-delegacao-aprovacoes" class="book-section is-chapter" data-area="secao">
+    <div class="sec-kicker">Parte II — Seção CH-12.2</div>
+    <h2 class="sec-title">Capítulo 13 — Agenda CH-12.2, Tarefas, Delegação &amp; Aprovações</h2>
+    <div class="sec-body"><p><strong>Para que serve:</strong> organizar demandas administrativas da Seção, prazos de reuniões/despachos, substituição eventual do Supervisor e aprovações pendentes.</p>
+<p><strong>Onde encontrar:</strong> <code>Barra Lateral ▸ Seção CH-12.2 ▸ Agenda CH-12.2</code> (e <strong>Configurações Centralizadas → Delegação / Aprovações</strong>).</p>
+<ul class="book-ul"><li><strong>Agenda CH-12.2:</strong> cadastro de compromissos, despachos e prazos com alertas no painel.</li><li>*<em>Delegação (</em>Olho Atento<em>):</em>* permite ao Supervisor titular delegar temporariamente acompanhamento/supervisão a um substituto autorizado.</li><li><strong>Aprovações (<code>🔔 Aprovações</code> no topo):</strong> centraliza solicitações de alterações de escala, fichas recebidas e cadastros aguardando validação.</li></ul>
+<hr class="book-hr" /></div>
+    <div class="sec-pager">
+      <a class="pager-btn" href="#capitulo-12-controle-permanente-de-alertas-cnpa-acervo-3-anos">← Capítulo 12 — Controle Permanente de Alertas CNPA (Acervo 3 Anos)</a>
+      <a class="pager-btn is-next" href="#parte-iii-sgq-comparacoes-analises-atendimento-ao-cliente">Parte III — SGQ, Comparações, Análises &amp; Atendimento ao Cliente →</a>
+    </div>
+  </article>
+<article id="parte-iii-sgq-comparacoes-analises-atendimento-ao-cliente" class="book-section is-part-intro part-break" data-area="sgq">
+    <div class="sec-kicker">Parte III — SGQ &amp; Atendimento</div>
+    <h1 class="sec-title">Parte III — SGQ, Comparações, Análises &amp; Atendimento ao Cliente</h1>
+    <div class="sec-body"></div>
+    <div class="sec-pager">
+      <a class="pager-btn" href="#capitulo-13-agenda-ch-12-2-tarefas-delegacao-aprovacoes">← Capítulo 13 — Agenda CH-12.2, Tarefas, Delegação &amp; Aprovações</a>
+      <a class="pager-btn is-next" href="#capitulo-14-arquivos-planilhas-explorer-importacao-visualizador-">Capítulo 14 — Arquivos &amp; Planilhas (Explorer, Importação, Visualizador &amp; Deduplicação) →</a>
+    </div>
+  </article>
+<article id="capitulo-14-arquivos-planilhas-explorer-importacao-visualizador-" class="book-section is-chapter" data-area="sgq">
+    <div class="sec-kicker">Parte III — SGQ &amp; Atendimento</div>
+    <h2 class="sec-title">Capítulo 14 — Arquivos &amp; Planilhas (Explorer, Importação, Visualizador &amp; Deduplicação)</h2>
+    <div class="sec-body"><p><strong>Para que serve:</strong> ser o repositório central organizado de toda a documentação operacional e histórica do SMM, armazenada com binários originais no <strong>Cloudflare R2</strong> (ou <strong>Google Drive 5 TB</strong>) e índice rápido no <strong>Supabase (<code>smm_files_index</code>)</strong> com cache local em <strong>IndexedDB</strong>.</p>
+<p><strong>Onde encontrar:</strong> <code>Barra Lateral ▸ SGQ &amp; Análises ▸ Arquivos</code>.</p>
+<p><strong>Recursos essenciais:</strong></p>
+<ol class="book-ol"><li><strong>Navegação estilo Explorer (2 Colunas):</strong> filtre por <strong>Ano</strong>, alterne a árvore lateral entre <strong>Mês</strong> e <strong>Trimestre SGQ</strong>, e navegue por categoria (<strong>Avisos</strong>, <strong>Meteoromarinha</strong>, <strong>Navios/SHIP</strong>, <strong>Detalhes de Serviço</strong>, <strong>Cartas Sinóticas</strong>, <strong>Boias PNBOIA (CH-11)</strong>, <strong>Alertas CNPA</strong>, <strong>Planilhas Geradas</strong> e <strong>Rodadas Consolidadas</strong>).</li><li><strong>Importação em Lote &amp; Drag &amp; Drop:</strong> importe arquivos avulsos ou <strong>pastas inteiras com subpastas do computador (<code>+ Importar ▾ → Pastas do PC</code>)</strong> ou simplesmente arraste os arquivos sobre a área de importação. O sistema identifica automaticamente categoria, data de referência, áreas e número do aviso.</li><li><strong>Visualizador (Lightbox <code>👁️ Ver</code>) &amp; Download em PDF (<code>📄 Baixar PDF (Cliente)</code>):</strong> abre imagens com zoom, exibe PDFs inline e extrai integralmente o texto de <code>.ODT</code>/<code>.DOC</code>/<code>.DOCX</code>/<code>.TXT</code> (com badge mostrando quantidade de observações <code>FM-13 SHIP</code> decodificadas quando for arquivo SHIP e botão direto <strong><code>📄 Baixar PDF (Cliente)</code></strong> em Avisos e Meteoromarinha).</li><li><strong>Selo de Status por Mês (<code>🟢</code> / <code>🟡</code>):</strong> bolinha verde indica pasta já comparada no Motor v44 sem alterações posteriores; amarela indica arquivos novos/alterados aguardando comparação.</li><li><strong>Atalho Direto de Comparação (<code>⚡ Comparar esta pasta</code> e <code>⚡ Comparar Selecionados</code>):</strong><ul class="book-sublist"><li>Ao abrir uma pasta de <strong>Avisos</strong> ou <strong>Meteoromarinha</strong> (por Ano, Mês ou Trimestre), aparece no topo da trilha de navegação o botão <strong><code>⚡ Comparar esta pasta</code></strong>;</li><li>Ao marcar checkboxes de múltiplos arquivos (mesmo em dias ou meses distintos), clique em <strong><code>⚡ Comparar Selecionados</code></strong>. Em ambos os casos o sistema coleta automaticamente <code>SHIP</code>, <code>Detalhes</code>, <code>PNBOIA</code> e boletins <code>D-1/D-2</code> e inicia a comparação.</li></ul></li><li>*<em>Higiene, Deduplicação &amp; </em>Ler e Corrigir<em>:<strong> permite ocultar ou excluir arquivos modelo/teste, deduplicar cópias repetidas com 1 clique e rodar </strong><code>🔎 Ler e Corrigir</code></em>* para reextrair números, datas e previsor de lotes antigos.</li></ol>
+<hr class="book-hr" /></div>
+    <div class="sec-pager">
+      <a class="pager-btn" href="#parte-iii-sgq-comparacoes-analises-atendimento-ao-cliente">← Parte III — SGQ, Comparações, Análises &amp; Atendimento ao Cliente</a>
+      <a class="pager-btn is-next" href="#capitulo-15-comparacoes-automaticas-avisos-meteoromarinha-auto-c">Capítulo 15 — Comparações Automáticas (Avisos &amp; Meteoromarinha): Auto-Coleta, NAVEMARINST 10-11A &amp; CH-11 →</a>
+    </div>
+  </article>
+<article id="capitulo-15-comparacoes-automaticas-avisos-meteoromarinha-auto-c" class="book-section is-chapter" data-area="sgq">
+    <div class="sec-kicker">Parte III — SGQ &amp; Atendimento</div>
+    <h2 class="sec-title">Capítulo 15 — Comparações Automáticas (Avisos &amp; Meteoromarinha): Auto-Coleta, NAVEMARINST 10-11A &amp; CH-11</h2>
+    <div class="sec-body"><p><strong>Para que serve:</strong> auditar automaticamente todos os <strong>Avisos de Mau Tempo (<code>IAAMT</code>)</strong> e boletins <strong>Meteoromarinha <code>24H</code> e <code>48H</code> (<code>IAMET 24H/48H</code>)</strong> segundo as normas da Diretoria de Hidrografia e Navegação (DHN / CHM).</p>
+<p><strong>Onde encontrar:</strong> <code>Barra Lateral ▸ SGQ &amp; Análises ▸ Comp. Avisos</code> ou <code>Comp. Meteoromarinha</code>.</p>
+<h3>1. Seleção por Ano, Mês ou Dia com Auto-Coleta Completa</h3>
+<ol class="book-ol"><li>Clique em <strong><code>＋ Escolher Pastas / Arquivos</code></strong> (no cabeçalho da tela de comparação) ou selecione diretamente na aba <strong>Arquivos</strong>.</li><li>Marque <strong>Anos inteiros</strong>, <strong>Meses específicos</strong> ou expanda qualquer mês (<code>▸ Dias / Arq.</code>) para marcar <strong>Dias isolados</strong> ou arquivos individuais.</li><li><strong>Auto-Coleta Inteligente:</strong> você só precisa escolher os Avisos ou Boletins (por Ano, Mês ou Dia). O sistema coleta automaticamente:<ul class="book-sublist"><li><strong>Mensagens <code>SHIP</code> / Navios</strong> do período incluindo a janela de virada (<strong><code>D-1</code> e <code>D+1</code></strong>);</li><li><strong>Detalhes de Serviço</strong> correspondentes aos meses envolvidos (para vincular Previsor e Analista);</li><li><strong>Arquivos locais <code>PNBOIA / CH-11</code></strong> (e consulta online à API CH-11 quando habilitada);</li><li><strong>Boletins de contexto <code>D-1</code> e <code>D-2</code></strong> no Meteoromarinha para formar exatamente os pares de verificação <code>24H</code> e <code>48H</code>.</li></ul></li><li><strong>Períodos Antigos sem <code>SHIP</code> ou <code>Detalhe</code>:</strong> se faltar <code>SHIP</code> ou <code>Detalhe</code> em algum mês/dia selecionado, o sistema <strong>não bloqueia</strong> a execução — exibe um aviso claro no pré-voo, executa normalmente usando <code>METAR</code>, boias <code>CH-11</code>, <code>Plataformas @10m</code>, <code>SiMCosta</code> e contingência <code>ERA5/Open-Meteo</code>, e registra a ressalva no Recibo da Rodada.</li><li><strong>Merge Seguro por Dia:</strong> quando você compara apenas um ou poucos dias de um mês já processado, o resultado atualiza somente aqueles dias e <strong>preserva</strong> o restante do mês e todas as revisões manuais anteriores.</li><li><strong>Modo Rápido, OUTPUT LOGS &amp; Padronização de Previsores:</strong><ul class="book-sublist"><li><strong>⚡ Modo Rápido:</strong> pula instantaneamente pastas mensais já comparadas cuja assinatura (<code>hash</code>) não mudou (desmarque ou ative <strong>Forçar</strong> para reprocessar do zero);</li><li><strong>🖥️ OUTPUT LOGS:</strong> janela flutuante arrastável acompanhando cada passo e API consultada em tempo real;</li><li><strong>🧹 Padronizar Previsores:</strong> unifica automaticamente variantes (<code>CT NERIS</code>, <code>CT ROMÃO</code>, <code>1T DUMAS</code>, etc.) e remove falsos recortes de texto (ex.: <code>CTERES</code>).</li></ul></li></ol>
+<h3>2. Regras Técnicas Aplicadas pelo Motor (<code>GEMINI.md</code> / NAVEMARINST 10-11A / CH-11)</h3>
+<ul class="book-ul"><li><strong>Norma NAVEMARINST 10-11A:</strong> critérios oficiais de tolerância e julgamento (<code>CORRETO</code>, <code>ACEITÁVEL</code>, <code>INCORRETO</code>, <code>NÃO OBSERVADO</code>).</li><li><strong>Isolamento Geográfico e Sobreposição <code>&gt;= 5%</code>:</strong> cálculo espacial em projeção planar <code>cos(lat)</code> e <em>clipping</em> poligonal sobre a união marítima oficial (<code>UNIAO_MAR_METAREA_V</code>), recortando a geometria do aviso ao polígono oficial de cada área (<code>ALFA</code> a <code>N/S</code>) para impedir contaminação cruzada de METARs, plataformas, boias, navios e pontos ERA5.</li><li><strong>Isolamento do Corpo Útil do Aviso:</strong> cabeçalhos e rodapés (ex.: <code>&quot;RIO DE JANEIRO&quot;</code>) são removidos antes da detecção de marcos costeiros para não esticar indevidamente a área do aviso.</li><li><strong>Prioridade no Meteoromarinha:</strong> seleção automática do boletim das <strong><code>12Z</code> sobre o das <code>00Z</code></strong> no dia.</li><li><strong>Precedência <code>ERA5</code> vs. Observações Reais (<code>WW</code>):</strong> no Meteoromarinha, chuva em reanálise ERA5 (<code>&gt;= 1 mm/h</code>) <strong>nunca anula Tempo Bom (<code>WW</code>)</strong> quando existem observações reais de <strong>METAR</strong> ou <strong>SHIP</strong> na área/período.</li><li><strong>Precedência METAR Costeiro vs. Boias Marinhas CH-11 (Avisos):</strong> se um METAR costeiro em terra indicar <code>INCORRETO</code>, o motor consulta obrigatoriamente boias marinhas <strong>PNBOIA / REMObs (CH-11)</strong> e plataformas offshore dentro da mesma área antes de concluir <code>INCORRETO</code>.</li><li><strong>Qualidade e Restrições de Ingestão CH-11:</strong><ul class="book-sublist"><li>Mapeamento estrito de colunas por limite de token (nunca <code>.includes()</code> frouxo; colunas <code>flag_<em></code>, <code>qc_</em></code>, <code>*_id</code>, <code>status</code>, <code>qual</code> nunca são lidas como dado físico);</li><li>Fallback automático de sensores redundantes <code>1 → 2</code> (<code>wspd1 → wspd2</code>, <code>gust1 → gust2</code>, <code>wdir1 → wdir2</code>, <code>swvht1 → swvht2</code>, <code>wvdir1 → wvdir2</code>);</li><li>QC Flags: rejeita códigos de erro (<code>3</code>, <code>4</code>, <code>9</code>, <code>52</code>, <code>59</code>, negativos, <code>&#39;FAIL&#39;</code>, <code>&#39;BAD&#39;</code>) e <strong>preserva</strong> flags meteorológicas válidas de frente fria (<strong><code>53–58</code></strong>) além de <code>0</code>, <code>1</code>, <code>2</code> e <code>51</code>;</li><li><strong>Bloqueio de vento em ondógrafos:</strong> vento de qualquer ondógrafo <strong>TRIAXYS</strong> ou <strong>SPOTTER</strong> (identificado via metadados <code>usa_vento: false</code> / tipo do sensor, mesmo quando o nome da boia não cita <em>&quot;SPOTTER&quot;</em>, como <em>Boia Maceió</em>) é rigorosamente bloqueado na auditoria de vento.</li></ul></li></ul>
+<hr class="book-hr" /></div>
+    <div class="sec-pager">
+      <a class="pager-btn" href="#capitulo-14-arquivos-planilhas-explorer-importacao-visualizador-">← Capítulo 14 — Arquivos &amp; Planilhas (Explorer, Importação, Visualizador &amp; Deduplicação)</a>
+      <a class="pager-btn is-next" href="#capitulo-16-auditoria-sgq-de-incorretos-sugestao-ia-reprocessame">Capítulo 16 — Auditoria SGQ de Incorretos, Sugestão IA &amp; Reprocessamento →</a>
+    </div>
+  </article>
+<article id="capitulo-16-auditoria-sgq-de-incorretos-sugestao-ia-reprocessame" class="book-section is-chapter" data-area="sgq">
+    <div class="sec-kicker">Parte III — SGQ &amp; Atendimento</div>
+    <h2 class="sec-title">Capítulo 16 — Auditoria SGQ de Incorretos, Sugestão IA &amp; Reprocessamento</h2>
+    <div class="sec-body"><p><strong>Para que serve:</strong> revisar manualmente cada ocorrência classificada como <strong><code>INCORRETO</code></strong> antes de consolidar os índices oficiais, garantindo justiça técnica quando há evidência complementar não capturada automaticamente.</p>
+<p><strong>Onde encontrar:</strong> <code>SGQ &amp; Análises ▸ Auditoria SGQ</code> (ou sub-aba <strong>🔎 Auditoria</strong> dentro de <em>Comp. Avisos</em> / <em>Comp. Meteoromarinha</em>).</p>
+<p><strong>Passo a passo operacional:</strong></p>
+<ol class="book-ol"><li>Filtre por módulo (<code>Avisos</code> / <code>Meteoromarinha</code>), status (<code>Pendentes</code> / <code>Revisados</code>) ou mês.</li><li>Clique em <strong>🔎 Auditar</strong> em qualquer linha para abrir o inspetor completo: previsto, observado, sensores consultados, área e horário.</li><li>Reclassifique o veredito (ex.: para <code>CORRETO</code>, <code>ACEITÁVEL</code> ou <code>NÃO OBSERVADO</code>), selecione o motivo padronizado/justificativa (opcionalmente gerando rascunho técnico com o Copiloto IA) e salve.</li><li>Todas as revisões salvas ficam <strong>protegidas</strong> (<code>revisoesPreservadas</code>) mesmo se você reprocessar a comparação do mês no futuro, e os indicadores em <em>Gráficos SGQ</em> e <em>Painel Comando</em> são recalculados imediatamente.</li></ol>
+<hr class="book-hr" /></div>
+    <div class="sec-pager">
+      <a class="pager-btn" href="#capitulo-15-comparacoes-automaticas-avisos-meteoromarinha-auto-c">← Capítulo 15 — Comparações Automáticas (Avisos &amp; Meteoromarinha): Auto-Coleta, NAVEMARINST 10-11A &amp; CH-11</a>
+      <a class="pager-btn is-next" href="#capitulo-17-graficos-sgq-planilhas-do-sub-fichas-oficiais-id-cen">Capítulo 17 — Gráficos SGQ, Planilhas do Sub, Fichas Oficiais ID &amp; Central das 6 FEIDs →</a>
+    </div>
+  </article>
+<article id="capitulo-17-graficos-sgq-planilhas-do-sub-fichas-oficiais-id-cen" class="book-section is-chapter" data-area="sgq">
+    <div class="sec-kicker">Parte III — SGQ &amp; Atendimento</div>
+    <h2 class="sec-title">Capítulo 17 — Gráficos SGQ, Planilhas do Sub, Fichas Oficiais ID &amp; Central das 6 FEIDs</h2>
+    <div class="sec-body"><p><strong>Para que serve:</strong> consolidar os indicadores oficiais do Sistema de Gestão da Qualidade, atualizar as planilhas de transmissão do Suboficial e gerar as documentações formais trimestrais e anuais para o Comandante.</p>
+<p><strong>Onde encontrar:</strong> <code>Barra Lateral ▸ SGQ &amp; Análises ▸ Gráficos SGQ</code> (atalhos para Planilhas do Sub e Fichas ID) e <code>Painel Comando ▸ FEID &amp; Parâmetros</code>.</p>
+<p><strong>Componentes desta tela:</strong></p>
+<ol class="book-ol"><li><strong>Indicadores Consolidados (<code>IAAMT</code>, <code>IAMET 24H/48H</code>, <code>ITRMET</code>, <code>ITREC</code>, <code>IGSC</code>):</strong><ul class="book-sublist"><li>Modos no topo: <strong>⚠️ Avisos de Mau Tempo (IAAMT)</strong>, <strong>🌊 Meteoromarinha (SGQ 24H/48H)</strong> e <strong>📦 Atendimento (ITREC &amp; IGSC)</strong>, além de filtros por <strong>Ciclo SGQ</strong> (Dez/ano anterior a Nov/ano atual), trimestre e mês.</li><li><strong>Visualização 3D Interativa em Tela × Plano 2D CHM para Word:</strong> os gráficos exibem estilização <strong>3D interativa</strong> na tela (com tooltip ao passar o mouse), enquanto os botões <strong><code>📋 Copiar</code></strong> e <strong><code>🖼️ PNG</code></strong> de cada card e todas as <strong>Fichas Oficiais A4 / <code>.ODT</code></strong> geram o gráfico plano 2D oficial do CHM. Tabelas e cálculos permanecem idênticos aos relatórios formais.</li></ul></li><li><strong>Planilhas Automáticas do Sub (<code>📊 Planilhas do Sub</code>):</strong><ul class="book-sublist"><li>Gera mês a mês as abas de controle de transmissão <strong>SafetyNET (INMARSAT)</strong> e <strong>SafetyCast (IRIDIUM)</strong> com cálculo de <code>N</code> / <code>A</code> / <code>X</code> e <strong><code>ITRMET</code></strong>, edição rápida ao clicar em qualquer célula editável (colunas de horário já abrem com máscara automática <code>:</code>) e exportação para <strong><code>.ODS</code> / <code>.XLSX</code></strong>.</li><li><strong>Botão discreto <code>📎 Anexar vigentes</code>:</strong> localizado no cabeçalho do modal para importar as planilhas <code>.ODS</code>/<code>.XLSX</code> vigentes do Sub e atualizar o sistema (com opção de sobrescrever datas ou preencher apenas dias vazios), rejeitando planilhas que não sejam de transmissão.</li></ul></li><li><strong>8 Fichas Oficiais &quot;Apresentação dos Indicadores de Desempenho - ID&quot; (<code>📄 Fichas Oficiais SGQ (ID)</code>):</strong><ul class="book-sublist"><li>Emite em <strong>Prévia A4</strong>, <strong>PDF</strong>, <strong><code>.ODT</code> editável</strong> e pacote <strong><code>.ZIP</code> completo</strong> todas as 8 fichas: <code>IAAMT</code>, <code>IAMET 24H</code>, <code>IAMET 48H</code>, <code>ITRMET (Inmarsat / Iridium / Consolidado)</code>, <strong><code>ITREC</code></strong> (<code>Indicador do Tempo de Resposta de e-mails de Clientes</code>, responsável <code>Relacionamento do Cliente – CH-10</code>) e <strong><code>IGSC</code></strong> (empilhado <code>Ótimo + Regular</code> / <code>Ruim</code>).</li><li>Alterações manuais de override salvam em <code>sgqIdOverrides</code> e sincronizam em tempo real com os gráficos em tela de <code>ITREC</code> e <code>IGSC</code>.</li></ul></li><li><strong>Central das 6 FEIDs &amp; Studio Folha Dupla:</strong><ul class="book-sublist"><li>Permite consultar, imprimir em <strong>1 página A4 (<code>1 de 1</code>)</strong>, exportar em <code>.ODT</code> e editar versões/metas das <strong>6 FEIDs</strong> (<code>FEID 12-01/2024</code> a <code>FEID 10-01/2021</code>).</li></ul></li></ol>
+<hr class="book-hr" /></div>
+    <div class="sec-pager">
+      <a class="pager-btn" href="#capitulo-16-auditoria-sgq-de-incorretos-sugestao-ia-reprocessame">← Capítulo 16 — Auditoria SGQ de Incorretos, Sugestão IA &amp; Reprocessamento</a>
+      <a class="pager-btn is-next" href="#capitulo-18-painel-comando-projecao-preditiva-apresentacao-trime">Capítulo 18 — Painel Comando, Projeção Preditiva &amp; Apresentação Trimestral →</a>
+    </div>
+  </article>
+<article id="capitulo-18-painel-comando-projecao-preditiva-apresentacao-trime" class="book-section is-chapter" data-area="sgq">
+    <div class="sec-kicker">Parte III — SGQ &amp; Atendimento</div>
+    <h2 class="sec-title">Capítulo 18 — Painel Comando, Projeção Preditiva &amp; Apresentação Trimestral</h2>
+    <div class="sec-body"><p><strong>Para que serve:</strong> oferecer ao Encarregado e ao Comando uma visão executiva consolidada com projeção matemática de metas, pontos ofensores e geração de apresentação trimestral.</p>
+<p><strong>Onde encontrar:</strong> <code>Barra Lateral ▸ SGQ &amp; Análises ▸ Painel Comando</code>.</p>
+<p><strong>Sub-abas internas:</strong></p>
+<ul class="book-ul"><li><strong>Visão Executiva:</strong> KPIs dos indicadores contra metas FEID, projeção estatística (<em>quantos erros ainda suporta</em> ou <em>quantos acertos consecutivos faltam para atingir a meta</em>), 2 gráficos executivos 3D (<strong>Panorama Executivo</strong> e <strong>Distribuição Geral de Vereditos</strong>), alertas operacionais priorizados (que podem ser marcados como <strong>✓ Verificado</strong> ou restaurados) e <strong>Resumo Executivo IA</strong>.</li><li><strong>Aprovação Encarregado:</strong> assinatura/aprovação formal dos fechamentos mensais/trimestrais pelo Encarregado.</li><li><strong>Produtividade:</strong> desempenho comparativo por Previsor, Analista e áreas críticas da METAREA V.</li><li><strong>Lições Aprendidas:</strong> registro de falhas recorrentes e ações preventivas adotadas pela equipe.</li><li><strong>FEID &amp; Parâmetros:</strong> acesso direto às 6 FEIDs oficiais e configuração de metas.</li><li><strong>Apresentação Trimestral (Studio Slides):</strong> player visual em tela cheia de slides trimestrais prontos para briefing ao Comandante.</li></ul>
+<hr class="book-hr" /></div>
+    <div class="sec-pager">
+      <a class="pager-btn" href="#capitulo-17-graficos-sgq-planilhas-do-sub-fichas-oficiais-id-cen">← Capítulo 17 — Gráficos SGQ, Planilhas do Sub, Fichas Oficiais ID &amp; Central das 6 FEIDs</a>
+      <a class="pager-btn is-next" href="#capitulo-19-atendimento-ao-cliente-ch-10-entrega-em-pdf-oficial-">Capítulo 19 — Atendimento ao Cliente CH-10 (Entrega em `.PDF` Oficial, `.ZIP`, `ITREC` &amp; `IGSC`) →</a>
+    </div>
+  </article>
+<article id="capitulo-19-atendimento-ao-cliente-ch-10-entrega-em-pdf-oficial-" class="book-section is-chapter" data-area="sgq">
+    <div class="sec-kicker">Parte III — SGQ &amp; Atendimento</div>
+    <h2 class="sec-title">Capítulo 19 — Atendimento ao Cliente CH-10 (Entrega em `.PDF` Oficial, `.ZIP`, `ITREC` &amp; `IGSC`)</h2>
+    <div class="sec-body"><p><strong>Para que serve:</strong> localizar e entregar com agilidade <strong>Avisos de Mau Tempo</strong>, <strong>Boletins Meteoromarinha</strong> e <strong>Cartas Sinóticas</strong> solicitados por navios, empresas, universidades, órgãos públicos ou usuários externos, além de calcular oficialmente o <strong>ITREC</strong> e o <strong>IGSC</strong>.</p>
+<p><strong>Onde encontrar:</strong> <code>Barra Lateral ▸ SGQ &amp; Análises ▸ Atendimento</code>.</p>
+<h3>1. Sub-aba <code>Busca Rápida &amp; Pacote .ZIP</code> (Entrega 100% em <code>.PDF</code>)</h3>
+<ol class="book-ol"><li><strong>Filtro Inicial Inteligente:</strong> ao abrir a aba, o sistema seleciona automaticamente uma janela de <strong>30 dias</strong> (recuando para os 30 dias mais recentes com arquivos caso o mês atual ainda esteja sem registros, evitando tela vazia na virada de mês). Você também pode clicar em <strong>Hoje</strong>, <strong>7d</strong>, <strong>30d</strong>, <strong>Mês</strong>, <strong>2026</strong>, <strong>Tudo</strong> ou navegar pela árvore <strong>Ano → Categoria → Mês</strong> à esquerda.</li><li><strong>Formato Oficial para Clientes (<code>.PDF</code>):</strong><ul class="book-sublist"><li><strong>Sem <code>.TXT</code> internos:</strong> resumos internos de auditoria/SGQ (<code>Veredito</code>, <code>Previsor</code>, etc.) <strong>nunca</strong> aparecem na lista nem vão para o cliente;</li><li><strong>Avisos e Meteoromarinha sempre em <code>.PDF</code>:</strong> arquivos que já estão em <code>.PDF</code> no R2 são mantidos idênticos ao original; documentos em <code>.ODT</code>, <code>.DOC</code>, <code>.DOCX</code> ou <code>.TXT</code> são convertidos automaticamente na hora pelo motor PDF nativo CHM em <strong><code>.PDF</code> oficial A4 padronizado</strong> (com brasão/cabeçalho institucional azul-marinho e paginação <code>Página X de Y</code>), tanto no pacote <strong><code>.ZIP</code></strong> quanto ao clicar no botão individual <strong><code>⬇️</code></strong> ou em <strong><code>📄 Baixar PDF (Cliente)</code></strong> dentro da prévia <strong><code>👁️ Ver</code></strong>;</li><li><strong>Cartas Sinóticas:</strong> entregues na imagem original (<code>.PNG</code>/<code>.JPG</code>/<code>.GIF</code>) dentro da pasta <code>CARTAS_SINOTICAS/</code> do <code>.ZIP</code>.</li></ul></li><li><strong>Registrar Atendimento &amp; E-mail Padrão com Pesquisa (<code>📝 Registrar Atendimento</code>):</strong><ul class="book-sublist"><li>Preencha solicitante, e-mail, categoria CH-10 (<em>Informações SMM</em>, <em>Dados Meteorológicos</em>, etc.), assunto, responsável e data do contato inicial;</li><li>Clique em <strong><code>📦 Baixar .ZIP</code></strong> para gerar <code>ATENDIMENTO_SMM_AAAA-MM-DD_SOLICITANTE.zip</code> contendo o <code>INDICE_ATENDIMENTO.txt</code> e as pastas organizadas;</li><li>Use <strong>Copiar E-mail</strong> para copiar o texto institucional formatado já contendo o link da <strong>Pesquisa de Satisfação (<code>pesquisa/</code>)</strong> associado ao protocolo.</li></ul></li></ol>
+<h3>2. Sub-aba <code>📊 Relatórios &amp; Estatísticas da Central</code> (<code>ITREC</code> &amp; <code>IGSC</code>)</h3>
+<ul class="book-ul"><li><strong>Registros de Atendimento:</strong> tabela editável para lançar atendimentos avulsos, ajustar datas ou acompanhar o cálculo automático de <strong>dias úteis</strong> (<code>ITREC ≤ 2 d.u.</code>, descontando fins de semana e feriados cadastrados em <strong>📅 Feriados e LIC</strong>).</li><li><strong>Questionário de Satisfação (<code>.ODT</code> e Lançamento <code>⭐ + Questionário IGSC</code>):</strong> gere o questionário oficial em branco para anexar a atendimentos ou lance respostas recebidas nos 4 quesitos (<em>Ótimo</em>, <em>Regular</em>, <em>Ruim</em>), alimentando o cálculo anual do <strong>IGSC</strong> e os gráficos 3D em tela.</li><li><strong>Atalhos Diretos:</strong> gere na hora <strong><code>📄 Ficha ITREC (A4/.ODT)</code></strong> e <strong><code>📄 Ficha IGSC (A4/.ODT)</code></strong>.</li></ul>
+<hr class="book-hr" /></div>
+    <div class="sec-pager">
+      <a class="pager-btn" href="#capitulo-18-painel-comando-projecao-preditiva-apresentacao-trime">← Capítulo 18 — Painel Comando, Projeção Preditiva &amp; Apresentação Trimestral</a>
+      <a class="pager-btn is-next" href="#capitulo-20-historico-de-rodadas-lixeira-recuperacao-da-nuvem">Capítulo 20 — Histórico de Rodadas, Lixeira &amp; Recuperação da Nuvem →</a>
+    </div>
+  </article>
+<article id="capitulo-20-historico-de-rodadas-lixeira-recuperacao-da-nuvem" class="book-section is-chapter" data-area="sgq">
+    <div class="sec-kicker">Parte III — SGQ &amp; Atendimento</div>
+    <h2 class="sec-title">Capítulo 20 — Histórico de Rodadas, Lixeira &amp; Recuperação da Nuvem</h2>
+    <div class="sec-body"><p><strong>Para que serve:</strong> consultar o registro cronológico de serviços passados, auditorias executadas e recuperar dados ou arquivos da nuvem caso troque de computador ou limpe o navegador.</p>
+<p><strong>Onde encontrar:</strong></p>
+<ul class="book-ul"><li>Histórico de Serviços Passados: <code>Passagem Serviço ▸ 📜 Histórico</code> ou <code>Barra Lateral ▸ SGQ &amp; Análises ▸ Histórico</code>.</li><li>Lixeira &amp; Backup/Recuperação: <code>Barra Lateral ▸ Configurações</code> (e em <code>Comp. Avisos</code> / <code>Comp. Meteoromarinha</code> → <strong>🚑 Verificar / Recuperar da Nuvem</strong>).</li></ul>
+<ul class="book-ul"><li><strong>Lixeira Recuperável (<code>SMM_TRASH</code>):</strong> avisos do turno ou arquivos da Seção excluídos vão para a Lixeira antes de eliminação permanente, permitindo restauração com 1 clique.</li><li><strong>Reindexação (<code>Reindexar da Nuvem</code>):</strong> reconstrói o índice local completo a partir da tabela <code>smm_files_index</code> no Supabase + IndexedDB em poucos segundos.</li></ul>
+<hr class="book-hr" /></div>
+    <div class="sec-pager">
+      <a class="pager-btn" href="#capitulo-19-atendimento-ao-cliente-ch-10-entrega-em-pdf-oficial-">← Capítulo 19 — Atendimento ao Cliente CH-10 (Entrega em `.PDF` Oficial, `.ZIP`, `ITREC` &amp; `IGSC`)</a>
+      <a class="pager-btn is-next" href="#parte-iv-configuracoes-centralizadas-portais-auxiliares-roteiros">Parte IV — Configurações Centralizadas, Portais Auxiliares &amp; Roteiros de Bolso →</a>
+    </div>
+  </article>
+<article id="parte-iv-configuracoes-centralizadas-portais-auxiliares-roteiros" class="book-section is-part-intro part-break" data-area="config">
+    <div class="sec-kicker">Parte IV — Config &amp; Portais</div>
+    <h1 class="sec-title">Parte IV — Configurações Centralizadas, Portais Auxiliares &amp; Roteiros de Bolso</h1>
+    <div class="sec-body"></div>
+    <div class="sec-pager">
+      <a class="pager-btn" href="#capitulo-20-historico-de-rodadas-lixeira-recuperacao-da-nuvem">← Capítulo 20 — Histórico de Rodadas, Lixeira &amp; Recuperação da Nuvem</a>
+      <a class="pager-btn is-next" href="#capitulo-21-configuracoes-centralizadas-area-comum-area-exclusiv">Capítulo 21 — Configurações Centralizadas (Área Comum × Área Exclusiva CH-12.2) →</a>
+    </div>
+  </article>
+<article id="capitulo-21-configuracoes-centralizadas-area-comum-area-exclusiv" class="book-section is-chapter" data-area="config">
+    <div class="sec-kicker">Parte IV — Config &amp; Portais</div>
+    <h2 class="sec-title">Capítulo 21 — Configurações Centralizadas (Área Comum × Área Exclusiva CH-12.2)</h2>
+    <div class="sec-body"><p><strong>Onde encontrar:</strong> <code>Barra Lateral (Rodapé) ▸ Configurações</code>.</p>
+<ul class="book-ul"><li><strong>Na Área Comum (sem login de Supervisor):</strong><ul class="book-sublist"><li>Escolha de tema/cores de tela, alerta sonoro ligado/silenciado, horários de referência de turno e LDM, visualização rápida de backup JSON local e acionamento do Modo Guia.</li></ul></li><li><strong>Na Área Exclusiva (quando autenticado como Supervisor CH-12.2):</strong></li></ul>
+<p>1. <strong>Aparência &amp; Gerais / Modo TV 42&quot;:</strong> personalização visual, histórico e API SiMCosta. 2. <strong>Alertas Pop-up &amp; Prazos PORT:</strong> edição dos horários de disparo de PORTs e alertas personalizados. 3. <strong>Checklist &amp; Meteoromarinha (100% Editável):</strong> adicione, edite, reordene ou remova tarefas diárias do checklist e rotinas de Meteoromarinha <code>00Z</code>/<code>12Z</code>. 4. *<em>Autoridade Documentos (</em>Por ordem:<em>):</em>* configure nome, posto e cargo do signatário usados em Requerimentos de Férias, Fichas ID e documentos oficiais. 5. *<em>Delegação (</em>Olho Atento<em>) &amp; Usuários:</em>* gerencie permissões de Supervisores, Operadores e substituições temporárias. 6. <strong>Pasta de Rede — Papeletas BPME:</strong> defina o caminho de rede do Suboficial e o intervalo automático de sincronização. 7. <strong>Ponte Google Drive (5 TB):</strong> conecta seu Google Apps Script (<code>SMM_Drive_Bridge.gs</code>) para auto-arquivar planilhas e arquivos grandes mantendo o token <code>SMM_BRIDGE_TOKEN</code> protegido exclusivamente como <strong>Secret no Cloudflare Worker</strong>. 8. <strong>API CH-11 (PNBOIA / REMObs):</strong> configura URL base, headers e ajuste opcional de altura de mastro (<code>3.5m → 10m</code>) com a chave <strong><code>CH11_API_KEY</code></strong> armazenada <strong>exclusivamente</strong> no Cloudflare Worker (<code>/proxy/ch11</code>), nunca exposta no navegador ou Supabase. 9. <strong>APIs de IA (Gemini / ChatGPT):</strong> gerencia chaves via Worker seguro com rodízio automático entre provedores em caso de cota excedida, para apoio em OCR de escalas/OS, auditoria e resumos executivos.</p>
+<hr class="book-hr" /></div>
+    <div class="sec-pager">
+      <a class="pager-btn" href="#parte-iv-configuracoes-centralizadas-portais-auxiliares-roteiros">← Parte IV — Configurações Centralizadas, Portais Auxiliares &amp; Roteiros de Bolso</a>
+      <a class="pager-btn is-next" href="#capitulo-22-portais-web-auxiliares-infraestrutura-tecnica">Capítulo 22 — Portais Web Auxiliares &amp; Infraestrutura Técnica →</a>
+    </div>
+  </article>
+<article id="capitulo-22-portais-web-auxiliares-infraestrutura-tecnica" class="book-section is-chapter" data-area="config">
+    <div class="sec-kicker">Parte IV — Config &amp; Portais</div>
+    <h2 class="sec-title">Capítulo 22 — Portais Web Auxiliares &amp; Infraestrutura Técnica</h2>
+    <div class="sec-body"><p>O sistema disponibiliza 6 links leves independentes (subpastas hospedadas junto ao aplicativo) para uso rápido no celular ou em terminais dedicados, todos sincronizados com o mesmo banco na nuvem:</p>
+<div class="book-table-wrap"><table class="book-table"><thead><tr><th>Subpasta / Link</th><th>Finalidade</th></tr></thead><tbody><tr><td><strong><code>sitrep/</code></strong> (<code>?sitrep=1</code>)</td><td>Marcação diária de presença/situação do militar até <code>09:30</code> diretamente do celular para o SITREP CH-12.2.</td></tr><tr><td><strong><code>cadastro/</code></strong> (<code>?cadastro=1</code>)</td><td>Portal unificado de acesso para <strong>Ficha Individual</strong> ou <strong>Papeleta de Capacitação</strong> pelo celular.</td></tr><tr><td><strong><code>ficha/</code></strong></td><td>Preenchimento e atualização de Ficha Individual (Controle de Busca, IS, Férias, Cursos e Anexos) pelo celular, enviada para aprovação da Seção.</td></tr><tr><td><strong><code>capacitacao/</code></strong></td><td>Preenchimento e acompanhamento pelo celular da Papeleta de Capacitação SMM (<code>OI 40-03D</code>).</td></tr><tr><td><strong><code>pesquisa/</code></strong> (<code>?pesquisa=1</code>)</td><td>Formulário público de <strong>Pesquisa de Satisfação CH-10</strong> enviado aos clientes externos após atendimento; alimenta diretamente o <strong>IGSC</strong>.</td></tr><tr><td><strong><code>checklist/</code></strong> (<code>?modo=checklist</code>)</td><td>Modo focado em tela cheia do Checklist Operacional Diário para postos de plantão.</td></tr></tbody></table></div>
+<p><strong>Infraestrutura e Segurança:</strong></p>
+<ul class="book-ul"><li><strong>Cloudflare R2 + Worker (<code>smm-r2-gateway</code>):</strong> armazena milhares de arquivos originais (<code>.pdf</code>, <code>.odt</code>, <code>.doc</code>, <code>.docx</code>, <code>.png</code>, <code>.jpg</code>, <code>.gif</code>), serve proxy autenticado para NOAA NOMADS, API CH-11 (<code>CH11_API_KEY</code>), Google Drive (<code>SMM_BRIDGE_TOKEN</code>) e APIs de IA.</li><li><strong>Supabase (Auth + PostgreSQL + Realtime):</strong> controla login/sessões, sincroniza salas operacionais (<code>smm_sync_rooms</code>) e indexa metadados rápidos (<code>smm_files_index</code>).</li><li><strong>IndexedDB &amp; Sync Delta:</strong> após a primeira carga, mantém o índice completo em cache local (<code>IndexedDB</code>) e consulta na nuvem apenas registros mais novos (<code>uploaded_at</code>), garantindo abertura e troca de abas em milissegundos.</li><li><strong>CSP Restrita:</strong> o sistema bloqueia avaliação dinâmica (<code>eval</code>/<code>new Function</code>), garantindo segurança contra injeção de scripts.</li></ul>
+<hr class="book-hr" /></div>
+    <div class="sec-pager">
+      <a class="pager-btn" href="#capitulo-21-configuracoes-centralizadas-area-comum-area-exclusiv">← Capítulo 21 — Configurações Centralizadas (Área Comum × Área Exclusiva CH-12.2)</a>
+      <a class="pager-btn is-next" href="#capitulo-23-roteiros-praticos-de-bolso-solucao-de-problemas-comu">Capítulo 23 — Roteiros Práticos de Bolso &amp; Solução de Problemas Comuns →</a>
+    </div>
+  </article>
+<article id="capitulo-23-roteiros-praticos-de-bolso-solucao-de-problemas-comu" class="book-section is-chapter" data-area="config">
+    <div class="sec-kicker">Parte IV — Config &amp; Portais</div>
+    <h2 class="sec-title">Capítulo 23 — Roteiros Práticos de Bolso &amp; Solução de Problemas Comuns</h2>
+    <div class="sec-body"><h3>Roteiro 1 — Plantão 24h (Diurno 07:30 e Noturno 19:00)</h3>
+<ol class="book-ol"><li>Ao assumir o turno, clique em <strong>⋯ → ⚓ Turno</strong> para ler o briefing (avarias, BPMEs vigentes e Ordens Permanentes).</li><li>Acompanhe o <strong>Checklist 24h</strong>, marcando cada faina no horário; verifique os alertas sonoros e o painel de BPMEs em vigor.</li><li>Em <strong>Transmissões</strong>, lance <code>INS Z</code>, <code>TRM Z</code>, referências e lotes extras de Avisos usando apenas números (a máscara coloca <code>:</code> sozinha).</li><li>Para confeccionar a Carta Sinótica (<code>12Z</code> ou <code>00Z</code>), abra <strong>Carta Sinótica</strong>, rode o <strong>Crossfade</strong> das últimas cartas, ative a <strong>Sombra <code>-12h</code></strong>, abra a <strong>Prancheta PGEN em Tela Inteira</strong>, trace os sistemas e exporte <strong><code>.VGF</code></strong> para o GEMPAK.</li><li>Suba os arquivos produzidos no turno via <strong>📎 Anexar Arquivos do Dia</strong> (pode arrastar e soltar direto no botão!).</li><li>Preencha a <strong>Passagem de Serviço</strong> e confira a folha A4 (ou envie o <strong>📢 Resumo</strong> no chat/WhatsApp).</li><li>Na virada do ciclo diário, clique em <strong>☀️ Novo Dia</strong> para arquivar o serviço encerrado e começar um novo preenchimento zerado.</li></ol>
+<h3>Roteiro 2 — Fechamento Mensal (Supervisão / SGQ)</h3>
+<ol class="book-ol"><li>Confira em <strong>Arquivos</strong> se todos os <strong>Avisos</strong>, <strong>Meteoromarinha</strong>, <strong>SHIP</strong>, <strong>Detalhes de Serviço</strong> e <strong>Cartas Sinóticas</strong> do mês foram anexados (arraste a pasta do PC se faltar algum lote).</li><li>Abra <strong>Comp. Avisos</strong> → <strong><code>＋ Escolher Pastas / Arquivos</code></strong> (ou entre na pasta do mês em <em>Arquivos</em> e clique em <strong><code>⚡ Comparar esta pasta</code></strong>) e execute a comparação. Faça o mesmo em <strong>Comp. Meteoromarinha</strong>.</li><li>Acesse <strong>Auditoria SGQ</strong> para revisar todas as linhas <code>INCORRETO</code> com evidências técnicas e salve as justificativas.</li><li>Em <strong>Gráficos SGQ → 📊 Planilhas do Sub</strong>, confira as transmissões do mês (ou use <strong><code>📎 Anexar vigentes</code></strong> caso precise importar uma planilha consolidada do Sub) e baixe as versões <code>.ODS</code>/<code>.XLSX</code>.</li></ol>
+<h3>Roteiro 3 — Fechamento Trimestral &amp; Atendimento ao Cliente</h3>
+<ol class="book-ol"><li>No <strong>Painel Comando</strong>, avalie projeções de meta, produtividade por Previsor/Área e registre <strong>Aprovação do Encarregado</strong> + <strong>Lições Aprendidas</strong>.</li><li>Em <strong>Gráficos SGQ → 📄 Fichas Oficiais SGQ (ID)</strong> (ou <em>Painel Comando</em>), confira <code>IAAMT</code>, <code>IAMET 24H</code>, <code>IAMET 48H</code>, <code>ITRMET</code>, <code>ITREC</code> e <code>IGSC</code> e clique em <strong>📦 Baixar 8 Fichas (.ZIP de .ODT)</strong> / <strong>PDF A4</strong>.</li><li>Quando chegar solicitação de cliente externo: acesse <strong>Atendimento</strong>, filtre o período/área, selecione os arquivos (que já aparecem em <strong><code>.PDF</code> oficial</strong>, convertidos automaticamente se forem <code>.odt</code>/<code>.doc</code>), clique em <strong>📝 Registrar Atendimento</strong> e gere <strong>📦 Baixar .ZIP</strong> + copie o e-mail com o link da Pesquisa CH-10 (<code>pesquisa/</code>).</li></ol>
+<h3>Solução Rápida de Problemas Comuns</h3>
+<ul class="book-ul"><li><strong>Acervo apareceu zerado em um computador novo:</strong> abra <code>SGQ &amp; Análises → Arquivos</code> (ou pré-voo de comparações) e clique em <strong>🚑 Verificar / Recuperar da Nuvem</strong> para reindexar do Supabase/IndexedDB.</li><li><strong>Carta Sinótica sem internet NOMADS temporária:</strong> selecione <strong><code>Open-Meteo (Fallback)</code></strong> no seletor <code>Fonte GFS</code> ou aguarde a publicação da janela oficial (<code>~09:30Z</code> para rodada <code>06Z</code>; <code>~21:30Z</code> para rodada <code>18Z</code>).</li><li><strong>Previsor aparece duplicado ou com nome truncado:</strong> vá em <em>Comp. Avisos</em> / <em>Meteoro</em> → menu <code>⋮</code> → <strong><code>🧹 Padronizar Previsores</code></strong> e execute a higienização em um clique.</li><li><strong>Atualizar o sistema com dados antigos sem perder o novo layout:</strong> use <strong>📎 Anexar vigentes</strong> dentro de <em>Planilhas do Sub</em> para as 2 planilhas de transmissão, e <strong>+ Importar → Pastas do PC</strong> em <em>Arquivos</em> para o acervo histórico.</li></ul></div>
+    <div class="sec-pager">
+      <a class="pager-btn" href="#capitulo-22-portais-web-auxiliares-infraestrutura-tecnica">← Capítulo 22 — Portais Web Auxiliares &amp; Infraestrutura Técnica</a>
+      <span></span>
+    </div>
+  </article>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+      var curArea = 'ALL';
+      var curQuery = '';
+      var searchEl = document.getElementById('bookSearch');
+      var countEl = document.getElementById('bookCountLbl');
+      var emptyEl = document.getElementById('bookEmptyState');
+      var themeBtn = document.getElementById('btnToggleTheme');
+      var printBtn = document.getElementById('btnPrintPdf');
+      var pills = Array.prototype.slice.call(document.querySelectorAll('#areaFilters .area-pill'));
+      var articles = Array.prototype.slice.call(document.querySelectorAll('.book-section'));
+      var tocLinks = Array.prototype.slice.call(document.querySelectorAll('#tocList .toc-link'));
+
+      function norm(s) {
+        return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+      }
+
+      function applyFilters() {
+        var q = norm(curQuery);
+        var tokens = q ? q.split(/\s+/).filter(Boolean) : [];
+        var visibleIds = {};
+        var shown = 0;
+
+        articles.forEach(function (art) {
+          var area = art.getAttribute('data-area') || 'intro';
+          var matchArea = curArea === 'ALL' || area === curArea;
+          var txt = norm(art.textContent || '');
+          var matchQuery = !tokens.length || tokens.every(function (t) { return txt.indexOf(t) !== -1; });
+          var vis = matchArea && matchQuery;
+          art.style.display = vis ? '' : 'none';
+          if (vis) {
+            visibleIds[art.id] = true;
+            shown++;
+          }
+        });
+
+        tocLinks.forEach(function (lnk) {
+          var tid = lnk.getAttribute('data-target-id') || '';
+          lnk.style.display = visibleIds[tid] ? '' : 'none';
+        });
+
+        if (emptyEl) emptyEl.style.display = shown === 0 ? 'block' : 'none';
+        if (countEl) countEl.textContent = shown + ' seção(ões) visível(is)';
+      }
+
+      if (searchEl) {
+        searchEl.addEventListener('input', function () {
+          curQuery = searchEl.value || '';
+          applyFilters();
+        });
+        searchEl.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Escape') {
+            searchEl.value = '';
+            curQuery = '';
+            applyFilters();
+          }
+        });
+      }
+
+      pills.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          curArea = btn.getAttribute('data-area') || 'ALL';
+          pills.forEach(function (b) { b.classList.toggle('is-active', b === btn); });
+          applyFilters();
+        });
+      });
+
+      tocLinks.forEach(function (lnk) {
+        lnk.addEventListener('click', function () {
+          tocLinks.forEach(function (x) { x.classList.remove('is-active'); });
+          lnk.classList.add('is-active');
+        });
+      });
+
+      if (themeBtn) {
+        themeBtn.addEventListener('click', function () {
+          document.body.classList.toggle('theme-light');
+          try {
+            localStorage.setItem('smm_livro_theme', document.body.classList.contains('theme-light') ? 'light' : 'dark');
+          } catch (_) {}
+        });
+      }
+
+      if (printBtn) {
+        printBtn.addEventListener('click', function () {
+          var prevTheme = document.body.classList.contains('theme-light');
+          document.body.classList.add('theme-light');
+          window.print();
+          if (!prevTheme) document.body.classList.remove('theme-light');
+        });
+      }
+
+      try {
+        if (localStorage.getItem('smm_livro_theme') === 'light') {
+          document.body.classList.add('theme-light');
+        }
+      } catch (_) {}
+
+      applyFilters();
+    })();
+  </script>
+</body>
+</html>

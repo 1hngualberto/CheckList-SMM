@@ -75,6 +75,7 @@
     award: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>',
     key: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>',
     ship: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 21c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1 .6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M19.38 20A11.6 11.6 0 0 0 21 14l-9-4-9 4c0 2.9.94 5.34 2.81 7.76"/><path d="M19 13V7a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v6"/><path d="M12 10v4"/><path d="M12 2v3"/></svg>',
+    book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>',
     logout: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>'
   };
 
@@ -128,27 +129,33 @@
     if (typeof document === 'undefined') return;
     const scope = (root && typeof root.querySelectorAll === 'function') ? root : document;
     const isFullDoc = scope === document;
-    Object.keys(NAV_ICON_MAP).forEach(id => {
-      const el = isFullDoc
-        ? document.getElementById(id)
-        : (scope.id === id ? scope : (typeof scope.querySelector === 'function' ? scope.querySelector(`#${id}`) : null));
-      if (!el) return;
-      const icoKey = NAV_ICON_MAP[id];
-      const navIco = el.querySelector('.nav-ico');
-      if (navIco) {
-        if (navIco.dataset.v45SvgApplied === icoKey) return;
-        navIco.innerHTML = smmIco(icoKey, 'smm-nav-svg');
-        navIco.dataset.v45SvgApplied = icoKey;
-        return;
-      }
-      if (el.dataset.v45SvgApplied === icoKey) return;
-      limparEmojiInicialHtml(el);
-      const span = document.createElement('span');
-      span.className = 'smm-btn-ico-wrap';
-      span.innerHTML = smmIco(icoKey, 'smm-nav-svg');
-      el.insertBefore(span, el.firstChild);
-      el.dataset.v45SvgApplied = icoKey;
-    });
+    const podeTerNav = isFullDoc
+      || Boolean(scope.id && NAV_ICON_MAP[scope.id])
+      || Boolean(typeof scope.matches === 'function' && scope.matches('.nav-tab, .smm-dsb-item, [data-smm-nav-icon]'))
+      || Boolean(typeof scope.querySelector === 'function' && scope.querySelector('.nav-tab, .smm-dsb-item, [data-smm-nav-icon]'));
+    if (podeTerNav) {
+      Object.keys(NAV_ICON_MAP).forEach(id => {
+        const el = isFullDoc
+          ? document.getElementById(id)
+          : (scope.id === id ? scope : (typeof scope.querySelector === 'function' ? scope.querySelector(`#${id}`) : null));
+        if (!el) return;
+        const icoKey = NAV_ICON_MAP[id];
+        const navIco = el.querySelector('.nav-ico');
+        if (navIco) {
+          if (navIco.dataset.v45SvgApplied === icoKey) return;
+          navIco.innerHTML = smmIco(icoKey, 'smm-nav-svg');
+          navIco.dataset.v45SvgApplied = icoKey;
+          return;
+        }
+        if (el.dataset.v45SvgApplied === icoKey) return;
+        limparEmojiInicialHtml(el);
+        const span = document.createElement('span');
+        span.className = 'smm-btn-ico-wrap';
+        span.innerHTML = smmIco(icoKey, 'smm-nav-svg');
+        el.insertBefore(span, el.firstChild);
+        el.dataset.v45SvgApplied = icoKey;
+      });
+    }
 
     const iconNodes = [];
     if (!isFullDoc && typeof scope.matches === 'function' && scope.matches('[data-smm-icon]')) {
@@ -607,7 +614,7 @@
     }
   }
 
-  async function abrirVisualizadorArquivoSecaoV45(fileId) {
+  async function abrirVisualizadorArquivoSecaoV45(fileId, opts = {}) {
     const f = localizarArquivoSecaoPorIdV45(fileId);
     if (!f) {
       if (typeof global.mostrarToast === 'function') global.mostrarToast('Arquivo não encontrado na memória local.', 'warn');
@@ -740,13 +747,18 @@
           shipBadgeHtml = `<span class="badge badge-success">🚢 ${obsCount} obs. FM-13 SHIP detectada(s)</span>`;
         } catch (_) {}
       }
+      const isAtendPdfCapable = (f.category === 'avisos' || f.category === 'meteoromarinha') && typeof global.baixarPdfItemAtendimentoSMM === 'function';
+      const pdfClienteBtn = isAtendPdfCapable
+        ? `<button type="button" class="btn btn-xs btn-primary" onclick="baixarPdfItemAtendimentoSMM('${esc(String(f.id || ''))}')">📄 Baixar PDF (Cliente)</button>`
+        : '';
       bodyEl.innerHTML = `
         <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;">
           <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
             <span class="badge badge-info">📄 Conteúdo extraído (${esc(fName)})</span>
             ${shipBadgeHtml}
           </div>
-          <div style="display:flex;gap:6px;">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            ${pdfClienteBtn}
             <button type="button" class="btn btn-xs btn-info" onclick="if(typeof copiarTexto==='function')copiarTexto(currentLightboxFileMeta?.text||'','📋 Texto copiado!')">📋 Copiar Texto</button>
             <button type="button" class="btn btn-xs btn-success" onclick="baixarArquivoLightboxV45()">⬇️ Baixar Original</button>
           </div>
@@ -766,13 +778,18 @@
           shipBadgeHtml = `<span class="badge badge-success">🚢 ${obsArr.length} obs. FM-13 SHIP detectada(s)</span>`;
         } catch (_) {}
       }
+      const isAtendPdfCapableTxt = (f.category === 'avisos' || f.category === 'meteoromarinha') && typeof global.baixarPdfItemAtendimentoSMM === 'function';
+      const pdfClienteBtnTxt = isAtendPdfCapableTxt
+        ? `<button type="button" class="btn btn-xs btn-primary" onclick="baixarPdfItemAtendimentoSMM('${esc(String(f.id || ''))}')">📄 Baixar PDF (Cliente)</button>`
+        : '';
       bodyEl.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
           <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
             <span class="badge badge-info">📄 Conteúdo (${Math.max(1, Math.round(bytes.length / 1024))} KB)</span>
             ${shipBadgeHtml}
           </div>
-          <div style="display:flex;gap:6px;">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            ${pdfClienteBtnTxt}
             <button type="button" class="btn btn-xs btn-info" onclick="if(typeof copiarTexto==='function')copiarTexto(currentLightboxFileMeta?.text||'','📋 Texto copiado!')">📋 Copiar Texto</button>
             <button type="button" class="btn btn-xs btn-success" onclick="baixarArquivoLightboxV45()">⬇️ Baixar Original</button>
           </div>
@@ -1902,7 +1919,7 @@
         <span title="Arraste para reordenar" style="cursor:grab;color:var(--text-dim);text-align:center;font-weight:800;">⠿</span>
         <input type="checkbox" ${t.visible ? 'checked' : ''} title="Ativar / Ocultar no Checklist" onchange="${t.isCustom ? `atualizarFainaChecklistV54('${esc(t.id)}',true,{hidden:!this.checked})` : `alternarVisibilidadeFainaPadraoV46('${esc(t.id)}',this.checked)`}" />
         <div style="display:flex;flex-direction:column;gap:2px;">
-          <input class="inline-input mono" type="time" value="${esc(t.noTime ? '' : t.time)}" ${t.noTime ? 'disabled' : ''} onchange="atualizarFainaChecklistV54('${esc(t.id)}',${t.isCustom},{time:this.value,noTime:false})" style="width:100%;font-size:0.74rem;${t.noTime ? 'opacity:0.45;' : ''}" />
+          <input class="inline-input mono" type="text" data-smm-time="hhmm" inputmode="numeric" maxlength="5" placeholder="HH:MM" value="${esc(t.noTime ? '' : t.time)}" ${t.noTime ? 'disabled' : ''} onchange="atualizarFainaChecklistV54('${esc(t.id)}',${t.isCustom},{time:this.value,noTime:false})" style="width:100%;font-size:0.74rem;${t.noTime ? 'opacity:0.45;' : ''}" />
           <label style="display:flex;align-items:center;gap:3px;font-size:0.65rem;color:var(--text-muted);cursor:pointer;">
             <input type="checkbox" ${t.noTime ? 'checked' : ''} onchange="atualizarFainaChecklistV54('${esc(t.id)}',${t.isCustom},{noTime:this.checked,time:this.checked?'':''})" />
             <span>Livre</span>
@@ -2651,7 +2668,7 @@
       if (chkDir) chkDir.checked = obterPrefUploadDiretoV45();
     }
     if (typeof document !== 'undefined' && document.body && typeof MutationObserver === 'function') {
-      const ignoreSel = '#smmTaskProgressHud, #smmCompLiveMonitorV50, #smmCompLiveLogV50, #secAvisosKpis, #secMeteoroKpis, #secAvisosResultBody, #secMeteoroResultBody, #secAvisosProgress, #secMeteoroProgress, #clockLocal, #clockZulu, #toastWrap, #chatMessages, #smmGuideTooltip, #scheduledList, #mmContent, #eventsList';
+      const ignoreSel = '#smmTaskProgressHud, #smmCompLiveMonitorV50, #smmCompLiveLogV50, #secAvisosKpis, #secMeteoroKpis, #secAvisosResultBody, #secMeteoroResultBody, #secAvisosProgress, #secMeteoroProgress, #clockLocal, #clockZulu, #toastWrap, #chatMessages, #smmGuideTooltip, #scheduledList, #mmContent, #eventsList, #secGraficosContainer, #secComandoContainer, #secAtendimentoContainer, #subMouraSheetsBody, #smmManualListV64, #smmManualDetailV64, #viewSinotica, #secFilesTableBody, #smmChart3dTooltipV65';
       const pendingRoots = new Set();
       let timer = null;
       const obs = new MutationObserver(mutations => {

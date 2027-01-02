@@ -1475,13 +1475,13 @@ function analisarProntidaoMesComparacaoSMM(tipo, periodo, nowRef = new Date()) {
 
   const blockingReasons = [];
   if (grupo1.status === 'MISSING') blockingReasons.push(`${grupo1.label} (${grupo1.detailText})`);
-  if (grupo2.status === 'MISSING') blockingReasons.push(`${grupo2.label} (${grupo2.detailText})`);
-  if (grupo3.status === 'MISSING') blockingReasons.push(`${grupo3.label} (${grupo3.detailText})`);
 
   const partialWarnings = [];
   if (grupo1.status === 'PARTIAL') partialWarnings.push(`${grupo1.label}: faltam ${grupo1.missingDays.length} dia(s) (${grupo1.missingDays.slice(0, 12).join(', ')}${grupo1.missingDays.length > 12 ? '...' : ''})`);
-  if (grupo2.status === 'PARTIAL') partialWarnings.push(`${grupo2.label}: faltam ${grupo2.missingDays.length} dia(s) (${grupo2.missingDays.slice(0, 12).join(', ')}${grupo2.missingDays.length > 12 ? '...' : ''})`);
-  if (grupo3.status === 'PARTIAL') partialWarnings.push(`${grupo3.label}: ${grupo3.detailText}`);
+  if (grupo2.status === 'MISSING') partialWarnings.push(`${grupo2.label}: ausente neste período — comparação usará METAR, PNBOIA CH-11, Plataformas, SiMCosta e ERA5`);
+  else if (grupo2.status === 'PARTIAL') partialWarnings.push(`${grupo2.label}: faltam ${grupo2.missingDays.length} dia(s) (${grupo2.missingDays.slice(0, 12).join(', ')}${grupo2.missingDays.length > 12 ? '...' : ''})`);
+  if (grupo3.status === 'MISSING') partialWarnings.push(`${grupo3.label}: ausente neste período — Previsores virão da assinatura do documento ou escala disponível`);
+  else if (grupo3.status === 'PARTIAL') partialWarnings.push(`${grupo3.label}: ${grupo3.detailText}`);
 
   return {
     tipo,
@@ -1576,10 +1576,10 @@ function renderizarPreflightComparacaoSMM(tipo) {
     : '';
 
   const bannerStatus = pront.blocked
-    ? `<div style="font-size:0.74rem;color:#fca5a5;font-weight:700;margin-bottom:6px;">⛔ Execução bloqueada para ${per.slice(5, 7)}/${per.slice(0, 4)} — é obrigatório ter os 3 grupos (Avisos/Boletins + Navios/SHIP + Detalhe de Serviço) antes de rodar.</div>`
+    ? `<div style="font-size:0.74rem;color:#fca5a5;font-weight:700;margin-bottom:6px;">⛔ Execução bloqueada para ${per.slice(5, 7)}/${per.slice(0, 4)} — é obrigatório ter ao menos 1 arquivo de ${isAv ? 'Avisos de Mau Tempo' : 'Boletins Meteoromarinha'}.</div>`
     : (pront.isPartial
-      ? `<div style="font-size:0.74rem;color:#fde68a;font-weight:700;margin-bottom:6px;">⚠️ Mês ${pront.isMonthInProgress ? 'em andamento' : 'parcial'}: todos os 3 grupos existem, mas faltam alguns dias soltos. Ao clicar em Rodar, o sistema listará exatamente os dias faltantes para você confirmar.</div>`
-      : `<div style="font-size:0.74rem;color:#6ee7b7;font-weight:700;margin-bottom:6px;">✅ Conferência completa para ${per.slice(5, 7)}/${per.slice(0, 4)} — os 3 grupos obrigatórios estão presentes e prontos!</div>`);
+      ? `<div style="font-size:0.74rem;color:#fde68a;font-weight:700;margin-bottom:6px;">⚠️ Mês ${pront.isMonthInProgress ? 'em andamento' : 'parcial'}: auto-coleta pronta para rodar (faltam ${[pront.grupo2.status === 'MISSING' ? 'SHIP' : '', pront.grupo3.status === 'MISSING' ? 'Detalhe' : ''].filter(Boolean).join(' e ') || 'alguns dias'} — o sistema usará os demais sensores/escala disponíveis).</div>`
+      : `<div style="font-size:0.74rem;color:#6ee7b7;font-weight:700;margin-bottom:6px;">✅ Conferência completa para ${per.slice(5, 7)}/${per.slice(0, 4)} — os 3 grupos (Boletins + SHIP + Detalhe) estão prontos e auto-coletados!</div>`);
 
   boxEl.innerHTML = `
     ${bannerStatus}

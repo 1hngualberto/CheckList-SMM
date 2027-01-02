@@ -1567,8 +1567,8 @@
           </label>
           <div style="display:flex;align-items:center;gap:6px;">
             <span style="font-size:.74rem;color:var(--text-muted);">Hora (P):</span>
-            <input type="time" data-port-alert-time="${p.id}" value="${escapeHtmlPopupAlertSMM(p.time)}" onchange="salvarOverridesAlertasPortSMM()"
-              style="padding:4px 8px;border-radius:6px;border:1px solid var(--border);background:var(--bg-card);color:var(--text);font-size:.82rem;" />
+            <input type="text" class="mono" data-smm-time="hhmm" inputmode="numeric" maxlength="5" placeholder="HH:MM" data-port-alert-time="${p.id}" value="${escapeHtmlPopupAlertSMM(p.time)}" onchange="salvarOverridesAlertasPortSMM()"
+              style="width:76px;text-align:center;padding:4px 8px;border-radius:6px;border:1px solid var(--border);background:var(--bg-card);color:var(--text);font-size:.82rem;" />
             <button type="button" class="btn btn-xs" style="padding:4px 8px;font-size:.74rem;" onclick="enfileirarAlerta('__PORT__:${p.id}:${p.time}:${escapeHtmlPopupAlertSMM(p.label)}')">🔔 Testar</button>
           </div>
         </div>
@@ -8348,7 +8348,7 @@
         const ov = (state.settings.taskOverrides && state.settings.taskOverrides[t.id]) || {};
         return `<tr>
           <td><strong>${escapeHtml(t.title)}</strong>${t.provisional ? `<div style="font-size:0.74rem;color:var(--warn);">${escapeHtml(t.provisionalHint || '')}</div>` : ''}</td>
-          <td><input class="cfg-time-input" type="time" data-cfg-time="${t.id}" value="${escapeHtml(ov.time || t.time)}" /></td>
+          <td><input class="cfg-time-input mono" type="text" data-smm-time="hhmm" inputmode="numeric" maxlength="5" placeholder="HH:MM" data-cfg-time="${t.id}" value="${escapeHtml(ov.time || t.time)}" /></td>
           <td><label style="display:flex;align-items:center;gap:5px;"><input type="checkbox" data-cfg-alert="${t.id}" ${(typeof ov.alertEnabled === 'boolean' ? ov.alertEnabled : t.alertEnabled) ? 'checked' : ''} /> Ativo</label></td>
           <td><span class="badge ${t.conditionalCnpa ? 'badge-purple' : t.daysOfWeek ? 'badge-muted' : 'badge-info'}">${t.conditionalCnpa ? 'Se CNPA ontem' : t.daysOfWeek ? formatDaysLabel(t.daysOfWeek) : 'Diária'}</span></td>
         </tr>`;

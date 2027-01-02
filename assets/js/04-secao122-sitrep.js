@@ -2823,7 +2823,7 @@ function baixarJson(){
         for (let i = 0; i < mutations.length; i++) {
           const mut = mutations[i];
           const tgt = mut.target;
-          if (tgt && tgt.closest && tgt.closest('#scheduledList, #mmContent, #eventsList, #chatMessages, #toastWrap, #smmTaskProgressHud, #smmCompLiveMonitorV50, #smmCompLiveLogV50, #secAvisosKpis, #secMeteoroKpis, #secAvisosResultBody, #secMeteoroResultBody, #secAvisosProgress, #secMeteoroProgress, #secFilesBody, #secAtendBody, #smmGuideTooltip, #clockLocal, #clockZulu')) {
+          if (tgt && tgt.closest && tgt.closest('#scheduledList, #mmContent, #eventsList, #chatMessages, #toastWrap, #smmTaskProgressHud, #smmCompLiveMonitorV50, #smmCompLiveLogV50, #secAvisosKpis, #secMeteoroKpis, #secAvisosResultBody, #secMeteoroResultBody, #secAvisosProgress, #secMeteoroProgress, #secFilesBody, #secFilesTableBody, #secAtendBody, #secGraficosContainer, #secComandoContainer, #secAtendimentoContainer, #subMouraSheetsBody, #smmManualBackdropV64, #viewSinotica, #smmChart3dTooltipV65, #smmGuideTooltip, #clockLocal, #clockZulu')) {
             continue;
           }
           const added = mut.addedNodes;
@@ -9554,7 +9554,7 @@ function baixarJson(){
             <div class="gov-card" style="display:flex;flex-direction:column;gap:7px;">
               <strong style="color:var(--accent);font-size:0.82rem;">⏰ Alarme Diário &amp; Cabeçalho do SITREP</strong>
               <div style="display:grid;grid-template-columns:120px 1fr;gap:7px;align-items:end;">
-                <div class="field"><label>Horário Alarme</label><input id="sitrepCfgTime" type="time" value="${escapeHtml(cfg.alertTime || '09:30')}" /></div>
+                <div class="field"><label>Horário Alarme</label><input id="sitrepCfgTime" class="mono" type="text" data-smm-time="hhmm" inputmode="numeric" maxlength="5" placeholder="HH:MM" value="${escapeHtml(cfg.alertTime || '09:30')}" /></div>
                 <div class="field"><label>Cabeçalho da Mensagem</label><input id="sitrepCfgHeader" type="text" value="${escapeHtml(cfg.headerText || '*Bom dia, SITREP do 122.*')}" /></div>
               </div>
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -10560,7 +10560,7 @@ function baixarJson(){
               </div>
               <div class="field">
                 <label>Horário Auto</label>
-                <input id="waFixoTimeInp" type="time" value="${escapeHtml(wa.autoSitrepTime || '09:30')}" />
+                <input id="waFixoTimeInp" class="mono" type="text" data-smm-time="hhmm" inputmode="numeric" maxlength="5" placeholder="HH:MM" value="${escapeHtml(wa.autoSitrepTime || '09:30')}" />
               </div>
             </div>
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">

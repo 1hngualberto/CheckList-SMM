@@ -3520,8 +3520,8 @@
           const infoTxt = infoTags.length ? infoTags.join(' • ') : 'Direto';
           return `<tr>
             <td>${idx + 1}</td>
-            <td><input class="inline-input" style="width:118px;" value="${escHtmlBpme(pt.DATA_HORA_UTC || '')}" onchange="atualizarCelulaPosicaoBpmeV56(${idx},'DATA_HORA_UTC',this.value)" /></td>
-            <td><input class="inline-input" style="width:118px;" value="${escHtmlBpme(pt.FIM_PONTO_UTC || '')}" onchange="atualizarCelulaPosicaoBpmeV56(${idx},'FIM_PONTO_UTC',this.value)" /></td>
+            <td><input class="inline-input mono" style="width:128px;" data-smm-time="dmyhm" inputmode="numeric" maxlength="16" placeholder="DD/MM/YYYY HH:MM" value="${escHtmlBpme(pt.DATA_HORA_UTC || '')}" onchange="atualizarCelulaPosicaoBpmeV56(${idx},'DATA_HORA_UTC',this.value)" /></td>
+            <td><input class="inline-input mono" style="width:128px;" data-smm-time="dmyhm" inputmode="numeric" maxlength="16" placeholder="DD/MM/YYYY HH:MM" value="${escHtmlBpme(pt.FIM_PONTO_UTC || '')}" onchange="atualizarCelulaPosicaoBpmeV56(${idx},'FIM_PONTO_UTC',this.value)" /></td>
             <td><input class="inline-input" style="width:94px;" value="${escHtmlBpme(pt.LATITUDE_1_NORTE || '')}" onchange="atualizarCelulaPosicaoBpmeV56(${idx},'LATITUDE_1_NORTE',this.value)" /></td>
             <td><input class="inline-input" style="width:100px;" value="${escHtmlBpme(pt.LONGITUDE_1_OESTE || '')}" onchange="atualizarCelulaPosicaoBpmeV56(${idx},'LONGITUDE_1_OESTE',this.value)" /></td>
             <td style="font-size:0.70rem;color:var(--text-muted);white-space:nowrap;">${escHtmlBpme(infoTxt)}</td>
@@ -3664,8 +3664,8 @@
           <div class="bpme-v56-form-grid">
             <div class="bpme-v56-field"><label>Solicitante *</label><input id="bpmeFld_solicitante" value="${escHtmlBpme(d.solicitante)}" /></div>
             <div class="bpme-v56-field"><label>Documento de Origem *</label><input id="bpmeFld_documento_origem" value="${escHtmlBpme(d.documento_origem)}" /></div>
-            <div class="bpme-v56-field"><label>Início Previsão (UTC) *</label><input id="bpmeFld_inicio_previsao_utc" placeholder="DD/MM/YYYY HH:MM" value="${escHtmlBpme(d.inicio_previsao_utc)}" oninput="atualizarPreviewJanelaEnvioBpmeV56()" /></div>
-            <div class="bpme-v56-field"><label>Término Previsão (UTC)</label><input id="bpmeFld_fim_previsao_utc" placeholder="DD/MM/YYYY HH:MM" value="${escHtmlBpme(d.fim_previsao_utc)}" oninput="atualizarPreviewJanelaEnvioBpmeV56()" /></div>
+            <div class="bpme-v56-field"><label>Início Previsão (UTC) *</label><input id="bpmeFld_inicio_previsao_utc" class="mono" data-smm-time="dmyhm" inputmode="numeric" maxlength="16" placeholder="DD/MM/YYYY HH:MM" value="${escHtmlBpme(d.inicio_previsao_utc)}" oninput="atualizarPreviewJanelaEnvioBpmeV56()" /></div>
+            <div class="bpme-v56-field"><label>Término Previsão (UTC)</label><input id="bpmeFld_fim_previsao_utc" class="mono" data-smm-time="dmyhm" inputmode="numeric" maxlength="16" placeholder="DD/MM/YYYY HH:MM" value="${escHtmlBpme(d.fim_previsao_utc)}" oninput="atualizarPreviewJanelaEnvioBpmeV56()" /></div>
             <div class="bpme-v56-field"><label>Validade ASD?</label><select id="bpmeFld_validade_asd" onchange="atualizarPreviewJanelaEnvioBpmeV56()"><option value="NÃO" ${d.validade_asd !== 'SIM' ? 'selected' : ''}>NÃO</option><option value="SIM" ${d.validade_asd === 'SIM' ? 'selected' : ''}>SIM (ASD)</option></select></div>
             <div class="bpme-v56-field"><label>Acesso Restrito?</label><select id="bpmeFld_acesso_restrito"><option value="NÃO" ${d.acesso_restrito !== 'SIM' ? 'selected' : ''}>NÃO</option><option value="SIM" ${d.acesso_restrito === 'SIM' ? 'selected' : ''}>SIM</option></select></div>
             ${(() => { const bTxt = gerarTextoBannerJanelaEnvioBpmeV56(d); return `<div id="bpmeV56EnvioBanner" class="bpme-v56-envio-banner span-2" style="display:${bTxt ? 'block' : 'none'};">${escHtmlBpme(bTxt)}</div>`; })()}

@@ -2349,6 +2349,8 @@ function instalarAtalhosGlobaisUxSMM() {
       fecharDropdownAtalhosFixadosSMM();
       if (document.getElementById('milDossierBackdrop')?.classList.contains('open') && typeof fecharModal === 'function') {
         fecharModal('milDossierBackdrop');
+      } else if (document.getElementById('smmManualBackdropV64')?.classList.contains('open') && typeof fecharModal === 'function') {
+        fecharModal('smmManualBackdropV64');
       } else if (document.getElementById('smmQuickSearchBackdrop')?.classList.contains('open') && typeof fecharModal === 'function') {
         fecharModal('smmQuickSearchBackdrop');
       } else if (document.getElementById('smmAiHelpBackdrop')?.classList.contains('open') && typeof fecharModal === 'function') {

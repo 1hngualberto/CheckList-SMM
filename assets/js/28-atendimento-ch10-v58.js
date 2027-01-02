@@ -382,6 +382,9 @@
     const tr = Math.max(1, Math.min(4, Number(triNum) || 1));
     const slaDias = obterSlaItrecV58(sec);
     const metaPct = obterMetaItrecV58(sec);
+    const ovMap = (sec?.sgqIdOverrides && typeof sec.sgqIdOverrides === 'object') ? sec.sgqIdOverrides : {};
+    const ov = ovMap?.ITREC?.[`${cy}|${tr}`] || ovMap?.IATEND?.[`${cy}|${tr}`] || null;
+    const ovPct = (ov && ov.p != null && Number.isFinite(Number(ov.p))) ? Number(Number(ov.p).toFixed(1)) : null;
     const list = Array.isArray(sec?.clientStats) ? sec.clientStats : [];
 
     const matches = list.filter(x => {
@@ -421,7 +424,8 @@
 
       const total = matches.length;
       const noPrazo = mesmoDia + ate2Dias;
-      const itrecPct = Number(((noPrazo / total) * 100).toFixed(1));
+      const calcPct = Number(((noPrazo / total) * 100).toFixed(1));
+      const itrecPct = ovPct != null ? ovPct : calcPct;
       return {
         ciclo: cy,
         triNum: tr,
@@ -439,23 +443,24 @@
         cats,
         hasData: true,
         isLive: true,
-        source: 'Central Atendimento (Vivos)'
+        isManualOverride: ovPct != null,
+        source: ovPct != null ? 'Ajuste Manual (Ficha ID)' : 'Central Atendimento (Vivos)'
       };
     }
 
     const seed = getOfficialSeed()?.ITREC?.[`${cy}|${tr}`];
-    if (seed && seed.p != null) {
+    if ((seed && seed.p != null) || ovPct != null) {
       const cats = _catsVaziasObj();
-      if (seed.cats && typeof seed.cats === 'object') {
+      if (seed?.cats && typeof seed.cats === 'object') {
         Object.entries(seed.cats).forEach(([k, v]) => {
           const cat = SMM_ATEND_CATEGORIAS_CH10.includes(k) ? k : inferirCategoriaAtendimentoCh10V58({ category: k });
           cats[cat] = (cats[cat] || 0) + (Number(v) || 0);
         });
       }
-      const total = Number(seed.total || 0);
-      const mesmoDia = Number(seed.mesmoDia || 0);
-      const ate2Dias = Number(seed.ate2Dias || 0);
-      const maior2Dias = Number(seed.maior2Dias || 0);
+      const total = Number(seed?.total || 0);
+      const mesmoDia = Number(seed?.mesmoDia || 0);
+      const ate2Dias = Number(seed?.ate2Dias || 0);
+      const maior2Dias = Number(seed?.maior2Dias || 0);
       return {
         ciclo: cy,
         triNum: tr,
@@ -464,7 +469,7 @@
         ate2Dias,
         maior2Dias,
         noPrazo: mesmoDia + ate2Dias,
-        itrecPct: Number(Number(seed.p).toFixed(1)),
+        itrecPct: ovPct != null ? ovPct : Number(Number(seed.p).toFixed(1)),
         metaPct,
         slaDias,
         avgRespDays: null,
@@ -473,7 +478,10 @@
         cats,
         hasData: true,
         isLive: false,
-        source: total > 0 ? 'Oficial 2026 (Planilha RC CH-10)' : 'Oficial Histórico (Planilha RC CH-10)'
+        isManualOverride: ovPct != null,
+        source: ovPct != null
+          ? 'Ajuste Manual (Ficha ID)'
+          : (total > 0 ? 'Oficial 2026 (Planilha RC CH-10)' : 'Oficial Histórico (Planilha RC CH-10)')
       };
     }
 
@@ -584,6 +592,10 @@
     const yrStr = String(Number(anoNum) || new Date().getFullYear());
     const params = obterParamsIgscV58(sec);
     const incReg = params.incluirRegularNoIndice !== false;
+    const ovMap = (sec?.sgqIdOverrides && typeof sec.sgqIdOverrides === 'object') ? sec.sgqIdOverrides : {};
+    const ov = ovMap?.IGSC?.[yrStr] || ovMap?.IGSC?.[`${yrStr}|4`] || ovMap?.IGSC?.[`${yrStr}|1`] || null;
+    const rawOvOk = ov ? (ov.ok ?? ov.c ?? ov.p) : null;
+    const ovOkPct = (rawOvOk != null && Number.isFinite(Number(rawOvOk))) ? Number(Number(rawOvOk).toFixed(1)) : null;
 
     const seenIds = new Set();
     let otimo = 0, regular = 0, ruim = 0, questionarios = 0;
@@ -610,8 +622,9 @@
     const totalLive = otimo + regular + ruim;
     if (totalLive > 0) {
       const okCnt = otimo + (incReg ? regular : 0);
-      const okPct = Number(((okCnt / totalLive) * 100).toFixed(1));
-      const ruimPct = Number((100 - okPct).toFixed(1));
+      const calcOkPct = Number(((okCnt / totalLive) * 100).toFixed(1));
+      const okPct = ovOkPct != null ? ovOkPct : calcOkPct;
+      const ruimPct = Number(Math.max(0, 100 - okPct).toFixed(1));
       return {
         ano: Number(yrStr),
         otimo,
@@ -626,19 +639,22 @@
         incluirRegular: incReg,
         hasData: true,
         isLive: true,
-        source: 'Questionários Vivos (CH-10)'
+        isManualOverride: ovOkPct != null,
+        source: ovOkPct != null ? 'Ajuste Manual (Ficha ID)' : 'Questionários Vivos (CH-10)'
       };
     }
 
     const seed = getOfficialSeed()?.IGSC?.[yrStr];
-    if (seed && seed.ok != null) {
-      const hasCounts = seed.totalResp > 0;
-      const oS = Number(seed.otimo || 0);
-      const rS = Number(seed.regular || 0);
-      const rmS = Number(seed.ruimCnt || 0);
-      let okPct = Number(Number(seed.ok).toFixed(1));
-      let ruimPct = Number(Number(seed.ruim != null ? seed.ruim : (100 - okPct)).toFixed(1));
-      if (hasCounts && !incReg && seed.totalResp > 0) {
+    if ((seed && seed.ok != null) || ovOkPct != null) {
+      const hasCounts = Boolean(seed && seed.totalResp > 0);
+      const oS = Number(seed?.otimo || 0);
+      const rS = Number(seed?.regular || 0);
+      const rmS = Number(seed?.ruimCnt || 0);
+      let okPct = ovOkPct != null ? ovOkPct : Number(Number(seed.ok).toFixed(1));
+      let ruimPct = ovOkPct != null
+        ? Number(Math.max(0, 100 - ovOkPct).toFixed(1))
+        : Number(Number(seed.ruim != null ? seed.ruim : (100 - okPct)).toFixed(1));
+      if (ovOkPct == null && hasCounts && !incReg && seed.totalResp > 0) {
         okPct = Number(((oS / seed.totalResp) * 100).toFixed(1));
         ruimPct = Number((100 - okPct).toFixed(1));
       }
@@ -647,8 +663,8 @@
         otimo: oS,
         regular: rS,
         ruim: rmS,
-        totalResp: Number(seed.totalResp || 0),
-        questionarios: Number(seed.questionarios || 0),
+        totalResp: Number(seed?.totalResp || 0),
+        questionarios: Number(seed?.questionarios || 0),
         okCnt: incReg ? (oS + rS) : oS,
         okPct,
         ruimPct,
@@ -656,7 +672,8 @@
         incluirRegular: incReg,
         hasData: true,
         isLive: false,
-        source: 'Oficial Histórico (CH-10)'
+        isManualOverride: ovOkPct != null,
+        source: ovOkPct != null ? 'Ajuste Manual (Ficha ID)' : 'Oficial Histórico (CH-10)'
       };
     }
 
@@ -1035,7 +1052,19 @@
       <line x1="${padL}" y1="${yMeta.toFixed(1)}" x2="${W - padR}" y2="${yMeta.toFixed(1)}" stroke="#CC0000" stroke-width="2.4"/>
       <text x="${(W - padR + 6).toFixed(1)}" y="${(yMeta + 4).toFixed(1)}" font-size="10.5" font-weight="800" fill="#CC0000">Meta ${String(metaPct).replace('.', ',')}%</text>`;
 
-    return `<div class="sgq-chart-card">
+    const apexSpecItrec = esc(JSON.stringify({
+      kind: 'groupedBar',
+      title,
+      subtitle,
+      categories: pts.map(p => p.label),
+      series: [{ name: `ITREC (≤ ${obterSlaItrecV58()} d.u.)`, color: '#004586', values: pts.map(p => p.itrecPct) }],
+      minVal: yMin,
+      maxVal: 100,
+      isPercent: true,
+      metaLine: metaPct,
+      height: 268
+    }));
+    return `<div class="sgq-chart-card" data-apex-spec="${apexSpecItrec}">
       ${_renderCardHeaderCompat(title, subtitle, title)}
       <div class="sgq-chart-svg-wrap"><svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(title)}">${grid}${bars}${metaOverlay}<line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="#64748b" stroke-width="1.2"/><line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#64748b" stroke-width="1.2"/></svg></div>
       ${_renderLegendCompat([{ name: `ITREC (≤ ${obterSlaItrecV58()} d.u.)`, color: '#004586' }, { name: `Meta ≥ ${String(metaPct).replace('.', ',')}%`, color: '#CC0000' }])}
@@ -1091,7 +1120,21 @@
       <text x="${(W - padR + 6).toFixed(1)}" y="${(yMeta + 4).toFixed(1)}" font-size="10.5" font-weight="800" fill="#CC0000">Meta ${String(metaPct).replace('.', ',')}%</text>`;
 
     const lblPos = obterParamsIgscV58().incluirRegularNoIndice ? 'Ótimo + Regular' : 'Ótimo';
-    return `<div class="sgq-chart-card">
+    const apexSpecIgsc = esc(JSON.stringify({
+      kind: 'stackedBar',
+      title,
+      subtitle,
+      categories: igscSeries.map(p => String(p.ano)),
+      series: [
+        { name: lblPos, color: '#004586', values: igscSeries.map(p => p.okPct ?? 0) },
+        { name: 'Ruim', color: '#FF420E', values: igscSeries.map(p => p.ruimPct ?? 0) }
+      ],
+      isPercent: true,
+      maxVal: 100,
+      metaLine: metaPct,
+      height: 268
+    }));
+    return `<div class="sgq-chart-card" data-apex-spec="${apexSpecIgsc}">
       ${_renderCardHeaderCompat(title, subtitle, title)}
       <div class="sgq-chart-svg-wrap"><svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(title)}">${grid}${bars}${metaOverlay}<line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="#64748b" stroke-width="1.2"/><line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#64748b" stroke-width="1.2"/></svg></div>
       ${_renderLegendCompat([{ name: lblPos, color: '#004586' }, { name: 'Ruim', color: '#FF420E' }, { name: `Meta ≥ ${String(metaPct).replace('.', ',')}%`, color: '#CC0000' }])}
@@ -1309,6 +1352,9 @@
       ${chCompCat}`;
 
     cont.innerHTML = html;
+    if (typeof global.hidratarGraficosApexSgqV53 === 'function') {
+      global.hidratarGraficosApexSgqV53(cont);
+    }
     return html;
   }
 
@@ -1316,6 +1362,452 @@
     if (anoVal !== null && anoVal !== undefined && anoVal !== '') _attGrafCicloV58 = Number(anoVal);
     if (triVal !== null && triVal !== undefined && triVal !== '') _attGrafTriV58 = String(triVal);
     renderizarPainelGraficosAtendimentoCH10SMM(containerId, { ciclo: _attGrafCicloV58, tri: _attGrafTriV58 });
+  }
+
+  // ---------------------------------------------------------------------------
+  // 8. MOTOR NATIVO DE PDF OFICIAL PARA ATENDIMENTO AO CLIENTE (v66.0)
+  // ---------------------------------------------------------------------------
+  const SMM_WINANSI_MAP_V66 = {
+    0x20AC: 0x80, 0x201A: 0x82, 0x0192: 0x83, 0x201E: 0x84, 0x2026: 0x85,
+    0x2020: 0x86, 0x2021: 0x87, 0x02C6: 0x88, 0x2030: 0x89, 0x0160: 0x8A,
+    0x2039: 0x8B, 0x0152: 0x8C, 0x017D: 0x8E, 0x2018: 0x91, 0x2019: 0x92,
+    0x201C: 0x93, 0x201D: 0x94, 0x2022: 0x95, 0x2013: 0x96, 0x2014: 0x97,
+    0x02DC: 0x98, 0x2122: 0x99, 0x0161: 0x9A, 0x203A: 0x9B, 0x0153: 0x9C,
+    0x017E: 0x9E, 0x0178: 0x9F,
+    0x2265: null, 0x2264: null, 0x2192: null
+  };
+
+  function _normalizarTextoAsciiFallbackV66(str) {
+    return String(str || '')
+      .replace(/[\u2265]/g, '>=')
+      .replace(/[\u2264]/g, '<=')
+      .replace(/[\u2192]/g, '->')
+      .replace(/[\u2190]/g, '<-')
+      .replace(/[\u2705\u2714]/g, '[OK]')
+      .replace(/[\u26A0\uFE0F]/g, '')
+      .replace(/[\u{1F000}-\u{1FFFF}]/gu, ' ');
+  }
+
+  function _codificarWinAnsiPdfV66(str) {
+    const pre = _normalizarTextoAsciiFallbackV66(str);
+    const bytes = [];
+    for (let i = 0; i < pre.length; i++) {
+      const code = pre.charCodeAt(i);
+      if (code === 0x09) {
+        bytes.push(0x20, 0x20, 0x20, 0x20);
+        continue;
+      }
+      if (code < 0x20) continue;
+      let b = -1;
+      if (code >= 0x20 && code <= 0x7E) {
+        b = code;
+      } else if (code >= 0xA0 && code <= 0xFF) {
+        b = code;
+      } else if (Object.prototype.hasOwnProperty.call(SMM_WINANSI_MAP_V66, code) && SMM_WINANSI_MAP_V66[code] != null) {
+        b = SMM_WINANSI_MAP_V66[code];
+      } else {
+        const folded = pre[i].normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        if (folded) {
+          for (let j = 0; j < folded.length; j++) {
+            const fc = folded.charCodeAt(j);
+            if (fc >= 0x20 && fc <= 0x7E) {
+              if (fc === 0x5C || fc === 0x28 || fc === 0x29) bytes.push(0x5C);
+              bytes.push(fc);
+            }
+          }
+          continue;
+        }
+        b = 0x20;
+      }
+      if (b === 0x5C || b === 0x28 || b === 0x29) bytes.push(0x5C);
+      bytes.push(b);
+    }
+    return new Uint8Array(bytes);
+  }
+
+  function _asciiBytesPdfV66(str) {
+    const s = String(str || '');
+    const out = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i) & 0x7F;
+    return out;
+  }
+
+  function _concatUint8PdfV66(parts) {
+    let total = 0;
+    for (let i = 0; i < parts.length; i++) total += parts[i].length;
+    const res = new Uint8Array(total);
+    let pos = 0;
+    for (let i = 0; i < parts.length; i++) {
+      res.set(parts[i], pos);
+      pos += parts[i].length;
+    }
+    return res;
+  }
+
+  function _ehPrefixoPdfV66(bytes) {
+    return Boolean(
+      bytes &&
+      bytes.length >= 5 &&
+      bytes[0] === 0x25 &&
+      bytes[1] === 0x50 &&
+      bytes[2] === 0x44 &&
+      bytes[3] === 0x46 &&
+      bytes[4] === 0x2D
+    );
+  }
+
+  function _ehPlaceholderDocumentoV66(txt) {
+    const t = String(txt || '').trim();
+    if (!t || t.length < 10) return true;
+    return /^\[(?:Documento|Arquivo|Imagem|Planilha)\b/i.test(t) || /^\(Sem texto/i.test(t);
+  }
+
+  function normalizarNomePdfAtendimentoV66(fileName = 'documento.pdf') {
+    const clean = String(fileName || 'documento').trim() || 'documento';
+    const base = clean.replace(/\.[a-z0-9]{2,6}$/i, '') || 'documento';
+    return `${base}.pdf`;
+  }
+
+  function _quebrarLinhasPdfV66(rawText, maxCols = 90) {
+    const norm = String(rawText || '')
+      .replace(/\r\n/g, '\n')
+      .replace(/\r/g, '\n')
+      .replace(/\u0000/g, '')
+      .replace(/\n{4,}/g, '\n\n\n');
+    const out = [];
+    const paras = norm.split('\n');
+    const secRe = /^(?:MARINHA DO BRASIL|CENTRO DE HIDROGRAFIA|SERVI[CÇ]O METEOROL[OÓ]GICO|AVISO(?:\s+DE\s+MAU\s+TEMPO)?\s+NR\b|WARNING\s+NR\b|METEOROMARINHA\b|PARTE\s+(?:UM|DOIS|TR[EÊ]S|QUATRO|CINCO|SEIS|1|2|3|4|5|6)\b|PART\s+(?:ONE|TWO|THREE|1|2|3)\b|METAREA\s+V\b|[ÁA]REA\s+(?:ALFA|BRAVO|CHARLIE|DELTA|ECHO|FOXTROT|GOLF|HOTEL|SUL|NORTE)\b|V[ÁA]LIDO\b|EMITIDO\b|CANCELAMENTO\b|AN[ÁA]LISE\b|PREVIS[ÃA]O\b)/i;
+
+    for (let i = 0; i < paras.length; i++) {
+      const rawLine = paras[i].replace(/\s+$/g, '');
+      if (!rawLine.trim()) {
+        out.push({ text: '', bold: false });
+        continue;
+      }
+      const isBold = secRe.test(rawLine.trim());
+      const limit = isBold ? Math.min(maxCols, 82) : maxCols;
+      let rest = rawLine;
+      while (rest.length > limit) {
+        let cut = rest.lastIndexOf(' ', limit);
+        if (cut < Math.floor(limit * 0.45)) cut = limit;
+        out.push({ text: rest.slice(0, cut).trimEnd(), bold: isBold });
+        rest = rest.slice(cut).trimStart();
+      }
+      if (rest.length || isBold) {
+        out.push({ text: rest, bold: isBold });
+      }
+    }
+    return out.length ? out : [{ text: '(Sem conteúdo textual extraído)', bold: false }];
+  }
+
+  function gerarPdfOficialAtendimentoSMM(opts = {}) {
+    const tipoRaw = String(opts.tipo || '').toLowerCase();
+    const isMm = tipoRaw === 'meteoromarinha';
+    const docTag = opts.title || (isMm ? 'BOLETIM METEOROMARINHA' : 'AVISO DE MAU TEMPO');
+    const fileName = normalizarNomePdfAtendimentoV66(opts.fileName || (isMm ? 'METEOROMARINHA.pdf' : 'AVISO_MAU_TEMPO.pdf'));
+    const refDateBr = /^\d{4}-\d{2}-\d{2}/.test(String(opts.refDate || ''))
+      ? `${String(opts.refDate).slice(8, 10)}/${String(opts.refDate).slice(5, 7)}/${String(opts.refDate).slice(0, 4)}`
+      : String(opts.refDate || '—');
+    const metaTxt = String(opts.meta || '').trim();
+    const fullText = String(opts.text || '');
+
+    const allLines = _quebrarLinhasPdfV66(fullText, 90);
+    const linesPerFirst = 45;
+    const linesPerNext = 52;
+    const pagesLines = [];
+    if (allLines.length <= linesPerFirst) {
+      pagesLines.push(allLines);
+    } else {
+      pagesLines.push(allLines.slice(0, linesPerFirst));
+      let idx = linesPerFirst;
+      while (idx < allLines.length) {
+        pagesLines.push(allLines.slice(idx, idx + linesPerNext));
+        idx += linesPerNext;
+      }
+    }
+    const totalPages = Math.max(1, pagesLines.length);
+
+    const drawTextLine = (fontRes, size, x, y, text) => _concatUint8PdfV66([
+      _asciiBytesPdfV66(`BT /${fontRes} ${size} Tf 1 0 0 1 ${x.toFixed(2)} ${y.toFixed(2)} Tm (`),
+      _codificarWinAnsiPdfV66(text),
+      _asciiBytesPdfV66(') Tj ET\n')
+    ]);
+
+    const pageStreamBytes = [];
+    for (let p = 0; p < totalPages; p++) {
+      const segs = [];
+      let curY = 780;
+      if (p === 0) {
+        // Faixa institucional azul-marinho no topo A4 (595.28 x 841.89)
+        segs.push(_asciiBytesPdfV66('0.00 0.20 0.40 rg 0 774 595.28 67.89 re f\n'));
+        segs.push(_asciiBytesPdfV66('0.85 0.65 0.13 rg 0 771 595.28 3.0 re f\n'));
+        segs.push(_asciiBytesPdfV66('1 1 1 rg\n'));
+        segs.push(drawTextLine('F2', 13, 48, 815, 'MARINHA DO BRASIL'));
+        segs.push(drawTextLine('F1', 9.2, 48, 798, 'CENTRO DE HIDROGRAFIA DA MARINHA — SERVIÇO METEOROLÓGICO MARINHO (CH-12.2)'));
+        segs.push(drawTextLine('F1', 8.0, 48, 783, 'Documento emitido para atendimento ao cliente / usuário marítimo (Padrão CHM)'));
+
+        // Cartão identificador do produto
+        segs.push(_asciiBytesPdfV66('0.94 0.96 0.99 rg 48 712 499.28 48 re f\n'));
+        segs.push(_asciiBytesPdfV66('0.78 0.84 0.91 RG 0.8 w 48 712 499.28 48 re S\n'));
+        segs.push(_asciiBytesPdfV66('0.00 0.20 0.40 rg\n'));
+        segs.push(drawTextLine('F2', 11.5, 58, 742, docTag));
+        segs.push(drawTextLine('F2', 9.2, 420, 742, `Data Ref.: ${refDateBr}`));
+        segs.push(_asciiBytesPdfV66('0.22 0.28 0.36 rg\n'));
+        const infoLine = `Arquivo: ${fileName}${metaTxt ? `  |  ${metaTxt}` : ''}`;
+        segs.push(drawTextLine('F1', 8.5, 58, 723, infoLine.slice(0, 102)));
+
+        segs.push(_asciiBytesPdfV66('0.75 0.80 0.87 RG 0.6 w 48 702 m 547.28 702 l S\n'));
+        curY = 684;
+      } else {
+        segs.push(_asciiBytesPdfV66('0.00 0.20 0.40 rg 0 812 595.28 29.89 re f\n'));
+        segs.push(_asciiBytesPdfV66('1 1 1 rg\n'));
+        segs.push(drawTextLine('F2', 9.0, 48, 822, `MARINHA DO BRASIL • CHM / SMM — ${docTag} (${fileName})`));
+        segs.push(_asciiBytesPdfV66('0.75 0.80 0.87 RG 0.6 w 48 800 m 547.28 800 l S\n'));
+        curY = 780;
+      }
+
+      segs.push(_asciiBytesPdfV66('0.09 0.12 0.17 rg\n'));
+      const lines = pagesLines[p];
+      for (let li = 0; li < lines.length; li++) {
+        const ln = lines[li];
+        if (ln.text) {
+          segs.push(drawTextLine(ln.bold ? 'F2' : 'F1', ln.bold ? 9.6 : 9.4, 48, curY, ln.text));
+        }
+        curY -= ln.text ? 13.2 : 8.0;
+        if (curY < 56) break;
+      }
+
+      // Rodapé com numeração de página
+      segs.push(_asciiBytesPdfV66('0.75 0.80 0.87 RG 0.6 w 48 44 m 547.28 44 l S\n'));
+      segs.push(_asciiBytesPdfV66('0.35 0.42 0.50 rg\n'));
+      segs.push(drawTextLine('F1', 8.0, 48, 30, 'Centro de Hidrografia da Marinha (CH-12.2 / SMM) — Atendimento ao Cliente'));
+      segs.push(drawTextLine('F1', 8.0, 470, 30, `Página ${p + 1} de ${totalPages}`));
+
+      pageStreamBytes.push(_concatUint8PdfV66(segs));
+    }
+
+    // Monta estrutura de objetos PDF com xref byte-a-byte exato
+    // Obj 1: Catalog, Obj 2: Pages, Obj 3: Helvetica (/F1), Obj 4: Helvetica-Bold (/F2)
+    // Para página i (0..totalPages-1): PageObj = 5 + i*2, ContentObj = 6 + i*2
+    const pdfChunks = [];
+    const offsets = [0]; // 1-indexed (obj 0 é reservado)
+    let cursor = 0;
+
+    const pushBytes = (u8) => {
+      pdfChunks.push(u8);
+      cursor += u8.length;
+    };
+    const startObj = (id, rawAsciiOrParts) => {
+      offsets[id] = cursor;
+      pushBytes(_asciiBytesPdfV66(`${id} 0 obj\n`));
+      if (typeof rawAsciiOrParts === 'string') {
+        pushBytes(_asciiBytesPdfV66(rawAsciiOrParts));
+      } else {
+        pushBytes(rawAsciiOrParts);
+      }
+      pushBytes(_asciiBytesPdfV66('\nendobj\n'));
+    };
+
+    pushBytes(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2D, 0x31, 0x2E, 0x34, 0x0A, 0x25, 0xE2, 0xE3, 0xCF, 0xD3, 0x0A]));
+    const kidRefs = [];
+    for (let i = 0; i < totalPages; i++) kidRefs.push(`${5 + i * 2} 0 R`);
+
+    startObj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+    startObj(2, `<< /Type /Pages /Kids [ ${kidRefs.join(' ')} ] /Count ${totalPages} >>`);
+    startObj(3, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+    startObj(4, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+
+    for (let i = 0; i < totalPages; i++) {
+      const pageId = 5 + i * 2;
+      const contId = 6 + i * 2;
+      const streamU8 = pageStreamBytes[i];
+      startObj(
+        pageId,
+        `<< /Type /Page /Parent 2 0 R /MediaBox [ 0 0 595.28 841.89 ] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contId} 0 R >>`
+      );
+      startObj(
+        contId,
+        _concatUint8PdfV66([
+          _asciiBytesPdfV66(`<< /Length ${streamU8.length} >>\nstream\n`),
+          streamU8,
+          _asciiBytesPdfV66('\nendstream')
+        ])
+      );
+    }
+
+    const totalObjs = 4 + totalPages * 2;
+    const xrefOffset = cursor;
+    const xrefLines = [`xref\n0 ${totalObjs + 1}\n0000000000 65535 f \n`];
+    for (let id = 1; id <= totalObjs; id++) {
+      xrefLines.push(`${String(offsets[id]).padStart(10, '0')} 00000 n \n`);
+    }
+    xrefLines.push(`trailer\n<< /Size ${totalObjs + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`);
+    pushBytes(_asciiBytesPdfV66(xrefLines.join('')));
+
+    return _concatUint8PdfV66(pdfChunks);
+  }
+
+  async function _extrairTextoDeBytesAtendimentoV66(fileObj, bytes, mimeHint = '') {
+    const fName = String(fileObj?.fileName || fileObj?.originalName || 'arquivo').trim() || 'arquivo';
+    const mime = mimeHint || (/\.pdf$/i.test(fName) ? 'application/pdf'
+      : /\.odt$/i.test(fName) ? 'application/vnd.oasis.opendocument.text'
+      : /\.docx$/i.test(fName) ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+      : /\.doc|\.dot$/i.test(fName) ? 'application/msword'
+      : 'text/plain;charset=utf-8');
+
+    let txt = '';
+    if (bytes && bytes.length && typeof global.extrairTextoDeArquivoAnexado === 'function') {
+      try {
+        const fakeFile = typeof File === 'function'
+          ? new File([bytes], fName, { type: mime })
+          : {
+              name: fName,
+              size: bytes.length,
+              type: mime,
+              arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+              text: async () => new TextDecoder('utf-8', { fatal: false }).decode(bytes)
+            };
+        txt = await global.extrairTextoDeArquivoAnexado(fakeFile);
+      } catch (_) {}
+    }
+
+    if (_ehPlaceholderDocumentoV66(txt) && bytes && bytes.length && /\.(txt|csv|log|md)$/i.test(fName)) {
+      try {
+        txt = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+      } catch (_) {}
+    }
+
+    if (_ehPlaceholderDocumentoV66(txt) && typeof global.garantirTextoCompletoArquivoSecaoSMM === 'function') {
+      try {
+        const hyd = await global.garantirTextoCompletoArquivoSecaoSMM(fileObj);
+        if (!_ehPlaceholderDocumentoV66(hyd)) txt = hyd;
+      } catch (_) {}
+    }
+
+    if (_ehPlaceholderDocumentoV66(txt) && fileObj?.text && !_ehPlaceholderDocumentoV66(fileObj.text)) {
+      txt = String(fileObj.text);
+    }
+
+    return _ehPlaceholderDocumentoV66(txt) ? '' : String(txt).trim();
+  }
+
+  async function obterBytesPdfParaClienteSMM(fileObj, opts = {}) {
+    if (!fileObj || typeof fileObj !== 'object') {
+      return { ok: false, error: 'Registro de arquivo inválido' };
+    }
+    const cat = String(fileObj.category || '').toLowerCase();
+    const origName = String(fileObj.fileName || fileObj.originalName || 'arquivo').trim() || 'arquivo';
+
+    let bytes = opts.rawBytes instanceof Uint8Array
+      ? opts.rawBytes
+      : (fileObj.rawBytes instanceof Uint8Array ? fileObj.rawBytes : null);
+    let dlMime = String(fileObj.mimeType || '');
+
+    if (!bytes && typeof global.baixarArquivoStorageOuLegadoSMM === 'function' && (fileObj.storagePath || fileObj.docKey)) {
+      try {
+        const dl = await global.baixarArquivoStorageOuLegadoSMM(
+          fileObj.docKey || '',
+          fileObj.storagePath || '',
+          fileObj.storageProvider || '',
+          opts
+        );
+        if (dl && dl.bytes && dl.bytes.length) {
+          bytes = dl.bytes;
+          if (dl.mimeType) dlMime = String(dl.mimeType);
+        }
+      } catch (_) {}
+    }
+
+    if (cat === 'carta_sinotica') {
+      if (bytes && bytes.length) {
+        return {
+          ok: true,
+          bytes,
+          fileName: origName,
+          mimeType: dlMime || fileObj.mimeType || 'image/png',
+          isConverted: false
+        };
+      }
+      return { ok: false, error: 'Imagem original indisponível na nuvem' };
+    }
+
+    if (cat === 'avisos' || cat === 'meteoromarinha') {
+      const pdfName = normalizarNomePdfAtendimentoV66(origName);
+      if (_ehPrefixoPdfV66(bytes)) {
+        return {
+          ok: true,
+          bytes,
+          fileName: pdfName,
+          mimeType: 'application/pdf',
+          isConverted: false
+        };
+      }
+
+      const txt = await _extrairTextoDeBytesAtendimentoV66(fileObj, bytes, dlMime);
+      if (!txt) {
+        return { ok: false, error: 'Conteúdo original indisponível na nuvem' };
+      }
+
+      const pdfBytes = gerarPdfOficialAtendimentoSMM({
+        tipo: cat,
+        title: cat === 'meteoromarinha' ? 'BOLETIM METEOROMARINHA' : 'AVISO DE MAU TEMPO',
+        fileName: pdfName,
+        refDate: fileObj.refDate || '',
+        meta: fileObj.detectedMeta || '',
+        text: txt
+      });
+      return {
+        ok: true,
+        bytes: pdfBytes,
+        fileName: pdfName,
+        mimeType: 'application/pdf',
+        isConverted: true
+      };
+    }
+
+    if (bytes && bytes.length) {
+      return {
+        ok: true,
+        bytes,
+        fileName: origName,
+        mimeType: dlMime || fileObj.mimeType || 'application/octet-stream',
+        isConverted: false
+      };
+    }
+    return { ok: false, error: 'Conteúdo original indisponível na nuvem' };
+  }
+
+  async function baixarPdfItemAtendimentoSMM(fileId) {
+    const files = (typeof global.sectionData !== 'undefined' && Array.isArray(global.sectionData?.files))
+      ? global.sectionData.files : [];
+    const f = files.find(x => x && x.id === fileId);
+    if (!f) {
+      if (typeof global.mostrarToast === 'function') global.mostrarToast('⚠️ Arquivo não encontrado no acervo.');
+      return false;
+    }
+    if (typeof global.mostrarToast === 'function') {
+      global.mostrarToast(`⏳ Preparando ${f.category === 'carta_sinotica' ? 'carta original' : 'PDF oficial'}...`);
+    }
+    const res = await obterBytesPdfParaClienteSMM(f);
+    if (!res.ok || !res.bytes?.length) {
+      if (typeof global.mostrarToast === 'function') {
+        global.mostrarToast(`❌ Não foi possível baixar "${f.fileName}": ${res.error || 'indisponível na nuvem'}.`);
+      }
+      return false;
+    }
+    const blob = new Blob([res.bytes], { type: res.mimeType || 'application/pdf' });
+    const u = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = u;
+    a.download = res.fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 10000);
+    if (typeof global.mostrarToast === 'function') {
+      global.mostrarToast(`📄 ${res.fileName} baixado (${res.isConverted ? 'PDF gerado do documento' : 'original'}).`);
+    }
+    return true;
   }
 
   // Exporta API pública no escopo global
@@ -1345,7 +1837,11 @@
     gerarBlobOdtQuestionarioClienteV58,
     baixarQuestionarioSatisfacaoOdtSMM,
     renderizarPainelGraficosAtendimentoCH10SMM,
-    selecionarFiltroGrafAtendCH10V58
+    selecionarFiltroGrafAtendCH10V58,
+    normalizarNomePdfAtendimentoV66,
+    gerarPdfOficialAtendimentoSMM,
+    obterBytesPdfParaClienteSMM,
+    baixarPdfItemAtendimentoSMM
   };
 
   Object.entries(exportsMap).forEach(([k, v]) => { global[k] = v; });

@@ -49,7 +49,7 @@ function garantirSubMouraSeedCarregadoSMM() {
   const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
   _smmSubMouraSeedPromise = new Promise(resolve => {
     const s = document.createElement('script');
-    s.src = 'assets/js/10-submoura-seed-2026.js?v=63.1';
+    s.src = 'assets/js/10-submoura-seed-2026.js?v=66.0';
     s.async = true;
     s.onload = () => {
       smmPerfStats.subMouraSeedLoaded = typeof SMM_SUBMOURA_TX_SEED === 'object';
@@ -121,7 +121,7 @@ async function limparCacheTemporarioPerfSMM() {
   try {
     if (typeof caches !== 'undefined' && caches.keys) {
       const ks = await caches.keys();
-      await Promise.all(ks.filter(k => k !== 'smm-ch122-shell-v63.1').map(k => caches.delete(k)));
+      await Promise.all(ks.filter(k => k !== 'smm-ch122-shell-v66.0').map(k => caches.delete(k)));
     }
   } catch (e) {}
   renderizarPainelPerfConfigSMM();
@@ -764,3 +764,237 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
     smmPerfStats.bootReadyMs = Math.max(1, Date.now() - t0);
   });
 }
+
+// =============================================================================
+// LAZY-LOAD MODULAR SOB DEMANDA (v65.0): CARTA SINÓTICA, CONTINGÊNCIA MM & MANUAL
+// Economiza ~510 KB de parse/CSS no boot mantendo 100% do SW offline intacto
+// =============================================================================
+(function (global) {
+  'use strict';
+  if (typeof document === 'undefined') return;
+
+  const _cssLoadedV65 = new Map();
+  const _scriptLoadedV65 = new Map();
+  const _groupLoadedV65 = new Map();
+
+  function garantirCssCarregadoSMM(href) {
+    if (!href) return Promise.resolve(false);
+    if (_cssLoadedV65.has(href)) return _cssLoadedV65.get(href);
+    const existing = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).find(l => (l.getAttribute('href') || '').includes(href.split('?')[0]));
+    if (existing) {
+      const p = Promise.resolve(true);
+      _cssLoadedV65.set(href, p);
+      return p;
+    }
+    const p = new Promise(resolve => {
+      const l = document.createElement('link');
+      l.rel = 'stylesheet';
+      l.href = href;
+      l.onload = () => resolve(true);
+      l.onerror = () => resolve(false);
+      (document.head || document.documentElement).appendChild(l);
+    });
+    _cssLoadedV65.set(href, p);
+    return p;
+  }
+
+  function garantirScriptCarregadoSMM(src) {
+    if (!src) return Promise.resolve(false);
+    if (_scriptLoadedV65.has(src)) return _scriptLoadedV65.get(src);
+    const base = src.split('?')[0];
+    const existing = Array.from(document.querySelectorAll('script[src]')).find(s => (s.getAttribute('src') || '').includes(base));
+    if (existing && existing.dataset.loaded === '1') {
+      const p = Promise.resolve(true);
+      _scriptLoadedV65.set(src, p);
+      return p;
+    }
+    const p = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = false;
+      s.onload = () => {
+        s.dataset.loaded = '1';
+        resolve(true);
+      };
+      s.onerror = () => {
+        _scriptLoadedV65.delete(src);
+        reject(new Error(`Falha ao carregar módulo ${src}`));
+      };
+      (document.body || document.head || document.documentElement).appendChild(s);
+    });
+    _scriptLoadedV65.set(src, p);
+    return p;
+  }
+
+  const LAZY_GROUPS_V65 = {
+    sinotica: {
+      css: ['assets/css/smm-carta-sinotica.css?v=65.0'],
+      scripts: [
+        'assets/js/33-carta-sinotica-vgf-v59.js?v=65.0',
+        'assets/js/34-carta-sinotica-pgen-v60.js?v=65.0',
+        'assets/js/30-carta-sinotica-v59.js?v=65.0'
+      ]
+    },
+    contingencia: {
+      css: [],
+      scripts: ['assets/js/25-meteoro-contingencia-v57.js?v=65.0']
+    },
+    manual: {
+      css: [],
+      scripts: ['assets/js/35-manual-sistema-v64.js?v=65.0']
+    }
+  };
+
+  function garantirModuloLazyCarregadoSMM(key) {
+    const cfg = LAZY_GROUPS_V65[key];
+    if (!cfg) return Promise.resolve(false);
+    if (_groupLoadedV65.has(key)) return _groupLoadedV65.get(key);
+    const p = (async () => {
+      await Promise.all((cfg.css || []).map(garantirCssCarregadoSMM));
+      for (let i = 0; i < (cfg.scripts || []).length; i++) {
+        await garantirScriptCarregadoSMM(cfg.scripts[i]);
+      }
+      return true;
+    })().catch(err => {
+      _groupLoadedV65.delete(key);
+      throw err;
+    });
+    _groupLoadedV65.set(key, p);
+    return p;
+  }
+
+  // Stub 1: Carta Sinótica
+  if (typeof global.renderizarModuloCartaSinoticaV59 !== 'function') {
+    const stubSinotica = function _stubRenderCartaSinoticaV65(...args) {
+      const root = document.getElementById('smmCartaSinoticaRootV59');
+      if (root && !root.dataset.smmSinLoading) {
+        root.dataset.smmSinLoading = '1';
+        root.innerHTML = `<div class="panel" style="padding:26px;text-align:center;"><div style="font-size:1rem;font-weight:800;color:var(--accent);">🗺️ Carregando módulo Carta Sinótica (PGEN / Isóbaras / .VGF)...</div><div style="font-size:0.78rem;color:var(--text-muted);margin-top:6px;">Carregado sob demanda para manter a abertura do sistema instantânea.</div></div>`;
+      }
+      return garantirModuloLazyCarregadoSMM('sinotica')
+        .then(() => {
+          if (typeof global.renderizarModuloCartaSinoticaV59 === 'function' && global.renderizarModuloCartaSinoticaV59 !== stubSinotica && !global.renderizarModuloCartaSinoticaV59.__smmLazyStub) {
+            return global.renderizarModuloCartaSinoticaV59(...args);
+          }
+          return null;
+        })
+        .catch(() => {
+          if (typeof global.mostrarToast === 'function') global.mostrarToast('❌ Falha ao carregar módulo Carta Sinótica.');
+        });
+    };
+    stubSinotica.__smmLazyStub = true;
+    global.renderizarModuloCartaSinoticaV59 = stubSinotica;
+  }
+
+  // Stub 2: Central de Contingência do Meteoromarinha
+  if (typeof global.atualizarBadgesContingenciaSMM !== 'function') {
+    const stubBadgesCont = function _stubBadgesContV65() {
+      try {
+        const st = typeof global.getSmmStateV45 === 'function' ? global.getSmmStateV45() : global.state;
+        const c = st?.mmContingencia;
+        const ativo = Boolean(c && c.active && c.parsed);
+        const label = ativo ? `${c.roundHoraZ || '00'}Z` : '';
+        const setB = (id, txt, show) => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          el.textContent = txt;
+          el.style.display = show ? '' : 'none';
+        };
+        setB('badgeNavMmContingencia', label ? `${label} PRONTO` : 'OFF', ativo);
+        setB('dsbBadgeMmContingencia', label, ativo);
+        setB('badgeChkMmContingencia', label ? `Contingência ${label}` : '', ativo);
+      } catch (_) {}
+    };
+    stubBadgesCont.__smmLazyStub = true;
+    global.atualizarBadgesContingenciaSMM = stubBadgesCont;
+  }
+
+  function _envolverSyncPosContingenciaV65() {
+    ['abrirModalContingenciaMeteoroSMM', 'fecharModalContingenciaMeteoroSMM'].forEach(fnName => {
+      const real = global[fnName];
+      if (typeof real !== 'function' || real.__smmLazyStub || real.__smmNavWrappedV65) return;
+      const w = function (...args) {
+        const res = real.apply(this, args);
+        if (typeof global.sincronizarEstadoNavV51 === 'function') {
+          setTimeout(global.sincronizarEstadoNavV51, 25);
+        }
+        return res;
+      };
+      w.__smmNavWrappedV65 = true;
+      global[fnName] = w;
+    });
+  }
+
+  if (typeof global.abrirModalContingenciaMeteoroSMM !== 'function') {
+    const stubAbrirCont = function _stubAbrirContV65(...args) {
+      return garantirModuloLazyCarregadoSMM('contingencia')
+        .then(() => {
+          _envolverSyncPosContingenciaV65();
+          const fn = global.abrirModalContingenciaMeteoroSMM;
+          if (typeof fn === 'function' && fn !== stubAbrirCont && !fn.__smmLazyStub) {
+            return fn(...args);
+          }
+          return null;
+        })
+        .catch(() => {
+          if (typeof global.mostrarToast === 'function') global.mostrarToast('❌ Falha ao carregar Central de Contingência MM.');
+        });
+    };
+    stubAbrirCont.__smmLazyStub = true;
+    global.abrirModalContingenciaMeteoroSMM = stubAbrirCont;
+  }
+
+  if (typeof global.fecharModalContingenciaMeteoroSMM !== 'function') {
+    const stubFecharCont = function _stubFecharContV65() {
+      document.getElementById('mmContingenciaBackdrop')?.classList.remove('open');
+      if (typeof global.sincronizarEstadoNavV51 === 'function') setTimeout(global.sincronizarEstadoNavV51, 25);
+    };
+    stubFecharCont.__smmLazyStub = true;
+    global.fecharModalContingenciaMeteoroSMM = stubFecharCont;
+  }
+
+  // Stub 3: Manual Interativo do Sistema
+  if (typeof global.abrirManualSistemaSMM !== 'function') {
+    const stubAbrirManual = function _stubAbrirManualV65(...args) {
+      return garantirModuloLazyCarregadoSMM('manual')
+        .then(() => {
+          const fn = global.abrirManualSistemaSMM;
+          if (typeof fn === 'function' && fn !== stubAbrirManual && !fn.__smmLazyStub) {
+            const res = fn(...args);
+            if (typeof global.sincronizarEstadoNavV51 === 'function') setTimeout(global.sincronizarEstadoNavV51, 25);
+            return res;
+          }
+          return null;
+        })
+        .catch(() => {
+          if (typeof global.mostrarToast === 'function') global.mostrarToast('❌ Falha ao carregar Manual do Sistema.');
+        });
+    };
+    stubAbrirManual.__smmLazyStub = true;
+    global.abrirManualSistemaSMM = stubAbrirManual;
+  }
+  if (typeof global.fecharManualSistemaSMM !== 'function') {
+    const stubFecharManual = function _stubFecharManualV65() {
+      document.getElementById('smmManualBackdropV64')?.classList.remove('open');
+      if (typeof global.sincronizarEstadoNavV51 === 'function') setTimeout(global.sincronizarEstadoNavV51, 25);
+    };
+    stubFecharManual.__smmLazyStub = true;
+    global.fecharManualSistemaSMM = stubFecharManual;
+  }
+  if (typeof global.filtrarManualSistemaSMM !== 'function') {
+    const stubFiltrarManual = function _stubFiltrarManualV65(q) {
+      return garantirModuloLazyCarregadoSMM('manual').then(() => {
+        if (typeof global.filtrarManualSistemaSMM === 'function' && !global.filtrarManualSistemaSMM.__smmLazyStub) {
+          return global.filtrarManualSistemaSMM(q);
+        }
+        return null;
+      });
+    };
+    stubFiltrarManual.__smmLazyStub = true;
+    global.filtrarManualSistemaSMM = stubFiltrarManual;
+  }
+
+  global.garantirCssCarregadoSMM = garantirCssCarregadoSMM;
+  global.garantirScriptCarregadoSMM = garantirScriptCarregadoSMM;
+  global.garantirModuloLazyCarregadoSMM = garantirModuloLazyCarregadoSMM;
+})(typeof window !== 'undefined' ? window : globalThis);

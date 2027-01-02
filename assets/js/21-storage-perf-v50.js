@@ -250,17 +250,145 @@
     _sqlAuditSigs.clear();
     _sqlFileSigs.clear();
     _sqlSyncPrimed = false;
+    _sqlFilesSigPrimedV65 = false;
+    _sqlCachedFilesRefV65 = null;
   }
 
-  async function carregarSecaoSqlV50() {
+  let _sqlLoadInFlightV65 = null;
+  let _sqlFilesSigPrimedV65 = false;
+  let _sqlCachedFilesRefV65 = null;
+
+  function _mapearFileRowSqlV50(row, computeSig = true) {
+    const txtPrev = String(row.text_preview || '');
+    const rawRd = String(row.ref_date || '').slice(0, 10);
+    const fnForDate = String(row.file_name || row.original_name || '');
+    let effRd = rawRd;
+    const mShip = fnForDate.match(/SHIP[_-]?(20\d{2})-(\d{2})-(\d{2})/i);
+    const mMet = fnForDate.match(/^M(?:(20\d{2})|(\d{2}))(\d{2})(\d{2})(?:00|06|12|18)\b/i);
+    const mCartaCs = fnForDate.match(/^(?:CS_|carta_)(20\d{2})(\d{2})(\d{2})\b/i);
+    const mCarta = fnForDate.match(/^C(\d{2})(\d{2})(\d{2})(?:00|06|12|18)\b/i);
+    if (mShip) effRd = `${mShip[1]}-${mShip[2]}-${mShip[3]}`;
+    else if (mMet) effRd = `${mMet[1] || ('20' + mMet[2])}-${mMet[3]}-${mMet[4]}`;
+    else if (mCartaCs) effRd = `${mCartaCs[1]}-${mCartaCs[2]}-${mCartaCs[3]}`;
+    else if (mCarta) effRd = `20${mCarta[1]}-${mCarta[2]}-${mCarta[3]}`;
+    const stPath = String(row.storage_path || '');
+    const f = {
+      id: row.file_id || `sf_sql_${row.doc_key}`,
+      docKey: row.doc_key,
+      storagePath: stPath,
+      storageProvider: row.storage_provider || (stPath.startsWith('gdrive:') ? 'gdrive' : (stPath.startsWith('r2:') ? 'r2' : 'legacy_db')),
+      ...(stPath.startsWith('gdrive:') ? { driveFileId: stPath.slice(7) } : {}),
+      ...(row.content_hash ? { contentHash: row.content_hash } : {}),
+      refDate: effRd,
+      year: effRd.slice(0, 4),
+      month: effRd.slice(5, 7),
+      category: row.category || 'outros',
+      fileName: row.file_name || row.doc_key,
+      originalName: row.original_name || row.file_name || '',
+      targetFolder: row.target_folder || '',
+      sourceSubfolder: row.source_subfolder || '',
+      detectedMeta: row.detected_meta || '',
+      numAviso: row.num_aviso || '',
+      tipoAviso: row.tipo_aviso || '',
+      areasDetectadas: Array.isArray(row.areas_detectadas) ? row.areas_detectadas : [],
+      isTemplate: Boolean(row.is_template),
+      mimeType: row.mime_type || 'application/octet-stream',
+      size: Number(row.size_bytes || 0),
+      text: txtPrev,
+      textDeferred: true,
+      cloudSaved: row.cloud_saved !== false,
+      uploadedBy: row.uploaded_by || '',
+      uploadedAt: row.uploaded_at || ''
+    };
+    if (computeSig) _sqlFileSigs.set(row.doc_key, sigFileV50(f));
+    return f;
+  }
+
+  async function _consultarCountRemotoFilesSqlV65() {
+    const cfg = getCloudCfgV50();
+    const supaFetch = getSupaFetchFn();
+    if (!cfg?.url || !cfg?.anonKey) return -1;
+    try {
+      const r = await supaFetch(`${cfg.url.replace(/\/+$/, '')}/rest/v1/smm_files_index?select=doc_key&limit=1`, {}, {
+        Accept: 'application/json',
+        Prefer: 'count=exact',
+        Range: '0-0',
+        'Range-Unit': 'items'
+      });
+      if (!r.ok) return -1;
+      const cr = String(r.headers?.get?.('Content-Range') || '');
+      const m = cr.match(/\/(\d+)$/);
+      return m ? Number(m[1]) : -1;
+    } catch (_) {
+      return -1;
+    }
+  }
+
+  async function carregarSecaoSqlV50(opts = {}) {
+    if (_sqlLoadInFlightV65 && !opts?.forceFull) return _sqlLoadInFlightV65;
+    const run = _carregarSecaoSqlCoreV65(opts).finally(() => {
+      if (_sqlLoadInFlightV65 === run) _sqlLoadInFlightV65 = null;
+    });
+    _sqlLoadInFlightV65 = run;
+    return run;
+  }
+
+  async function _carregarSecaoSqlCoreV65(opts = {}) {
     const cfg = getCloudCfgV50();
     if (!cfg?.url || !cfg?.anonKey) return { ok: false };
     try {
-      const [runsRes, auditRes, filesRes] = await Promise.all([
+      let cachedFiles = (Array.isArray(global.sectionData?.files) && global.sectionData.files.length >= 100)
+        ? global.sectionData.files
+        : [];
+      if (!cachedFiles.length && typeof smmIdbGetV50 === 'function') {
+        const cachedSec = await smmIdbGetV50('smm_section_cache_v1').catch(() => null);
+        if (cachedSec && Array.isArray(cachedSec.files) && cachedSec.files.length >= 100) {
+          cachedFiles = cachedSec.files;
+        }
+      }
+      let lastFilesSyncAt = '';
+      for (let i = 0; i < cachedFiles.length; i++) {
+        const u = String(cachedFiles[i]?.uploadedAt || '');
+        if (u && (!lastFilesSyncAt || u > lastFilesSyncAt)) lastFilesSyncAt = u;
+      }
+      const canTryDelta = Boolean(!opts?.forceFull && cachedFiles.length >= 100 && lastFilesSyncAt);
+
+      const filesSelect = 'smm_files_index?select=doc_key,file_id,category,ref_date,file_name,original_name,target_folder,source_subfolder,detected_meta,num_aviso,tipo_aviso,areas_detectadas,is_template,mime_type,size_bytes,content_hash,storage_provider,storage_path,cloud_saved,text_preview,uploaded_by,uploaded_at';
+
+      const [runsRes, auditRes, filesOrDeltaRes, remoteCount] = await Promise.all([
         fetchPostgrestPaginadoV50('smm_comp_runs?select=run_key,tipo,periodo,origem,engine_version,created_at,executado_em,executado_por,folder_hash,ship_count,row_count,rows_json,receipt_json&order=periodo.desc', 200, 10),
         fetchPostgrestPaginadoV50('smm_auditoria_items?select=id,modulo,periodo,run_id,status_atual,payload_json&order=id.asc', 1000, 15),
-        fetchPostgrestPaginadoV50('smm_files_index?select=doc_key,file_id,category,ref_date,file_name,original_name,target_folder,source_subfolder,detected_meta,num_aviso,tipo_aviso,areas_detectadas,is_template,mime_type,size_bytes,content_hash,storage_provider,storage_path,cloud_saved,text_preview,uploaded_by,uploaded_at&order=uploaded_at.desc', 1000, 60)
+        canTryDelta
+          ? fetchPostgrestPaginadoV50(`${filesSelect}&uploaded_at=gt.${encodeURIComponent(lastFilesSyncAt)}&order=uploaded_at.desc`, 1000, 5)
+          : fetchPostgrestPaginadoV50(`${filesSelect}&order=uploaded_at.desc`, 1000, 60),
+        canTryDelta ? _consultarCountRemotoFilesSqlV65() : Promise.resolve(-1)
       ]);
+
+      let filesRes = filesOrDeltaRes;
+      let files = [];
+      let usedCacheDelta = false;
+
+      if (canTryDelta && filesOrDeltaRes.ok) {
+        const byKey = new Map();
+        cachedFiles.forEach(f => {
+          if (!f || typeof f !== 'object') return;
+          const k = docKeyDeFileV50(f);
+          if (k) byKey.set(k, f);
+        });
+        (filesOrDeltaRes.rows || []).forEach(row => {
+          const mapped = _mapearFileRowSqlV50(row, false);
+          byKey.set(docKeyDeFileV50(mapped), mapped);
+        });
+        const merged = Array.from(byKey.values());
+        if (remoteCount >= 0 && merged.length === remoteCount) {
+          files = merged;
+          usedCacheDelta = true;
+          _sqlCachedFilesRefV65 = merged;
+          _sqlFilesSigPrimedV65 = false;
+        } else {
+          filesRes = await fetchPostgrestPaginadoV50(`${filesSelect}&order=uploaded_at.desc`, 1000, 60);
+        }
+      }
 
       if (!runsRes.ok || !auditRes.ok || !filesRes.ok) {
         return { ok: false, runsOk: runsRes.ok, auditOk: auditRes.ok, filesOk: filesRes.ok };
@@ -292,51 +420,11 @@
           return item;
         });
 
-      const files = (filesRes.ok ? filesRes.rows : []).map(row => {
-        const txtPrev = String(row.text_preview || '');
-        const rawRd = String(row.ref_date || '').slice(0, 10);
-        const fnForDate = String(row.file_name || row.original_name || '');
-        let effRd = rawRd;
-        const mShip = fnForDate.match(/SHIP[_-]?(20\d{2})-(\d{2})-(\d{2})/i);
-        const mMet = fnForDate.match(/^M(?:(20\d{2})|(\d{2}))(\d{2})(\d{2})(?:00|06|12|18)\b/i);
-        const mCartaCs = fnForDate.match(/^(?:CS_|carta_)(20\d{2})(\d{2})(\d{2})\b/i);
-        const mCarta = fnForDate.match(/^C(\d{2})(\d{2})(\d{2})(?:00|06|12|18)\b/i);
-        if (mShip) effRd = `${mShip[1]}-${mShip[2]}-${mShip[3]}`;
-        else if (mMet) effRd = `${mMet[1] || ('20' + mMet[2])}-${mMet[3]}-${mMet[4]}`;
-        else if (mCartaCs) effRd = `${mCartaCs[1]}-${mCartaCs[2]}-${mCartaCs[3]}`;
-        else if (mCarta) effRd = `20${mCarta[1]}-${mCarta[2]}-${mCarta[3]}`;
-        const stPath = String(row.storage_path || '');
-        const f = {
-          id: row.file_id || `sf_sql_${row.doc_key}`,
-          docKey: row.doc_key,
-          storagePath: stPath,
-          storageProvider: row.storage_provider || (stPath.startsWith('gdrive:') ? 'gdrive' : (stPath.startsWith('r2:') ? 'r2' : 'legacy_db')),
-          ...(stPath.startsWith('gdrive:') ? { driveFileId: stPath.slice(7) } : {}),
-          ...(row.content_hash ? { contentHash: row.content_hash } : {}),
-          refDate: effRd,
-          year: effRd.slice(0, 4),
-          month: effRd.slice(5, 7),
-          category: row.category || 'outros',
-          fileName: row.file_name || row.doc_key,
-          originalName: row.original_name || row.file_name || '',
-          targetFolder: row.target_folder || '',
-          sourceSubfolder: row.source_subfolder || '',
-          detectedMeta: row.detected_meta || '',
-          numAviso: row.num_aviso || '',
-          tipoAviso: row.tipo_aviso || '',
-          areasDetectadas: Array.isArray(row.areas_detectadas) ? row.areas_detectadas : [],
-          isTemplate: Boolean(row.is_template),
-          mimeType: row.mime_type || 'application/octet-stream',
-          size: Number(row.size_bytes || 0),
-          text: txtPrev,
-          textDeferred: true,
-          cloudSaved: row.cloud_saved !== false,
-          uploadedBy: row.uploaded_by || '',
-          uploadedAt: row.uploaded_at || ''
-        };
-        _sqlFileSigs.set(row.doc_key, sigFileV50(f));
-        return f;
-      });
+      if (!usedCacheDelta) {
+        files = (filesRes.ok ? filesRes.rows : []).map(row => _mapearFileRowSqlV50(row, true));
+        _sqlCachedFilesRefV65 = files;
+        _sqlFilesSigPrimedV65 = true;
+      }
 
       _sqlSyncPrimed = true;
       return {
@@ -344,6 +432,7 @@
         runsOk: runsRes.ok,
         auditOk: auditRes.ok,
         filesOk: filesRes.ok,
+        usedCacheDelta,
         runs,
         auditoriaIncorretos,
         files
@@ -493,6 +582,13 @@
       const delAuds = _sqlSyncPrimed ? Array.from(_sqlAuditSigs.keys()).filter(k => !nextAudKeys.has(k)) : [];
 
       // 3) Delta de files_index
+      if (!_sqlFilesSigPrimedV65 && Array.isArray(_sqlCachedFilesRefV65) && _sqlCachedFilesRefV65.length) {
+        _sqlFileSigs.clear();
+        _sqlCachedFilesRefV65.forEach(cf => {
+          if (cf && cf.fileName) _sqlFileSigs.set(docKeyDeFileV50(cf), sigFileV50(cf));
+        });
+        _sqlFilesSigPrimedV65 = true;
+      }
       const nextFileKeys = new Set();
       const upFiles = [];
       const nextFileSigs = new Map();
@@ -552,6 +648,8 @@
       _sqlRunSigs.clear(); nextRunSigs.forEach((v, k) => _sqlRunSigs.set(k, v));
       _sqlAuditSigs.clear(); nextAudSigs.forEach((v, k) => _sqlAuditSigs.set(k, v));
       _sqlFileSigs.clear(); nextFileSigs.forEach((v, k) => _sqlFileSigs.set(k, v));
+      _sqlFilesSigPrimedV65 = true;
+      _sqlCachedFilesRefV65 = files;
       _sqlSyncPrimed = true;
 
       // Payload raiz super-enxuto (~55 KB em vez de 5,3 MB) mantendo todas as configs, metas e alertas!

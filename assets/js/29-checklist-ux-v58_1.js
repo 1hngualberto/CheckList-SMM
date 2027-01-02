@@ -136,6 +136,70 @@
     return base;
   }
 
+  function formatarValorDataHoraAutoSMM(raw, opts = {}) {
+    const str = String(raw ?? '');
+    if (!str.trim()) return '';
+    const isDeleting = Boolean(opts && opts.isDeleting);
+    const rawDigits = str.replace(/\D/g, '');
+    let valid = '';
+    for (let i = 0; i < rawDigits.length && valid.length < 12; i++) {
+      const d = rawDigits[i];
+      const n = Number(d);
+      const pos = valid.length;
+      if (pos === 0) {
+        if (n <= 3) valid += d;
+      } else if (pos === 1) {
+        if (valid[0] === '0' && n === 0) continue;
+        if (valid[0] === '3' && n > 1) continue;
+        valid += d;
+      } else if (pos === 2) {
+        if (n <= 1) valid += d;
+      } else if (pos === 3) {
+        if (valid[2] === '0' && n === 0) continue;
+        if (valid[2] === '1' && n > 2) continue;
+        valid += d;
+      } else if (pos >= 4 && pos <= 7) {
+        valid += d;
+      } else if (pos === 8) {
+        if (n <= 2) valid += d;
+      } else if (pos === 9) {
+        if (valid[8] === '2' && n > 3) continue;
+        valid += d;
+      } else if (pos === 10) {
+        if (n <= 5) valid += d;
+      } else {
+        valid += d;
+      }
+    }
+
+    const len = valid.length;
+    if (len === 0) return '';
+    if (len === 1) return valid;
+    if (len === 2) return isDeleting ? valid : `${valid}/`;
+    if (len === 3) return `${valid.slice(0, 2)}/${valid.slice(2)}`;
+    if (len === 4) return `${valid.slice(0, 2)}/${valid.slice(2, 4)}${isDeleting ? '' : '/'}`;
+    if (len <= 7) return `${valid.slice(0, 2)}/${valid.slice(2, 4)}/${valid.slice(4)}`;
+    if (len === 8) return `${valid.slice(0, 2)}/${valid.slice(2, 4)}/${valid.slice(4, 8)}${isDeleting ? '' : ' '}`;
+    if (len === 9) return `${valid.slice(0, 2)}/${valid.slice(2, 4)}/${valid.slice(4, 8)} ${valid.slice(8)}`;
+    if (len === 10) return `${valid.slice(0, 2)}/${valid.slice(2, 4)}/${valid.slice(4, 8)} ${valid.slice(8, 10)}${isDeleting ? '' : ':'}`;
+    return `${valid.slice(0, 2)}/${valid.slice(2, 4)}/${valid.slice(4, 8)} ${valid.slice(8, 10)}:${valid.slice(10, 12)}`;
+  }
+
+  function formatarListaHorariosAutoSMM(raw, opts = {}) {
+    const str = String(raw ?? '');
+    if (!str.trim()) return '';
+    const isDeleting = Boolean(opts && opts.isDeleting);
+    const idx = str.lastIndexOf(',');
+    if (idx < 0) return formatarValorHorarioAutoSMM(str, { isDeleting });
+    const prefix = str.slice(0, idx + 1);
+    const rawTail = str.slice(idx + 1);
+    const leadWsMatch = rawTail.match(/^\s*/);
+    const leadWs = leadWsMatch ? leadWsMatch[0] : '';
+    const tailTrim = rawTail.slice(leadWs.length);
+    if (!tailTrim) return prefix + leadWs;
+    return `${prefix}${leadWs}${formatarValorHorarioAutoSMM(tailTrim, { isDeleting })}`;
+  }
+
   function _detectarTipoCampoHorario(el) {
     if (!el || String(el.tagName || '').toUpperCase() !== 'INPUT') return '';
     const t = String(el.type || 'text').toLowerCase();
@@ -145,11 +209,11 @@
     const cls = el.classList;
     if (cls && (cls.contains('secom-input') || cls.contains('sf-in-id') || cls.contains('sf-in-egc'))) return '';
     const id = String(el.id || '');
-    if (/Radio|Egc|Kb$|^smEdit\d+(Ref|Ex|Reason)$/i.test(id)) return '';
+    if (/Radio|Egc|Kb|Dhg|Email|Pass|Pwd|Url|Obs|Notes|Reason|Ref$/i.test(id)) return '';
 
     const ds = el.dataset ? el.dataset.smmTime : '';
-    if (ds === 'hhmm' || ds === 'hhmmz') return ds;
-    if (cls && cls.contains('sf-in-time')) return 'hhmm';
+    if (ds === 'hhmm' || ds === 'hhmmz' || ds === 'dmyhm' || ds === 'hhmm_list') return ds;
+    if (cls && (cls.contains('sf-in-time') || cls.contains('cfg-time-input'))) return 'hhmm';
     if (TIME_INPUT_IDS_HHMM.has(id)) return 'hhmm';
 
     const onInp = String(el.getAttribute && (el.getAttribute('oninput') || el.getAttribute('onchange')) || '');
@@ -158,6 +222,12 @@
     if (/atualizarLoteAvisoTxSubMoura\([^)]*'(snHora|snTrm|irHora|irTrm)'/i.test(onInp)) return 'hhmm';
     if (/atualizarTxMetaCampoV46\([^)]*'met(12|18|00)SendZ'/i.test(onInp)) return 'hhmm';
     if (/setPortField\([^)]*'portSendZ'|setPort18Field\([^)]*'sendZ'|setSafetyVal\([^)]*'(snHora|snTrm|irHora|irTrm)'/i.test(onInp)) return 'hhmm';
+
+    const ph = String(el.getAttribute && el.getAttribute('placeholder') || '').trim();
+    if (/DD\/MM\/(?:YYYY|AAAA)\s+HH:MM/i.test(ph)) return 'dmyhm';
+    if (/HH:MM\s*Z/i.test(ph)) return 'hhmmz';
+    if (/\bHH:MM\b/i.test(ph) || /^\d{2}:\d{2}$/.test(ph)) return 'hhmm';
+    if (/(?:Time|Hora|Hi|Hf)$/.test(id)) return 'hhmm';
     return '';
   }
 
@@ -171,8 +241,13 @@
         ? opts.isDeleting
         : (inputType.startsWith('delete') || (prevLen > 0 && raw.length < prevLen))
     );
-    const autoZ = Boolean((opts && opts.autoZ) || (el.dataset && el.dataset.smmTime === 'hhmmz'));
-    const fmt = formatarValorHorarioAutoSMM(raw, { autoZ, isDeleting });
+    const kind = String((opts && opts.kind) || _detectarTipoCampoHorario(el) || ((opts && opts.autoZ) ? 'hhmmz' : 'hhmm'));
+    const autoZ = Boolean(kind === 'hhmmz' || (opts && opts.autoZ) || (el.dataset && el.dataset.smmTime === 'hhmmz'));
+    let fmt = raw;
+    if (kind === 'dmyhm') fmt = formatarValorDataHoraAutoSMM(raw, { isDeleting });
+    else if (kind === 'hhmm_list') fmt = formatarListaHorariosAutoSMM(raw, { isDeleting });
+    else fmt = formatarValorHorarioAutoSMM(raw, { autoZ, isDeleting });
+
     if (fmt !== raw) {
       el.value = fmt;
       try {
@@ -393,7 +468,10 @@
     return String(el.id || el.name || (el.getAttribute && el.getAttribute('oninput')) || el.placeholder || '').trim();
   }
 
-  function registrarFaseUndoAposMutacaoSMM(labelHint = '') {
+  let _undoCaptureTimerV65 = null;
+  let _undoPendingLabelV65 = '';
+
+  function _executarCapturaUndoSMMV65(labelHint = '') {
     if (_isApplyingUndo || _suppressUndoCapture) return false;
     const curJson = extrairSnapshotUndoJsonSMM();
     if (!curJson) return false;
@@ -408,13 +486,14 @@
     const fieldKey = _obterChaveCampoFocadoParaUndo();
     const actionLabel = String(
       labelHint
+      || _undoPendingLabelV65
       || ((now - _lastActionTs < 1500) ? _lastActionLabel : '')
       || (fieldKey ? 'Edição de campo' : 'Alteração no checklist')
     ).trim().slice(0, 64);
+    _undoPendingLabelV65 = '';
 
     const top = _undoStack.length ? _undoStack[_undoStack.length - 1] : null;
     if (top && fieldKey && top.fieldKey === fieldKey && (now - top.ts) < UNDO_TYPING_GROUP_MS) {
-      // Agrupa digitação contínua no mesmo campo em 1 fase (mantendo o snapshot anterior ao início da digitação)
       top.ts = now;
       _lastSnapJson = curJson;
       atualizarBotoesUndoChecklistSMM();
@@ -435,7 +514,38 @@
     return true;
   }
 
+  function flushCapturaUndoPendenteSMMV65() {
+    if (!_undoCaptureTimerV65) return false;
+    clearTimeout(_undoCaptureTimerV65);
+    _undoCaptureTimerV65 = null;
+    return _executarCapturaUndoSMMV65(_undoPendingLabelV65);
+  }
+
+  function registrarFaseUndoAposMutacaoSMM(labelHint = '') {
+    if (_isApplyingUndo || _suppressUndoCapture) return false;
+    const active = typeof document !== 'undefined' ? document.activeElement : null;
+    const isTyping = Boolean(
+      active && active.tagName && ['INPUT', 'TEXTAREA'].includes(String(active.tagName).toUpperCase())
+      && !['checkbox', 'radio', 'button', 'submit'].includes(String(active.type || 'text').toLowerCase())
+    );
+    if (isTyping) {
+      if (labelHint) _undoPendingLabelV65 = String(labelHint);
+      if (_undoCaptureTimerV65) clearTimeout(_undoCaptureTimerV65);
+      _undoCaptureTimerV65 = setTimeout(() => {
+        _undoCaptureTimerV65 = null;
+        _executarCapturaUndoSMMV65(_undoPendingLabelV65);
+      }, 250);
+      return true;
+    }
+    if (_undoCaptureTimerV65) {
+      clearTimeout(_undoCaptureTimerV65);
+      _undoCaptureTimerV65 = null;
+    }
+    return _executarCapturaUndoSMMV65(labelHint);
+  }
+
   function desfazerFaseChecklistSMM() {
+    flushCapturaUndoPendenteSMMV65();
     if (ehChecklistTravadoSMM()) {
       solicitarDesbloqueioChecklistSMM('voltar/desfazer uma alteração');
       return false;
@@ -503,7 +613,29 @@
     const el = ev && ev.target;
     const kind = _detectarTipoCampoHorario(el);
     if (!kind) return;
-    aplicarMascaraHorarioAutoSMM(el, ev, { autoZ: kind === 'hhmmz' });
+    aplicarMascaraHorarioAutoSMM(el, ev, { kind, autoZ: kind === 'hhmmz' });
+  }
+
+  function _handleTimeBlurCapture(ev) {
+    const el = ev && ev.target;
+    const kind = _detectarTipoCampoHorario(el);
+    if (kind !== 'hhmm' && kind !== 'hhmmz') return;
+    const val = String(el.value || '').trim();
+    if (!val) return;
+    const zSuf = kind === 'hhmmz' ? 'Z' : '';
+    let completed = val;
+    if (/^([01]\d|2[0-3]):$/.test(val)) {
+      completed = `${val}00${zSuf}`;
+    } else if (/^([01]\d|2[0-3])$/.test(val)) {
+      completed = `${val}:00${zSuf}`;
+    } else if (/^[0-9]$/.test(val)) {
+      completed = `0${val}:00${zSuf}`;
+    }
+    if (completed !== val) {
+      el.value = completed;
+      if (el.dataset) el.dataset.smmTimePrevLen = String(completed.length);
+      try { el.dispatchEvent(new Event('change', { bubbles: true })); } catch (_) {}
+    }
   }
 
   function _handleLockGuard(ev) {
@@ -596,6 +728,7 @@
 
     // 2) Depois aplica máscara automática de horário em fase de captura (antes do oninput inline)
     document.addEventListener('input', _handleTimeCapture, true);
+    document.addEventListener('blur', _handleTimeBlurCapture, true);
 
     // 3) Captura nome da ação para histórico de 10 fases + atalho Ctrl+Z
     document.addEventListener('click', _handleActionTrackCapture, true);
@@ -616,6 +749,8 @@
 
   Object.assign(global, {
     formatarValorHorarioAutoSMM,
+    formatarValorDataHoraAutoSMM,
+    formatarListaHorariosAutoSMM,
     aplicarMascaraHorarioAutoSMM,
     ehChecklistTravadoSMM,
     definirTravaChecklistSMM,

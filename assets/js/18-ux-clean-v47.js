@@ -26,65 +26,220 @@
   }
 
   /* --------------------------------------------------------------------------
-     1. DRAG & DROP UNIVERSAL PARA ANEXAR ARQUIVOS / AVISOS
+     1. DRAG & DROP UNIVERSAL PARA 100% DOS ANEXOS DO SISTEMA (v65.0)
      -------------------------------------------------------------------------- */
-  function vincularDropzoneAnexoV47(el, category = 'auto', opts = {}) {
-    if (!el || el.dataset?.v47DropBound === '1') return false;
-    if (el.dataset) el.dataset.v47DropBound = '1';
+  const _QUICK_DROP_SVC_MAP_V65 = {
+    btnTopbarAttachDayV58: { cat: 'avisos', fromSec: false },
+    btnCommonAttachDayV47: { cat: 'avisos', fromSec: false },
+    btnTxAttachCompV47: { cat: 'auto', fromSec: false },
+    btnSecAttachHereV47: { cat: 'auto', fromSec: true },
+    btnSecAvisosExtraV47: { cat: 'avisos', fromSec: true },
+    btnSecMeteoroExtraV47: { cat: 'meteoromarinha', fromSec: true }
+  };
 
-    const stopAndHover = (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      el.classList.add('smm-drop-hover');
-    };
-    const removeHover = (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      el.classList.remove('smm-drop-hover');
-    };
+  function _eventoTemArquivosV65(ev) {
+    const dt = ev && ev.dataTransfer;
+    if (!dt) return false;
+    if (dt.files && dt.files.length > 0) return true;
+    const types = dt.types;
+    if (!types) return false;
+    for (let i = 0; i < types.length; i++) {
+      if (String(types[i]) === 'Files') return true;
+    }
+    return false;
+  }
 
-    el.addEventListener('dragenter', stopAndHover);
-    el.addEventListener('dragover', stopAndHover);
-    el.addEventListener('dragleave', removeHover);
-    el.addEventListener('drop', (ev) => {
-      removeHover(ev);
-      const files = ev?.dataTransfer?.files;
-      if (!files || !files.length) return;
-      const resolvedCat = el.getAttribute?.('data-drop-cat') || category || 'auto';
-      const fromSec = opts.fromSection !== undefined
-        ? Boolean(opts.fromSection)
-        : (el.getAttribute?.('data-drop-sec') === '1');
-      if (typeof global.enviarAnexosServico === 'function') {
-        vibrarFeedbackSmmV47(15);
-        global.enviarAnexosServico(resolvedCat, { files }, fromSec, opts.extra || {});
-        toastV47(`📎 ${files.length} arquivo(s) recebido(s) por arraste!`);
+  function _arquivoCompativelComAcceptV65(file, acceptStr) {
+    const acc = String(acceptStr || '').trim();
+    if (!acc) return true;
+    const tokens = acc.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+    if (!tokens.length) return true;
+    const name = String(file?.name || '').toLowerCase();
+    const mime = String(file?.type || '').toLowerCase();
+    for (let i = 0; i < tokens.length; i++) {
+      const tk = tokens[i];
+      if (tk === '*/*' || tk === '*') return true;
+      if (tk.startsWith('.')) {
+        if (name.endsWith(tk)) return true;
+      } else if (tk.endsWith('/*')) {
+        const pref = tk.slice(0, -1);
+        if (mime && mime.startsWith(pref)) return true;
+      } else if (mime && mime === tk) {
+        return true;
+      } else if (tk === 'text/plain' && name.endsWith('.txt')) {
+        return true;
+      } else if (tk === 'application/pdf' && name.endsWith('.pdf')) {
+        return true;
+      } else if (tk === 'application/vnd.oasis.opendocument.text' && name.endsWith('.odt')) {
+        return true;
       }
-    });
+    }
+    return false;
+  }
+
+  function injetarArquivosNoInputFileV65(inputEl, fileList) {
+    if (!inputEl || String(inputEl.tagName || '').toUpperCase() !== 'INPUT' || String(inputEl.type || '').toLowerCase() !== 'file') {
+      return false;
+    }
+    if (inputEl.disabled) return false;
+    const rawFiles = Array.from(fileList || []);
+    if (!rawFiles.length) return false;
+
+    const acceptStr = String(inputEl.getAttribute?.('accept') || inputEl.accept || '').trim();
+    const validFiles = acceptStr ? rawFiles.filter(f => _arquivoCompativelComAcceptV65(f, acceptStr)) : rawFiles;
+    if (!validFiles.length) {
+      toastV47(`⚠️ Arquivo incompatível com este campo (aceita: ${acceptStr}).`, 'warn');
+      return false;
+    }
+    const chosen = inputEl.multiple ? validFiles : [validFiles[0]];
+    if (typeof DataTransfer !== 'function') return false;
+    const dt = new DataTransfer();
+    chosen.forEach(f => dt.items.add(f));
+    try {
+      inputEl.files = dt.files;
+    } catch (_) {
+      return false;
+    }
+    vibrarFeedbackSmmV47(15);
+    inputEl.dispatchEvent(new Event('change', { bubbles: true }));
+    return true;
+  }
+
+  function _resolverAlvoDropAnexoV65(target) {
+    if (!target || target.nodeType !== 1 || typeof target.closest !== 'function') return null;
+    if (target.closest('#sinDropZone, #mmContDropZone, #adestOsDropBanner, #bpmeV56DigitDropzone, [ondrop]')) {
+      return null;
+    }
+
+    const svcEl = target.closest('[data-drop-cat], #btnTopbarAttachDayV58, #btnCommonAttachDayV47, #btnTxAttachCompV47, #btnSecAttachHereV47, #btnSecAvisosExtraV47, #btnSecMeteoroExtraV47');
+    if (svcEl) {
+      const quick = _QUICK_DROP_SVC_MAP_V65[svcEl.id];
+      const cat = svcEl.getAttribute('data-drop-cat') || quick?.cat || 'auto';
+      const fromSec = svcEl.hasAttribute('data-drop-sec')
+        ? (svcEl.getAttribute('data-drop-sec') === '1')
+        : Boolean(quick?.fromSec);
+      return { mode: 'svc', el: svcEl, cat, fromSec };
+    }
+
+    if (String(target.tagName || '').toUpperCase() === 'INPUT' && String(target.type || '').toLowerCase() === 'file') {
+      return { mode: 'input', el: target, inputEl: target };
+    }
+
+    const lbl = target.closest('label');
+    if (lbl) {
+      const forId = lbl.getAttribute('for');
+      const byFor = forId ? document.getElementById(forId) : null;
+      const inside = lbl.querySelector('input[type="file"]');
+      const fileInp = (byFor && String(byFor.type || '').toLowerCase() === 'file') ? byFor : inside;
+      if (fileInp) return { mode: 'input', el: lbl, inputEl: fileInp };
+    }
+
+    const btn = target.closest('button, [role="button"], a.btn, .smm-drop-target');
+    if (btn) {
+      const directId = btn.getAttribute('data-drop-file-input');
+      let fileInp = directId ? document.getElementById(directId) : null;
+      if (!fileInp) {
+        const onClk = String(btn.getAttribute('onclick') || '');
+        const m = onClk.match(/getElementById\(\s*['"]([^'"]+)['"]\s*\)/);
+        if (m && m[1]) fileInp = document.getElementById(m[1]);
+      }
+      if (fileInp && String(fileInp.tagName || '').toUpperCase() === 'INPUT' && String(fileInp.type || '').toLowerCase() === 'file') {
+        return { mode: 'input', el: btn, inputEl: fileInp };
+      }
+    }
+
+    const box = target.closest('.field, .bpme-v56-dropzone, #subMouraQuickImportPanelV64, .smm-file-box, .svc-drop-card');
+    if (box) {
+      const filesInBox = box.querySelectorAll('input[type="file"]');
+      if (filesInBox.length === 1) {
+        return { mode: 'input', el: box, inputEl: filesInBox[0] };
+      }
+    }
+    return null;
+  }
+
+  let _activeHoverDropElV65 = null;
+  function _limparHoverDropV65() {
+    if (_activeHoverDropElV65) {
+      try { _activeHoverDropElV65.classList.remove('smm-drop-hover'); } catch (_) {}
+      _activeHoverDropElV65 = null;
+    }
+  }
+
+  function vincularDropzoneAnexoV47(el, category = 'auto', opts = {}) {
+    if (!el) return false;
+    if (category && !el.getAttribute('data-drop-cat')) el.setAttribute('data-drop-cat', category);
+    if (opts && opts.fromSection !== undefined && !el.hasAttribute('data-drop-sec')) {
+      el.setAttribute('data-drop-sec', opts.fromSection ? '1' : '0');
+    }
+    instalarDragDropAnexosV47();
     return true;
   }
 
   function instalarDragDropAnexosV47() {
     if (typeof document === 'undefined') return 0;
-    let count = 0;
-    const bindings = [
-      { id: 'btnTopbarAttachDayV58', cat: 'avisos', fromSection: false },
-      { id: 'btnCommonAttachDayV47', cat: 'avisos', fromSection: false },
-      { id: 'btnTxAttachCompV47', cat: 'auto', fromSection: false },
-      { id: 'btnSecAttachHereV47', cat: 'auto', fromSection: true },
-      { id: 'btnSecAvisosExtraV47', cat: 'avisos', fromSection: true },
-      { id: 'btnSecMeteoroExtraV47', cat: 'meteoromarinha', fromSection: true }
-    ];
-    bindings.forEach(b => {
-      const el = document.getElementById(b.id);
-      if (el && vincularDropzoneAnexoV47(el, b.cat, { fromSection: b.fromSection })) count++;
-    });
+    if (global.__smmUniversalDropInstalledV65) return 1;
+    global.__smmUniversalDropInstalledV65 = true;
 
-    document.querySelectorAll('.svc-drop-card[data-drop-cat], .smm-postchk-drop-card[data-drop-cat]').forEach(card => {
-      const cat = card.getAttribute('data-drop-cat') || 'auto';
-      const fromSec = card.getAttribute('data-drop-sec') === '1';
-      if (vincularDropzoneAnexoV47(card, cat, { fromSection: fromSec })) count++;
-    });
-    return count;
+    const onDragEnterOrOver = (ev) => {
+      if (!_eventoTemArquivosV65(ev)) return;
+      const res = _resolverAlvoDropAnexoV65(ev.target);
+      if (!res) {
+        if (_activeHoverDropElV65 && (!ev.target || !_activeHoverDropElV65.contains(ev.target))) {
+          _limparHoverDropV65();
+        }
+        return;
+      }
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (ev.dataTransfer) {
+        try { ev.dataTransfer.dropEffect = 'copy'; } catch (_) {}
+      }
+      if (_activeHoverDropElV65 !== res.el) {
+        _limparHoverDropV65();
+        _activeHoverDropElV65 = res.el;
+        _activeHoverDropElV65.classList.add('smm-drop-hover');
+      }
+    };
+
+    const onDragLeave = (ev) => {
+      if (!_activeHoverDropElV65) return;
+      const rel = ev.relatedTarget;
+      if (!rel || (typeof rel === 'object' && !_activeHoverDropElV65.contains(rel))) {
+        _limparHoverDropV65();
+      }
+    };
+
+    const onDrop = (ev) => {
+      const hasFiles = _eventoTemArquivosV65(ev);
+      _limparHoverDropV65();
+      if (!hasFiles) return;
+      const res = _resolverAlvoDropAnexoV65(ev.target);
+      if (!res) return;
+      const files = ev?.dataTransfer?.files;
+      if (!files || !files.length) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+
+      if (res.mode === 'svc') {
+        if (typeof global.enviarAnexosServico === 'function') {
+          vibrarFeedbackSmmV47(15);
+          global.enviarAnexosServico(res.cat || 'auto', { files }, Boolean(res.fromSec), {});
+          toastV47(`📎 ${files.length} arquivo(s) recebido(s) por arraste!`);
+        }
+        return;
+      }
+      if (res.mode === 'input' && res.inputEl) {
+        injetarArquivosNoInputFileV65(res.inputEl, files);
+      }
+    };
+
+    document.addEventListener('dragenter', onDragEnterOrOver, false);
+    document.addEventListener('dragover', onDragEnterOrOver, false);
+    document.addEventListener('dragleave', onDragLeave, false);
+    document.addEventListener('drop', onDrop, false);
+    document.addEventListener('dragend', _limparHoverDropV65, false);
+    return 1;
   }
 
   /* --------------------------------------------------------------------------
@@ -523,39 +678,13 @@
   function initUxCleanV47() {
     instalarDragDropAnexosV47();
     iniciarMonitorPostChecklistDocsV47();
-    if (typeof document !== 'undefined' && document.body && typeof MutationObserver === 'function') {
-      const ignoreSel = '#smmTaskProgressHud, #smmCompLiveMonitorV50, #smmCompLiveLogV50, #secAvisosKpis, #secMeteoroKpis, #secAvisosResultBody, #secMeteoroResultBody, #secAvisosProgress, #secMeteoroProgress, #clockLocal, #clockZulu, #toastWrap, #chatMessages, #smmGuideTooltip, #scheduledList, #mmContent, #eventsList';
-      let tm = null;
-      const obs = new MutationObserver(mutations => {
-        let shouldInstall = false;
-        for (let i = 0; i < mutations.length && !shouldInstall; i++) {
-          const mut = mutations[i];
-          const tgt = mut.target;
-          if (tgt && typeof tgt.closest === 'function' && tgt.closest(ignoreSel)) continue;
-          const added = mut.addedNodes;
-          for (let j = 0; j < added.length; j++) {
-            const node = added[j];
-            if (!node || node.nodeType !== 1) continue;
-            if ((typeof node.matches === 'function' && node.matches('[data-drop-cat], input[type="file"]')) ||
-                (typeof node.querySelector === 'function' && node.querySelector('[data-drop-cat], input[type="file"]'))) {
-              shouldInstall = true;
-              break;
-            }
-          }
-        }
-        if (!shouldInstall || tm) return;
-        tm = setTimeout(() => {
-          tm = null;
-          instalarDragDropAnexosV47();
-        }, 250);
-      });
-      obs.observe(document.body, { childList: true, subtree: true });
-    }
   }
 
   global.vibrarFeedbackSmmV47 = vibrarFeedbackSmmV47;
   global.vincularDropzoneAnexoV47 = vincularDropzoneAnexoV47;
   global.instalarDragDropAnexosV47 = instalarDragDropAnexosV47;
+  global.injetarArquivosNoInputFileV65 = injetarArquivosNoInputFileV65;
+  global._resolverAlvoDropAnexoV65 = _resolverAlvoDropAnexoV65;
   global.abrirModalDataOdtRadioV47 = abrirModalDataOdtRadioV47;
   global.definirAtalhoDataOdtRadioV47 = definirAtalhoDataOdtRadioV47;
   global.confirmarGerarOdtRadioV47 = confirmarGerarOdtRadioV47;

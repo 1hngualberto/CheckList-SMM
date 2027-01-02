@@ -1648,7 +1648,7 @@
 
     function svgCardParaPngBlob(cardEl) {
       return new Promise((resolve, reject) => {
-        const svgEl = cardEl?.querySelector('svg');
+        const svgEl = cardEl?.querySelector('.sgq-chart-svg-wrap svg') || cardEl?.querySelector('svg');
         if (!svgEl) { reject(new Error('SVG não encontrado')); return; }
         const vb = (svgEl.getAttribute('viewBox') || '0 0 620 270').split(/\s+/).map(Number);
         const innerW = vb[2] || 620;
@@ -3815,13 +3815,50 @@
       return out;
     }
 
+    function _ehElegivelAtendimentoV66(f) {
+      if (!f || typeof f !== 'object') return false;
+      if (typeof ehArquivoModeloOuTesteV49 === 'function' && ehArquivoModeloOuTesteV49(f)) return false;
+      const cat = String(f.category || '').toLowerCase();
+      if (cat !== 'avisos' && cat !== 'meteoromarinha' && cat !== 'carta_sinotica') return false;
+      if (/\.vgf$/i.test(String(f.fileName || f.originalName || ''))) return false;
+      if (f.storageProvider === 'legacy_db' && !Number(f.size || f.sizeBytes || 0) && !f.storagePath) return false;
+      return true;
+    }
+
+    function _subtrairDiasIsoV66(isoDate, deltaDays) {
+      const m = String(isoDate || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) return String(isoDate || '');
+      const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) - Number(deltaDays || 0)));
+      return d.toISOString().slice(0, 10);
+    }
+
     function abrirSubAbaAtendimentoCliente() {
       const fFrom = document.getElementById('secCliDateFrom');
       const fTo = document.getElementById('secCliDateTo');
       if (fFrom && !fFrom.value && fTo && !fTo.value) {
         const ref = state.serviceDate || formatDateISO(new Date());
-        fFrom.value = ref.slice(0, 7) + '-01';
-        fTo.value = ref;
+        const d30Ini = _subtrairDiasIsoV66(ref, 29);
+        const elegiveis = (sectionData.files || []).filter(_ehElegivelAtendimentoV66);
+        const hasIn30 = elegiveis.some(f => {
+          const dt = String(f.refDate || '').slice(0, 10);
+          return dt >= d30Ini && dt <= ref;
+        });
+        if (hasIn30 || !elegiveis.length) {
+          fFrom.value = d30Ini;
+          fTo.value = ref;
+        } else {
+          const maxDt = elegiveis.reduce((mx, f) => {
+            const dt = String(f.refDate || '').slice(0, 10);
+            return (/^\d{4}-\d{2}-\d{2}$/.test(dt) && dt > mx) ? dt : mx;
+          }, '');
+          if (maxDt) {
+            fFrom.value = _subtrairDiasIsoV66(maxDt, 29);
+            fTo.value = maxDt;
+          } else {
+            fFrom.value = d30Ini;
+            fTo.value = ref;
+          }
+        }
       }
       buscarArquivosAtendimentoCliente();
     }
@@ -3870,9 +3907,10 @@
       const areaF = document.getElementById('secCliArea')?.value || 'ALL';
       const q = normTxtSemAcento(document.getElementById('secCliSearch')?.value || '');
 
-      const elegiveisCount = (sectionData.files || []).filter(f => f && !['detalhe', 'cnpa', 'alerta_cnpa', 'planilhas', 'ship'].includes(f.category)).length;
+      const elegiveisAll = (sectionData.files || []).filter(_ehElegivelAtendimentoV66);
+      const elegiveisCount = elegiveisAll.length;
       const cntBdg = document.getElementById('secCliNativeCountsBadge');
-      if (cntBdg) cntBdg.textContent = `${elegiveisCount} arquivo(s) • ${(sectionData.runs || []).length} rodada(s) no atendimento`;
+      if (cntBdg) cntBdg.textContent = `${elegiveisCount} arquivo(s) elegível(is) no atendimento (Avisos e Meteoromarinha entregues em PDF)`;
 
       const inRange = dt => {
         if (!dtFrom && !dtTo) return true;
@@ -3883,12 +3921,10 @@
       };
 
       const out = [];
-      // 1) Arquivos reais armazenados internamente no Supabase (sectionData.files — exclui Detalhe de Serviço e Alertas CNPA)
+      // 1) Arquivos reais armazenados no R2 / nuvem (exclui Detalhe, CNPA, SHIP, PNBOIA, .VGF e órfãos sem binário; entrega Avisos e Meteoromarinha sempre em .PDF)
       const seenDedupAtend = new Set();
-      (sectionData.files || []).forEach(f => {
-        if (typeof ehArquivoModeloOuTesteV49 === 'function' && ehArquivoModeloOuTesteV49(f)) return;
+      elegiveisAll.forEach(f => {
         const cat = f.category;
-        if (cat === 'detalhe' || cat === 'cnpa' || cat === 'alerta_cnpa' || cat === 'planilhas' || cat === 'ship' || cat === 'pnboia') return;
         if (cat === 'avisos' && !wantAv) return;
         if (cat === 'meteoromarinha' && !wantMm) return;
         if (cat === 'carta_sinotica' && !wantCs) return;
@@ -3904,90 +3940,38 @@
           if (seenDedupAtend.has(dk)) return;
           seenDedupAtend.add(dk);
         }
+        const isDocPdfTarget = (cat === 'avisos' || cat === 'meteoromarinha');
+        const extOrigMatch = String(f.fileName || f.originalName || '').match(/\.([a-z0-9]+)$/i);
+        const extOrig = extOrigMatch ? extOrigMatch[1].toUpperCase() : '';
+        const pdfName = isDocPdfTarget
+          ? (typeof normalizarNomePdfAtendimentoV66 === 'function'
+              ? normalizarNomePdfAtendimentoV66(f.fileName)
+              : String(f.fileName || 'documento').replace(/\.[a-z0-9]{2,6}$/i, '') + '.pdf')
+          : f.fileName;
         const zipFolder = cat === 'avisos' ? 'AVISOS_DE_MAU_TEMPO'
           : cat === 'meteoromarinha' ? 'METEOROMARINHA'
           : 'CARTAS_SINOTICAS';
+        const srcBadge = cat === 'carta_sinotica'
+          ? '🖼️ Imagem Original'
+          : (extOrig === 'PDF'
+              ? '📄 PDF Original (R2)'
+              : `📄 PDF (de ${extOrig || 'DOC'})`);
         out.push({
           id: `file_${f.id}`,
           kind: 'SUPABASE_FILE',
           tipo: cat,
           tipoLbl: formatarCategoriaAnexo(cat),
           date: realDate,
-          name: f.fileName,
-          sub: `${f.detectedMeta || f.targetFolder || ''}${(f.areasDetectadas || []).length ? ` • ${f.areasDetectadas.join(', ')}` : ''}`,
-          source: f.cloudSaved ? '🗄️ Banco Interno (Original)' : '📄 Texto extraído',
+          name: pdfName,
+          sub: `${f.detectedMeta || f.targetFolder || ''}${(f.areasDetectadas || []).length ? ` • ${f.areasDetectadas.join(', ')}` : ''}${isDocPdfTarget && extOrig && extOrig !== 'PDF' ? ` • Orig.: ${f.fileName}` : ''}`,
+          source: srcBadge,
           sizeBytes: f.size || (f.text || '').length || 0,
-          zipPath: `${zipFolder}/${f.fileName}`,
+          zipPath: `${zipFolder}/${pdfName}`,
           refObj: f
         });
       });
 
-      // 3) Histórico das rodadas DRIVE_COLAB (resumo TXT caso o arquivo original não esteja no Supabase)
-      if (wantAv) {
-        const existingNums = new Set(out.filter(x => x.tipo === 'avisos' && x.refObj?.numAviso).map(x => String(x.refObj.numAviso).replace(/^0+/, '')));
-        (sectionData.runs || []).filter(r => r.tipo === 'AVISOS').forEach(run => {
-          (run.rows || []).forEach((rw, idx) => {
-            const dt = normalizarDataIsoQualquer(rw.emissao || rw.inicio || rw.data) || (run.periodo ? `${run.periodo}-01` : '');
-            if (!inRange(dt)) return;
-            const numClean = String(rw.numAviso || '').trim();
-            if (numClean && existingNums.has(numClean.replace(/^0+/, ''))) return;
-            if (areaF !== 'ALL' && !normTxtSemAcento(rw.area || '').includes(normTxtSemAcento(areaF))) return;
-            if (q && !normTxtSemAcento(`${numClean} ${rw.tipo || ''} ${rw.area || ''} ${rw.veredito || ''} ${rw.previsor || ''} ${dt}`).includes(q)) return;
-            const fn = `AVISO_${(numClean || 'SN').replace(/[^\w\-]/g, '_')}_${(rw.area || '').replace(/[^\w\-]/g, '_')}.txt`;
-            const body = `SMM / CHM — REGISTRO HISTÓRICO DE AVISO DE MAU TEMPO\nAviso: ${numClean}\nTipo: ${rw.tipo || ''}\nÁrea: ${rw.area || ''}\nInício/Emissão: ${rw.inicio || rw.emissao || ''}\nFim: ${rw.fim || ''}\nPrevisto: ${rw.previsto || ''}\nObservado: ${rw.observado || ''}\nVeredito: ${rw.veredito || ''}\nPrevisor: ${rw.previsor || ''}\nObs/Revisão: ${rw.obs || rw.revisaoObs || ''}\nRodada: ${run.origem || 'WEB'} (${run.periodo || ''})\n`;
-            out.push({
-              id: `runav_${run.id}_${idx}`,
-              kind: 'HIST_TXT',
-              tipo: 'avisos',
-              tipoLbl: '⚠️ Aviso (Histórico)',
-              date: dt,
-              name: fn,
-              sub: `${rw.tipo || ''} • Área ${rw.area || ''} • ${rw.veredito || ''}`,
-              source: '🗄️ Base Interna (.TXT)',
-              sizeBytes: body.length,
-              zipPath: `AVISOS_DE_MAU_TEMPO/HISTORICO_TXT/${fn}`,
-              textContent: body
-            });
-          });
-        });
-      }
-
-      if (wantMm) {
-        (sectionData.runs || []).filter(r => r.tipo === 'METEOROMARINHA').forEach(run => {
-          const per = run.periodo || '';
-          const dtPer = per ? `${per}-01` : '';
-          const byDate = {};
-          (run.rows || []).forEach(rw => {
-            const dIso = normalizarDataIsoQualquer(rw.data) || dtPer;
-            if (!inRange(dIso)) return;
-            if (areaF !== 'ALL' && !normTxtSemAcento(rw.area || '').includes(normTxtSemAcento(areaF))) return;
-            if (q && !normTxtSemAcento(`${dIso} ${rw.area || ''} ${rw.prazo || ''} ${rw.previsor || ''} ${rw.previsao || ''}`).includes(q)) return;
-            if (!byDate[dIso]) byDate[dIso] = [];
-            byDate[dIso].push(rw);
-          });
-          Object.keys(byDate).sort().reverse().forEach(dIso => {
-            const rowsD = byDate[dIso];
-            const fn = `METEOROMARINHA_${dIso}_RESUMO.txt`;
-            const body = `SMM / CHM — RESUMO HISTÓRICO METEOROMARINHA (${formatDateBR(dIso)})\nRodada: ${run.origem || 'WEB'} (${per})\nRegistros: ${rowsD.length}\n\n` +
-              rowsD.map(rw => `[${rw.prazo || ''}] ${rw.area || ''} | Prev: ${rw.previsao || ''} | Obs: ${rw.observado || ''} | Veredito: ${rw.veredito || ''} | Previsor: ${rw.previsor || ''}`).join('\n');
-            out.push({
-              id: `runmm_${run.id}_${dIso}`,
-              kind: 'HIST_TXT',
-              tipo: 'meteoromarinha',
-              tipoLbl: '🌊 Meteoro. (Histórico)',
-              date: dIso,
-              name: fn,
-              sub: `${rowsD.length} linha(s) 24H/48H • Rodada ${per || run.origem}`,
-              source: '🗄️ Base Interna (.TXT)',
-              sizeBytes: body.length,
-              zipPath: `METEOROMARINHA/HISTORICO_TXT/${fn}`,
-              textContent: body
-            });
-          });
-        });
-      }
-
-      // 100% interno: sem links externos do Google Drive!
+      // 100% documentos oficiais reais: sem geração de .TXT sintético de auditoria!
       out.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (a.name || '').localeCompare(b.name || ''));
       cliItemsFound = out;
       // Mantém selecionados somente os itens ainda visíveis
@@ -4010,13 +3994,9 @@
       tb.innerHTML = slice.map(it => {
         const chk = cliSelectedIds.has(it.id) ? 'checked' : '';
         const tamTxt = it.sizeBytes ? `${Math.max(1, Math.round(it.sizeBytes / 1024))} KB` : '—';
-        const actBtn = it.kind === 'DRIVE_ONLY'
-          ? `<a class="btn btn-xs btn-info" href="${escapeHtml(it.driveUrl)}" target="_blank" rel="noreferrer" style="text-decoration:none;">↗ Drive</a>`
-          : it.kind === 'SUPABASE_FILE'
-            ? `<button class="btn btn-xs btn-info" onclick="visualizarTextoAnexoSecao('${it.refObj.id}')" title="Visualizar imagem/PDF/conteúdo sem sair do Atendimento">👁️ Ver</button> <button class="btn btn-xs" onclick="baixarAnexoSecaoNuvem('${it.refObj.id}')" title="Baixar">⬇️</button>`
-            : it.kind === 'CNPA_RECORD'
-              ? `<button class="btn btn-xs btn-info" onclick="abrirArteSecCnpaNaGaleria('${it.refObj.id}');trocarSubAbaSecao('cnpa')" title="Ver arte">🖼️</button>`
-              : `<button class="btn btn-xs" onclick="baixarItemHistTxtCliente('${it.id}')" title="Baixar TXT">⬇️</button>`;
+        const actBtn = it.kind === 'SUPABASE_FILE'
+          ? `<button class="btn btn-xs btn-info" onclick="visualizarTextoAnexoSecao('${it.refObj.id}',{fromAtendimento:true})" title="Visualizar conteúdo sem sair do Atendimento">👁️ Ver</button> <button class="btn btn-xs" onclick="if(typeof baixarPdfItemAtendimentoSMM==='function'){baixarPdfItemAtendimentoSMM('${it.refObj.id}');}else{baixarAnexoSecaoNuvem('${it.refObj.id}');}" title="${it.tipo === 'carta_sinotica' ? 'Baixar imagem original' : 'Baixar em PDF oficial (CHM)'}">⬇️</button>`
+          : `<button class="btn btn-xs" onclick="baixarItemHistTxtCliente('${it.id}')" title="Baixar">⬇️</button>`;
         return `<tr>
           <td style="text-align:center;"><input type="checkbox" ${chk} onchange="toggleItemAtendimento('${it.id}', this.checked)" /></td>
           <td class="mono">${escapeHtml(it.date ? formatDateBR(it.date) : '—')}</td>
@@ -4139,54 +4119,64 @@
 
       const enc = new TextEncoder();
       const entries = [];
-      const driveLinks = [];
       const manifesto = [];
+      const failedItems = [];
+      const packedItems = [];
       const solRaw = (document.getElementById('secCliRequester')?.value || '').trim();
       const solSlug = solRaw ? '_' + normTxtSemAcento(solRaw).replace(/[^A-Z0-9]+/g, '_').slice(0, 24) : '';
 
       for (let i = 0; i < sel.length; i++) {
         const it = sel[i];
-        if (prog) prog.textContent = `⏳ Empacotando (${i + 1}/${sel.length}): ${it.name}...`;
-        if (it.kind === 'DRIVE_ONLY') {
-          driveLinks.push(`${it.name} (${it.date || 'acervo'}) -> ${it.driveUrl}`);
-          manifesto.push(`[DRIVE LINK] ${it.name} | ${it.driveUrl}`);
+        if (prog) prog.textContent = `⏳ Preparando (${i + 1}/${sel.length}): ${it.name}...`;
+        if (it.kind !== 'SUPABASE_FILE' || it.tipo === 'detalhe' || it.tipo === 'cnpa' || it.tipo === 'alerta_cnpa' || it.tipo === 'ship' || it.tipo === 'pnboia') {
           continue;
         }
-        if (it.kind === 'HIST_TXT') {
-          entries.push({ path: it.zipPath, bytes: enc.encode(it.textContent || ''), date: it.date ? new Date(it.date + 'T12:00:00') : new Date() });
-          manifesto.push(`[HIST TXT] ${it.zipPath}`);
-          continue;
+        const f = it.refObj;
+        const pdfRes = typeof obterBytesPdfParaClienteSMM === 'function'
+          ? await obterBytesPdfParaClienteSMM(f)
+          : null;
+        if (pdfRes && pdfRes.ok && pdfRes.bytes && pdfRes.bytes.length) {
+          const folderPrefix = it.zipPath.includes('/') ? it.zipPath.slice(0, it.zipPath.indexOf('/') + 1) : '';
+          const entryPath = `${folderPrefix}${pdfRes.fileName || it.name}`;
+          entries.push({
+            path: entryPath,
+            bytes: pdfRes.bytes,
+            date: f.refDate ? new Date(f.refDate + 'T12:00:00') : new Date()
+          });
+          packedItems.push(it);
+          const tagOrig = it.tipo === 'carta_sinotica'
+            ? '[IMAGEM ORIGINAL]'
+            : (pdfRes.isConverted ? '[PDF OFICIAL (CHM)]' : '[PDF ORIGINAL]');
+          manifesto.push(`${tagOrig} ${entryPath} (${Math.max(1, Math.round(pdfRes.bytes.length / 1024))} KB)`);
+        } else {
+          const reason = pdfRes?.error || 'Arquivo indisponível na nuvem';
+          failedItems.push(`${it.name} (${reason})`);
+          manifesto.push(`[FALHA] ${it.zipPath} — ${reason}`);
         }
-        if (it.kind === 'CNPA_RECORD' || it.tipo === 'detalhe' || it.tipo === 'cnpa' || it.tipo === 'alerta_cnpa' || it.tipo === 'ship') {
-          continue;
-        }
-        if (it.kind === 'SUPABASE_FILE') {
-          const f = it.refObj;
-          let gotBin = false;
-          if (cloudSyncCfg?.url && cloudSyncCfg?.anonKey && (f.storagePath || f.docKey)) {
-            try {
-              const dl = typeof baixarArquivoStorageOuLegadoSMM === 'function'
-                ? await baixarArquivoStorageOuLegadoSMM(f.docKey, f.storagePath || '', f.storageProvider || '')
-                : null;
-              if (dl && dl.bytes && dl.bytes.length) {
-                entries.push({ path: it.zipPath, bytes: dl.bytes, date: f.refDate ? new Date(f.refDate + 'T12:00:00') : new Date() });
-                gotBin = true;
-                manifesto.push(`[ORIGINAL] ${it.zipPath} (${Math.max(1, Math.round((f.size || dl.bytes.length) / 1024))} KB)`);
-              }
-            } catch (e) {}
-          }
-          if (!gotBin) {
-            entries.push({ path: `${it.zipPath}.txt`, bytes: enc.encode(f.text || ''), date: f.refDate ? new Date(f.refDate + 'T12:00:00') : new Date() });
-            manifesto.push(`[TEXTO] ${it.zipPath}.txt`);
-          }
-        }
+      }
+
+      if (!packedItems.length) {
+        if (btn) { btn.disabled = false; btn.textContent = '📦 Baixar Selecionados (.ZIP)'; }
+        if (prog) prog.textContent = `❌ Nenhum arquivo pôde ser recuperado ou convertido em PDF (${failedItems.length} falha(s)).`;
+        mostrarToast('❌ Nenhum arquivo selecionado pôde ser baixado ou convertido em PDF.');
+        return;
       }
 
       const reqFrom = (document.getElementById('secCliReqPeriodFrom')?.value || '').trim();
       const reqTo = (document.getElementById('secCliReqPeriodTo')?.value || '').trim();
       const dtFrom = reqFrom || document.getElementById('secCliDateFrom')?.value || 'início';
       const dtTo = reqTo || document.getElementById('secCliDateTo')?.value || 'hoje';
-      const idxTxt = `SMM / CHM — ATENDIMENTO AO CLIENTE (SEÇÃO CH12.2)\nGerado em: ${new Date().toLocaleString('pt-BR')}\nSolicitante / Protocolo: ${solRaw || 'Não informado'}\nPeríodo pesquisado: ${dtFrom} até ${dtTo}\nItens empacotados no ZIP: ${entries.length}\n\n--- LISTA DE ARQUIVOS ---\n${manifesto.join('\n')}\n`;
+      const idxTxt = [
+        'SMM / CHM — ATENDIMENTO AO CLIENTE (SEÇÃO CH12.2)',
+        `Gerado em: ${new Date().toLocaleString('pt-BR')}`,
+        `Solicitante / Protocolo: ${solRaw || 'Não informado'}`,
+        `Período pesquisado: ${dtFrom} até ${dtTo}`,
+        `Itens empacotados no ZIP: ${entries.length}${failedItems.length ? ` (${failedItems.length} falha(s))` : ''}`,
+        '',
+        '--- LISTA DE ARQUIVOS ---',
+        ...manifesto,
+        ...(failedItems.length ? ['', '--- FALHAS DE DOWNLOAD ---', ...failedItems] : [])
+      ].join('\n') + '\n';
       entries.unshift({ path: 'INDICE_ATENDIMENTO.txt', bytes: enc.encode(idxTxt), date: new Date() });
 
       const zipBlob = gerarBlobZip(entries);
@@ -4197,11 +4187,15 @@
       setTimeout(() => URL.revokeObjectURL(u), 10000);
 
       if (btn) { btn.disabled = false; btn.textContent = '📦 Baixar Selecionados (.ZIP)'; }
-      if (prog) prog.textContent = `✅ Pacote ${zipName} gerado (${entries.length} arquivo(s), ${Math.max(1, Math.round(zipBlob.size / 1024))} KB).`;
-      registrarLog(`Atendimento Cliente (Seção CH12.2): gerado ${zipName} com ${entries.length} arquivo(s)${solRaw ? ' — ' + solRaw : ''}.`);
+      if (prog) {
+        prog.textContent = failedItems.length
+          ? `⚠️ Pacote ${zipName} gerado com ${packedItems.length} arquivo(s) e ${failedItems.length} falha(s) (${Math.max(1, Math.round(zipBlob.size / 1024))} KB).`
+          : `✅ Pacote ${zipName} gerado (${packedItems.length} arquivo(s), ${Math.max(1, Math.round(zipBlob.size / 1024))} KB).`;
+      }
+      registrarLog(`Atendimento Cliente (Seção CH12.2): gerado ${zipName} com ${packedItems.length} arquivo(s)${solRaw ? ' — ' + solRaw : ''}.`);
       if (typeof registrarEstatisticaAtendimento === 'function') {
         const tiposCont = {};
-        sel.forEach(x => { tiposCont[x.tipo || 'outro'] = (tiposCont[x.tipo || 'outro'] || 0) + 1; });
+        packedItems.forEach(x => { tiposCont[x.tipo || 'outro'] = (tiposCont[x.tipo || 'outro'] || 0) + 1; });
         document.querySelectorAll('#secCliDrawerProdGroup [data-att-drawer-prod].is-active').forEach(b => {
           const k = b.getAttribute('data-att-drawer-prod');
           if (k && !tiposCont[k]) tiposCont[k] = 1;
@@ -5016,7 +5010,46 @@
         </div>
       </div>`;
 
-      cont.innerHTML = kpiHtml + opsStripHtml + alertasHtml + middleHtml + traceHtml;
+      const execChart1 = renderSvgGroupedBarChart({
+        title: `Panorama Executivo dos Indicadores SGQ — Ciclo ${d.fYear === 'ALL' ? 'Geral' : d.fYear}`,
+        subtitle: 'Avisos (IAAMT) & Meteoromarinha 24H/48H (%)',
+        categories: ['IAAMT (Avisos)', 'IAMET 24H', 'IAMET 48H'],
+        series: [
+          {
+            name: 'Índice Atual (%)',
+            color: '#0284c7',
+            values: [
+              d.av.proj.pct != null ? Number(d.av.proj.pct.toFixed(1)) : 0,
+              d.mm24.proj.pct != null ? Number(d.mm24.proj.pct.toFixed(1)) : 0,
+              d.mm48.proj.pct != null ? Number(d.mm48.proj.pct.toFixed(1)) : 0
+            ]
+          },
+          {
+            name: 'Meta FEID (%)',
+            color: '#10b981',
+            values: [mAv, mMm24, mMm48]
+          }
+        ],
+        maxVal: 100,
+        isPercent: true,
+        height: 248
+      });
+      const totCor = (d.av.c || 0) + (d.mm24.st.c || 0) + (d.mm48.st.c || 0);
+      const totAce = (d.av.a || 0) + (d.mm24.st.a || 0) + (d.mm48.st.a || 0);
+      const totInc = (d.av.i || 0) + (d.mm24.st.i || 0) + (d.mm48.st.i || 0);
+      const execChart2 = renderSvgPieChart({
+        title: `Distribuição Geral de Vereditos (${d.fYear === 'ALL' ? 'Geral' : 'Ciclo ' + d.fYear})`,
+        slices: [
+          { name: 'Correto', value: totCor, color: '#16a34a' },
+          { name: 'Aceitável', value: totAce, color: '#f59e0b' },
+          { name: 'Incorreto', value: totInc, color: '#dc2626' }
+        ],
+        height: 220
+      });
+      const execChartsHtml = `<div class="sgq-charts-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px;">${execChart1}${execChart2}</div>`;
+
+      cont.innerHTML = kpiHtml + opsStripHtml + execChartsHtml + alertasHtml + middleHtml + traceHtml;
+      if (typeof hidratarGraficosApexSgqV53 === 'function') hidratarGraficosApexSgqV53(cont);
     }
 
     function montarHtmlRelatorioComando(d, incluirBotaoPrint = false) {
@@ -7614,7 +7647,7 @@
             </div>
             <div class="field">
               <label for="pcCfgFixedTimes">Horários fixos diários</label>
-              <input id="pcCfgFixedTimes" class="inline-input mono" type="text" value="${escapeHtml(cfg.fixedTimes)}" placeholder="08:00, 14:00, 20:00" onchange="salvarConfigPastasPC()" />
+              <input id="pcCfgFixedTimes" class="inline-input mono" type="text" data-smm-time="hhmm_list" value="${escapeHtml(cfg.fixedTimes)}" placeholder="08:00, 14:00, 20:00" onchange="salvarConfigPastasPC()" />
             </div>
             <div style="display:flex;gap:8px;align-items:center;padding-bottom:2px;">
               <label style="display:flex;align-items:center;gap:5px;font-size:0.75rem;cursor:pointer;white-space:nowrap;">

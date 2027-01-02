@@ -28,10 +28,9 @@
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
   <script>(function(){try{var t=localStorage.getItem('smm_theme_v52');if(t!=='dark'&&t!=='light')t='light';document.documentElement.setAttribute('data-theme',t);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#18181B':'#F8FAFC');window.__smmPularVinhetaBoot=function(){try{window.__smmIntroSkippedByUser=true;document.documentElement.classList.remove('smm-boot-intro');if(typeof window.fecharVinhetaSMM==='function'){window.fecharVinhetaSMM();return;}var ov=document.getElementById('smmIntroOverlay');if(ov){ov.classList.remove('open','is-visible','is-hiding');ov.style.display='none';}}catch(_){}};var qs=new URLSearchParams(window.location.search);var ehPub=qs.has('adestramento')||qs.has('ficha')||qs.has('cadastro')||qs.has('portal')||qs.has('sitrep')||qs.has('pesquisa')||qs.get('modo')==='checklist'||qs.get('skipIntro')==='1';if(!ehPub)document.documentElement.classList.add('smm-boot-intro');}catch(_){}})();</script>
   <style>html.smm-boot-intro #smmIntroOverlay{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;flex-direction:column;overflow:hidden;background:radial-gradient(circle at 50% 44%,#0d3b46 0%,#06202a 48%,#020c14 100%);color:#f8fafc;opacity:1;}</style>
-  <link rel="stylesheet" href="assets/css/smm-tokens.css?v=63.1" />
-  <link rel="stylesheet" href="assets/css/smm-styles.css?v=63.1" />
-  <link rel="stylesheet" href="assets/css/smm-shell-v51.css?v=63.1" />
-  <link rel="stylesheet" href="assets/css/smm-carta-sinotica.css?v=63.1" />
+  <link rel="stylesheet" href="assets/css/smm-tokens.css?v=66.0" />
+  <link rel="stylesheet" href="assets/css/smm-styles.css?v=66.0" />
+  <link rel="stylesheet" href="assets/css/smm-shell-v51.css?v=66.0" />
 </head>
 <body>
 
@@ -167,7 +166,7 @@
       <button id="btnTopbarMmContingenciaV57" type="button" class="btn btn-sm btn-warn" style="padding:4px 8px;font-size:0.74rem;font-weight:800;" onclick="abrirModalContingenciaMeteoroSMM()" title="Central de Contingência do Meteoromarinha: gerar MIKE, SISGEODEF, PORT, IRIDIUM, SAFETYNET, DATAMETE, RIORADIO, Minuta +12h e Site">🛟 <span class="smm-btn-lbl">Contingência MM</span></button>
       <button id="btnQuickSearchTop" type="button" class="btn btn-sm btn-ghost smm-top-search-btn" onclick="abrirBuscaRapidaSMM()" title="Busca Rápida Universal: localizar telas, funções, ramais, BPMEs, avisos, arquivos e militares (Ctrl+K)">🔍 <span class="smm-btn-lbl">Buscar</span> <kbd class="smm-kbd-hint">Ctrl+K</kbd></button>
       <button id="btnPinnedShortcutsTop" type="button" class="btn btn-sm btn-ghost" style="display:none;padding:3px 8px;font-size:0.73rem;font-weight:800;border-color:rgba(250,204,21,0.5);color:#fde047;" aria-haspopup="true" aria-expanded="false" aria-controls="smmPinnedShortcutsDropdown" aria-label="Meus atalhos fixados" onclick="alternarDropdownAtalhosFixadosSMM(this, event)">⭐ <span id="pinnedShortcutsCountBadge">0</span></button>
-      <button id="btnAiHelpTop" type="button" class="btn btn-sm btn-info smm-ai-help-trigger" onclick="abrirAssistenteAjudaIASMM()" title="Assistente de Ajuda com IA: tire dúvidas sobre como o sistema funciona e receba atalhos diretos"><svg class="smm-ai-spark-ico" viewBox="0 0 64 64" width="18" height="18" aria-hidden="true"><defs><linearGradient id="smmAiStarGrad" x1="10%" y1="90%" x2="90%" y2="10%"><stop offset="0%" stop-color="#0038A8"/><stop offset="32%" stop-color="#0284C7"/><stop offset="68%" stop-color="#9333EA"/><stop offset="100%" stop-color="#EC4899"/></linearGradient></defs><path d="M27.5 6.8 A26 26 0 1 0 36.5 6.8" fill="none" stroke="url(#smmAiStarGrad)" stroke-width="3.6" stroke-linecap="round"/><path d="M32 4 C33.4 17.5 36.8 21.8 50 23.2 C36.8 24.6 33.4 28.9 32 42.4 C30.6 28.9 27.2 24.6 14 23.2 C27.2 21.8 30.6 17.5 32 4 Z" fill="url(#smmAiStarGrad)"/><path d="M20.5 34.5 C21.2 40.4 22.8 42.2 28.6 42.9 C22.8 43.6 21.2 45.4 20.5 51.3 C19.8 45.4 18.2 43.6 12.4 42.9 C18.2 42.2 19.8 40.4 20.5 34.5 Z" fill="url(#smmAiStarGrad)"/><path d="M44.5 31.5 C45.2 37.1 46.7 38.8 52.2 39.5 C46.7 40.2 45.2 41.9 44.5 47.5 C43.8 41.9 42.3 40.2 36.8 39.5 C42.3 38.8 43.8 37.1 44.5 31.5 Z" fill="url(#smmAiStarGrad)"/></svg> <span class="smm-btn-lbl">Ajuda</span></button>
+      <button id="btnAiHelpTop" type="button" class="btn btn-sm btn-info smm-ai-help-trigger" onclick="abrirManualSistemaSMM()" title="Manual Interativo do Sistema: pesquise como fazer qualquer faina, veja o passo a passo e vá direto para a tela"><svg class="smm-ai-spark-ico" viewBox="0 0 64 64" width="18" height="18" aria-hidden="true"><defs><linearGradient id="smmAiStarGrad" x1="10%" y1="90%" x2="90%" y2="10%"><stop offset="0%" stop-color="#0038A8"/><stop offset="32%" stop-color="#0284C7"/><stop offset="68%" stop-color="#9333EA"/><stop offset="100%" stop-color="#EC4899"/></linearGradient></defs><path d="M27.5 6.8 A26 26 0 1 0 36.5 6.8" fill="none" stroke="url(#smmAiStarGrad)" stroke-width="3.6" stroke-linecap="round"/><path d="M32 4 C33.4 17.5 36.8 21.8 50 23.2 C36.8 24.6 33.4 28.9 32 42.4 C30.6 28.9 27.2 24.6 14 23.2 C27.2 21.8 30.6 17.5 32 4 Z" fill="url(#smmAiStarGrad)"/><path d="M20.5 34.5 C21.2 40.4 22.8 42.2 28.6 42.9 C22.8 43.6 21.2 45.4 20.5 51.3 C19.8 45.4 18.2 43.6 12.4 42.9 C18.2 42.2 19.8 40.4 20.5 34.5 Z" fill="url(#smmAiStarGrad)"/><path d="M44.5 31.5 C45.2 37.1 46.7 38.8 52.2 39.5 C46.7 40.2 45.2 41.9 44.5 47.5 C43.8 41.9 42.3 40.2 36.8 39.5 C42.3 38.8 43.8 37.1 44.5 31.5 Z" fill="url(#smmAiStarGrad)"/></svg> <span class="smm-btn-lbl">Ajuda</span></button>
       <button id="btnSupPendingApprovals" type="button" class="btn btn-sm btn-warn" style="display:none;font-weight:800;" onclick="abrirModalAprovacoesSupervisorV46()" title="Aprovações RH &amp; Cadastros pendentes do Supervisor">🔔 Aprovações (0)</button>
       <button id="smmOnlinePresencePill" type="button" class="btn btn-sm btn-ghost smm-presence-pill" style="display:none;padding:3px 9px;font-size:0.72rem;font-weight:700;border-color:rgba(16,185,129,0.45);color:#34d399;gap:5px;align-items:center;" aria-haspopup="true" aria-expanded="false" aria-controls="smmPresenceDropdown" aria-label="Ver usuários online agora" onclick="alternarDropdownPresencaOnline(this, event)">🟢 Online ▾</button>
       <button id="btnPwaInstall" type="button" class="btn btn-success btn-sm smm-desktop-tool" style="display:none;padding:4px 8px;font-size:0.73rem;font-weight:800;" onclick="acionarInstalacaoPwaSMM()" title="Instalar o Sistema SMM como aplicativo no celular ou computador">📲 Instalar App</button>
@@ -1251,9 +1250,9 @@
             </label>
             <div class="cnpa-phen-fields">
               <div class="field"><label>Data Início</label><input id="cnpaChuvaDi" value="20/dez" oninput="atualizarPreviewArteCnpa()" /></div>
-              <div class="field"><label>Hora Início</label><input id="cnpaChuvaHi" value="21:00" oninput="atualizarPreviewArteCnpa()" /></div>
+              <div class="field"><label>Hora Início</label><input id="cnpaChuvaHi" class="mono" type="text" data-smm-time="hhmm" inputmode="numeric" maxlength="5" placeholder="HH:MM" value="21:00" oninput="atualizarPreviewArteCnpa()" /></div>
               <div class="field"><label>Data Fim</label><input id="cnpaChuvaDf" value="21/dez" oninput="atualizarPreviewArteCnpa()" /></div>
-              <div class="field"><label>Hora Fim</label><input id="cnpaChuvaHf" value="09:00" oninput="atualizarPreviewArteCnpa()" /></div>
+              <div class="field"><label>Hora Fim</label><input id="cnpaChuvaHf" class="mono" type="text" data-smm-time="hhmm" inputmode="numeric" maxlength="5" placeholder="HH:MM" value="09:00" oninput="atualizarPreviewArteCnpa()" /></div>
               <div class="field"><label>Intensidade (mm/h)</label><input id="cnpaChuvaInt" value="25" oninput="atualizarPreviewArteCnpa()" /></div>
             </div>
           </div>
@@ -1266,9 +1265,9 @@
             </label>
             <div class="cnpa-phen-fields">
               <div class="field"><label>Data Início</label><input id="cnpaVisibilidadeDi" value="20/dez" oninput="atualizarPreviewArteCnpa()" /></div>
-              <div class="field"><label>Hora Início</label><input id="cnpaVisibilidadeHi" value="21:00" oninput="atualizarPreviewArteCnpa()" /></div>
+              <div class="field"><label>Hora Início</label><input id="cnpaVisibilidadeHi" class="mono" type="text" data-smm-time="hhmm" inputmode="numeric" maxlength="5" placeholder="HH:MM" value="21:00" oninput="atualizarPreviewArteCnpa()" /></div>
               <div class="field"><label>Data Fim</label><input id="cnpaVisibilidadeDf" value="21/dez" oninput="atualizarPreviewArteCnpa()" /></div>
-              <div class="field"><label>Hora Fim</label><input id="cnpaVisibilidadeHf" value="09:00" oninput="atualizarPreviewArteCnpa()" /></div>
+              <div class="field"><label>Hora Fim</label><input id="cnpaVisibilidadeHf" class="mono" type="text" data-smm-time="hhmm" inputmode="numeric" maxlength="5" placeholder="HH:MM" value="09:00" oninput="atualizarPreviewArteCnpa()" /></div>
               <div class="field"><label>Visibilidade (km)</label><input id="cnpaVisibilidadeInt" value="1" oninput="atualizarPreviewArteCnpa()" /></div>
             </div>
           </div>
@@ -1281,9 +1280,9 @@
             </label>
             <div class="cnpa-phen-fields">
               <div class="field"><label>Data Início</label><input id="cnpaVentoDi" value="20/dez" oninput="atualizarPreviewArteCnpa()" /></div>
-              <div class="field"><label>Hora Início</label><input id="cnpaVentoHi" value="21:00" oninput="atualizarPreviewArteCnpa()" /></div>
+              <div class="field"><label>Hora Início</label><input id="cnpaVentoHi" class="mono" type="text" data-smm-time="hhmm" inputmode="numeric" maxlength="5" placeholder="HH:MM" value="21:00" oninput="atualizarPreviewArteCnpa()" /></div>
               <div class="field"><label>Data Fim</label><input id="cnpaVentoDf" value="21/dez" oninput="atualizarPreviewArteCnpa()" /></div>
-              <div class="field"><label>Hora Fim</label><input id="cnpaVentoHf" value="09:00" oninput="atualizarPreviewArteCnpa()" /></div>
+              <div class="field"><label>Hora Fim</label><input id="cnpaVentoHf" class="mono" type="text" data-smm-time="hhmm" inputmode="numeric" maxlength="5" placeholder="HH:MM" value="09:00" oninput="atualizarPreviewArteCnpa()" /></div>
               <div class="field"><label>Rajada (nós)</label><input id="cnpaVentoInt" value="33" oninput="atualizarPreviewArteCnpa()" /></div>
               <div class="field"><label>Direção</label><input id="cnpaVentoDir" value="sw/s" oninput="atualizarPreviewArteCnpa()" /></div>
             </div>
@@ -1297,9 +1296,9 @@
             </label>
             <div class="cnpa-phen-fields">
               <div class="field"><label>Data Início</label><input id="cnpaRessacaDi" value="20/dez" oninput="atualizarPreviewArteCnpa()" /></div>
-              <div class="field"><label>Hora Início</label><input id="cnpaRessacaHi" value="09:00" oninput="atualizarPreviewArteCnpa()" /></div>
+              <div class="field"><label>Hora Início</label><input id="cnpaRessacaHi" class="mono" type="text" data-smm-time="hhmm" inputmode="numeric" maxlength="5" placeholder="HH:MM" value="09:00" oninput="atualizarPreviewArteCnpa()" /></div>
               <div class="field"><label>Data Fim</label><input id="cnpaRessacaDf" value="21/dez" oninput="atualizarPreviewArteCnpa()" /></div>
-              <div class="field"><label>Hora Fim</label><input id="cnpaRessacaHf" value="00:00" oninput="atualizarPreviewArteCnpa()" /></div>
+              <div class="field"><label>Hora Fim</label><input id="cnpaRessacaHf" class="mono" type="text" data-smm-time="hhmm" inputmode="numeric" maxlength="5" placeholder="HH:MM" value="00:00" oninput="atualizarPreviewArteCnpa()" /></div>
               <div class="field"><label>Altura (m)</label><input id="cnpaRessacaInt" value="3,5" oninput="atualizarPreviewArteCnpa()" /></div>
               <div class="field"><label>Direção</label><input id="cnpaRessacaDir" value="sw/s" oninput="atualizarPreviewArteCnpa()" /></div>
             </div>
@@ -1775,7 +1774,7 @@
           </div>
         </div>
         <div class="form-grid">
-          <div class="field"><label for="cfgShiftStart">Início do serviço 24h</label><input id="cfgShiftStart" type="time" /></div>
+          <div class="field"><label for="cfgShiftStart">Início do serviço 24h</label><input id="cfgShiftStart" class="mono" type="text" data-smm-time="hhmm" inputmode="numeric" maxlength="5" placeholder="HH:MM" /></div>
           <div class="field">
             <label for="cfgSoundMode">Repetição sonora</label>
             <select id="cfgSoundMode">
@@ -1783,7 +1782,7 @@
               <option value="once">Tocar apenas 1 vez</option>
             </select>
           </div>
-          <div class="field"><label for="cfgHandoverTime">Painel Central Passagem</label><input id="cfgHandoverTime" type="time" /></div>
+          <div class="field"><label for="cfgHandoverTime">Painel Central Passagem</label><input id="cfgHandoverTime" class="mono" type="text" data-smm-time="hhmm" inputmode="numeric" maxlength="5" placeholder="HH:MM" /></div>
           <div class="field">
             <label>Abrir painel de passagem</label>
             <label style="display:flex;align-items:center;gap:6px;padding:6px 8px;background:var(--bg-subtle);border:1px solid var(--border);border-radius:6px;cursor:pointer;font-size:0.81rem;">
@@ -1874,10 +1873,10 @@
             </label>
           </div>
           <div style="display:grid;grid-template-columns:repeat(4, 1fr);gap:8px;">
-            <div class="field"><label for="cfgLdm0">LDM 1/4</label><input id="cfgLdm0" class="cfg-time-input" style="width:100%;" type="time" /></div>
-            <div class="field"><label for="cfgLdm1">LDM 2/4</label><input id="cfgLdm1" class="cfg-time-input" style="width:100%;" type="time" /></div>
-            <div class="field"><label for="cfgLdm2">LDM 3/4</label><input id="cfgLdm2" class="cfg-time-input" style="width:100%;" type="time" /></div>
-            <div class="field"><label for="cfgLdm3">LDM 4/4</label><input id="cfgLdm3" class="cfg-time-input" style="width:100%;" type="time" /></div>
+            <div class="field"><label for="cfgLdm0">LDM 1/4</label><input id="cfgLdm0" class="cfg-time-input mono" style="width:100%;" type="text" data-smm-time="hhmm" inputmode="numeric" maxlength="5" placeholder="HH:MM" /></div>
+            <div class="field"><label for="cfgLdm1">LDM 2/4</label><input id="cfgLdm1" class="cfg-time-input mono" style="width:100%;" type="text" data-smm-time="hhmm" inputmode="numeric" maxlength="5" placeholder="HH:MM" /></div>
+            <div class="field"><label for="cfgLdm2">LDM 3/4</label><input id="cfgLdm2" class="cfg-time-input mono" style="width:100%;" type="text" data-smm-time="hhmm" inputmode="numeric" maxlength="5" placeholder="HH:MM" /></div>
+            <div class="field"><label for="cfgLdm3">LDM 4/4</label><input id="cfgLdm3" class="cfg-time-input mono" style="width:100%;" type="text" data-smm-time="hhmm" inputmode="numeric" maxlength="5" placeholder="HH:MM" /></div>
           </div>
           <div style="font-size:0.73rem;color:var(--text-muted);margin-top:4px;">Os horários do LDM ficam na faixa discreta no rodapé do Checklist 24h e se marcam automaticamente no horário definido.</div>
         </div>
@@ -1910,7 +1909,7 @@
           <span>Definir horário específico (desmarque para faina sem horário / arrastável)</span>
         </label>
         <div class="form-grid" style="grid-template-columns:120px 1fr;">
-          <div class="field"><label for="newTaskTime">Horário</label><input id="newTaskTime" type="time" /></div>
+          <div class="field"><label for="newTaskTime">Horário</label><input id="newTaskTime" class="mono" type="text" data-smm-time="hhmm" inputmode="numeric" maxlength="5" placeholder="HH:MM" /></div>
           <div class="field"><label for="newTaskTitle">Título</label><input id="newTaskTitle" type="text" placeholder="Ex.: Conferir envio especial" required /></div>
         </div>
         <div class="field" style="margin-bottom:8px;"><label for="newTaskDesc">Detalhes</label><input id="newTaskDesc" type="text" placeholder="Instrução rápida..." /></div>
@@ -2361,7 +2360,7 @@
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
           <button id="btnSecNavBack" type="button" class="btn btn-xs btn-info" style="font-weight:800;opacity:0.45;" disabled onclick="navegarVoltarHistorico()" title="Voltar para a tela anterior (Alt + ←)">⬅️ Voltar</button>
           <button id="btnSecQuickSearch" type="button" class="btn btn-xs btn-ghost" style="font-weight:800;border-color:rgba(56,189,248,0.48);color:#7dd3fc;" onclick="abrirBuscaRapidaSMM()" title="Busca Rápida Universal em todo o sistema e na Seção CH-12.2 (Ctrl+K)">🔍 Buscar</button>
-          <button id="btnSecAiHelp" type="button" class="btn btn-xs btn-info" style="font-weight:800;" onclick="abrirAssistenteAjudaIASMM()" title="Assistente de Ajuda com IA: tire dúvidas sobre como funciona qualquer módulo e receba atalho direto">🤖 Ajuda IA</button>
+          <button id="btnSecAiHelp" type="button" class="btn btn-xs btn-info" style="font-weight:800;" onclick="abrirManualSistemaSMM()" title="Manual Interativo &amp; Ajuda do Sistema: consulte passo a passo de cada faina e acesse em 1 clique">📘 Manual &amp; Ajuda</button>
           <button id="btnSecSettingsV47" type="button" class="btn btn-xs btn-info" style="font-weight:800;" onclick="abrirModalConfigSecaoV47()" title="Configurações da Área Exclusiva: Personalizar Ficha, Modo Guia, Modo Admin, Chave Dados, Oficiais, Delegação, Audit &amp; Lixeira">⚙️ Configurações</button>
           <button id="btnCentralSenhasWsV57" type="button" class="btn btn-xs btn-warn" style="font-weight:800;" onclick="abrirModalCentralSenhasMestreV57()" title="Central de Senhas &amp; Chave Mestre: altere qualquer senha e gerencie a Chave Mestra Universal">🔐 Senhas &amp; Mestre</button>
           <button class="btn btn-xs btn-ghost" onclick="carregarDadosSecaoNuvem(true)" title="Recarregar dados da nuvem">🔄 Sincronizar</button>
@@ -3778,6 +3777,39 @@
     </div>
   </div>
 
+  <!-- MODAL: MANUAL INTERATIVO DO SISTEMA (CAPÍTULOS, BUSCA POR FAINA & ATALHOS DIRETOS) -->
+  <div id="smmManualBackdropV64" class="modal-backdrop" style="z-index:10046;" role="dialog" aria-modal="true" aria-label="Manual Interativo do Sistema SMM" onclick="if(event.target===this)fecharModal('smmManualBackdropV64')">
+    <div class="std-modal smm-manual-modal">
+      <div class="std-modal-head" style="background:linear-gradient(90deg,rgba(14,165,233,0.18),rgba(30,58,138,0.16));">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <h3 style="margin:0;">📘 Manual Interativo do Sistema — SMM / CH-12.2</h3>
+          <span id="smmManualProfileBadgeV64" class="badge badge-info">Guia Completo + Atalhos</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <a id="btnManualLivroCompletoV66" class="btn btn-xs btn-primary" href="docs/LIVRO_SISTEMA_SMM.html" target="_blank" rel="noopener noreferrer" style="text-decoration:none;font-weight:800;" title="Abrir o Livro Completo do Sistema (estudo completo, busca e impressão em PDF)">📖 Livro Completo</a>
+          <button type="button" class="btn btn-xs btn-info" onclick="fecharModal('smmManualBackdropV64');abrirAssistenteAjudaIASMM(document.getElementById('smmManualSearchInputV64')?.value||'')" title="Abrir o chat do Assistente IA se preferir perguntar em linguagem livre">🤖 Perguntar à IA</button>
+          <button type="button" class="btn btn-xs" onclick="fecharModal('smmManualBackdropV64')" aria-label="Fechar Manual">✕</button>
+        </div>
+      </div>
+      <div class="smm-manual-search-bar">
+        <div class="smm-manual-search-row">
+          <div class="smm-manual-search-wrap">
+            <span aria-hidden="true">🔎</span>
+            <input id="smmManualSearchInputV64" type="search" autocomplete="off" spellcheck="false" placeholder="Qual faina você precisa fazer? Ex.: anexar planilha do sub, gerar ITREC, abrir .vgf, novo dia, comparar avisos..." aria-label="Buscar faina no Manual" oninput="filtrarManualSistemaSMM(this.value)" />
+            <button type="button" class="btn btn-xs btn-ghost" onclick="var i=document.getElementById('smmManualSearchInputV64');if(i){i.value='';filtrarManualSistemaSMM('');i.focus();}" title="Limpar busca">Limpar</button>
+          </div>
+          <span id="smmManualCountLblV64" class="badge badge-muted">0 faina(s)</span>
+        </div>
+        <div id="smmManualChipsV64" class="smm-manual-chips"></div>
+      </div>
+      <div class="smm-manual-shell">
+        <aside id="smmManualChaptersV64" class="smm-manual-chapters" aria-label="Capítulos do Manual"></aside>
+        <div id="smmManualListV64" class="smm-manual-list" aria-label="Lista de fainas"></div>
+        <article id="smmManualDetailV64" class="smm-manual-detail" aria-label="Instruções da faina"></article>
+      </div>
+    </div>
+  </div>
+
   <!-- BOTTOM-SHEET: FERRAMENTAS SECUNDÁRIAS NO CELULAR (<= 768px) -->
   <div id="smmMobileToolsBackdrop" class="modal-backdrop smm-mobile-sheet-backdrop" style="z-index:10035;" role="dialog" aria-modal="true" aria-label="Ferramentas do Sistema" onclick="if(event.target===this)fecharModal('smmMobileToolsBackdrop')">
     <div class="std-modal smm-mobile-sheet">
@@ -3794,6 +3826,7 @@
         <button type="button" class="smm-mtool-btn" onclick="fecharModal('smmMobileToolsBackdrop');trocarAbaPrincipal('ramais')"><span>📞</span><strong>Ramais</strong><small>Telefones úteis</small></button>
         <button type="button" class="smm-mtool-btn" onclick="fecharModal('smmMobileToolsBackdrop');trocarAbaPrincipal('limpeza')"><span>🧹</span><strong>Limpeza</strong><small>Escala limpeza</small></button>
         <button type="button" class="smm-mtool-btn" onclick="fecharModal('smmMobileToolsBackdrop');abrirModalBizu()"><span>📖</span><strong>Bizu</strong><small>Consulta rápida</small></button>
+        <button type="button" class="smm-mtool-btn" onclick="fecharModal('smmMobileToolsBackdrop');abrirManualSistemaSMM()"><span>📘</span><strong>Manual</strong><small>Guia &amp; atalhos</small></button>
         <button type="button" class="smm-mtool-btn" onclick="fecharModal('smmMobileToolsBackdrop');alternarTemaRapidoV51()"><span>🌗</span><strong>Tema Tela</strong><small>Escuro / Claro</small></button>
         <button type="button" class="smm-mtool-btn" onclick="fecharModal('smmMobileToolsBackdrop');ativarOuAlternarAudio()"><span>🔊</span><strong>Alertas Som</strong><small>Ligar / Silenciar</small></button>
         <button type="button" class="smm-mtool-btn" onclick="fecharModal('smmMobileToolsBackdrop');acionarInstalacaoPwaSMM()"><span>📲</span><strong>Instalar App</strong><small>Atalho celular</small></button>
@@ -3815,7 +3848,28 @@
     <div class="std-modal" style="width:90vw;max-width:92vw;height:88vh;max-height:90vh;display:flex;flex-direction:column;">
       <div class="std-modal-head">
         <h3 id="subMouraSheetsTitle">📊 Planilhas Automáticas de Transmissão (SafetyNET &amp; SafetyCast-Iridium)</h3>
-        <button class="btn btn-xs" onclick="fecharModal('subMouraSheetsBackdrop')">✕</button>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button id="btnToggleSubMouraImpV64" type="button" class="btn btn-xs btn-ghost" style="font-size:0.72rem;padding:2px 8px;opacity:0.88;" onclick="alternarPainelImportPlanilhasSubV64()" title="Anexar as planilhas vigentes do Sub (SafetyNET e SafetyCast-Iridium .ODS/.XLSX) para atualizar o sistema">📎 Anexar vigentes</button>
+          <button class="btn btn-xs" onclick="fecharModal('subMouraSheetsBackdrop')">✕</button>
+        </div>
+      </div>
+      <div id="subMouraQuickImportPanelV64" style="display:none;padding:9px 14px;background:rgba(14,165,233,0.08);border-bottom:1px solid var(--border);flex-shrink:0;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <div style="font-size:0.75rem;color:var(--text);">
+            <strong>📥 Anexar Planilhas Vigentes do Sub (SafetyNET &amp; SafetyCast-Iridium)</strong>
+            <span style="color:var(--text-muted);margin-left:6px;">Aceita 1 ou os 2 arquivos <code>.ODS</code>/<code>.XLSX</code> com detecção automática de canal.</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <input id="subMouraQuickImpFilesV64" class="inline-input" type="file" accept=".ods,.xlsx" multiple style="max-width:255px;font-size:0.73rem;" />
+            <select id="subMouraQuickImpModeV64" class="inline-input" style="max-width:235px;font-size:0.73rem;" title="Escolha como mesclar os registros da planilha vigente no sistema">
+              <option value="overwrite" selected>Atualizar c/ vigente (sobrescrever datas)</option>
+              <option value="fill_empty">Só preencher dias vazios</option>
+            </select>
+            <button id="btnRunSubMouraQuickImpV64" type="button" class="btn btn-xs btn-success" style="font-weight:800;" onclick="importarPlanilhasVigentesModalSubV64()">📥 Importar</button>
+            <button type="button" class="btn btn-xs btn-ghost" onclick="alternarPainelImportPlanilhasSubV64(false)">Ocultar</button>
+          </div>
+        </div>
+        <div id="subMouraQuickImpDiagV64" style="font-size:0.72rem;margin-top:6px;display:none;line-height:1.4;"></div>
       </div>
       <div id="subMouraSheetsBody" class="std-modal-body" style="overflow:auto;display:flex;flex-direction:column;gap:10px;"></div>
       <div id="subMouraSheetsFoot" class="std-modal-foot">
@@ -4244,7 +4298,7 @@
           <input id="smmCustomAlertEditId" type="hidden" value="" />
           <div style="display:grid;grid-template-columns:1.5fr 110px 140px;gap:8px;margin-bottom:8px;">
             <div class="field"><label for="smmCustomAlertTitle">Título do Alerta *</label><input id="smmCustomAlertTitle" type="text" placeholder="Ex.: Conferir Carta Sinótica ou Lembrete PORT 18" /></div>
-            <div class="field"><label for="smmCustomAlertTime">Horário (P) *</label><input id="smmCustomAlertTime" type="time" value="17:00" /></div>
+            <div class="field"><label for="smmCustomAlertTime">Horário (P) *</label><input id="smmCustomAlertTime" class="mono" type="text" data-smm-time="hhmm" inputmode="numeric" maxlength="5" placeholder="HH:MM" value="17:00" /></div>
             <div class="field">
               <label for="smmCustomAlertRec">Frequência</label>
               <select id="smmCustomAlertRec" onchange="atualizarVisibilidadeRecorrenciaAlertaSMM()">
@@ -4387,7 +4441,7 @@
       </div>
       <div class="std-modal-body" style="overflow:auto;display:flex;flex-direction:column;gap:10px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:0.78rem;color:#94a3b8;">
-          <span>Marque anos inteiros, múltiplos meses ou expanda um mês para selecionar arquivos individuais (Avisos/Boletins, SHIP e Detalhe).</span>
+          <span>Marque anos inteiros, meses específicos ou expanda um mês para selecionar por <strong>Dia</strong> (SHIP, Detalhes de Serviço, PNBOIA e boletins D-1/D-2 são coletados automaticamente).</span>
           <button type="button" class="btn btn-xs" onclick="document.getElementById('secFilesFolderImport').click()">📁 + Subir Pasta do PC</button>
         </div>
         <div id="secCompFreeSelectorBodyV49"></div>
@@ -4635,36 +4689,32 @@
     </div>
   </div>
 
-  <script src="assets/js/00-assets-b64.js?v=63.1"></script>
-  <script src="assets/js/01-core-operacao.js?v=63.1"></script>
-  <script src="assets/js/23-sgq-apex-encarregado-v53.js?v=63.1"></script>
-  <script src="assets/js/02-sync-chat-secao.js?v=63.1"></script>
-  <script src="assets/js/03-auditoria-sgq-comando.js?v=63.1"></script>
-  <script src="assets/js/04-secao122-sitrep.js?v=63.1"></script>
-  <script src="assets/js/05-usuarios-nav.js?v=63.1"></script>
-  <script src="assets/js/06-pwa-storage-audit.js?v=63.1"></script>
-  <script src="assets/js/07-collab-merge.js?v=63.1"></script>
-  <script src="assets/js/08-ai-gemini-preditivo.js?v=63.1"></script>
-  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=63.1"></script>
-  <script src="assets/js/11-submoura-sgq-docs.js?v=63.1"></script>
-  <script src="assets/js/12-perf-odt-v43.js?v=63.1"></script>
-  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=63.1"></script>
-  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=63.1"></script>
-  <script src="assets/js/15-comp-motor-colab-v44.js?v=63.1"></script>
-  <script src="assets/js/16-ux-operacional-admin-v45.js?v=63.1"></script>
-  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=63.1"></script>
-  <script src="assets/js/18-ux-clean-v47.js?v=63.1"></script>
-  <script src="assets/js/19-secao-explorer-ferias-v48.js?v=63.1"></script>
-  <script src="assets/js/20-comp-live-monitor-v50.js?v=63.1"></script>
-  <script src="assets/js/21-storage-perf-v50.js?v=63.1"></script>
-  <script src="assets/js/22-shell-mobile-v51.js?v=63.1"></script>
-  <script src="assets/js/24-bpme-central-v56.js?v=63.1"></script>
-  <script src="assets/js/25-meteoro-contingencia-v57.js?v=63.1"></script>
-  <script src="assets/js/27-central-senhas-mestre-v57.js?v=63.1"></script>
-  <script src="assets/js/28-atendimento-ch10-v58.js?v=63.1"></script>
-  <script src="assets/js/29-checklist-ux-v58_1.js?v=63.1"></script>
-  <script src="assets/js/33-carta-sinotica-vgf-v59.js?v=63.1"></script>
-  <script src="assets/js/34-carta-sinotica-pgen-v60.js?v=63.1"></script>
-  <script src="assets/js/30-carta-sinotica-v59.js?v=63.1"></script>
+  <script src="assets/js/00-assets-b64.js?v=66.0"></script>
+  <script src="assets/js/01-core-operacao.js?v=66.0"></script>
+  <script src="assets/js/23-sgq-apex-encarregado-v53.js?v=66.0"></script>
+  <script src="assets/js/02-sync-chat-secao.js?v=66.0"></script>
+  <script src="assets/js/03-auditoria-sgq-comando.js?v=66.0"></script>
+  <script src="assets/js/04-secao122-sitrep.js?v=66.0"></script>
+  <script src="assets/js/05-usuarios-nav.js?v=66.0"></script>
+  <script src="assets/js/06-pwa-storage-audit.js?v=66.0"></script>
+  <script src="assets/js/07-collab-merge.js?v=66.0"></script>
+  <script src="assets/js/08-ai-gemini-preditivo.js?v=66.0"></script>
+  <script src="assets/js/09-ux-progresso-busca-ajuda.js?v=66.0"></script>
+  <script src="assets/js/11-submoura-sgq-docs.js?v=66.0"></script>
+  <script src="assets/js/12-perf-odt-v43.js?v=66.0"></script>
+  <script src="assets/js/13-sync-sharding-incremental-v43_1.js?v=66.0"></script>
+  <script src="assets/js/14-comp-preflight-detalhe-v43_2.js?v=66.0"></script>
+  <script src="assets/js/15-comp-motor-colab-v44.js?v=66.0"></script>
+  <script src="assets/js/16-ux-operacional-admin-v45.js?v=66.0"></script>
+  <script src="assets/js/17-agenda-rh-supervisor-v46.js?v=66.0"></script>
+  <script src="assets/js/18-ux-clean-v47.js?v=66.0"></script>
+  <script src="assets/js/19-secao-explorer-ferias-v48.js?v=66.0"></script>
+  <script src="assets/js/20-comp-live-monitor-v50.js?v=66.0"></script>
+  <script src="assets/js/21-storage-perf-v50.js?v=66.0"></script>
+  <script src="assets/js/22-shell-mobile-v51.js?v=66.0"></script>
+  <script src="assets/js/24-bpme-central-v56.js?v=66.0"></script>
+  <script src="assets/js/27-central-senhas-mestre-v57.js?v=66.0"></script>
+  <script src="assets/js/28-atendimento-ch10-v58.js?v=66.0"></script>
+  <script src="assets/js/29-checklist-ux-v58_1.js?v=66.0"></script>
 </body>
 </html>

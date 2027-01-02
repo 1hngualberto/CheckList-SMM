@@ -170,6 +170,543 @@
   // 2. MOTOR APEXCHARTS ANIMADO + PARALAXE SGQ
   // --------------------------------------------------------------------------
 
+  // --------------------------------------------------------------------------
+  // 2. MOTOR VETORIAL 3D REAL NATIVO + HIDRATAÇÃO LAZY (IntersectionObserver)
+  // --------------------------------------------------------------------------
+
+  let _c3dUidSeqV65 = 0;
+  let _c3dObserverV65 = null;
+  let _c3dQueueV65 = [];
+  let _c3dQueueScheduledV65 = false;
+  let _c3dTooltipBoundV65 = false;
+
+  function _shadeHexV65(hex, delta) {
+    let h = String(hex || '').trim().replace('#', '');
+    if (h.length === 3) h = h.split('').map(c => c + c).join('');
+    if (!/^[0-9a-fA-F]{6}$/.test(h)) h = '0284c7';
+    const r = Math.max(0, Math.min(255, parseInt(h.slice(0, 2), 16) + delta));
+    const g = Math.max(0, Math.min(255, parseInt(h.slice(2, 4), 16) + delta));
+    const b = Math.max(0, Math.min(255, parseInt(h.slice(4, 6), 16) + delta));
+    return `#${[r, g, b].map(v => v.toString(16).padStart(2, '0')).join('')}`;
+  }
+
+  function _fmtChartValV65(v, isPct) {
+    if (v == null || isNaN(v)) return '—';
+    const n = Number(v);
+    if (isPct) return `${(n % 1 === 0 ? n.toFixed(0) : n.toFixed(1)).replace('.', ',')}%`;
+    return String(Math.round(n));
+  }
+
+  function _garantirTooltipChart3dV65() {
+    if (typeof document === 'undefined' || !document.body) return null;
+    let tip = document.getElementById('smmChart3dTooltipV65');
+    if (!tip) {
+      tip = document.createElement('div');
+      tip.id = 'smmChart3dTooltipV65';
+      tip.className = 'smm-c3d-tooltip';
+      tip.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(tip);
+    }
+    if (!_c3dTooltipBoundV65) {
+      _c3dTooltipBoundV65 = true;
+      const moveTip = (ev) => {
+        const el = document.getElementById('smmChart3dTooltipV65');
+        if (!el || !el.classList.contains('is-visible')) return;
+        const pad = 14;
+        const vw = window.innerWidth || 1280;
+        const vh = window.innerHeight || 720;
+        const rect = el.getBoundingClientRect();
+        const x = Math.min(vw - rect.width - 10, Math.max(8, ev.clientX + pad));
+        const y = (ev.clientY - rect.height - 12 > 8) ? (ev.clientY - rect.height - 12) : Math.min(vh - rect.height - 8, ev.clientY + 18);
+        el.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
+      };
+      document.addEventListener('pointerover', (ev) => {
+        const piece = ev.target?.closest?.('.smm-c3d-piece');
+        const el = document.getElementById('smmChart3dTooltipV65');
+        if (!piece || !el) {
+          if (el && !ev.target?.closest?.('.smm-c3d-piece')) el.classList.remove('is-visible');
+          return;
+        }
+        const title = piece.getAttribute('data-c3d-title') || '';
+        const ser = piece.getAttribute('data-c3d-series') || '';
+        const val = piece.getAttribute('data-c3d-val') || '';
+        const col = piece.getAttribute('data-c3d-color') || '#38bdf8';
+        const extra = piece.getAttribute('data-c3d-extra') || '';
+        el.innerHTML = `<div class="smm-c3d-tt-head">${esc(title)}</div>
+          <div class="smm-c3d-tt-row"><span class="smm-c3d-tt-dot" style="background:${esc(col)};"></span><span>${esc(ser)}</span><strong>${esc(val)}</strong></div>
+          ${extra ? `<div class="smm-c3d-tt-extra">${esc(extra)}</div>` : ''}`;
+        el.classList.add('is-visible');
+        moveTip(ev);
+      }, { passive: true });
+      document.addEventListener('pointermove', moveTip, { passive: true });
+      document.addEventListener('pointerout', (ev) => {
+        const piece = ev.target?.closest?.('.smm-c3d-piece');
+        if (!piece) return;
+        const toPiece = ev.relatedTarget?.closest?.('.smm-c3d-piece');
+        if (!toPiece) {
+          document.getElementById('smmChart3dTooltipV65')?.classList.remove('is-visible');
+        }
+      }, { passive: true });
+    }
+    return tip;
+  }
+
+  function _renderMetaLine3dV65(metaY, my, padL, W, padR) {
+    if (metaY == null || isNaN(metaY)) return '';
+    const pillW = 70;
+    const pillH = 20;
+    const px = Math.min(W - pillW / 2 - 4, W - padR + pillW / 2 + 4);
+    const txt = `Meta ${String(metaY).replace('.', ',')}%`;
+    return `<g class="smm-c3d-meta-line">
+      <line x1="${padL}" y1="${(my + 2).toFixed(1)}" x2="${W - padR}" y2="${(my + 2).toFixed(1)}" stroke="rgba(180,83,9,0.20)" stroke-width="3.2"/>
+      <line x1="${padL}" y1="${my.toFixed(1)}" x2="${W - padR}" y2="${my.toFixed(1)}" stroke="#d97706" stroke-width="2.2" stroke-dasharray="6,4"/>
+      <g transform="translate(${px.toFixed(1)}, ${my.toFixed(1)})">
+        <rect x="${(-pillW / 2).toFixed(1)}" y="${(-pillH / 2).toFixed(1)}" width="${pillW}" height="${pillH}" rx="5" fill="#fffbeb" stroke="#d97706" stroke-width="1.3"/>
+        <text x="0" y="3.8" text-anchor="middle" font-size="10.2" font-weight="800" fill="#b45309">${esc(txt)}</text>
+      </g>
+    </g>`;
+  }
+
+  function _renderPie3dSvgV65(spec, uid) {
+    const slices = Array.isArray(spec.slices) ? spec.slices : [];
+    const total = slices.reduce((a, s) => a + (Number(s.value) || 0), 0);
+    if (total <= 0) return '';
+    const W = 440;
+    const H = Math.max(210, Number(spec.height) || 215, 36 + slices.length * 36 + 18);
+    const cx = 128;
+    const cy = Math.round(H * 0.46);
+    const rx = 88;
+    const ry = 52;
+    const rInX = Math.round(rx * 0.46);
+    const rInY = Math.round(ry * 0.46);
+    const depth = 20;
+
+    let defs = `<defs>
+      <radialGradient id="${uid}_gloss" cx="34%" cy="28%" r="72%">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.34"/>
+        <stop offset="60%" stop-color="#ffffff" stop-opacity="0.04"/>
+        <stop offset="100%" stop-color="#0f172a" stop-opacity="0.16"/>
+      </radialGradient>`;
+    slices.forEach((s, si) => {
+      const base = s.color || '#0284c7';
+      defs += `<linearGradient id="${uid}_top${si}" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="${_shadeHexV65(base, 26)}"/>
+        <stop offset="58%" stop-color="${base}"/>
+        <stop offset="100%" stop-color="${_shadeHexV65(base, -18)}"/>
+      </linearGradient>
+      <linearGradient id="${uid}_side${si}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${_shadeHexV65(base, -30)}"/>
+        <stop offset="100%" stop-color="${_shadeHexV65(base, -62)}"/>
+      </linearGradient>`;
+    });
+    defs += '</defs>';
+
+    const nonZero = [];
+    let angCursor = -Math.PI / 2;
+    slices.forEach((s, si) => {
+      const v = Number(s.value) || 0;
+      if (v <= 0) return;
+      const dAng = (v / total) * Math.PI * 2;
+      nonZero.push({ ...s, idx: si, v, a0: angCursor, a1: angCursor + dAng, frac: v / total });
+      angCursor += dAng;
+    });
+
+    const _arcIntervals = (a0, a1, predFn) => {
+      const cuts = [a0];
+      const baseK = Math.floor(a0 / Math.PI) - 1;
+      for (let k = baseK; k <= Math.ceil(a1 / Math.PI) + 1; k++) {
+        const c = k * Math.PI;
+        if (c > a0 + 1e-6 && c < a1 - 1e-6) cuts.push(c);
+      }
+      cuts.push(a1);
+      const out = [];
+      for (let i = 0; i < cuts.length - 1; i++) {
+        const mid = (cuts[i] + cuts[i + 1]) / 2;
+        if (predFn(mid)) out.push([cuts[i], cuts[i + 1]]);
+      }
+      return out;
+    };
+
+    const _ptOuter = (a, dy = 0) => [cx + rx * Math.cos(a), cy + ry * Math.sin(a) + dy];
+    const _ptInner = (a, dy = 0) => [cx + rInX * Math.cos(a), cy + rInY * Math.sin(a) + dy];
+
+    let body = `<ellipse cx="${cx}" cy="${(cy + depth + 6).toFixed(1)}" rx="${(rx + 6).toFixed(1)}" ry="${(ry + 4).toFixed(1)}" fill="rgba(15,23,42,0.16)"/>`;
+
+    // 1) Parede interna do furo central (arcos na metade superior sin(a) < 0)
+    nonZero.forEach(sl => {
+      _arcIntervals(sl.a0, sl.a1, (m) => Math.sin(m) < 0).forEach(([s0, s1]) => {
+        const [x0, y0] = _ptInner(s0, 0);
+        const [x1, y1] = _ptInner(s1, 0);
+        const [xb0, yb0] = _ptInner(s0, depth);
+        const [xb1, yb1] = _ptInner(s1, depth);
+        const lg = (s1 - s0) > Math.PI ? 1 : 0;
+        const d = `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${rInX} ${rInY} 0 ${lg} 1 ${x1.toFixed(2)} ${y1.toFixed(2)} L ${xb1.toFixed(2)} ${yb1.toFixed(2)} A ${rInX} ${rInY} 0 ${lg} 0 ${xb0.toFixed(2)} ${yb0.toFixed(2)} Z`;
+        body += `<path d="${d}" fill="url(#${uid}_side${sl.idx})" stroke="${_shadeHexV65(sl.color, -68)}" stroke-width="0.6"/>`;
+      });
+    });
+
+    // 2) Parede externa frontal 3D (arcos onde sin(a) > 0)
+    nonZero.forEach(sl => {
+      _arcIntervals(sl.a0, sl.a1, (m) => Math.sin(m) >= 0).forEach(([s0, s1]) => {
+        const [x0, y0] = _ptOuter(s0, 0);
+        const [x1, y1] = _ptOuter(s1, 0);
+        const [xb0, yb0] = _ptOuter(s0, depth);
+        const [xb1, yb1] = _ptOuter(s1, depth);
+        const lg = (s1 - s0) > Math.PI ? 1 : 0;
+        const d = `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${rx} ${ry} 0 ${lg} 1 ${x1.toFixed(2)} ${y1.toFixed(2)} L ${xb1.toFixed(2)} ${yb1.toFixed(2)} A ${rx} ${ry} 0 ${lg} 0 ${xb0.toFixed(2)} ${yb0.toFixed(2)} Z`;
+        const pctTxt = `${(sl.frac * 100).toFixed(1).replace('.', ',')}%`;
+        body += `<path class="smm-c3d-piece" data-c3d-title="${esc(spec.title || '')}" data-c3d-series="${esc(sl.name)}" data-c3d-val="${sl.v} (${pctTxt})" data-c3d-color="${esc(sl.color)}" d="${d}" fill="url(#${uid}_side${sl.idx})" stroke="${_shadeHexV65(sl.color, -68)}" stroke-width="0.7"/>`;
+      });
+    });
+
+    // 3) Face superior 3D das fatias + rótulos
+    let labels = '';
+    nonZero.forEach(sl => {
+      const pctTxt = `${(sl.frac * 100).toFixed(1).replace('.', ',')}%`;
+      let d = '';
+      if (nonZero.length === 1) {
+        d = `M ${cx - rx} ${cy} A ${rx} ${ry} 0 1 0 ${cx + rx} ${cy} A ${rx} ${ry} 0 1 0 ${cx - rx} ${cy} Z M ${cx - rInX} ${cy} A ${rInX} ${rInY} 0 1 1 ${cx + rInX} ${cy} A ${rInX} ${rInY} 0 1 1 ${cx - rInX} ${cy} Z`;
+      } else {
+        const [ox0, oy0] = _ptOuter(sl.a0, 0);
+        const [ox1, oy1] = _ptOuter(sl.a1, 0);
+        const [ix0, iy0] = _ptInner(sl.a0, 0);
+        const [ix1, iy1] = _ptInner(sl.a1, 0);
+        const lg = (sl.a1 - sl.a0) > Math.PI ? 1 : 0;
+        d = `M ${ox0.toFixed(2)} ${oy0.toFixed(2)} A ${rx} ${ry} 0 ${lg} 1 ${ox1.toFixed(2)} ${oy1.toFixed(2)} L ${ix1.toFixed(2)} ${iy1.toFixed(2)} A ${rInX} ${rInY} 0 ${lg} 0 ${ix0.toFixed(2)} ${iy0.toFixed(2)} Z`;
+      }
+      body += `<path class="smm-c3d-piece" data-c3d-title="${esc(spec.title || '')}" data-c3d-series="${esc(sl.name)}" data-c3d-val="${sl.v} (${pctTxt})" data-c3d-color="${esc(sl.color)}" d="${d}" fill="url(#${uid}_top${sl.idx})" stroke="#ffffff" stroke-width="1.4"/>`;
+      if (sl.frac >= 0.06) {
+        const mid = (sl.a0 + sl.a1) / 2;
+        const tx = cx + ((rx + rInX) / 2) * Math.cos(mid);
+        const ty = cy + ((ry + rInY) / 2) * Math.sin(mid) + 3.5;
+        const fg = String(sl.color || '').toUpperCase() === '#FFD320' ? '#0f172a' : '#ffffff';
+        labels += `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" font-size="10.4" font-weight="800" fill="${fg}" pointer-events="none">${pctTxt}</text>`;
+      }
+    });
+
+    // Brilho especular + Miolo TOTAL
+    body += `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="url(#${uid}_gloss)" pointer-events="none"/>`;
+    body += `<ellipse cx="${cx}" cy="${cy}" rx="${rInX}" ry="${rInY}" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.4"/>`;
+    body += `<text x="${cx}" y="${cy - 3}" text-anchor="middle" font-size="8.6" font-weight="800" fill="#64748b">TOTAL</text>`;
+    body += `<text x="${cx}" y="${cy + 12}" text-anchor="middle" font-size="14" font-weight="900" fill="#0f172a">${total}</text>`;
+    body += labels;
+
+    // Legenda estilizada à direita
+    slices.forEach((s, idx) => {
+      const ly = 34 + idx * 36;
+      const val = Number(s.value) || 0;
+      const pct = total > 0 ? ((val / total) * 100).toFixed(1).replace('.', ',') + '%' : '0,0%';
+      body += `<rect x="244" y="${ly - 10}" width="13" height="13" rx="3" fill="${esc(s.color || '#0284c7')}" stroke="${_shadeHexV65(s.color, -25)}" stroke-width="0.7"/>`;
+      body += `<text x="263" y="${ly + 1}" font-size="11.2" font-weight="800" fill="#0f172a">${esc(s.name)}</text>`;
+      body += `<text x="263" y="${ly + 14}" font-size="10" font-weight="600" fill="#475569">${val} (${pct})</text>`;
+    });
+
+    return `<div class="smm-c3d-svg-box"><svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(spec.title || 'Gráfico 3D')}">${defs}${body}</svg></div>`;
+  }
+
+  function renderizarGrafico3dInterativoV65(spec, uidInput = '') {
+    if (!spec || typeof spec !== 'object') return '';
+    const uid = uidInput || ('c3d_' + (++_c3dUidSeqV65));
+    if (spec.kind === 'pie') {
+      return _renderPie3dSvgV65(spec, uid);
+    }
+
+    const cats = Array.isArray(spec.categories) ? spec.categories : [];
+    const series = Array.isArray(spec.series) ? spec.series : [];
+    const isPct = Boolean(spec.isPercent);
+    const metaY = spec.metaLine != null && !isNaN(Number(spec.metaLine)) ? Number(spec.metaLine) : null;
+    const full = Boolean(spec.full);
+    const W = full ? 1040 : 620;
+    const H = Math.max(210, Number(spec.height) || 268);
+
+    const legendHtml = series.length
+      ? `<div class="smm-c3d-legend">${series.map(s => `<span class="smm-c3d-leg-item"><span class="smm-c3d-leg-swatch" style="background:linear-gradient(135deg,${esc(_shadeHexV65(s.color, 22))},${esc(_shadeHexV65(s.color, -18))});"></span>${esc(s.name)}</span>`).join('')}${metaY != null ? `<span class="smm-c3d-leg-item"><span class="smm-c3d-leg-line"></span>Meta ≥ ${String(metaY).replace('.', ',')}%</span>` : ''}</div>`
+      : '';
+
+    let defs = `<defs>
+      <linearGradient id="${uid}_wall" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#f8fafc"/>
+        <stop offset="100%" stop-color="#ffffff"/>
+      </linearGradient>
+      <linearGradient id="${uid}_floor" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#e2e8f0"/>
+        <stop offset="100%" stop-color="#cbd5e1"/>
+      </linearGradient>`;
+
+    series.forEach((s, si) => {
+      const col = s.color || '#0284c7';
+      defs += `<linearGradient id="${uid}_f${si}" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="${_shadeHexV65(col, 24)}"/>
+        <stop offset="52%" stop-color="${col}"/>
+        <stop offset="100%" stop-color="${_shadeHexV65(col, -20)}"/>
+      </linearGradient>
+      <linearGradient id="${uid}_fh${si}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${_shadeHexV65(col, 28)}"/>
+        <stop offset="55%" stop-color="${col}"/>
+        <stop offset="100%" stop-color="${_shadeHexV65(col, -22)}"/>
+      </linearGradient>
+      <linearGradient id="${uid}_area${si}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${col}" stop-opacity="0.28"/>
+        <stop offset="100%" stop-color="${col}" stop-opacity="0.02"/>
+      </linearGradient>
+      <radialGradient id="${uid}_dot${si}" cx="35%" cy="30%" r="70%">
+        <stop offset="0%" stop-color="#ffffff"/>
+        <stop offset="32%" stop-color="${_shadeHexV65(col, 22)}"/>
+        <stop offset="100%" stop-color="${_shadeHexV65(col, -36)}"/>
+      </radialGradient>`;
+    });
+    defs += '</defs>';
+
+    // HORIZONTAL BAR 3D
+    if (spec.kind === 'horizontalBar') {
+      const rowH = 36;
+      const padL = 158;
+      const padR = 64;
+      const padT = 22;
+      const padB = 30;
+      const hBox = Math.max(210, padT + padB + cats.length * rowH);
+      const plotW = W - padL - padR;
+      const allV = series.flatMap(s => (s.values || []).map(v => Number(v) || 0));
+      const yMax = spec.maxVal != null ? Number(spec.maxVal) : (isPct ? 100 : Math.max(1, ...allV) * 1.15);
+      const xToPx = v => padL + (Math.max(0, Math.min(yMax, v)) / (yMax || 1)) * plotW;
+
+      let grid = `<rect x="${padL}" y="${padT}" width="${plotW}" height="${hBox - padT - padB}" rx="4" fill="url(#${uid}_wall)" stroke="#e2e8f0" stroke-width="1"/>`;
+      for (let i = 0; i <= 4; i++) {
+        const val = (yMax * i) / 4;
+        const x = xToPx(val);
+        grid += `<line x1="${x.toFixed(1)}" y1="${padT}" x2="${x.toFixed(1)}" y2="${hBox - padB}" stroke="#cbd5e1" stroke-dasharray="${i === 0 ? '' : '3,3'}"/>`;
+        grid += `<text x="${x.toFixed(1)}" y="${hBox - padB + 16}" text-anchor="middle" font-size="10.2" font-weight="600" fill="#334155">${isPct ? Math.round(val) + '%' : Math.round(val)}</text>`;
+      }
+
+      const nSer = Math.max(1, series.length);
+      const barH = Math.max(10, (rowH - 12) / nSer - 2);
+      const dx = 7;
+      const dy = 4.5;
+      let rows = '';
+      cats.forEach((cat, ci) => {
+        const yGrp = padT + ci * rowH + 6;
+        const shortCat = String(cat).length > 23 ? String(cat).slice(0, 22) + '…' : String(cat);
+        rows += `<text x="${padL - 9}" y="${(yGrp + (rowH - 12) / 2 + 4).toFixed(1)}" text-anchor="end" font-size="10.6" font-weight="700" fill="#0f172a">${esc(shortCat)}</text>`;
+        rows += `<rect x="${padL}" y="${yGrp.toFixed(1)}" width="${plotW}" height="${(rowH - 12).toFixed(1)}" rx="3" fill="rgba(226,232,240,0.28)"/>`;
+        series.forEach((ser, si) => {
+          const v = Number(ser.values?.[ci]) || 0;
+          const bw = Math.max(0, xToPx(v) - padL);
+          const y = yGrp + si * (barH + 2);
+          const lbl = _fmtChartValV65(v, isPct);
+          if (bw > 0.6) {
+            rows += `<g class="smm-c3d-piece" data-c3d-title="${esc(cat)}" data-c3d-series="${esc(ser.name)}" data-c3d-val="${esc(lbl)}" data-c3d-color="${esc(ser.color || '#0284c7')}">
+              <polygon points="${padL},${(y + barH + 1).toFixed(1)} ${(padL + bw + dx + 1).toFixed(1)},${(y + barH + 1).toFixed(1)} ${(padL + bw + dx + 2).toFixed(1)},${(y + barH + 3.5).toFixed(1)} ${(padL + 2).toFixed(1)},${(y + barH + 3.5).toFixed(1)}" fill="rgba(15,23,42,0.12)"/>
+              <polygon points="${padL},${y.toFixed(1)} ${(padL + dx).toFixed(1)},${(y - dy).toFixed(1)} ${(padL + bw + dx).toFixed(1)},${(y - dy).toFixed(1)} ${(padL + bw).toFixed(1)},${y.toFixed(1)}" fill="${_shadeHexV65(ser.color, 44)}"/>
+              <polygon points="${(padL + bw).toFixed(1)},${y.toFixed(1)} ${(padL + bw + dx).toFixed(1)},${(y - dy).toFixed(1)} ${(padL + bw + dx).toFixed(1)},${(y + barH - dy).toFixed(1)} ${(padL + bw).toFixed(1)},${(y + barH).toFixed(1)}" fill="${_shadeHexV65(ser.color, -44)}"/>
+              <rect x="${padL}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${barH.toFixed(1)}" rx="1.5" fill="url(#${uid}_fh${si})"/>
+              <line x1="${(padL + 0.8).toFixed(1)}" y1="${(y + 0.8).toFixed(1)}" x2="${(padL + bw - 0.8).toFixed(1)}" y2="${(y + 0.8).toFixed(1)}" stroke="rgba(255,255,255,0.58)" stroke-width="1"/>
+            </g>`;
+          }
+          rows += `<text x="${(padL + bw + (bw > 0.6 ? dx : 0) + 6).toFixed(1)}" y="${(y + barH / 2 + 3.8).toFixed(1)}" font-size="10.2" font-weight="700" fill="#0f172a">${esc(lbl)}</text>`;
+        });
+      });
+
+      return `<div class="smm-c3d-svg-box"><svg viewBox="0 0 ${W} ${hBox}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(spec.title || 'Gráfico 3D')}">${defs}${grid}${rows}<line x1="${padL}" y1="${padT}" x2="${padL}" y2="${hBox - padB}" stroke="#64748b" stroke-width="1.3"/></svg></div>${legendHtml}`;
+    }
+
+    // EIXO COMUM PARA COLUNAS AGRUPADAS, EMPILHADAS & LINHA 3D
+    const nSer = Math.max(1, series.length);
+    const padL = 54;
+    const padR = metaY != null ? 80 : 28;
+    const padT = nSer >= 3 ? 38 : 32;
+    const hasLongCat = cats.some(c => String(c).length > 9);
+    const padB = hasLongCat ? 64 : 44;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    let yMin = spec.minVal != null ? Number(spec.minVal) : 0;
+    let yMax = spec.maxVal != null ? Number(spec.maxVal) : 100;
+    if (spec.kind === 'stackedBar') {
+      const totals = cats.map((_, ci) => series.reduce((a, s) => a + (Number(s.values?.[ci]) || 0), 0));
+      yMax = spec.maxVal != null ? Number(spec.maxVal) : (isPct ? 100 : Math.max(4, Math.ceil(Math.max(...totals, 1) * 1.18)));
+    } else if (spec.kind === 'groupedBar') {
+      const allVals = series.flatMap(s => (s.values || []).map(v => (v == null || isNaN(v)) ? 0 : Number(v)));
+      yMax = spec.maxVal != null ? Number(spec.maxVal) : (isPct ? 100 : Math.max(4, Math.ceil(Math.max(...allVals, 1) * 1.18)));
+    } else if (spec.kind === 'line') {
+      yMin = spec.minVal != null ? Number(spec.minVal) : 0;
+      yMax = spec.maxVal != null ? Number(spec.maxVal) : 100;
+    }
+    const span = (yMax - yMin) || 1;
+    const yToPx = v => padT + plotH - ((Math.max(yMin, Math.min(yMax, Number(v))) - yMin) / span) * plotH;
+
+    const dxWall = 8;
+    const dyWall = 5.5;
+    let stage = `<polygon points="${padL},${padT} ${(padL + dxWall).toFixed(1)},${(padT - dyWall).toFixed(1)} ${(W - padR + dxWall).toFixed(1)},${(padT - dyWall).toFixed(1)} ${(W - padR + dxWall).toFixed(1)},${(padT + plotH - dyWall).toFixed(1)} ${W - padR},${padT + plotH} ${padL},${padT + plotH}" fill="url(#${uid}_wall)" stroke="#e2e8f0" stroke-width="1"/>`;
+    stage += `<polygon points="${padL},${(padT + plotH).toFixed(1)} ${(padL + dxWall).toFixed(1)},${(padT + plotH - dyWall).toFixed(1)} ${(W - padR + dxWall).toFixed(1)},${(padT + plotH - dyWall).toFixed(1)} ${W - padR},${(padT + plotH).toFixed(1)}" fill="url(#${uid}_floor)" opacity="0.72"/>`;
+
+    const ticks = 4;
+    for (let i = 0; i <= ticks; i++) {
+      const val = yMin + (span * i) / ticks;
+      const y = yToPx(val);
+      stage += `<line x1="${(padL + dxWall).toFixed(1)}" y1="${(y - dyWall).toFixed(1)}" x2="${(W - padR + dxWall).toFixed(1)}" y2="${(y - dyWall).toFixed(1)}" stroke="#cbd5e1" stroke-width="0.9" stroke-dasharray="${i === 0 ? '' : '3,3'}"/>`;
+      stage += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${(padL + dxWall).toFixed(1)}" y2="${(y - dyWall).toFixed(1)}" stroke="#cbd5e1" stroke-width="0.9"/>`;
+      stage += `<text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="10.6" font-weight="600" fill="#334155">${isPct ? Math.round(val) + '%' : Math.round(val)}</text>`;
+    }
+
+    let content = '';
+    let xLabels = '';
+    const nCat = Math.max(1, cats.length);
+
+    if (spec.kind === 'line') {
+      const xAt = i => nCat === 1 ? padL + plotW / 2 : padL + (i * plotW) / (nCat - 1);
+      series.forEach((ser, si) => {
+        const pts = [];
+        (ser.values || []).forEach((rawV, ci) => {
+          if (rawV == null || isNaN(rawV)) return;
+          pts.push({ x: xAt(ci), y: yToPx(Number(rawV)), val: Number(rawV), cat: cats[ci] });
+        });
+        if (pts.length > 1) {
+          let pathD = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+          for (let i = 0; i < pts.length - 1; i++) {
+            const p0 = pts[Math.max(0, i - 1)];
+            const p1 = pts[i];
+            const p2 = pts[i + 1];
+            const p3 = pts[Math.min(pts.length - 1, i + 2)];
+            const cp1x = p1.x + (p2.x - p0.x) / 6;
+            const cp1y = Math.max(padT, Math.min(padT + plotH, p1.y + (p2.y - p0.y) / 6));
+            const cp2x = p2.x - (p3.x - p1.x) / 6;
+            const cp2y = Math.max(padT, Math.min(padT + plotH, p2.y - (p3.y - p1.y) / 6));
+            pathD += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+          }
+          const areaD = `${pathD} L ${pts[pts.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${pts[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
+          content += `<path d="${areaD}" fill="url(#${uid}_area${si})"/>`;
+          content += `<path d="${pathD}" transform="translate(3,3.5)" fill="none" stroke="${_shadeHexV65(ser.color, -48)}" stroke-opacity="0.48" stroke-width="4" stroke-linecap="round"/>`;
+          content += `<path d="${pathD}" fill="none" stroke="${esc(ser.color || '#0284c7')}" stroke-width="3.2" stroke-linecap="round"/>`;
+        }
+        pts.forEach(p => {
+          const dyLbl = si % 2 === 0 ? -11 : 17;
+          const lbl = _fmtChartValV65(p.val, isPct);
+          content += `<g class="smm-c3d-piece" data-c3d-title="${esc(p.cat)}" data-c3d-series="${esc(ser.name)}" data-c3d-val="${esc(lbl)}" data-c3d-color="${esc(ser.color || '#0284c7')}">
+            <circle cx="${(p.x + 1.5).toFixed(1)}" cy="${(p.y + 2.5).toFixed(1)}" r="5.6" fill="rgba(15,23,42,0.20)"/>
+            <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="5.6" fill="url(#${uid}_dot${si})" stroke="#ffffff" stroke-width="1.5"/>
+          </g>`;
+          content += `<text x="${p.x.toFixed(1)}" y="${(p.y + dyLbl).toFixed(1)}" text-anchor="middle" font-size="10.2" font-weight="800" fill="${_shadeHexV65(ser.color, -18)}" paint-order="stroke" stroke="#ffffff" stroke-width="2.6">${esc(lbl)}</text>`;
+        });
+      });
+      xLabels = cats.map((c, i) => `<text x="${xAt(i).toFixed(1)}" y="${padT + plotH + 19}" text-anchor="middle" font-size="11" font-weight="700" fill="#1e293b">${esc(c)}</text>`).join('');
+    } else if (spec.kind === 'stackedBar') {
+      const grpW = plotW / nCat;
+      const barW = Math.max(16, Math.min(62, grpW * 0.52));
+      const dx = Math.min(10, Math.max(4.5, barW * 0.19));
+      const dy = Math.min(7, dx * 0.72);
+      cats.forEach((cat, ci) => {
+        const x = padL + ci * grpW + (grpW - barW) / 2;
+        const baseY = padT + plotH;
+        let acc = 0;
+        let lastColor = null;
+        let lastYTop = baseY;
+        let segLabels = '';
+        const hasAny = series.some(s => (Number(s.values?.[ci]) || 0) > 0);
+        if (hasAny) {
+          content += `<polygon points="${(x + 2).toFixed(1)},${baseY.toFixed(1)} ${(x + barW + dx + 3).toFixed(1)},${(baseY - dy).toFixed(1)} ${(x + barW + dx + 5).toFixed(1)},${(baseY + 2.5).toFixed(1)} ${(x + 3).toFixed(1)},${(baseY + 2.5).toFixed(1)}" fill="rgba(15,23,42,0.16)"/>`;
+        }
+        series.forEach((ser, si) => {
+          const v = Number(ser.values?.[ci]) || 0;
+          if (v <= 0) return;
+          const yTop = yToPx(acc + v);
+          const yBot = yToPx(acc);
+          const bh = Math.max(1.5, yBot - yTop);
+          const valLbl = _fmtChartValV65(v, isPct);
+          content += `<g class="smm-c3d-piece" data-c3d-title="${esc(cat)}" data-c3d-series="${esc(ser.name)}" data-c3d-val="${esc(valLbl)}" data-c3d-color="${esc(ser.color || '#0284c7')}">
+            <polygon points="${(x + barW).toFixed(1)},${yTop.toFixed(1)} ${(x + barW + dx).toFixed(1)},${(yTop - dy).toFixed(1)} ${(x + barW + dx).toFixed(1)},${(yBot - dy).toFixed(1)} ${(x + barW).toFixed(1)},${yBot.toFixed(1)}" fill="${_shadeHexV65(ser.color, -44)}"/>
+            <rect x="${x.toFixed(1)}" y="${yTop.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" fill="url(#${uid}_f${si})"/>
+          </g>`;
+          if (bh >= 14) {
+            segLabels += `<text x="${(x + barW / 2).toFixed(1)}" y="${(yTop + bh / 2 + 4).toFixed(1)}" text-anchor="middle" font-size="10.4" font-weight="800" fill="#ffffff" pointer-events="none">${esc(valLbl)}</text>`;
+          } else if (bh >= 8.5) {
+            segLabels += `<text x="${(x + barW / 2).toFixed(1)}" y="${(yTop + bh / 2 + 3.2).toFixed(1)}" text-anchor="middle" font-size="8.8" font-weight="800" fill="#ffffff" pointer-events="none">${esc(valLbl)}</text>`;
+          }
+          lastColor = ser.color;
+          lastYTop = yTop;
+          acc += v;
+        });
+        if (acc > 0 && lastColor) {
+          content += `<polygon points="${x.toFixed(1)},${lastYTop.toFixed(1)} ${(x + dx).toFixed(1)},${(lastYTop - dy).toFixed(1)} ${(x + barW + dx).toFixed(1)},${(lastYTop - dy).toFixed(1)} ${(x + barW).toFixed(1)},${lastYTop.toFixed(1)}" fill="${_shadeHexV65(lastColor, 46)}" pointer-events="none"/>`;
+          content += `<line x1="${(x + 0.8).toFixed(1)}" y1="${(lastYTop + 0.8).toFixed(1)}" x2="${(x + barW - 0.8).toFixed(1)}" y2="${(lastYTop + 0.8).toFixed(1)}" stroke="rgba(255,255,255,0.62)" stroke-width="1.1" pointer-events="none"/>`;
+          if (!isPct) {
+            content += `<text x="${(x + barW / 2 + dx * 0.35).toFixed(1)}" y="${Math.max(13, lastYTop - dy - 5).toFixed(1)}" text-anchor="middle" font-size="11.2" font-weight="800" fill="#0f172a" paint-order="stroke" stroke="#ffffff" stroke-width="2.4">${Math.round(acc)}</text>`;
+          }
+        }
+        content += segLabels;
+        const cx = padL + ci * grpW + grpW / 2;
+        const shortCat = String(cat).length > 17 ? String(cat).slice(0, 16) + '…' : String(cat);
+        if (String(cat).length > 9 && nCat >= 6) {
+          xLabels += `<text x="${cx.toFixed(1)}" y="${padT + plotH + 14}" text-anchor="end" font-size="10.2" font-weight="700" fill="#1e293b" transform="rotate(-24 ${cx.toFixed(1)} ${padT + plotH + 14})">${esc(shortCat)}</text>`;
+        } else {
+          xLabels += `<text x="${cx.toFixed(1)}" y="${padT + plotH + 18}" text-anchor="middle" font-size="10.8" font-weight="700" fill="#1e293b">${esc(shortCat)}</text>`;
+        }
+      });
+    } else {
+      // groupedBar 3D
+      const grpW = plotW / nCat;
+      const barPad = grpW * 0.14;
+      const innerW = Math.max(6, grpW - barPad);
+      const stepW = innerW / nSer;
+      const gap = nSer > 1 ? Math.min(11, Math.max(3, stepW * 0.18)) : 0;
+      const barW = Math.max(4, Math.min(62, stepW - gap));
+      const dx = nSer > 1 ? Math.min(9, Math.max(2.6, gap * 0.85)) : Math.min(11, Math.max(4, barW * 0.22));
+      const dy = Math.min(7, Math.max(2, dx * 0.72));
+      const barValFontSize = barW < 18 ? 7.8 : (barW < 25 ? 8.8 : (barW < 34 ? 9.6 : (barW < 44 ? 10.4 : 11.4)));
+
+      cats.forEach((cat, ci) => {
+        const xGrp = padL + ci * grpW + barPad / 2;
+        const grpLbls = [];
+        series.forEach((ser, si) => {
+          const rawV = ser.values?.[ci];
+          const hasV = rawV != null && !isNaN(rawV);
+          const v = hasV ? Number(rawV) : 0;
+          const x = xGrp + si * stepW + gap / 2 + (nSer === 1 ? Math.max(0, (innerW - barW) / 2) : 0);
+          const y = yToPx(v);
+          const bh = Math.max(0, padT + plotH - y);
+          const lbl = hasV ? _fmtChartValV65(v, isPct) : '';
+          if (bh > 0.5) {
+            content += `<g class="smm-c3d-piece" data-c3d-title="${esc(cat)}" data-c3d-series="${esc(ser.name)}" data-c3d-val="${esc(lbl || 'Sem dados')}" data-c3d-color="${esc(ser.color || '#0284c7')}">
+              <polygon points="${(x + 2).toFixed(1)},${(y + bh).toFixed(1)} ${(x + barW + dx + 2).toFixed(1)},${(y + bh - dy).toFixed(1)} ${(x + barW + dx + 4).toFixed(1)},${(y + bh + 2.5).toFixed(1)} ${(x + 3).toFixed(1)},${(y + bh + 2.5).toFixed(1)}" fill="rgba(15,23,42,0.16)"/>
+              <polygon points="${(x + barW).toFixed(1)},${y.toFixed(1)} ${(x + barW + dx).toFixed(1)},${(y - dy).toFixed(1)} ${(x + barW + dx).toFixed(1)},${(y + bh - dy).toFixed(1)} ${(x + barW).toFixed(1)},${(y + bh).toFixed(1)}" fill="${_shadeHexV65(ser.color, -44)}"/>
+              <polygon points="${x.toFixed(1)},${y.toFixed(1)} ${(x + dx).toFixed(1)},${(y - dy).toFixed(1)} ${(x + barW + dx).toFixed(1)},${(y - dy).toFixed(1)} ${(x + barW).toFixed(1)},${y.toFixed(1)}" fill="${_shadeHexV65(ser.color, 46)}"/>
+              <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="1.5" fill="url(#${uid}_f${si})"/>
+              <line x1="${(x + 0.8).toFixed(1)}" y1="${(y + 0.8).toFixed(1)}" x2="${(x + barW - 0.8).toFixed(1)}" y2="${(y + 0.8).toFixed(1)}" stroke="rgba(255,255,255,0.62)" stroke-width="1.1"/>
+            </g>`;
+          }
+          if (hasV && (v > 0 || (isPct && v >= yMin)) && barW >= 8) {
+            grpLbls.push({
+              tx: x + barW / 2 + dx * 0.35,
+              ty: Math.max(12, y - dy - 4),
+              lbl
+            });
+          }
+        });
+        const placed = [];
+        grpLbls.forEach(item => {
+          const estW = Math.max(16, item.lbl.length * barValFontSize * 0.7 + 4);
+          let curY = item.ty;
+          for (let step = 0; step < 3; step++) {
+            const hit = placed.some(p => Math.abs(item.tx - p.tx) < ((estW + p.estW) / 2) && Math.abs(curY - p.ty) < (barValFontSize + 2.4));
+            if (!hit) break;
+            curY = Math.max(11, curY - (barValFontSize + 2.8));
+          }
+          placed.push({ tx: item.tx, ty: curY, estW });
+          content += `<text x="${item.tx.toFixed(1)}" y="${curY.toFixed(1)}" text-anchor="middle" font-size="${barValFontSize}" font-weight="700" fill="#0f172a" paint-order="stroke" stroke="#ffffff" stroke-width="2.4" stroke-linejoin="round" pointer-events="none">${esc(item.lbl)}</text>`;
+        });
+        const cx = padL + ci * grpW + grpW / 2;
+        const shortCat = String(cat).length > 18 ? String(cat).slice(0, 17) + '…' : String(cat);
+        if (String(cat).length > 10 && nCat >= 6) {
+          xLabels += `<text x="${cx.toFixed(1)}" y="${padT + plotH + 14}" text-anchor="end" font-size="10.2" font-weight="700" fill="#1e293b" transform="rotate(-24 ${cx.toFixed(1)} ${padT + plotH + 14})">${esc(shortCat)}</text>`;
+        } else {
+          xLabels += `<text x="${cx.toFixed(1)}" y="${padT + plotH + 18}" text-anchor="middle" font-size="10.8" font-weight="700" fill="#1e293b">${esc(shortCat)}</text>`;
+        }
+      });
+    }
+
+    const metaOverlay = metaY != null ? _renderMetaLine3dV65(metaY, yToPx(metaY), padL, W, padR) : '';
+    return `<div class="smm-c3d-svg-box"><svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(spec.title || 'Gráfico 3D')}">${defs}${stage}${content}${metaOverlay}${xLabels}<line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="#64748b" stroke-width="1.2"/><line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#64748b" stroke-width="1.2"/></svg></div>${legendHtml}`;
+  }
+
   function destruirInstanciasApexForaDoDom() {
     Array.from(_apexInstancesV53.entries()).forEach(([uid, inst]) => {
       const host = document.querySelector(`[data-apex-uid="${uid}"]`);
@@ -178,276 +715,111 @@
         _apexInstancesV53.delete(uid);
       }
     });
+    _c3dQueueV65 = _c3dQueueV65.filter(c => c && c.isConnected);
   }
-
-  function montarOpcoesApexV53(spec, themeMode) {
-    const isLight = true; // Cards analíticos SGQ mantêm fundo branco nítido para leitura imediata
-    const labelCol = '#0f172a';
-    const subCol = '#475569';
-    const gridCol = '#e2e8f0';
-    const anim = {
-      enabled: true,
-      easing: 'easeinout',
-      speed: 780,
-      animateGradually: { enabled: true, delay: 95 },
-      dynamicAnimation: { enabled: true, speed: 360 }
-    };
-    const commonFont = { fontFamily: 'Segoe UI, system-ui, sans-serif' };
-    const h = Math.max(210, Number(spec.height) || 265);
-
-    if (spec.kind === 'pie') {
-      const slices = Array.isArray(spec.slices) ? spec.slices : [];
-      const total = slices.reduce((a, s) => a + (Number(s.value) || 0), 0);
-      if (total <= 0) return null;
-      return {
-        chart: { type: 'donut', height: Math.max(195, h), animations: anim, toolbar: { show: false }, ...commonFont },
-        series: slices.map(s => Number(s.value) || 0),
-        labels: slices.map(s => String(s.name || '')),
-        colors: slices.map(s => s.color || '#0284c7'),
-        stroke: { width: 2, colors: ['#ffffff'] },
-        plotOptions: {
-          pie: {
-            donut: {
-              size: '54%',
-              labels: {
-                show: true,
-                total: {
-                  show: true,
-                  label: 'TOTAL',
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  color: subCol,
-                  formatter: () => String(total)
-                }
-              }
-            }
-          }
-        },
-        dataLabels: {
-          enabled: true,
-          style: { fontSize: '11px', fontWeight: 700 },
-          formatter: (val, opts) => {
-            const raw = slices[opts.seriesIndex]?.value ?? 0;
-            return raw > 0 ? `${val.toFixed(1)}%` : '';
-          }
-        },
-        legend: {
-          position: 'bottom',
-          fontSize: '11px',
-          fontWeight: 600,
-          labels: { colors: labelCol },
-          formatter: (name, opts) => `${name}: ${slices[opts.seriesIndex]?.value ?? 0}`
-        },
-        tooltip: {
-          theme: isLight ? 'light' : 'dark',
-          y: { formatter: (val) => `${val} (${total > 0 ? ((val / total) * 100).toFixed(1) : '0.0'}%)` }
-        }
-      };
-    }
-
-    const cats = Array.isArray(spec.categories) ? spec.categories : [];
-    const sers = Array.isArray(spec.series) ? spec.series : [];
-    const colors = sers.map(s => s.color || '#0284c7');
-    const isPct = Boolean(spec.isPercent);
-    const metaY = spec.metaLine != null && !isNaN(Number(spec.metaLine)) ? Number(spec.metaLine) : null;
-    const fmtVal = v => {
-      if (v == null || isNaN(v)) return '';
-      const n = Number(v);
-      return isPct ? `${n % 1 === 0 ? n.toFixed(0) : n.toFixed(1)}%` : `${Math.round(n)}`;
-    };
-
-    if (spec.kind === 'line') {
-      return {
-        chart: { type: 'line', height: h, animations: anim, toolbar: { show: false }, zoom: { enabled: false }, ...commonFont },
-        series: sers.map(s => ({ name: s.name, data: (s.values || []).map(v => (v == null || isNaN(v)) ? null : Number(Number(v).toFixed(1))) })),
-        colors,
-        stroke: { curve: 'smooth', width: 3 },
-        markers: { size: 5, strokeColors: '#ffffff', strokeWidth: 2, hover: { size: 7 } },
-        xaxis: { categories: cats, labels: { style: { colors: labelCol, fontSize: '11px', fontWeight: 700 } } },
-        yaxis: {
-          min: spec.minVal != null ? Number(spec.minVal) : 0,
-          max: spec.maxVal != null ? Number(spec.maxVal) : (isPct ? 100 : undefined),
-          labels: { style: { colors: subCol, fontSize: '11px' }, formatter: v => (isPct ? `${Math.round(v)}%` : `${Math.round(v)}`) }
-        },
-        grid: { borderColor: gridCol, strokeDashArray: 3 },
-        dataLabels: { enabled: true, formatter: fmtVal, style: { fontSize: '10px', fontWeight: 700 } },
-        legend: { position: 'bottom', fontSize: '11px', fontWeight: 600, labels: { colors: labelCol } },
-        annotations: metaY != null ? {
-          yaxis: [{
-            y: metaY,
-            borderColor: '#d97706',
-            strokeDashArray: 5,
-            borderWidth: 2,
-            label: {
-              text: `Meta ${metaY}%`,
-              borderColor: '#d97706',
-              style: { color: '#92400e', background: '#fffbeb', fontSize: '10px', fontWeight: 800 }
-            }
-          }]
-        } : undefined,
-        tooltip: { theme: 'light', y: { formatter: fmtVal } }
-      };
-    }
-
-    const isStacked = spec.kind === 'stackedBar';
-    const isHoriz = spec.kind === 'horizontalBar';
-    const rowH = isHoriz ? Math.max(220, cats.length * 36 + 70) : h;
-
-    return {
-      chart: {
-        type: 'bar',
-        height: rowH,
-        stacked: isStacked,
-        animations: anim,
-        toolbar: { show: false },
-        ...commonFont
-      },
-      series: sers.map(s => ({ name: s.name, data: (s.values || []).map(v => (v == null || isNaN(v)) ? 0 : Number(Number(v).toFixed(isPct ? 1 : 0))) })),
-      colors,
-      plotOptions: {
-        bar: {
-          horizontal: isHoriz,
-          borderRadius: 4,
-          columnWidth: cats.length <= 4 ? '46%' : '62%',
-          barHeight: '64%',
-          dataLabels: { position: isStacked ? 'center' : (isHoriz ? 'top' : 'top') }
-        }
-      },
-      dataLabels: {
-        enabled: true,
-        formatter: v => (v > 0 ? fmtVal(v) : ''),
-        offsetY: isStacked || isHoriz ? 0 : -16,
-        offsetX: isHoriz ? 14 : 0,
-        style: { fontSize: '10px', fontWeight: 700, colors: [isStacked ? '#ffffff' : labelCol] }
-      },
-      xaxis: {
-        categories: cats,
-        max: isHoriz && isPct ? 100 : undefined,
-        labels: {
-          rotate: (!isHoriz && cats.length >= 6) ? -25 : 0,
-          trim: true,
-          style: { colors: labelCol, fontSize: '11px', fontWeight: 700 }
-        }
-      },
-      yaxis: isHoriz
-        ? { labels: { style: { colors: labelCol, fontSize: '11px', fontWeight: 700 } } }
-        : {
-          min: 0,
-          max: spec.maxVal != null ? Number(spec.maxVal) : (isPct ? 100 : undefined),
-          labels: { style: { colors: subCol, fontSize: '11px' }, formatter: v => (isPct ? `${Math.round(v)}%` : `${Math.round(v)}`) }
-        },
-      grid: { borderColor: gridCol, strokeDashArray: 3 },
-      legend: { position: 'bottom', fontSize: '11px', fontWeight: 600, labels: { colors: labelCol } },
-      annotations: (!isHoriz && metaY != null) ? {
-        yaxis: [{
-          y: metaY,
-          borderColor: '#d97706',
-          strokeDashArray: 5,
-          borderWidth: 2,
-          label: {
-            text: `Meta ${metaY}%`,
-            borderColor: '#d97706',
-            style: { color: '#92400e', background: '#fffbeb', fontSize: '10px', fontWeight: 800 }
-          }
-        }]
-      } : undefined,
-      tooltip: { theme: 'light', y: { formatter: fmtVal } }
-    };
-  }
-
-  // v55.6 P1-D: Lazy-load de ApexCharts (527 KB fora do boot inicial; mantém SVG 2D imediato até carregar)
-  const SMM_APEX_SRC_V55 = 'assets/js/vendor/apexcharts.min.js?v=63.1';
-  let _apexLoadPromiseV55 = null;
 
   function garantirApexChartsCarregadoV55() {
-    if (typeof global.ApexCharts === 'function') return Promise.resolve(true);
-    if (_apexLoadPromiseV55) return _apexLoadPromiseV55;
-    if (typeof document === 'undefined') return Promise.resolve(false);
-    _apexLoadPromiseV55 = new Promise((resolve) => {
-      try {
-        const existing = document.querySelector('script[data-smm-apex-loader="1"]');
-        if (existing) {
-          existing.addEventListener('load', () => resolve(typeof global.ApexCharts === 'function'), { once: true });
-          existing.addEventListener('error', () => { _apexLoadPromiseV55 = null; resolve(false); }, { once: true });
-          return;
-        }
-        const s = document.createElement('script');
-        s.src = SMM_APEX_SRC_V55;
-        s.async = true;
-        s.setAttribute('data-smm-apex-loader', '1');
-        s.onload = () => resolve(typeof global.ApexCharts === 'function');
-        s.onerror = () => { _apexLoadPromiseV55 = null; resolve(false); };
-        (document.head || document.documentElement).appendChild(s);
-      } catch (_) {
-        _apexLoadPromiseV55 = null;
-        resolve(false);
-      }
-    });
-    return _apexLoadPromiseV55;
+    return Promise.resolve(true);
   }
 
-  /** Hidrata gráficos de tela marcados com [data-apex-spec] usando ApexCharts com fallback ao SVG 2D plano. */
+  function _hidratarUmCard3dV65(card) {
+    if (!card || !card.isConnected || card.dataset.smm3dHydrated === '1') return false;
+    let spec = null;
+    try { spec = JSON.parse(card.getAttribute('data-apex-spec') || 'null'); } catch (_) {}
+    if (!spec) return false;
+    const uid = 'c3d_' + (++_c3dUidSeqV65);
+    const html3d = renderizarGrafico3dInterativoV65(spec, uid);
+    if (!html3d) return false;
+
+    const oldStage = card.querySelector('.sgq-3d-stage-v65, .sgq-apex-wrap');
+    if (oldStage) oldStage.remove();
+
+    const svgWrap = card.querySelector('.sgq-chart-svg-wrap');
+    const host = document.createElement('div');
+    host.className = 'sgq-apex-wrap sgq-3d-stage-v65 sgq-no-export';
+    host.setAttribute('data-apex-uid', uid);
+    host.innerHTML = html3d;
+
+    if (svgWrap && svgWrap.parentNode) {
+      svgWrap.classList.add('is-apex-hidden');
+      svgWrap.parentNode.insertBefore(host, svgWrap);
+      const leg = card.querySelector('.sgq-legend');
+      if (leg) leg.classList.add('is-apex-hidden');
+    } else {
+      card.appendChild(host);
+    }
+    card.dataset.smm3dHydrated = '1';
+    card.classList.add('is-3d-ready');
+    return true;
+  }
+
+  function _processarFilaHidratacao3dV65() {
+    _c3dQueueScheduledV65 = false;
+    let done = 0;
+    const MAX_PER_FRAME = 3;
+    while (_c3dQueueV65.length > 0 && done < MAX_PER_FRAME) {
+      const card = _c3dQueueV65.shift();
+      if (!card || !card.isConnected) continue;
+      if (_hidratarUmCard3dV65(card)) done++;
+    }
+    if (_c3dQueueV65.length > 0) {
+      _agendarFilaHidratacao3dV65();
+    }
+  }
+
+  function _agendarFilaHidratacao3dV65() {
+    if (_c3dQueueScheduledV65 || !_c3dQueueV65.length) return;
+    _c3dQueueScheduledV65 = true;
+    const raf = typeof global.requestAnimationFrame === 'function'
+      ? global.requestAnimationFrame.bind(global)
+      : (cb) => setTimeout(cb, 16);
+    raf(_processarFilaHidratacao3dV65);
+  }
+
+  function _enfileirarCard3dV65(card) {
+    if (!card || !card.isConnected || card.dataset.smm3dHydrated === '1' || card.dataset.smm3dQueued === '1') return;
+    card.dataset.smm3dQueued = '1';
+    _c3dQueueV65.push(card);
+    _agendarFilaHidratacao3dV65();
+  }
+
+  function _garantirObserver3dV65() {
+    if (_c3dObserverV65 || typeof IntersectionObserver !== 'function') return _c3dObserverV65;
+    _c3dObserverV65 = new IntersectionObserver((entries) => {
+      for (let i = 0; i < entries.length; i++) {
+        const ent = entries[i];
+        if (!ent.isIntersecting && ent.intersectionRatio <= 0) continue;
+        const card = ent.target;
+        _c3dObserverV65.unobserve(card);
+        _enfileirarCard3dV65(card);
+      }
+    }, { root: null, rootMargin: '280px 0px', threshold: 0.01 });
+    return _c3dObserverV65;
+  }
+
+  /** Hidrata gráficos de tela marcados com [data-apex-spec] usando motor vetorial 3D real em lotes lazy. */
   function hidratarGraficosApexSgqV53(containerEl) {
     destruirInstanciasApexForaDoDom();
     if (!containerEl) return 0;
-    if (typeof global.ApexCharts !== 'function') {
-      const hasCards = Boolean(containerEl.querySelector?.('.sgq-chart-card[data-apex-spec]'));
-      if (hasCards) {
-        garantirApexChartsCarregadoV55().then((ok) => {
-          if (ok && containerEl.isConnected) {
-            try { hidratarGraficosApexSgqV53(containerEl); } catch (_) {}
-          }
-        });
-      }
-      return 0;
-    }
+    _garantirTooltipChart3dV65();
+    const cards = Array.from(containerEl.querySelectorAll('.sgq-chart-card[data-apex-spec]'));
+    if (!cards.length) return 0;
 
-    const cards = containerEl.querySelectorAll('.sgq-chart-card[data-apex-spec]');
-    let count = 0;
-    cards.forEach(card => {
-      let spec = null;
-      try { spec = JSON.parse(card.getAttribute('data-apex-spec') || 'null'); } catch (_) {}
-      if (!spec) return;
-      const opts = montarOpcoesApexV53(spec);
-      if (!opts) return;
-
-      const svgWrap = card.querySelector('.sgq-chart-svg-wrap');
-      const oldApex = card.querySelector('.sgq-apex-wrap');
-      if (oldApex) {
-        const oldUid = oldApex.getAttribute('data-apex-uid');
-        if (oldUid && _apexInstancesV53.has(oldUid)) {
-          try { _apexInstancesV53.get(oldUid).destroy(); } catch (_) {}
-          _apexInstancesV53.delete(oldUid);
+    let immediateCount = 0;
+    const obs = _garantirObserver3dV65();
+    cards.forEach((card, idx) => {
+      if (card.dataset.smm3dHydrated === '1') return;
+      if (idx < 4 || !obs) {
+        if (idx < 2) {
+          if (_hidratarUmCard3dV65(card)) immediateCount++;
+        } else {
+          _enfileirarCard3dV65(card);
         }
-        oldApex.remove();
-      }
-
-      const apexHost = document.createElement('div');
-      const uid = 'apx_' + (++_apexUidSeq);
-      apexHost.className = 'sgq-apex-wrap sgq-no-export';
-      apexHost.setAttribute('data-apex-uid', uid);
-      if (svgWrap && svgWrap.parentNode) {
-        svgWrap.classList.add('is-apex-hidden');
-        svgWrap.parentNode.insertBefore(apexHost, svgWrap);
-        const leg = card.querySelector('.sgq-legend');
-        if (leg) leg.classList.add('is-apex-hidden');
       } else {
-        card.appendChild(apexHost);
-      }
-
-      try {
-        const chart = new global.ApexCharts(apexHost, opts);
-        _apexInstancesV53.set(uid, chart);
-        chart.render();
-        count++;
-      } catch (_) {
-        apexHost.remove();
-        if (svgWrap) svgWrap.classList.remove('is-apex-hidden');
-        const leg = card.querySelector('.sgq-legend');
-        if (leg) leg.classList.remove('is-apex-hidden');
+        obs.observe(card);
       }
     });
-    return count;
+    return immediateCount;
   }
 
   /** Ativa efeito paralaxe suave nas camadas visuais de #secSubGraficos durante a rolagem. */
@@ -1377,7 +1749,24 @@
     return url;
   }
 
+  let _smmPesqSyncInFlightV65 = null;
+  let _smmLastPesqSyncTsV65 = 0;
+
   async function sincronizarRespostasPesquisaAtendimentoV53(silencioso = false) {
+    if (silencioso && _smmPesqSyncInFlightV65) return _smmPesqSyncInFlightV65;
+    const now = Date.now();
+    if (silencioso && _smmLastPesqSyncTsV65 && (now - _smmLastPesqSyncTsV65) < 15000) {
+      return 0;
+    }
+    const run = _sincronizarRespostasPesquisaAtendimentoCoreV65(silencioso).finally(() => {
+      if (_smmPesqSyncInFlightV65 === run) _smmPesqSyncInFlightV65 = null;
+      _smmLastPesqSyncTsV65 = Date.now();
+    });
+    _smmPesqSyncInFlightV65 = run;
+    return run;
+  }
+
+  async function _sincronizarRespostasPesquisaAtendimentoCoreV65(silencioso = false) {
     const sec = getSecData();
     if (!sec) return 0;
     const list = Array.isArray(sec.clientStats) ? sec.clientStats : [];
@@ -2130,7 +2519,7 @@
       run();
     }
     if (typeof MutationObserver === 'function' && document.body) {
-      const ignoreSel = '#smmTaskProgressHud, #smmCompLiveMonitorV50, #smmCompLiveLogV50, #secAvisosKpis, #secMeteoroKpis, #secAvisosResultBody, #secMeteoroResultBody, #secAvisosProgress, #secMeteoroProgress, #clockLocal, #clockZulu, #toastWrap, #chatMessages, #smmGuideTooltip, #scheduledList, #mmContent, #eventsList';
+      const ignoreSel = '#smmTaskProgressHud, #smmCompLiveMonitorV50, #smmCompLiveLogV50, #secAvisosKpis, #secMeteoroKpis, #secAvisosResultBody, #secMeteoroResultBody, #secAvisosProgress, #secMeteoroProgress, #clockLocal, #clockZulu, #toastWrap, #chatMessages, #smmGuideTooltip, #scheduledList, #mmContent, #eventsList, #secGraficosContainer, #secComandoContainer, #secAtendimentoContainer, #subMouraSheetsBody, #smmManualListV64, #smmManualDetailV64, #viewSinotica, #secFilesTableBody, #smmChart3dTooltipV65';
       const pendingModals = new Set();
       let obsTimer = null;
       const obs = new MutationObserver(mutations => {
@@ -2143,6 +2532,8 @@
             const node = added[j];
             if (!node || node.nodeType !== 1) continue;
             if (typeof node.closest === 'function' && node.closest(ignoreSel)) continue;
+            const isBodyModal = node.parentElement === document.body || node.classList?.contains('modal-backdrop') || node.classList?.contains('std-modal');
+            if (!isBodyModal && !node.matches?.(MODAL_SELECTORS_V53)) continue;
             if ((typeof node.matches === 'function' && node.matches(MODAL_SELECTORS_V53)) ||
                 (typeof node.querySelector === 'function' && node.querySelector(MODAL_SELECTORS_V53))) {
               pendingModals.add(node);
@@ -2547,7 +2938,7 @@
     }
 
     const txtFields = [
-      'orgao', 'om', 'divisao', 'numeroControle', 'titulo', 'proposito', 'abreviatura',
+      'orgao', 'om', 'divisao', 'cabecalhoRef', 'numeroControle', 'titulo', 'proposito', 'abreviatura',
       'unidade', 'periodicidade', 'dataEmissao', 'quantificacaoTexto', 'fonteDados',
       'processo', 'criterioDesdobramento', 'metodologiaIntro', 'metodologiaNotas',
       'caminhoServidor', 'publicoAlvo', 'responsavel', 'observacoes',
@@ -2556,6 +2947,7 @@
     ];
     const fieldMap = {
       orgao: 'feidInOrgaoV55', om: 'feidInOmV55', divisao: 'feidInDivisaoV55',
+      cabecalhoRef: 'feidInCabRefV55',
       numeroControle: 'feidInCtrlV55', titulo: 'feidInTituloV55', proposito: 'feidInPropositoV55',
       abreviatura: 'feidInAbrevV55', unidade: 'feidInUnidadeV55', periodicidade: 'feidInPerV55',
       dataEmissao: 'feidInDataV55', quantificacaoTexto: 'feidInFormulaV55', fonteDados: 'feidInFonteV55',
@@ -2889,6 +3281,7 @@
   function montarHtmlFolhaEditavelFeidV55(feidObj) {
     const f = feidObj || _feidEditTargetAtualV55(_feidCmdSelectedKeyV55) || {};
     const fk = typeof global.resolverChaveFeidV55 === 'function' ? global.resolverChaveFeidV55(f.key || _feidCmdSelectedKeyV55) : (f.key || 'IAAMT');
+    const isSinglePage = Boolean(f.singlePage || fk === 'ITREC' || fk === 'IGSC');
     const p = f.params || {};
     const form = typeof global.montarFormulaQuantificacaoFeidV55 === 'function' ? global.montarFormulaQuantificacaoFeidV55(f) : null;
     const fmtNum = n => String(Number(n ?? 0)).replace('.', ',');
@@ -3059,6 +3452,171 @@
             </tr>
           </tbody>
         </table>`;
+    }
+
+    if (isSinglePage) {
+      const refTop = f.cabecalhoRef || `(FEID nº ${f.numeroControle}, do CH-10..........................................................................)`;
+      const motorParamBar = fk === 'ITREC'
+        ? `<div class="feid-ed-inline-bar" style="margin-top:6px;"><span>Parâmetro do sistema (ITREC): prazo ≤ <input id="feidInSlaDuV55" type="number" class="feid-ed-num-sm" min="1" max="30" step="1" value="${p.slaDiasUteis ?? 2}" ${evtTxt} /> dia(s) útil(eis)</span></div>`
+        : `<div class="feid-ed-inline-bar" style="margin-top:6px;"><label><input id="feidInIgscIncluiRegularV55" type="checkbox" ${p.incluirRegularNoIndice !== false ? 'checked' : ''} ${evtChk} /> Incluir &quot;Regular&quot;/&quot;Bom&quot; no cálculo do IGSC</label></div>`;
+      return `
+      <div class="sgq-id-print-page feid-print-page feid-single-page feid-studio-edit-page" data-feid-page="1">
+        <div class="feid-top-ref">
+          <input id="feidInCabRefV55" type="text" class="feid-ed-line" style="font-size:8.6pt !important;" value="${esc(refTop)}" ${evtTxt} />
+        </div>
+        <div class="feid-top-dash"></div>
+        <div class="feid-doc-header">
+          <input id="feidInOrgaoV55" type="text" class="feid-ed-hdr" value="${esc(f.orgao)}" ${evtTxt} />
+          <input id="feidInOmV55" type="text" class="feid-ed-hdr" value="${esc(f.om)}" ${evtTxt} />
+          <input id="feidInDivisaoV55" type="text" class="feid-ed-hdr" value="${esc(f.divisao)}" ${evtTxt} />
+        </div>
+
+        <div class="feid-ctrl-row">
+          <div class="feid-ctrl-box">
+            <div class="feid-ctrl-lbl">Nº de controle</div>
+            <input id="feidInCtrlV55" type="text" class="feid-ed-center" style="font-weight:700;" value="${esc(f.numeroControle)}" ${evtTxt} />
+          </div>
+        </div>
+
+        <table class="feid-main-table">
+          <tr>
+            <td colspan="4">
+              <div class="feid-lbl">Título (nome do indicador):</div>
+              <textarea id="feidInTituloV55" class="feid-ed-ta" rows="2" ${evtTa}>${esc(f.titulo)}</textarea>
+            </td>
+          </tr>
+          <tr>
+            <td colspan="4">
+              <div class="feid-lbl">Propósito (para que o indicador se destina):</div>
+              <textarea id="feidInPropositoV55" class="feid-ed-ta" rows="2" ${evtTa}>${esc(f.proposito)}</textarea>
+            </td>
+          </tr>
+          <tr class="feid-4col-row">
+            <td style="width:25%;text-align:center;">
+              <div class="feid-lbl">Abreviatura:</div>
+              <input id="feidInAbrevV55" type="text" class="feid-ed-center" value="${esc(f.abreviatura)}" ${evtTxt} />
+            </td>
+            <td style="width:25%;text-align:center;">
+              <div class="feid-lbl">Unidade de medida:</div>
+              <input id="feidInUnidadeV55" type="text" class="feid-ed-center" value="${esc(f.unidade)}" ${evtTxt} />
+            </td>
+            <td style="width:25%;text-align:center;">
+              <div class="feid-lbl">Periodicidade:</div>
+              <input id="feidInPerV55" type="text" class="feid-ed-center" value="${esc(f.periodicidade)}" ${evtTxt} />
+            </td>
+            <td style="width:25%;text-align:center;">
+              <div class="feid-lbl">Data:</div>
+              <input id="feidInDataV55" type="text" class="feid-ed-center" value="${esc(f.dataEmissao)}" ${evtTxt} />
+            </td>
+          </tr>
+          <tr>
+            <td colspan="4">
+              <div class="feid-lbl">Quantificação do indicador (cálculo expresso por uma relação matemática):</div>
+              <div id="feidEdFormulaMirrorV55">${_renderizarFormulaFeidInlineV55(form)}</div>
+              <div style="margin-top:4px;">
+                <input id="feidInFormulaV55" type="text" class="feid-ed-line" style="font-size:8.3pt !important;" value="${esc(f.quantificacaoTexto)}" placeholder="Texto customizado da fórmula (opcional — deixe vazio para fração automática)" ${evtTxt} />
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td colspan="4">
+              <div class="feid-lbl">Fonte dos dados (onde foram obtidos os dados):</div>
+              <textarea id="feidInFonteV55" class="feid-ed-ta" rows="2" ${evtTa}>${esc(f.fonteDados)}</textarea>
+            </td>
+          </tr>
+          <tr>
+            <td colspan="4">
+              <div class="feid-lbl">Processo (onde se aplica):</div>
+              <input id="feidInProcV55" type="text" class="feid-ed-line" value="${esc(f.processo)}" ${evtTxt} />
+            </td>
+          </tr>
+          <tr>
+            <td colspan="4">
+              <div class="feid-lbl">Meta (valor desejável a ser atingido):</div>
+              <div class="feid-val" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <strong data-feid-mirror="abrev">${esc(f.abreviatura || fk)}</strong>
+                <span>≥</span>
+                <input id="feidInMetaPctV55" type="number" class="feid-ed-num" min="1" max="100" step="0.5" value="${p.metaPct ?? 95}" ${evtTxt} />
+                <span>%</span>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td colspan="4">
+              <div class="feid-lbl">Critério para desdobramento da meta (tabela com subníveis para a meta, se aplicável):</div>
+              <textarea id="feidInDesdV55" class="feid-ed-ta" rows="2" ${evtTa}>${esc(f.criterioDesdobramento)}</textarea>
+            </td>
+          </tr>
+          <tr>
+            <td colspan="4">
+              <div class="feid-lbl">Metodologia de análise (metodologia adotada para a análise dos dados ou resultados):</div>
+              <textarea id="feidInMetIntroV55" class="feid-ed-ta" rows="2" ${evtTa}>${esc(f.metodologiaIntro)}</textarea>
+              ${motorParamBar}
+            </td>
+          </tr>
+          <tr>
+            <td colspan="4">
+              <div class="feid-lbl">Público-alvo (pessoas ou setores que utilizam os resultados):</div>
+              <textarea id="feidInPubV55" class="feid-ed-ta" rows="1" ${evtTa}>${esc(f.publicoAlvo)}</textarea>
+            </td>
+          </tr>
+          <tr>
+            <td colspan="4">
+              <div class="feid-lbl">Responsável pelo indicador:</div>
+              <textarea id="feidInRespV55" class="feid-ed-ta" rows="1" ${evtTa}>${esc(f.responsavel)}</textarea>
+            </td>
+          </tr>
+          <tr>
+            <td colspan="4">
+              <div class="feid-lbl">Observações:</div>
+              <textarea id="feidInObsV55" class="feid-ed-ta" rows="2" ${evtTa}>${esc(f.observacoes)}</textarea>
+            </td>
+          </tr>
+          <tr>
+            <td colspan="2" style="width:52%;vertical-align:top;">
+              <div class="feid-lbl" style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                <span>Assinatura do proponente:</span>
+                <button type="button" class="btn btn-xs btn-info" style="font-size:0.68rem;padding:2px 7px;" onclick="puxarEncarregadoProponenteFeidV55()">🎖️ Puxar Encarregado(a)</button>
+              </div>
+              <div class="feid-sign-box" style="margin-top:6px;display:flex;flex-direction:column;gap:3px;">
+                <input id="feidInPropNomeV55" type="text" class="feid-ed-center" placeholder="Nome completo" value="${esc(f.proponenteNome)}" ${evtTxt} />
+                <input id="feidInPropPostoV55" type="text" class="feid-ed-center" placeholder="Posto / Graduação" value="${esc(f.proponentePosto)}" ${evtTxt} />
+                <textarea id="feidInPropCargoV55" class="feid-ed-ta" style="text-align:center;" rows="${String(f.proponenteCargo || '').includes('\n') ? 2 : 1}" placeholder="Cargo / Função" ${evtTa}>${esc(f.proponenteCargo)}</textarea>
+              </div>
+            </td>
+            <td colspan="2" style="width:48%;vertical-align:top;">
+              <div class="feid-lbl">Data:</div>
+              <input id="feidInPropDataV55" type="text" class="feid-ed-line" placeholder="Ex.: 14/12/2021" value="${esc(f.proponenteData)}" ${evtTxt} />
+            </td>
+          </tr>
+          <tr>
+            <td colspan="2" style="width:52%;vertical-align:top;">
+              <div class="feid-lbl">Assinatura do Chefe Imediato:</div>
+              <div class="feid-sign-box" style="margin-top:6px;display:flex;flex-direction:column;gap:3px;">
+                <input id="feidInChefeNomeV55" type="text" class="feid-ed-center" style="font-weight:700;" placeholder="Nome completo" value="${esc(f.chefeNome)}" ${evtTxt} />
+                <input id="feidInChefePostoV55" type="text" class="feid-ed-center" placeholder="Posto / Graduação" value="${esc(f.chefePosto)}" ${evtTxt} />
+                <input id="feidInChefeCargoV55" type="text" class="feid-ed-center" placeholder="Cargo / Função" value="${esc(f.chefeCargo)}" ${evtTxt} />
+                <label style="display:inline-flex;align-items:center;justify-content:center;gap:5px;font-size:8.2pt;margin-top:3px;cursor:pointer;">
+                  <input id="feidInChefeAssinadoV55" type="checkbox" ${f.chefeAssinadoDigitalmente ? 'checked' : ''} ${evtChk} />
+                  <span>Carimbo ASSINADO DIGITALMENTE</span>
+                </label>
+              </div>
+            </td>
+            <td colspan="2" style="width:48%;vertical-align:top;">
+              <div class="feid-lbl">Data:</div>
+              <input id="feidInChefeDataV55" type="text" class="feid-ed-line" value="${esc(f.chefeData)}" ${evtTxt} />
+            </td>
+          </tr>
+          <tr>
+            <td colspan="4" style="vertical-align:top;">
+              <div class="feid-lbl">Observações do Chefe Imediato:</div>
+              <textarea id="feidInObsChefeV55" class="feid-ed-ta" rows="1" ${evtTa}>${esc(f.observacoesChefe)}</textarea>
+            </td>
+          </tr>
+        </table>
+
+        <div class="feid-page-foot">1 de 1</div>
+      </div>`;
     }
 
     return `
@@ -3338,7 +3896,7 @@
       </div>
       <div class="feid-studio-topbar-group">
         <button type="button" class="feid-studio-pill" onclick="irParaPaginaStudioFeidV55(1)">Pág. 1</button>
-        <button type="button" class="feid-studio-pill" onclick="irParaPaginaStudioFeidV55(2)">Pág. 2</button>
+        ${(fk === 'ITREC' || fk === 'IGSC') ? '' : `<button type="button" class="feid-studio-pill" onclick="irParaPaginaStudioFeidV55(2)">Pág. 2</button>`}
         ${zoomBtnsHtml}
       </div>
       <div class="feid-studio-topbar-group">
@@ -3371,7 +3929,7 @@
         </div>
         <div class="feid-studio-col">
           <div class="feid-studio-col-head">
-            <span>👁️ PRÉVIA REAL DE IMPRESSÃO (A4 • 2 Páginas)</span>
+            <span>👁️ PRÉVIA REAL DE IMPRESSÃO (${(fk === 'ITREC' || fk === 'IGSC') ? 'A4 • 1 Página' : 'A4 • 2 Páginas'})</span>
             <span style="color:#34d399;">Tempo Real</span>
           </div>
           <div id="feidStudioRightPaneV55" class="feid-studio-pane">
@@ -3537,6 +4095,7 @@
     obterMesesDisponiveisCicloSGQV53,
     sincronizarSelectTrimestresSGQV53,
     sincronizarSelectMesesSGQV53,
+    renderizarGrafico3dInterativoV65,
     hidratarGraficosApexSgqV53,
     inicializarParalaxeSgqV53,
     garantirDelegacaoEncarregadoV53,

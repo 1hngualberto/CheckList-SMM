@@ -175,7 +175,8 @@
       'smmPopupAlertsModal',
       'smmAgendaModal',
       'secSettingsModalV47',
-      'configBackdrop'
+      'configBackdrop',
+      'smmManualBackdropV64'
     ];
     let syncTimer = null;
     const scheduleSync = () => {
@@ -238,6 +239,7 @@
     if (isOpen('mmContingenciaBackdrop')) activeModalAction = 'mm-contingencia';
     else if (isOpen('smmPopupAlertsModal')) activeModalAction = 'criar-aviso';
     else if (isOpen('smmAgendaModal')) activeModalAction = 'agenda';
+    else if (isOpen('smmManualBackdropV64')) activeModalAction = 'manual';
     else if (isOpen('secSettingsModalV47') || isOpen('configBackdrop')) activeModalAction = 'config';
 
     document.querySelectorAll('#smmDesktopSidebar .smm-dsb-item').forEach(btn => {
@@ -423,6 +425,7 @@
         <button type="button" class="smm-dsb-item" data-sup-only="1" data-dsb-sec="historico" onclick="navegarSidebarSecaoV51('historico')" title="Histórico Permanente de Rodadas">${icoSvg('database')}<span class="smm-dsb-lbl">Histórico</span></button>
       </div>
       <div class="smm-dsb-foot">
+        <button type="button" class="smm-dsb-item" data-dsb-action="manual" onclick="abrirManualSistemaSMM();setTimeout(sincronizarEstadoNavV51,30);" title="Manual Interativo do Sistema — como fazer cada faina e onde localizar cada função">${icoSvg('book')}<span class="smm-dsb-lbl">Manual</span></button>
         <button type="button" class="smm-dsb-item" data-dsb-action="config" onclick="if(typeof sectionUnlocked!=='undefined'&&sectionUnlocked){abrirModalConfigSecaoV47();}else{abrirModalConfig();}setTimeout(sincronizarEstadoNavV51,30);" title="Configurações & Google Drive 5 TB">${icoSvg('settings')}<span class="smm-dsb-lbl">Configurações</span></button>
         <button id="dsbLockBtnV51" type="button" class="smm-dsb-item" data-sup-only="1" onclick="if(typeof sectionUnlocked!=='undefined'&&sectionUnlocked){fecharAreaSecao();}else{abrirLoginSecao();}" title="Entrar ou Sair da Área Exclusiva">${icoSvg('lock')}<span class="smm-dsb-lbl">Entrar na Seção</span></button>
         <button id="dsbLogoutBtnV58" type="button" class="smm-dsb-item smm-dsb-logout" onclick="sairContaSupabaseAuth()" title="Encerrar conta atual, trancar travas e trocar de usuário">${icoSvg('logout')}<span class="smm-dsb-lbl">Sair da Conta</span></button>
